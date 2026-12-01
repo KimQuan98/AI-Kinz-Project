@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phase 1)
+# AI Kinz: Security Model (Phases 1–2)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -41,6 +41,22 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
 
 - **Studio:** cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in Windows Credential Manager. That's planned for Phase 4, before cloud generation is enabled. The Studio never accepts or stores keys.
 - **Old UI:** as a temporary measure, the old UI still sends Kling keys with each generate request. The server uses them for that request only and never logs or stores them.
+
+## Image Studio (Phase 2)
+
+- **Plans are data, never code.**
+  - Every edit plan, whether from the recommendation engine, the user, or in future a language model, passes `studio_api/image/plan.validate_plan()`.
+  - It accepts only registered operations that are available on this computer, with declared parameters checked for type, range and choices.
+  - Unknown fields are rejected and the number of steps is limited.
+  - Images referenced inside a plan must be the caller's own, by id. When the job runs, the plan is checked again and may only reference that job's own inputs.
+- **Previews and analysis** run in the request, at most two at a time. A request waits up to 20 s for a slot, then gets `503`. Previews are reduced to ≤ 1280 px, never stored, and their scratch folder is removed.
+- **Versions and exports** belong to their owner like all media. Removing a version only hides it; the file stays on disk and the original is never modified.
+- **Model downloads** (`studio_api/models.py`):
+  - only models on a fixed allow-list, named by the browser and never given as a URL
+  - HTTPS from the listed hosts only, with every redirect re-checked
+  - a size cap and a SHA-256 check; the file is moved into place only after it passes
+  - started only by a click in the Model Center
+- **Licences:** background removal always uses U2Net (Apache-2.0). rembg's newer default model is licensed for non-commercial use only, so AI Kinz never uses it.
 
 ## Known remaining risks
 

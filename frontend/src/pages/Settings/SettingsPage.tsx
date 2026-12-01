@@ -1,6 +1,6 @@
 import { CheckCircle2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useApp } from '../../app/context'
+import { useApp } from '../../app/appContext'
 import { ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { Card, PageHeading, Switch } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'

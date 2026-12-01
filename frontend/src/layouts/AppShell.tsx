@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useApp } from '../app/context'
+import { useApp } from '../app/appContext'
 
 const NAV = [
   { group: 'Workspace', items: [

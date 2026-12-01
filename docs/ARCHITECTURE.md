@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (after Phase 1)
+# AI Kinz: Architecture (after Phase 2)
 
 ```
  Browser
@@ -15,6 +15,9 @@
   │    ├─ storage.py         media/<owner>/<project>/…, tmp/<job>/, logs/, legacy user_<id>/
   │    ├─ media_validation.py content checks (Pillow / FFmpeg)
   │    ├─ capabilities.py    honest installed-feature and hardware report
+  │    ├─ models.py          allow-listed, hash-verified model downloads (Model Center)
+  │    ├─ image_api.py       Image Studio routes (analyse, plan, preview, edits, versions, export)
+  │    ├─ image/             analysis → planner → plan (validator) → engine/pipeline → jobs
   │    └─ jobs/              repository (state machine, recovery), runner (worker), procs (FFmpeg)
   └─ processors.py / generator.py / preset_manager.py   shared processing engine (unchanged API)
 
@@ -49,4 +52,34 @@ queued → validating → scheduled → processing → completed
   - Nothing is re-run automatically. Retry is owner-only and creates a new attempt.
 - **Cancel** is owner-only. It kills only that job's FFmpeg processes, which are tracked per job.
 
-Phase 1 registers no production job types. Image and video job types are added in Phases 2 and 3.
+## Job types
+
+| Type | Registered by | Output |
+|---|---|---|
+| `image.edit` | `studio_api/image/jobs.py` | A new version (`role=version`, `versions/`) **plus** a `versions` row in the same transaction. Recovery writes it too. |
+| `image.export` | `studio_api/image/jobs.py` | An export file (`role=export`, `exports/`) in JPG, PNG, WEBP or TIFF |
+
+Video job types follow in Phase 3.
+
+## Image Studio data flow
+
+```
+original (never rewritten)
+  │  POST /media/<id>/analyze   analysis.py   → measured findings (cached in image_analyses)
+  │  POST /media/<id>/plan      planner.py    → EditPlan, re-checked by plan.validate_plan()
+  │  user edits the plan in the browser
+  │  POST /media/<id>/preview   pipeline.py   → JPEG ≤1280 px, not stored
+  └─ POST /media/<id>/edits     image.edit job → engine.py operations at full size
+         → tmp/<job>/result.* → is_valid_output → os.replace → media row + versions row
+```
+
+Each operation is declared once in `image/operations.py`: parameters, ranges and a real availability check. That declaration drives the validator, the planner, the UI controls and the Model Center messages.
+
+## Process ownership
+
+FFmpeg processes started by `processors._run` are registered under the operation running on that thread (`processors.operation(key)`):
+
+- `legacy-job:<id>` for old-UI batch jobs
+- `studio-job:<id>` for Studio jobs
+
+Stop, remove and cancel kill only the caller's own operation.

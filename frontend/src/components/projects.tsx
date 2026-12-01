@@ -3,24 +3,16 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import type { Project, ProjectKind } from '../types/api'
+import { KIND_LABEL, studioPath } from '../lib/projects'
 import { FormDialog } from './Dialog'
-import { Button, timeAgo } from './ui'
-
-export const KIND_LABEL: Record<ProjectKind, string> = {
-  image: 'Image project', video: 'Video project', generation: 'AI generation', mixed: 'Mixed media',
-}
+import { Button } from './ui'
+import { timeAgo } from '../lib/format'
 
 export function KindIcon({ kind, size = 22 }: { kind: ProjectKind; size?: number }) {
   if (kind === 'image') return <ImageIcon size={size} />
   if (kind === 'video') return <Clapperboard size={size} />
   if (kind === 'generation') return <Sparkles size={size} />
   return <Layers size={size} />
-}
-
-/** Which studio a project opens in. */
-export function studioPath(p: Project): string {
-  const base = p.kind === 'video' ? '/video' : p.kind === 'generation' ? '/generate' : '/image'
-  return `${base}?project=${p.id}`
 }
 
 export function ProjectCard({ project, onRename, onDelete }:

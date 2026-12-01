@@ -28,6 +28,8 @@ Vite forwards `/api`, `/socket.io` and the login pages to Flask.
 | `src/layouts/` | App shell: sidebar and top bar |
 | `src/pages/` | The 8 screens |
 | `src/components/` | Shared UI: buttons, cards, badges, states, dialogs, upload, studio workspace |
+| `src/features/image/` | Image Studio: analysis panel, plan editor, preview/compare, versions, export, generative |
+| `src/lib/` | Plain helpers (formatting, project paths) |
 | `src/services/` | `api.ts` (all calls to `/api/v2`, CSRF), `socket.ts` (`studio:job` events) |
 | `src/types/` | API types matching `studio_api/api.py` |
 | `src/styles/` | Design tokens and global styles |

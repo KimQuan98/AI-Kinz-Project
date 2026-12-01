@@ -7,7 +7,8 @@ import type { Media, MediaType, Project, ProjectKind } from '../types/api'
 import { ConfirmDialog } from './Dialog'
 import { NewProjectDialog } from './projects'
 import { EmptyState, ErrorState, LoadingRows } from './states'
-import { Button, formatDuration } from './ui'
+import { Button } from './ui'
+import { formatDuration } from '../lib/format'
 import { UploadDropzone } from './UploadDropzone'
 
 export interface WorkspaceRender {

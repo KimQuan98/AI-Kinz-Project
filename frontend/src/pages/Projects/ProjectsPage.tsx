@@ -20,7 +20,13 @@ export default function ProjectsPage() {
   const [renaming, setRenaming] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState<Project | null>(null)
 
-  useEffect(() => { setQ(params.get('q') ?? '') }, [params])
+  // Follow ?q= from the top-bar search (adjust state during render, not in an effect).
+  const urlQ = params.get('q') ?? ''
+  const [lastUrlQ, setLastUrlQ] = useState(urlQ)
+  if (urlQ !== lastUrlQ) {
+    setLastUrlQ(urlQ)
+    setQ(urlQ)
+  }
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 250)
     return () => clearTimeout(t)

@@ -2,7 +2,8 @@ import { Captions, Clapperboard, Download, Music, Sparkles, Video } from 'lucide
 import { useState } from 'react'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { EmptyState, UnavailableNotice } from '../../components/states'
-import { Tabs, formatBytes, formatDuration } from '../../components/ui'
+import { Tabs } from '../../components/ui'
+import { formatBytes, formatDuration } from '../../lib/format'
 
 type Tab = 'analyze' | 'auto' | 'captions' | 'audio' | 'reframe'
 

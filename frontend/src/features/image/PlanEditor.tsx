@@ -112,11 +112,3 @@ export function PlanEditor({ plan, ops, images, disabled, onChange }: {
     </div>
   )
 }
-
-/** A new manual step with the operation's default parameters. */
-export function stepFor(op: Operation): PlanStep {
-  return {
-    op: op.id, enabled: true, reason: 'Added by you.',
-    params: Object.fromEntries(op.params.map((p) => [p.name, p.default])),
-  }
-}

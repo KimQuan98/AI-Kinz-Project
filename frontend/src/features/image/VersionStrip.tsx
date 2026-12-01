@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { timeAgo } from '../../components/ui'
+import { timeAgo } from '../../lib/format'
 import type { ImageVersion, Job, Media } from '../../types/api'
 
 const ACTIVE = new Set(['queued', 'validating', 'scheduled', 'processing'])

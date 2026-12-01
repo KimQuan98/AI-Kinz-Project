@@ -11,55 +11,67 @@ export interface PreviewState {
   clear: () => void
 }
 
+interface Shown {
+  mediaId: string | null      // which image the preview belongs to
+  url: string | null
+  madeFor: string | null      // JSON of the plan steps it shows
+  error: string | null
+}
+
+const EMPTY: Shown = { mediaId: null, url: null, madeFor: null, error: null }
+
 /**
  * Renders the plan on a reduced-size copy (server-side, never stored).
  * While a preview is showing, it refreshes itself shortly after the plan
  * changes — unless the plan has slow AI steps, then it waits for a click.
+ * A preview made for another image is simply ignored (derived, no effect).
  */
 export function usePreview(mediaId: string | null, plan: EditPlan | null, ops: Operation[]): PreviewState {
-  const [url, setUrl] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [madeFor, setMadeFor] = useState<string | null>(null)   // JSON of the plan the preview shows
+  const [shown, setShown] = useState<Shown>(EMPTY)
+  const [busyFor, setBusyFor] = useState<string | null>(null)
   const seq = useRef(0)
+  // Switching to another image discards the preview (adjusting state during render).
+  const [lastMedia, setLastMedia] = useState(mediaId)
+  if (mediaId !== lastMedia) {
+    setLastMedia(mediaId)
+    setShown(EMPTY)
+    setBusyFor(null)
+  }
   const planKey = plan ? JSON.stringify(plan.steps) : null
 
-  const setObjectUrl = useCallback((next: string | null) => {
-    setUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev)
-      return next
-    })
-  }, [])
+  // Release each object URL once it is replaced or the component unmounts.
+  useEffect(() => {
+    const u = shown.url
+    return () => { if (u) URL.revokeObjectURL(u) }
+  }, [shown.url])
 
   const clear = useCallback(() => {
     seq.current += 1
-    setObjectUrl(null)
-    setMadeFor(null)
-    setError(null)
-    setBusy(false)
-  }, [setObjectUrl])
-
-  // A different image: drop the old preview.
-  useEffect(() => { clear() }, [mediaId, clear])
-  useEffect(() => () => { setObjectUrl(null) }, [setObjectUrl])
+    setShown(EMPTY)
+    setBusyFor(null)
+  }, [])
 
   const render = useCallback(() => {
     if (!mediaId || !plan) return
     const mine = ++seq.current
     const key = JSON.stringify(plan.steps)
-    setBusy(true)
-    setError(null)
+    setBusyFor(mediaId)
     api.preview(mediaId, plan)
       .then((blob) => {
-        if (mine !== seq.current) return
-        setObjectUrl(URL.createObjectURL(blob))
-        setMadeFor(key)
+        if (mine === seq.current) setShown({ mediaId, url: URL.createObjectURL(blob), madeFor: key, error: null })
       })
-      .catch((e: unknown) => { if (mine === seq.current) setError(e instanceof Error ? e.message : String(e)) })
-      .finally(() => { if (mine === seq.current) setBusy(false) })
-  }, [mediaId, plan, setObjectUrl])
+      .catch((e: unknown) => {
+        if (mine === seq.current) {
+          setShown((s) => ({ ...s, mediaId, error: e instanceof Error ? e.message : String(e) }))
+        }
+      })
+      .finally(() => { if (mine === seq.current) setBusyFor(null) })
+  }, [mediaId, plan])
 
-  const stale = !!url && madeFor !== planKey
+  const mine = shown.mediaId === mediaId && mediaId !== null
+  const url = mine ? shown.url : null
+  const busy = busyFor !== null && busyFor === mediaId
+  const stale = !!url && shown.madeFor !== planKey
   const heavy = !!plan?.steps.some((s) => s.enabled && ops.find((o) => o.id === s.op)?.heavy)
 
   // Auto-refresh a visible preview after edits settle (fast plans only).
@@ -69,5 +81,5 @@ export function usePreview(mediaId: string | null, plan: EditPlan | null, ops: O
     return () => window.clearTimeout(t)
   }, [stale, heavy, busy, render])
 
-  return { url, busy, stale, error, render, clear }
+  return { url, busy, stale, error: mine ? shown.error : null, render, clear }
 }
