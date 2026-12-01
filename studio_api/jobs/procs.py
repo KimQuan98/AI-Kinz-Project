@@ -33,8 +33,15 @@ def _unregister(job_id: str, p: subprocess.Popen) -> None:
                 _procs.pop(job_id, None)
 
 
+def operation_key(job_id: str) -> str:
+    """processors.operation() key for a Studio job (processes started via processors._run)."""
+    return f"studio-job:{job_id}"
+
+
 def kill_job(job_id: str) -> int:
-    """Terminate every process belonging to this job. Returns how many."""
+    """Terminate every process belonging to this job — the ones started here
+    and any started through processors._run under this job's operation.
+    Returns how many."""
     with _lock:
         procs = list(_procs.get(job_id, ()))
     for p in procs:
@@ -44,7 +51,8 @@ def kill_job(job_id: str) -> int:
                 p.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 p.kill()
-    return len(procs)
+    import processors
+    return len(procs) + processors.kill_operation(operation_key(job_id))
 
 
 def active_count(job_id: str) -> int:

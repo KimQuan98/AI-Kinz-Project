@@ -6,9 +6,10 @@ Flow for each claimed job:
   → output validated (Pillow/FFmpeg) → atomic os.replace to a unique final
   path → media row + job completed in one transaction.
 
-Phase 1 registers NO production job types (image/video types arrive in
-Phases 2–3), so nothing in the UI can trigger fake processing. Tests register
-a real FFmpeg-based type to exercise the runner.
+Production job types are registered by their feature packages (Phase 2:
+studio_api/image/jobs.py → image.edit, image.export). A type may provide an
+on_commit hook that writes related rows (e.g. a version) in the SAME
+transaction as the output media row, and restart recovery calls it too.
 """
 from __future__ import annotations
 
@@ -40,6 +41,13 @@ class JobType:
     output_role: str = "generated"                # stored media role
     storage_kind: str = "generated"               # project sub-folder
     retry_safe: bool = True
+    # Optional: extra rows written in the same transaction as the output media
+    # (called as on_commit(conn, job_row, media_id)); also used by recovery.
+    on_commit: Optional[Callable] = None
+    # Record the first input as the output's parent_media_id.
+    link_parent: bool = False
+    # Output file stem from the job context (default: the type name).
+    name_stem: Optional[Callable[["JobContext"], str]] = None
 
 
 JOB_TYPES: Dict[str, JobType] = {}
@@ -74,12 +82,17 @@ class JobContext:
         repo.set_progress(self.worker.conn, self.job_id, pct, step)
         self.worker.notify(self.job_id)
 
-    def input_paths(self) -> list:
+    def input_items(self) -> list:
+        """[(media_id, path), ...] for this job's inputs, in order (owner-checked)."""
         rows = self.worker.conn.execute(
-            "SELECT m.storage_relpath, m.project_id FROM job_inputs i JOIN media_assets m"
+            "SELECT m.id, m.storage_relpath, m.project_id FROM job_inputs i JOIN media_assets m"
             " ON m.id=i.media_id AND m.owner_user_id=i.owner_user_id"
             " WHERE i.job_id=? ORDER BY i.position", (self.job_id,)).fetchall()
-        return [storage.resolve_media(r["storage_relpath"], self.owner_id, r["project_id"]) for r in rows]
+        return [(r["id"], storage.resolve_media(r["storage_relpath"], self.owner_id, r["project_id"]))
+                for r in rows]
+
+    def input_paths(self) -> list:
+        return [p for _mid, p in self.input_items()]
 
     def ffmpeg(self, args, duration_s=None, step=None):
         from processors import FFMPEG
@@ -133,8 +146,19 @@ def _verified_output_media(conn, row) -> Optional[str]:
     if existing:
         return existing["id"]
     with transaction(conn):
-        return insert_media_row(conn, row["owner_user_id"], row["project_id"],
-                                jt.output_role, path)
+        media_id = insert_media_row(conn, row["owner_user_id"], row["project_id"],
+                                    jt.output_role, path, parent_media_id=_first_input(conn, row, jt))
+        if jt.on_commit:
+            jt.on_commit(conn, row, media_id)
+        return media_id
+
+
+def _first_input(conn, row, jt) -> Optional[str]:
+    if not jt.link_parent:
+        return None
+    r = conn.execute("SELECT media_id FROM job_inputs WHERE job_id=? ORDER BY position LIMIT 1",
+                     (row["id"],)).fetchone()
+    return r["media_id"] if r else None
 
 
 # ── Single-instance lock ────────────────────────────────────────────────────
@@ -245,7 +269,10 @@ class Worker:
             self.notify(job_id)
             ctx.log(f"start type={row['type']} attempt={row['attempt']}")
 
-            out_tmp = Path(jt.handler(ctx))
+            import processors
+            # Tag any processors.* FFmpeg calls so cancelling stops only this job.
+            with processors.operation(procs.operation_key(job_id)):
+                out_tmp = Path(jt.handler(ctx))
             if ctx.cancelled():
                 raise procs.JobCancelled()
             ctx.progress(99, "Checking output")
@@ -253,12 +280,16 @@ class Worker:
                 raise RuntimeError("The output file failed validation (unreadable or wrong type).")
 
             final_dir = storage.project_subdir(ctx.owner_id, ctx.project_id, jt.storage_kind)
-            final = storage.unique_path(final_dir, row["type"].replace(".", "_"), out_tmp.suffix)
+            stem = (jt.name_stem(ctx) if jt.name_stem else None) or row["type"].replace(".", "_")
+            final = storage.unique_path(final_dir, stem, out_tmp.suffix)
             repo.set_expected_output(self.conn, job_id, storage.relpath_for(final))
             os.replace(out_tmp, final)                       # atomic on the same volume
             with transaction(self.conn):
                 media_id = insert_media_row(self.conn, ctx.owner_id, ctx.project_id,
-                                            jt.output_role, final)
+                                            jt.output_role, final,
+                                            parent_media_id=_first_input(self.conn, row, jt))
+                if jt.on_commit:
+                    jt.on_commit(self.conn, row, media_id)
             repo.transition(self.conn, job_id, "completed", progress=100, step="Done",
                             output_media_id=media_id, message="Completed")
             storage.job_log_path(job_id).unlink(missing_ok=True)   # keep logs only for failures

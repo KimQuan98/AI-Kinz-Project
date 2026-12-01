@@ -118,7 +118,7 @@ def build_plan(result: dict) -> dict:
             add("ai_deblur", {}, "Strong blur: a neural network can restore more detail than sharpening.",
                 "blurry")
         else:
-            amount, radius = (1.2, 1.6) if major else (0.8, 1.0)
+            amount, radius = (1.5, 2.0) if major else (0.8, 1.0)   # chosen by visual check: no halos
             if noisy:
                 amount *= 0.6
             q = (result.get("source") or {}).get("jpeg_quality")

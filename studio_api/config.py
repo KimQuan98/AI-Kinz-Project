@@ -80,6 +80,7 @@ def allowed_origins() -> list:
 MAX_UPLOAD_MB = _env_int("AIKINZ_MAX_UPLOAD_MB", 4096)          # per request
 MAX_MEDIA_DURATION_S = _env_int("AIKINZ_MAX_DURATION_S", 4 * 3600)
 MAX_IMAGE_PIXELS = _env_int("AIKINZ_MAX_IMAGE_PIXELS", 120_000_000)
+MAX_EDIT_PIXELS = _env_int("AIKINZ_MAX_EDIT_PIXELS", 60_000_000)      # Image Studio edits/upscales
 PROBE_TIMEOUT_S = _env_int("AIKINZ_PROBE_TIMEOUT_S", 30)
 MAX_SUBTITLE_BYTES = _env_int("AIKINZ_MAX_SUBTITLE_KB", 2048) * 1024
 MAX_MUSIC_BYTES = _env_int("AIKINZ_MAX_MUSIC_MB", 20) * 1024 * 1024

@@ -32,7 +32,9 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
 
     app.register_blueprint(api.bp)
     from . import image_api
+    from .image import jobs as image_jobs
     app.register_blueprint(image_api.bp)
+    image_jobs.register()
     sockets.init(socketio)
 
     @app.route("/studio", defaults={"subpath": ""})

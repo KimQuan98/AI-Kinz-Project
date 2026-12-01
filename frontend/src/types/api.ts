@@ -179,3 +179,19 @@ export interface EditPlan {
   steps: PlanStep[]
   notes: string[]
 }
+
+export interface ImageVersion {
+  id: string
+  label: string | null
+  created_at: string
+  parent_version_id: string | null
+  job_id: string | null
+  plan: EditPlan
+  media: Media
+}
+
+export interface VersionsResponse {
+  original: Media
+  versions: ImageVersion[]
+  jobs: Job[]
+}

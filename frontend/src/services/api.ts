@@ -3,6 +3,7 @@
 // carry the CSRF token in a header.
 import type {
   Activity, CapabilityReport, EditPlan, ImageAnalysis, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
+  VersionsResponse,
 } from '../types/api'
 
 export class ApiError extends Error {
@@ -95,6 +96,9 @@ export const api = {
   analyze: (mediaId: string, refresh = false) =>
     request<{ analysis: ImageAnalysis }>('POST', `/api/v2/media/${mediaId}/analyze`, refresh ? { refresh: true } : {}),
   analysis: (mediaId: string) => request<{ analysis: ImageAnalysis }>('GET', `/api/v2/media/${mediaId}/analysis`),
+  applyEdits: (mediaId: string, plan: EditPlan, label?: string) =>
+    request<{ job: Job }>('POST', `/api/v2/media/${mediaId}/edits`, { plan, ...(label ? { label } : {}) }),
+  versions: (mediaId: string) => request<VersionsResponse>('GET', `/api/v2/media/${mediaId}/versions`),
   recommendPlan: (mediaId: string) =>
     request<{ plan: EditPlan; summary: ImageAnalysis['summary'] }>('POST', `/api/v2/media/${mediaId}/plan`),
   models: () => request<{ models: ModelStatus[] }>('GET', '/api/v2/models'),

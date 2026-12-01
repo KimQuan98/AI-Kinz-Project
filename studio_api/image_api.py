@@ -6,6 +6,8 @@ validated, CSRF + Origin checked on every state-changing request.
   GET  /api/v2/image/operations
   POST /api/v2/media/<id>/analyze        GET  /api/v2/media/<id>/analysis
   POST /api/v2/media/<id>/plan           (recommended EditPlan from the analysis)
+  POST /api/v2/media/<id>/edits          (validated plan → image.edit job, 202)
+  GET  /api/v2/media/<id>/versions       (the original + its versions + running edits)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
 """
 from __future__ import annotations
@@ -17,10 +19,12 @@ import uuid
 from flask import Blueprint, jsonify, request
 
 from . import models, storage
-from .api import _media_row, db, err
+from . import api as core_api
+from .api import _media_dict, _media_row, db, err
 from .db import transaction, utcnow
 from .image import analysis, operations, planner
-from .image.plan import PlanError, validate_plan
+from .image.plan import PlanError, describe, media_refs, validate_plan
+from .jobs import repository as repo
 from .security import current_owner_id
 
 bp = Blueprint("studio_image", __name__, url_prefix="/api/v2")
@@ -148,6 +152,88 @@ def recommend_plan(mid):
         # Same validator as user plans — the planner gets no special trust.
         plan = validate_plan(plan, media_ok=media_checker(owner), require_enabled=False)
     return jsonify({"plan": plan, "summary": result["summary"]})
+
+
+# ── apply edits (job) and versions ─────────────────────────────────────────
+
+def _source_of(m, owner: int):
+    """(source original id, parent version id) for an editable image, or None."""
+    if m["role"] == "original":
+        return m["id"], None
+    if m["role"] == "version":
+        v = db().execute("SELECT id, source_media_id FROM versions WHERE output_media_id=? AND"
+                         " owner_user_id=? AND deleted_at IS NULL", (m["id"], owner)).fetchone()
+        if v:
+            return v["source_media_id"], v["id"]
+    return None
+
+
+@bp.post("/media/<mid>/edits")
+def apply_edits(mid):
+    found, error = _owned_image(mid)
+    if error:
+        return error
+    m, _path = found
+    owner = current_owner_id()
+    if not m["project_id"]:
+        return err("Only images inside a project can be edited.", 400)
+    src = _source_of(m, owner)
+    if not src:
+        return err("Only originals and edited versions can be edited.", 400)
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = parse_plan(body, owner)
+    except PlanError as exc:
+        return err(str(exc), 422)
+    label = body.get("label")
+    if label is not None and (not isinstance(label, str) or len(label) > 120):
+        return err("Label must be text of at most 120 characters.", 422)
+    refs = [r for r in dict.fromkeys(media_refs(plan)) if r != m["id"]]
+    cfg = {"plan": plan, "label": (label or describe(plan)).strip()[:120],
+           "source_media_id": src[0], "parent_version_id": src[1]}
+    job_id = repo.create_job(db(), owner, "image.edit", cfg, [m["id"], *refs], m["project_id"],
+                             retry_safe=True)
+    if core_api._worker:
+        core_api._worker.wake()
+    from . import sockets
+    sockets.emit_job(job_id)
+    row = db().execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    return jsonify({"job": repo.job_dict(row)}), 202
+
+
+def _version_dict(v, media_row) -> dict:
+    return {"id": v["id"], "label": v["label"], "created_at": v["created_at"],
+            "parent_version_id": v["parent_version_id"], "job_id": v["created_by_job_id"],
+            "plan": json.loads(v["plan_json"]), "media": _media_dict(media_row)}
+
+
+@bp.get("/media/<mid>/versions")
+def list_versions(mid):
+    found, error = _owned_image(mid)
+    if error:
+        return error
+    m, _ = found
+    owner = current_owner_id()
+    src = _source_of(m, owner)
+    if not src:
+        return err("This image has no version history.", 400)
+    original = _media_row(src[0], owner)
+    if not original:
+        return err("The original image was removed from the project.", 404)
+    rows = db().execute(
+        "SELECT v.*, m.id AS mid FROM versions v JOIN media_assets m"
+        " ON m.id=v.output_media_id AND m.owner_user_id=v.owner_user_id"
+        " WHERE v.source_media_id=? AND v.owner_user_id=? AND v.deleted_at IS NULL"
+        " AND m.deleted_at IS NULL ORDER BY v.created_at", (src[0], owner)).fetchall()
+    versions = [_version_dict(v, _media_row(v["mid"], owner)) for v in rows]
+    jobs = db().execute(
+        "SELECT * FROM jobs WHERE owner_user_id=? AND type='image.edit'"
+        " AND json_extract(config_json, '$.source_media_id')=?"
+        " AND (status IN ('queued','validating','scheduled','processing')"
+        "      OR (status IN ('failed','interrupted') AND finished_at >= datetime('now','-1 day')))"
+        " ORDER BY created_at DESC LIMIT 10", (owner, src[0])).fetchall()
+    return jsonify({"original": _media_dict(original), "versions": versions,
+                    "jobs": [repo.job_dict(j) for j in jobs]})
 
 
 # ── allow-listed model downloads ───────────────────────────────────────────
