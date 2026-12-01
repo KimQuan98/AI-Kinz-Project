@@ -1,14 +1,81 @@
-import { Cpu, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { Cpu, Download, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
-import { Button, Card, CapabilityBadge, PageHeading, Tabs } from '../../components/ui'
+import { Button, Card, CapabilityBadge, PageHeading, ProgressBar, Tabs, formatBytes } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { api } from '../../services/api'
+import type { ModelStatus } from '../../types/api'
+
+/** Small allow-listed models AI Kinz can download and verify (SHA-256). */
+function ModelsCard({ onInstalled }: { onInstalled: () => void }) {
+  const list = useAsync(() => api.models(), [])
+  const [error, setError] = useState<string | null>(null)
+  const models = list.data?.models ?? []
+  const downloading = models.some((m) => m.state === 'downloading')
+  const { reload } = list
+
+  // Poll only while a download is running.
+  useEffect(() => {
+    if (!downloading) return
+    const t = window.setInterval(reload, 700)
+    return () => window.clearInterval(t)
+  }, [downloading, reload])
+
+  // Re-check capabilities when a download finishes (not on first load).
+  const installedCount = list.data ? models.filter((m) => m.installed).length : null
+  const seen = useRef<number | null>(null)
+  useEffect(() => {
+    if (installedCount === null) return
+    if (seen.current !== null && installedCount > seen.current) onInstalled()
+    seen.current = installedCount
+  }, [installedCount, onInstalled])
+
+  async function start(m: ModelStatus) {
+    setError(null)
+    try {
+      await api.downloadModel(m.name)
+      reload()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  return (
+    <Card title={<><Download size={17} /> Downloadable models</>}>
+      {list.loading && !list.data ? <LoadingRows rows={1} height={48} />
+        : list.error ? <ErrorState message={list.error} onRetry={reload} />
+        : (
+          <div style={{ display: 'grid', gap: 10 }}>
+            {models.map((m) => (
+              <div key={m.name} className="provider-row">
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <strong>{m.title}</strong>
+                  <span className="small muted">{m.purpose} {formatBytes(m.size_bytes)} · {m.license}</span>
+                  {m.state === 'downloading' && <ProgressBar value={m.progress} />}
+                  {m.state === 'failed' && <span className="form-error">{m.error}</span>}
+                </div>
+                {m.installed ? <span className="badge ok">Installed</span>
+                  : <Button size="sm" variant="primary" disabled={m.state === 'downloading'} onClick={() => start(m)}>
+                      <Download size={14} /> {m.state === 'downloading' ? 'Downloading…' : m.state === 'failed' ? 'Try again' : 'Download'}
+                    </Button>}
+              </div>
+            ))}
+            {error && <div className="form-error" role="alert">{error}</div>}
+            <p className="small muted">
+              Downloads come only from the model's official source, are checked against a known SHA-256 fingerprint,
+              and are saved in your AI Kinz data folder. Nothing downloads without your click.
+            </p>
+          </div>
+        )}
+    </Card>
+  )
+}
 
 type Cat = 'all' | 'engine' | 'image' | 'video' | 'generation' | 'analysis' | 'runtime'
 
 export default function ModelCenterPage() {
   const [refresh, setRefresh] = useState(0)
+  const recheck = useCallback(() => setRefresh((r) => r + 1), [])
   const [cat, setCat] = useState<Cat>('all')
   const report = useAsync(() => api.capabilities(refresh > 0), [refresh])
   const caps = report.data?.capabilities ?? []
@@ -19,10 +86,11 @@ export default function ModelCenterPage() {
     <div className="page">
       <PageHeading title="AI Model Center" subtitle="What is really installed and working on this computer."
         actions={<Button onClick={() => setRefresh((r) => r + 1)} disabled={report.loading}><RefreshCw size={15} /> Re-check</Button>} />
-      <UnavailableNotice tone="info" title="Install, update and remove buttons are not available yet">
-        AI Kinz cannot download or manage models yet, so this page only reports status. Optional models are
-        listed in <code>requirements-ai.txt</code>.
+      <UnavailableNotice tone="info" title="Large models are installed outside the app">
+        Small verified models can be downloaded below. Large optional components (PyTorch, Real-ESRGAN,
+        Stable Diffusion, Whisper) are still installed from <code>requirements-ai.txt</code>.
       </UnavailableNotice>
+      <ModelsCard onInstalled={recheck} />
       <div className="split">
         <Card>
           <Tabs label="Category" value={cat} onChange={setCat} tabs={[

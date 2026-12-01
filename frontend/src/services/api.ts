@@ -2,7 +2,7 @@
 // not in components. Session cookies carry auth; state-changing requests
 // carry the CSRF token in a header.
 import type {
-  Activity, CapabilityReport, Job, Me, Media, Project, ProjectKind, Settings,
+  Activity, CapabilityReport, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
 } from '../types/api'
 
 export class ApiError extends Error {
@@ -89,5 +89,11 @@ export const api = {
   retryJob: (id: string) => request<{ ok: true; job_id: string }>('POST', `/api/v2/jobs/${id}/retry`),
 
   settings: () => request<{ settings: Settings }>('GET', '/api/v2/settings'),
+
+  // Image Studio
+  imageOperations: () => request<{ operations: Operation[] }>('GET', '/api/v2/image/operations'),
+  models: () => request<{ models: ModelStatus[] }>('GET', '/api/v2/models'),
+  downloadModel: (name: string) =>
+    request<{ ok: true; started: boolean; model: ModelStatus }>('POST', `/api/v2/models/${name}/download`),
   saveSettings: (s: Partial<Settings>) => request<{ settings: Settings }>('PUT', '/api/v2/settings', s),
 }

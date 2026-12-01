@@ -70,6 +70,12 @@ def _compute() -> dict:
     sd = (f"Installed (runs on {sd_dev.upper()}); model downloads on first use."
           if sd_ok else "Needs PyTorch and diffusers (requirements-ai.txt).")
 
+    from .image import operations as _ops
+    bg_ok, bg_reason = _ops.available("remove_background")
+    bg_detail = "U2Net model installed (Apache-2.0)." if bg_ok else bg_reason
+    import processors as _proc
+    face_ok, _face_engine, face_detail = _proc.face_detector_status()
+
     caps = [
         _cap("ffmpeg", "FFmpeg (video/audio engine)", "engine",
              "available" if ok_ffmpeg else "missing",
@@ -77,14 +83,15 @@ def _compute() -> dict:
         _cap("ffprobe", "FFprobe (media metadata)", "engine",
              "available" if ok_probe else "missing",
              "Available." if ok_probe else
-             "Not installed. The Studio checks media with FFmpeg instead, but the old "
-             "timeline editor uses FFprobe for clip durations and may show 0 s."),
+             "Not installed. Not required: media details are read with FFmpeg instead."),
         _cap("subtitles", "Subtitle burn-in (libass)", "video",
              "available" if has_ass else "missing",
              "FFmpeg subtitles filter is present." if has_ass else "FFmpeg lacks libass."),
-        _cap("bg_removal", "Background removal (rembg / U2Net)", "image",
-             "available" if (_has("rembg") and _has("onnxruntime")) else "missing",
-             "Model downloads on first use (~170 MB)." if _has("rembg") else "Install rembg[cpu]."),
+        _cap("bg_removal", "Background removal and replacement (rembg / U2Net)", "image",
+             "available" if bg_ok else "missing", bg_detail),
+        _cap("face_detection", "Face detection (YuNet DNN)", "image",
+             "available" if face_ok else "missing",
+             face_detail if face_ok else face_detail + " Used by Face blur and Auto retouch."),
         _cap("torch", "PyTorch (AI sharpen, retouch, upscaling, local generation)", "runtime",
              "available" if has_torch else "missing",
              ("CUDA GPU available." if cuda else "CPU only.") if has_torch

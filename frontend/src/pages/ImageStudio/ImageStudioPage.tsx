@@ -1,31 +1,23 @@
 import { Download, Image as ImageIcon, Maximize2, Plus, Sparkles, ZoomIn } from 'lucide-react'
 import { useState } from 'react'
-import { UnavailableNotice } from '../../components/states'
+import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
-import { EmptyState } from '../../components/states'
 import { Tabs, formatBytes } from '../../components/ui'
+import { OperationList } from '../../features/image/OperationList'
+import { useAsync } from '../../hooks/useAsync'
+import { api } from '../../services/api'
+import '../../styles/image-studio.css'
 
 type Tab = 'analyze' | 'auto' | 'manual' | 'generative'
-
-// Existing processors that Phase 2 will drive from the AI plan.
-const EXISTING_OPS = [
-  ['Auto white balance', 'Corrects colour cast'],
-  ['Auto retouch', 'Skin smoothing and tone (needs PyTorch)'],
-  ['Background removal', 'rembg / U2Net'],
-  ['Face blur', 'Privacy protection'],
-  ['Auto crop', 'Square, portrait or widescreen'],
-  ['Upscale', 'Real-ESRGAN ×4 when installed'],
-  ['Sharpen', 'AI sharpening (needs PyTorch)'],
-  ['Text overlay', 'Captions and titles'],
-] as const
 
 export default function ImageStudioPage() {
   const [tab, setTab] = useState<Tab>('analyze')
   const [actual, setActual] = useState(false)
+  const ops = useAsync(() => api.imageOperations(), [])
 
   return (
     <StudioWorkspace
-      kind="image" mediaTypes={['image']}
+      kind="image" mediaTypes={['image']} railFilter={(m) => m.role === 'original'}
       accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.gif,image/*" formats="JPG · PNG · WEBP · BMP · TIFF · GIF"
       renderStage={({ selected, project }) => (
         <>
@@ -56,8 +48,8 @@ export default function ImageStudioPage() {
             {selected && (
               <div className="version-chip"><div className="vthumb"><img src={selected.url} alt="" /></div>Original</div>
             )}
-            <div className="version-chip placeholder" title="Edited versions arrive in Phase 2">
-              <div className="vthumb"><Plus size={16} /></div>Versions · Phase 2
+            <div className="version-chip placeholder" title="Edited versions are being built in Phase 2">
+              <div className="vthumb"><Plus size={16} /></div>Versions
             </div>
             <span className="small muted" style={{ marginLeft: 'auto' }}>
               Edits will be saved as new versions. The original is never overwritten.
@@ -76,26 +68,27 @@ export default function ImageStudioPage() {
           </div>
           <div className="assist-body">
             {tab === 'analyze' && (
-              <UnavailableNotice title="Image analysis arrives in Phase 2">
-                Exposure and clipping, colour cast, blur and resolution checks will appear here with confidence
-                scores. Nothing is analysed yet, so no findings are shown.
+              <UnavailableNotice title="Image analysis is being built (Phase 2)">
+                Exposure and clipping, colour cast, blur, noise and resolution checks will appear here. Nothing is
+                analysed yet, so no findings are shown.
               </UnavailableNotice>
             )}
             {tab === 'auto' && (
-              <>
-                <UnavailableNotice title="Auto Edit arrives in Phase 2">
-                  You will review an editable plan built from these existing processors before anything is applied.
-                </UnavailableNotice>
-                {EXISTING_OPS.map(([n, d]) => (
-                  <div key={n} className="op-row"><div><strong>{n}</strong><p>{d}</p></div><span className="badge">Phase 2</span></div>
-                ))}
-              </>
+              <UnavailableNotice title="Auto Edit is being built (Phase 2)">
+                You will review an editable plan built from the analysis before anything is applied.
+              </UnavailableNotice>
             )}
             {tab === 'manual' && (
-              <UnavailableNotice title="Manual adjustments arrive in Phase 2">
-                Until then, the original app's Edit tab can process images with these tools.
-                <div style={{ marginTop: 8 }}><a href="/">Open the original app →</a></div>
-              </UnavailableNotice>
+              ops.loading ? <LoadingRows rows={4} height={56} />
+                : ops.error ? <ErrorState message={ops.error} onRetry={ops.reload} />
+                : (
+                  <>
+                    <p className="small muted">
+                      These are the only edits AI Kinz can make. Unavailable ones show what is missing on this computer.
+                    </p>
+                    <OperationList ops={ops.data?.operations ?? []} />
+                  </>
+                )
             )}
             {tab === 'generative' && (
               <UnavailableNotice title="Not implemented">

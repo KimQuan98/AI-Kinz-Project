@@ -19,9 +19,11 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
-export function StudioWorkspace({ kind, mediaTypes, accept, formats, renderStage, renderFoot, renderAssistant }: {
+export function StudioWorkspace({ kind, mediaTypes, railFilter, accept, formats, renderStage, renderFoot, renderAssistant }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
+  /** Which media the rail lists (e.g. only originals; versions are shown elsewhere). */
+  railFilter?: (m: Media) => boolean
   accept: string
   formats: string
   renderStage: (w: WorkspaceRender) => ReactNode
@@ -47,7 +49,8 @@ export function StudioWorkspace({ kind, mediaTypes, accept, formats, renderStage
     if (!projectId && usable.length > 0) setParams({ project: usable[0]!.id }, { replace: true })
   }, [projectId, usable, setParams])
 
-  const media = (detail.data?.media ?? []).filter((m) => mediaTypes.includes(m.media_type))
+  const media = (detail.data?.media ?? []).filter(
+    (m) => mediaTypes.includes(m.media_type) && (!railFilter || railFilter(m)))
   const selected = media.find((m) => m.id === selectedId) ?? media[0] ?? null
   const project = detail.data?.project ?? null
 

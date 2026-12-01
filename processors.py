@@ -38,6 +38,95 @@ except ImportError:
     REMBG_AVAILABLE = False
 
 
+# ── Background-removal model ──────────────────────────────────
+# rembg 2.x changed its default model to BRIA RMBG-2.0 (a 1 GB download that
+# is licensed for NON-COMMERCIAL use only). AI Kinz always asks for U2Net
+# (Apache-2.0, ~176 MB), the model it was built with.
+REMBG_MODEL = "u2net"
+_rembg_session_cache: dict = {}
+_rembg_session_lock = threading.Lock()
+
+
+def rembg_model_path() -> Optional[Path]:
+    """Where an already-downloaded U2Net model is, or None (no download)."""
+    if not REMBG_AVAILABLE:
+        return None
+    try:
+        from rembg.sessions.u2net import U2netSession
+        found = U2netSession.resolve_existing(f"{REMBG_MODEL}.onnx")
+        return Path(found) if found else None
+    except Exception:
+        return None
+
+
+def rembg_session():
+    """Shared U2Net session (downloads the model on first use if missing)."""
+    with _rembg_session_lock:
+        if "s" not in _rembg_session_cache:
+            from rembg import new_session
+            _rembg_session_cache["s"] = new_session(REMBG_MODEL)
+        return _rembg_session_cache["s"]
+
+
+# ── Face detection ────────────────────────────────────────────
+# OpenCV 5 removed the Haar CascadeClassifier that face blur / retouch used.
+# Primary detector: OpenCV's DNN detector YuNet (MIT licence, ~230 KB model,
+# downloaded once from the AI Kinz Model Center). Haar is used only when an
+# older OpenCV still provides it.
+YUNET_FILENAME = "face_detection_yunet_2023mar.onnx"
+
+
+class FaceDetectorUnavailable(RuntimeError):
+    pass
+
+
+def yunet_model_path() -> Path:
+    base = os.environ.get("AIKINZ_DATA_DIR") or str(Path.home() / ".aikinz")
+    return Path(base) / "models" / YUNET_FILENAME
+
+
+def face_detector_status() -> tuple:
+    """(available: bool, engine: str, detail: str)"""
+    if not CV2_AVAILABLE:
+        return False, "", "OpenCV is not installed."
+    if hasattr(cv2, "FaceDetectorYN") and yunet_model_path().is_file():
+        return True, "yunet", "YuNet DNN face detector."
+    if hasattr(cv2, "CascadeClassifier"):
+        return True, "haar", "OpenCV Haar cascade face detector."
+    return False, "", ("Needs the YuNet face model (download it in the Model Center). "
+                       "OpenCV 5 no longer includes the old Haar detector.")
+
+
+def detect_faces(arr_rgb, min_score: float = 0.8) -> list:
+    """Return [(x, y, w, h), ...] for faces in an RGB uint8 array.
+    Raises FaceDetectorUnavailable when no detector is installed."""
+    ok, engine, detail = face_detector_status()
+    if not ok:
+        raise FaceDetectorUnavailable(detail)
+    h, w = arr_rgb.shape[:2]
+    if engine == "yunet":
+        bgr = cv2.cvtColor(arr_rgb, cv2.COLOR_RGB2BGR)
+        # YuNet works best around 640 px; detect on a scaled copy.
+        scale = min(1.0, 1024.0 / max(h, w))
+        small = cv2.resize(bgr, (max(1, int(w * scale)), max(1, int(h * scale))),
+                           interpolation=cv2.INTER_AREA) if scale < 1 else bgr
+        sh, sw = small.shape[:2]
+        det = cv2.FaceDetectorYN.create(str(yunet_model_path()), "", (sw, sh),
+                                        min_score, 0.3, 5000)
+        _, faces = det.detect(small)
+        out = []
+        for f in (faces if faces is not None else []):
+            x, y, fw, fh = (float(v) / scale for v in f[:4])
+            x0, y0 = max(0, int(x)), max(0, int(y))
+            x1, y1 = min(w, int(x + fw)), min(h, int(y + fh))
+            if x1 > x0 and y1 > y0:
+                out.append((x0, y0, x1 - x0, y1 - y0))
+        return out
+    gray = cv2.cvtColor(arr_rgb, cv2.COLOR_RGB2GRAY)
+    cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    return [tuple(int(v) for v in f) for f in cas.detectMultiScale(gray, 1.1, 5)]
+
+
 # ── Real-ESRGAN model cache ───────────────────────────────────
 _ESRGAN_CACHE: dict = {}
 
@@ -937,7 +1026,7 @@ class ImageProcessor:
         try:
             with open(input_path, "rb") as f:
                 data = f.read()
-            result = _rembg_remove(data)
+            result = _rembg_remove(data, session=rembg_session())
             out_p  = Path(output_path)
             if out_p.suffix.lower() not in (".png", ".webp"):
                 out_p = out_p.with_suffix(".png")
@@ -1069,11 +1158,7 @@ class ImageProcessor:
 
             if CV2_AVAILABLE:
                 arr  = np.array(img)
-                gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
-                cas  = cv2.CascadeClassifier(
-                    cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-                )
-                faces = cas.detectMultiScale(gray, 1.1, 5)
+                faces = detect_faces(arr)
                 for (x, y, fw, fh) in faces:
                     arr[y:y+fh, x:x+fw] = cv2.bilateralFilter(
                         arr[y:y+fh, x:x+fw], 9, 75, 75
@@ -1094,14 +1179,12 @@ class ImageProcessor:
         try:
             img  = Image.open(input_path).convert("RGB")
             arr  = np.array(img)
-            gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
-            cas  = cv2.CascadeClassifier(
-                cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-            )
-            faces = cas.detectMultiScale(gray, 1.1, 5)
+            faces = detect_faces(arr)
             for (x, y, fw, fh) in faces:
+                # Kernel scales with the face so large faces are anonymised too.
+                k = max(15, (max(fw, fh) // 3) | 1)
                 arr[y:y+fh, x:x+fw] = cv2.GaussianBlur(
-                    arr[y:y+fh, x:x+fw], (55, 55), 30
+                    arr[y:y+fh, x:x+fw], (k, k), 0
                 )
             Image.fromarray(arr).save(output_path)
             return True

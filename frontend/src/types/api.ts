@@ -97,3 +97,46 @@ export interface Activity {
   jobs: Job[]
   job_counts: Partial<Record<JobStatus, number>>
 }
+
+// ── Image Studio (Phase 2) ──────────────────────────────────────────────
+
+export type ParamKind = 'float' | 'int' | 'enum' | 'color' | 'media'
+
+export interface OpParam {
+  name: string
+  kind: ParamKind
+  default: number | string | null
+  label: string
+  min?: number
+  max?: number
+  step?: number
+  choices?: (string | number)[]
+  required?: boolean
+}
+
+export interface Operation {
+  id: string
+  label: string
+  group: 'tone' | 'colour' | 'detail' | 'geometry' | 'ai' | 'privacy'
+  description: string
+  engine: string
+  ai_model: boolean
+  heavy: boolean
+  adds_alpha: boolean
+  changes_size: boolean
+  params: OpParam[]
+  available: boolean
+  unavailable_reason: string | null
+}
+
+export interface ModelStatus {
+  name: string
+  title: string
+  purpose: string
+  size_bytes: number
+  license: string
+  installed: boolean
+  state: 'installed' | 'not_installed' | 'downloading' | 'failed'
+  progress: number
+  error: string | null
+}

@@ -38,20 +38,21 @@ def _media(c, owner, pid, rel=None):
 
 def test_fresh_migration_and_pragmas(tmp_path):
     c = db.connect(tmp_path / "s.db")
-    assert db.migrate(c) == [1]
-    assert db.schema_version(c) == 1
+    assert db.migrate(c) == [1, 2]
+    assert db.schema_version(c) == 2
     assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert c.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"projects", "media_assets", "versions", "jobs", "job_inputs",
-            "job_events", "user_settings", "schema_migrations"} <= tables
+            "job_events", "user_settings", "schema_migrations", "image_analyses"} <= tables
+    assert "deleted_at" in {r[1] for r in c.execute("PRAGMA table_info(versions)")}
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_migration_twice_is_safe(conn):
     assert db.migrate(conn) == []
-    assert db.schema_version(conn) == 1
+    assert db.schema_version(conn) == 2
 
 
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
@@ -121,3 +122,23 @@ def test_media_constraints(conn):
         conn.execute("INSERT INTO media_assets(id, owner_user_id, project_id, role, media_type,"
                      " storage_relpath, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)",
                      (_id(), 1, pid, "original", "document", "media/1/d.pdf", 1, db.utcnow()))
+
+
+def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
+    """A Phase 1 database (schema 1, with data) upgrades to 2 without loss."""
+    mig = tmp_path / "migs"
+    mig.mkdir()
+    shutil.copy(db.MIGRATIONS_DIR / "0001_initial.sql", mig / "0001_initial.sql")
+    monkeypatch.setattr(db, "MIGRATIONS_DIR", mig)
+    c = db.connect(tmp_path / "s.db")
+    assert db.migrate(c) == [1]
+    pid = _project(c, 3)
+    mid = _media(c, 3, pid)
+    monkeypatch.undo()
+    assert db.migrate(c) == [2]
+    assert c.execute("SELECT id FROM media_assets WHERE id=?", (mid,)).fetchone()
+    c.execute("INSERT INTO image_analyses(id, owner_user_id, media_id, analyzer_version, result_json,"
+              " created_at) VALUES (?,?,?,?,?,?)", (_id(), 3, mid, 1, "{}", db.utcnow()))
+    with pytest.raises(sqlite3.IntegrityError):      # cross-owner analysis row
+        c.execute("INSERT INTO image_analyses(id, owner_user_id, media_id, analyzer_version,"
+                  " result_json, created_at) VALUES (?,?,?,?,?,?)", (_id(), 4, mid, 2, "{}", db.utcnow()))
