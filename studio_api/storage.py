@@ -25,7 +25,7 @@ from werkzeug.utils import secure_filename
 from . import config
 
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
-SUBDIRS = ("originals", "versions", "exports", "generated", "assets")
+SUBDIRS = ("originals", "versions", "exports", "generated", "assets", "derived")
 
 
 class PathOutsideOwnerError(PermissionError):

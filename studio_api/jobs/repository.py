@@ -32,6 +32,13 @@ class InvalidTransition(RuntimeError):
     pass
 
 
+class QueueFull(RuntimeError):
+    """An owner already has the maximum number of waiting jobs (HTTP 429)."""
+
+
+MAX_QUEUED_PER_OWNER = 50
+
+
 def add_event(conn, job_id: str, status=None, progress=None, step=None, message=None):
     conn.execute(
         "INSERT INTO job_events(job_id, ts, status, progress, step, message) VALUES (?,?,?,?,?,?)",
@@ -44,6 +51,11 @@ def create_job(conn, owner_id: int, job_type: str, config: dict,
     job_id = uuid.uuid4().hex
     now = utcnow()
     with transaction(conn):
+        waiting = conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_user_id=? AND status='queued'",
+                               (owner_id,)).fetchone()[0]
+        if waiting >= MAX_QUEUED_PER_OWNER:
+            raise QueueFull(f"You already have {waiting} jobs waiting. Wait for some to finish, "
+                            "or cancel them, before adding more.")
         conn.execute(
             "INSERT INTO jobs(id, owner_user_id, project_id, type, status, progress, config_json,"
             " retry_safe, attempt, retry_of_job_id, created_at, updated_at)"
@@ -57,41 +69,66 @@ def create_job(conn, owner_id: int, job_type: str, config: dict,
     return job_id
 
 
-def claim_next(conn) -> Optional[sqlite3.Row]:
-    """Atomically move the oldest queued job to 'validating' and return it."""
+def claim_next(conn, include_types: Optional[Iterable[str]] = None,
+               exclude_types: Optional[Iterable[str]] = None) -> Optional[sqlite3.Row]:
+    """Atomically move the next queued job to 'validating' and return it.
+
+    Fair between users: the next job comes from the owner whose most recent
+    job started longest ago (owners never served come first), then in
+    creation order. `include_types` / `exclude_types` select a worker lane.
+    """
+    where, args = ["q.status='queued'", "q.cancel_requested=0"], []
+    if include_types is not None:
+        inc = list(include_types)
+        if not inc:
+            return None
+        where.append(f"q.type IN ({','.join('?' * len(inc))})"); args += inc
+    if exclude_types:
+        exc = list(exclude_types)
+        where.append(f"q.type NOT IN ({','.join('?' * len(exc))})"); args += exc
+    pick = ("SELECT q.id FROM jobs q WHERE " + " AND ".join(where) +
+            " ORDER BY (SELECT MAX(r.started_at) FROM jobs r WHERE r.owner_user_id=q.owner_user_id),"
+            " q.created_at, q.rowid LIMIT 1")
     with transaction(conn):
         row = conn.execute(
             "UPDATE jobs SET status='validating', updated_at=?, started_at=?"
-            " WHERE id = (SELECT id FROM jobs WHERE status='queued' AND cancel_requested=0"
-            "             ORDER BY created_at, rowid LIMIT 1)"
-            "   AND status='queued'"
-            " RETURNING *", (utcnow(), utcnow())).fetchone()
+            f" WHERE id = ({pick}) AND status='queued'"
+            " RETURNING *", (utcnow(), utcnow(), *args)).fetchone()
         if row:
             add_event(conn, row["id"], "validating", 0, None, "Claimed by worker")
     return row
 
 
-def transition(conn, job_id: str, new_status: str, *, progress=None, step=None,
-               message=None, error=None, output_media_id=None) -> None:
+def transition(conn, job_id: str, new_status: str, **kw) -> None:
     with transaction(conn):
-        cur = conn.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
-        if not cur:
-            raise KeyError(job_id)
-        if new_status not in _TRANSITIONS.get(cur["status"], set()):
-            raise InvalidTransition(f"{cur['status']} → {new_status}")
-        sets, vals = ["status=?", "updated_at=?"], [new_status, utcnow()]
-        if progress is not None:
-            sets.append("progress=?"); vals.append(float(progress))
-        if step is not None:
-            sets.append("current_step=?"); vals.append(step)
-        if error is not None:
-            sets.append("error_summary=?"); vals.append(error[:2000])
-        if output_media_id is not None:
-            sets.append("output_media_id=?"); vals.append(output_media_id)
-        if new_status in TERMINAL:
-            sets.append("finished_at=?"); vals.append(utcnow())
-        conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", (*vals, job_id))
-        add_event(conn, job_id, new_status, progress, step, message or error)
+        transition_in_tx(conn, job_id, new_status, **kw)
+
+
+def transition_in_tx(conn, job_id: str, new_status: str, *, progress=None, step=None,
+                     message=None, error=None, output_media_id=None, result=None) -> None:
+    """transition() for a caller that already holds a transaction (so related
+    rows and the job's completion are written atomically)."""
+    cur = conn.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not cur:
+        raise KeyError(job_id)
+    if new_status not in _TRANSITIONS.get(cur["status"], set()):
+        raise InvalidTransition(f"{cur['status']} → {new_status}")
+    sets, vals = ["status=?", "updated_at=?"], [new_status, utcnow()]
+    if progress is not None:
+        sets.append("progress=?"); vals.append(float(progress))
+    if step is not None:
+        sets.append("current_step=?"); vals.append(step)
+    if error is not None:
+        sets.append("error_summary=?"); vals.append(error[:2000])
+    if output_media_id is not None:
+        sets.append("output_media_id=?"); vals.append(output_media_id)
+    if result is not None:
+        text = json.dumps(result)
+        sets.append("result_json=?"); vals.append(text if len(text) <= 20000 else '{"truncated": true}')
+    if new_status in TERMINAL:
+        sets.append("finished_at=?"); vals.append(utcnow())
+    conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", (*vals, job_id))
+    add_event(conn, job_id, new_status, progress, step, message or error)
 
 
 def set_progress(conn, job_id: str, progress: float, step: Optional[str] = None) -> None:
@@ -185,6 +222,10 @@ def job_dict(row, inputs: Optional[List[str]] = None) -> dict:
                              "output_media_id", "error_summary", "attempt", "retry_of_job_id",
                              "created_at", "updated_at", "started_at", "finished_at")}
     d["cancel_requested"] = bool(row["cancel_requested"])
+    try:
+        d["result"] = json.loads(row["result_json"]) if row["result_json"] else None
+    except (IndexError, KeyError, ValueError):
+        d["result"] = None
     d["retry_safe"] = bool(row["retry_safe"])
     if inputs is not None:
         d["input_media_ids"] = inputs

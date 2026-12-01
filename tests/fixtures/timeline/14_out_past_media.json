@@ -1,0 +1,61 @@
+{
+  "description": "out_us beyond the source (10 s) by more than one frame is rejected.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_a",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 10100000
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "path_contains": "out_us",
+    "message_contains": "past the end"
+  }
+}

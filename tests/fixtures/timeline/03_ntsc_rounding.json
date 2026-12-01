@@ -1,0 +1,78 @@
+{
+  "description": "29.97 fps (30000/1001). Times are written as T(f) = ceil(f·1001·10⁶/30000): T(90) = 3 003 000 µs, T(135) = 4 504 500 µs.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30000,
+        "den": 1001
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_a",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 3003000
+          },
+          {
+            "id": "c_b",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 3003000,
+            "in_us": 0,
+            "out_us": 1501500
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "duration_us": 4504500,
+    "frames": {
+      "c_a": [
+        0,
+        90
+      ],
+      "c_b": [
+        90,
+        135
+      ]
+    },
+    "warnings": []
+  }
+}

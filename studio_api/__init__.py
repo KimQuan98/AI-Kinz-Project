@@ -35,7 +35,18 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
     from .image import jobs as image_jobs
     app.register_blueprint(image_api.bp)
     image_jobs.register()
+    from . import video_api
+    from .video import jobs as video_jobs
+    app.register_blueprint(video_api.bp)
+    video_jobs.register()
     sockets.init(socketio)
+
+    from .jobs.repository import QueueFull
+
+    @app.errorhandler(QueueFull)
+    def _queue_full(exc):
+        from flask import jsonify
+        return jsonify({"error": str(exc)}), 429
 
     @app.route("/studio", defaults={"subpath": ""})
     @app.route("/studio/<path:subpath>")

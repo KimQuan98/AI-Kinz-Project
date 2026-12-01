@@ -29,3 +29,11 @@ def emit_job(job_id: str) -> None:
         conn.close()
     if row:
         _socketio.emit("studio:job", repo.job_dict(row), to=f"user:{int(row['owner_user_id'])}")
+
+
+def emit_sequence(owner_id: int, payload: dict) -> None:
+    """studio:sequence → {sequence_id, revision, tab} after a save, so another
+    tab with the same sequence open can offer to reload. Owner room only."""
+    if _socketio is None:
+        return
+    _socketio.emit("studio:sequence", payload, to=f"user:{int(owner_id)}")

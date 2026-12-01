@@ -10,6 +10,18 @@ Production job types are registered by their feature packages (Phase 2:
 studio_api/image/jobs.py → image.edit, image.export). A type may provide an
 on_commit hook that writes related rows (e.g. a version) in the SAME
 transaction as the output media row, and restart recovery calls it too.
+
+Phase 3 additions (all backward compatible; existing types behave as before):
+  * Two lanes, `heavy` (default) and `light`, run by two threads of the one
+    process-wide worker (one instance lock, one jobs table, one state
+    machine). Each lane has a CPU-thread budget (ctx.threads) and a maximum
+    run time; a watchdog kills a job's processes when the time passes and the
+    job fails with a clear message.
+  * Output kinds: `media` (one file → media row, as before), `data`
+    (output_media_type=None: the handler returns a dict; on_commit stores it
+    with the job's completion in one transaction) and `derivatives`
+    (the handler returns {kind: path}; each file is validated, moved into the
+    project's derived/ folder and recorded in media_derivatives).
 """
 from __future__ import annotations
 
@@ -48,13 +60,48 @@ class JobType:
     link_parent: bool = False
     # Output file stem from the job context (default: the type name).
     name_stem: Optional[Callable[["JobContext"], str]] = None
+    # Phase 3: worker lane, derivative outputs, and a per-job time limit.
+    lane: str = "heavy"                           # heavy | light
+    derivatives: bool = False                     # handler returns {kind: path | (path, params)}
+    max_runtime_s: Optional[Callable[["JobContext"], int]] = None
+
+    @property
+    def output_kind(self) -> str:
+        if self.derivatives:
+            return "derivatives"
+        return "data" if self.output_media_type is None else "media"
 
 
 JOB_TYPES: Dict[str, JobType] = {}
 
 
+LANES = ("heavy", "light")
+
+
 def register_job_type(jt: JobType) -> None:
+    if jt.lane not in LANES:
+        raise ValueError(f"unknown lane {jt.lane!r}")
     JOB_TYPES[jt.name] = jt
+
+
+def light_types() -> list:
+    return sorted(n for n, jt in JOB_TYPES.items() if jt.lane == "light")
+
+
+# Derivative files: how each kind is checked before it is committed.
+def _valid_waveform(path: Path) -> bool:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return isinstance(data, dict) and isinstance(data.get("peaks"), list)
+    except (OSError, ValueError):
+        return False
+
+
+DERIVATIVE_CHECKS = {
+    "proxy": lambda p: is_valid_output(p, "video"),
+    "filmstrip": lambda p: is_valid_output(p, "image"),
+    "waveform": _valid_waveform,
+}
 
 
 class JobContext:
@@ -67,13 +114,27 @@ class JobContext:
         self.tmp_dir: Path = storage.job_tmp_dir(self.job_id)
         self._log_path = storage.job_log_path(self.job_id)
         self._last_pct = -1.0
+        jt = JOB_TYPES.get(row["type"])
+        self.lane: str = jt.lane if jt else "heavy"
+        self.threads: int = config.LANE_THREADS[self.lane]   # CPU budget for this job's tools
+        self.deadline: Optional[float] = None               # time.monotonic() limit
+        self.timed_out = False
+
+    def remaining_s(self) -> int:
+        if self.deadline is None:
+            return 3600
+        return max(1, int(self.deadline - time.monotonic()))
+
+    def thread_args(self) -> list:
+        """FFmpeg options that keep this job inside its lane's CPU budget."""
+        return ["-threads", str(self.threads), "-filter_threads", str(self.threads)]
 
     def log(self, msg: str) -> None:
         with open(self._log_path, "a", encoding="utf-8") as fh:
             fh.write(f"{utcnow()} {msg}\n")
 
     def cancelled(self) -> bool:
-        return repo.is_cancel_requested(self.worker.conn, self.job_id)
+        return self.timed_out or repo.is_cancel_requested(self.worker.conn, self.job_id)
 
     def progress(self, pct: float, step: Optional[str] = None) -> None:
         if abs(pct - self._last_pct) < 1 and step is None:
@@ -100,7 +161,7 @@ class JobContext:
             self.progress(self._last_pct if self._last_pct >= 0 else 0, step)
         procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
                          on_progress=lambda p: self.progress(p),
-                         is_cancelled=self.cancelled, log=self.log)
+                         is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s())
 
 
 # ── Output commit + recovery helpers ────────────────────────────────────────
@@ -205,10 +266,12 @@ class Worker:
     def __init__(self, notify: Callable[[str], None] = lambda job_id: None,
                  db_path: Optional[Path] = None):
         self.notify = notify
+        self._db_path = db_path
         self.conn = connect(db_path)
         self._stop = threading.Event()
         self._wake = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._threads: list = []
+        self._lanes: list = []
         self._lock = _InstanceLock(config.data_dir() / "worker.lock")
         self.running = False
 
@@ -229,24 +292,44 @@ class Worker:
             return False
         self.recover()
         self.running = True
-        self._thread = threading.Thread(target=self._loop, name="studio-worker", daemon=True)
-        self._thread.start()
+        # One thread per lane, each with its own database connection, sharing
+        # this worker's stop/wake signals (and the single instance lock above).
+        for lane in LANES:
+            child = Worker(self.notify, self._db_path)
+            child._stop, child._wake = self._stop, self._wake
+            self._lanes.append(child)
+            t = threading.Thread(target=child._loop, args=(lane,), name=f"studio-worker-{lane}", daemon=True)
+            self._threads.append(t)
+            t.start()
         return True
 
     def stop(self, timeout: float = 5) -> None:
         self._stop.set()
         self._wake.set()
-        if self._thread:
-            self._thread.join(timeout)
+        for t in self._threads:
+            t.join(timeout)
+        for child in self._lanes:
+            child.conn.close()
+        self._threads, self._lanes = [], []
         self.running = False
         self._lock.release()
 
     def wake(self) -> None:
         self._wake.set()
 
-    def _loop(self) -> None:
+    def claim(self, lane: str):
+        light = light_types()
+        if lane == "light":
+            return repo.claim_next(self.conn, include_types=light)
+        return repo.claim_next(self.conn, exclude_types=light)
+
+    def _loop(self, lane: str = "heavy") -> None:
         while not self._stop.is_set():
-            row = repo.claim_next(self.conn)
+            try:
+                row = self.claim(lane)
+            except Exception:  # noqa: BLE001 — e.g. database briefly locked; try again
+                log.exception("claiming a job failed")
+                row = None
             if row is None:
                 self._wake.wait(self.POLL_S)
                 self._wake.clear()
@@ -269,12 +352,33 @@ class Worker:
             self.notify(job_id)
             ctx.log(f"start type={row['type']} attempt={row['attempt']}")
 
+            limit = (jt.max_runtime_s(ctx) if jt.max_runtime_s else None) or config.LANE_MAX_RUNTIME_S[jt.lane]
+            ctx.deadline = time.monotonic() + limit
+
+            def _expire():
+                ctx.timed_out = True
+                procs.kill_job(job_id)
+            watchdog = threading.Timer(limit, _expire)
+            watchdog.daemon = True
+            watchdog.start()
             import processors
             # Tag any processors.* FFmpeg calls so cancelling stops only this job.
-            with processors.operation(procs.operation_key(job_id)):
-                out_tmp = Path(jt.handler(ctx))
+            try:
+                with processors.operation(procs.operation_key(job_id)):
+                    produced = jt.handler(ctx)
+            finally:
+                watchdog.cancel()
             if ctx.cancelled():
                 raise procs.JobCancelled()
+            if jt.output_kind == "data":
+                self._commit_data(ctx, jt, row, produced)
+                storage.job_log_path(job_id).unlink(missing_ok=True)
+                return
+            if jt.output_kind == "derivatives":
+                self._commit_derivatives(ctx, jt, row, produced)
+                storage.job_log_path(job_id).unlink(missing_ok=True)
+                return
+            out_tmp = Path(produced)
             ctx.progress(99, "Checking output")
             if not is_valid_output(out_tmp, jt.output_media_type):
                 raise RuntimeError("The output file failed validation (unreadable or wrong type).")
@@ -295,8 +399,13 @@ class Worker:
             storage.job_log_path(job_id).unlink(missing_ok=True)   # keep logs only for failures
         except procs.JobCancelled:
             procs.kill_job(job_id)
-            repo.transition(self.conn, job_id, "cancelled", message="Cancelled by owner")
-            storage.job_log_path(job_id).unlink(missing_ok=True)
+            if ctx.timed_out:
+                msg = "The job exceeded its time limit and was stopped."
+                ctx.log(f"FAILED: {msg}")
+                repo.transition(self.conn, job_id, "failed", error=msg)
+            else:
+                repo.transition(self.conn, job_id, "cancelled", message="Cancelled by owner")
+                storage.job_log_path(job_id).unlink(missing_ok=True)
         except Exception as exc:  # noqa: BLE001 — every failure must be recorded
             procs.kill_job(job_id)
             ctx.log(f"FAILED: {type(exc).__name__}: {exc}")
@@ -306,3 +415,71 @@ class Worker:
         finally:
             storage.remove_job_tmp(job_id)
             self.notify(job_id)
+
+    # ── Phase 3 output kinds ────────────────────────────────────────────────
+
+    def _commit_data(self, ctx: JobContext, jt: JobType, row, result) -> None:
+        """Data-only job: on_commit stores the result and the job completes in
+        the same transaction."""
+        if not isinstance(result, dict):
+            raise RuntimeError("The job produced no result.")
+        with transaction(self.conn):
+            summary = jt.on_commit(self.conn, row, result) if jt.on_commit else result
+            repo.transition_in_tx(self.conn, ctx.job_id, "completed", progress=100, step="Done",
+                                  message="Completed", result=summary if isinstance(summary, dict) else None)
+
+    def _commit_derivatives(self, ctx: JobContext, jt: JobType, row, produced) -> None:
+        """Derivative job: validate every file, move each into derived/, then
+        replace the media item's rows of those kinds in one transaction. Old
+        files of the replaced rows are removed only after the commit."""
+        if not isinstance(produced, dict) or not produced:
+            raise RuntimeError("The job produced no files.")
+        items = ctx.input_items()
+        if not items:
+            raise RuntimeError("The job has no input media.")
+        media_id = items[0][0]
+        ctx.progress(99, "Checking output")
+        staged = []
+        for kind, value in produced.items():
+            path, params = (value if isinstance(value, tuple) else (value, {}))
+            check = DERIVATIVE_CHECKS.get(kind)
+            if check is None:
+                raise RuntimeError(f"Unknown derivative kind {kind!r}.")
+            if not check(Path(path)):
+                raise RuntimeError(f"The {kind} file failed validation.")
+            staged.append((kind, Path(path), params))
+        final_dir = storage.project_subdir(ctx.owner_id, ctx.project_id, "derived")
+        moved = []
+        try:
+            for kind, path, params in staged:
+                final = storage.unique_path(final_dir, f"{media_id[:12]}_{kind}", path.suffix)
+                os.replace(path, final)
+                moved.append((kind, final, params))
+            old = []
+            with transaction(self.conn):
+                for kind, final, params in moved:
+                    old += [r["storage_relpath"] for r in self.conn.execute(
+                        "SELECT storage_relpath FROM media_derivatives WHERE media_id=? AND owner_user_id=?"
+                        " AND kind=?", (media_id, ctx.owner_id, kind))]
+                    self.conn.execute("DELETE FROM media_derivatives WHERE media_id=? AND owner_user_id=?"
+                                      " AND kind=?", (media_id, ctx.owner_id, kind))
+                    self.conn.execute(
+                        "INSERT INTO media_derivatives(id, owner_user_id, media_id, kind, storage_relpath,"
+                        " params_json, size_bytes, job_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (uuid.uuid4().hex, ctx.owner_id, media_id, kind, storage.relpath_for(final),
+                         json.dumps(params), final.stat().st_size, ctx.job_id, utcnow()))
+                summary = jt.on_commit(self.conn, row, {k: str(f) for k, f, _ in moved}) if jt.on_commit else None
+                repo.transition_in_tx(self.conn, ctx.job_id, "completed", progress=100, step="Done",
+                                      message="Completed",
+                                      result=summary if isinstance(summary, dict) else {"kinds": [k for k, _, _ in moved]})
+        except BaseException:
+            for _kind, final, _p in moved:              # nothing was recorded: remove the moved files
+                final.unlink(missing_ok=True)
+            raise
+        for rel in old:
+            try:
+                p = storage.resolve_media(rel, ctx.owner_id, ctx.project_id)
+                if p.parent.name == "derived":
+                    p.unlink(missing_ok=True)
+            except (PermissionError, ValueError, OSError):
+                pass

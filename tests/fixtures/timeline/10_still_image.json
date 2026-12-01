@@ -1,0 +1,67 @@
+{
+  "description": "A still image lasts as long as out_us − in_us; in_us must be 0 and speed 1.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_i",
+            "media_id": "dddddddddddddddddddddddddddddddd",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 5000000
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "duration_us": 5000000,
+    "frames": {
+      "c_i": [
+        0,
+        150
+      ]
+    },
+    "warnings": []
+  }
+}

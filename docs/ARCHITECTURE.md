@@ -1,10 +1,10 @@
-# AI Kinz: Architecture (after Phase 2)
+# AI Kinz: Architecture (Phase 3 in progress: M1 built)
 
 ```
  Browser
   ├─ /            original web app (templates/index.html)  ──► /api/*  (legacy routes, now owner-scoped)
   └─ /studio      AI Kinz Studio (React, static/studio/)    ──► /api/v2/* (studio_api blueprint)
-        ▲ Socket.IO (same origin, logged in, room user:<id>): legacy events + studio:job
+        ▲ Socket.IO (same origin, logged in, room user:<id>): legacy events + studio:job + studio:sequence
 
  web_server.py  Flask + Flask-SocketIO, binds 127.0.0.1
   ├─ auth.py                 login/register (aikinz_users.db, unchanged schema)
@@ -18,7 +18,9 @@
   │    ├─ models.py          allow-listed, hash-verified model downloads (Model Center)
   │    ├─ image_api.py       Image Studio routes (analyse, plan, preview, edits, versions, export)
   │    ├─ image/             analysis → planner → plan (validator) → engine/pipeline → jobs
-  │    └─ jobs/              repository (state machine, recovery), runner (worker), procs (FFmpeg)
+  │    ├─ video_api.py       Video Studio routes (sequences, saves, revisions, restore)
+  │    ├─ video/             timebase (frame maths) · timeline (schema v1 validator) · sequences (persistence)
+  │    └─ jobs/              repository (state machine, fair claiming, recovery), runner (2 lanes), procs (FFmpeg)
   └─ processors.py / generator.py / preset_manager.py   shared processing engine (unchanged API)
 
  main.py → app.py → engine.py   PyQt6 desktop app v1.0 (frozen), same processors
@@ -59,18 +61,48 @@ queued → validating → scheduled → processing → completed
 | `image.edit` | `studio_api/image/jobs.py` | A new version (`role=version`, `versions/`) **plus** a `versions` row in the same transaction. Recovery writes it too. |
 | `image.export` | `studio_api/image/jobs.py` | An export file (`role=export`, `exports/`) in JPG, PNG, WEBP or TIFF |
 
-Video job types follow in Phase 3.
+Video job types are added in the milestone that implements each one (`studio_api/video/jobs.py` lists them). None is registered in M1, so no job type exists that cannot really run.
 
-## Planned for Phase 3 (not built yet)
+## Job worker: one queue, two lanes (Phase 3, M1)
 
-The Video Studio design is in `docs/PHASE3_PLAN.md` and is awaiting review. In summary:
+- **One queue.** One process-wide worker (one instance lock, one `jobs` table, one state machine) runs **two threads**:
+  - **heavy:** the default lane, holding every existing type plus unregistered types, which fail honestly
+  - **light:** types that declare `lane="light"`
+- **Bounded CPU.** Each lane has a CPU-thread budget (`config.LANE_THREADS`, by default ¾ and ¼ of the CPU threads). Jobs pass it to their tools through `ctx.thread_args()`.
+- **Bounded time.**
+  - Each job has a maximum run time (`JobType.max_runtime_s`, or the lane default). A watchdog kills the job's processes when it passes, and the job fails with "exceeded its time limit".
+  - `procs.run_ffmpeg` also has a real per-process deadline.
+- **Fair claiming.** `claim_next` takes the next job from the owner whose latest job started longest ago, then in creation order. Each owner may have at most 50 waiting jobs (429 above that).
+- **Output kinds:**
+  - `media`: one file plus a media row, as before
+  - `data`: the handler returns a dict, and `on_commit` stores it in the same transaction as the job's completion (`jobs.result_json` keeps a summary)
+  - `derivatives`: `{kind: file}`; each file is validated, moved into `<project>/derived/` and recorded in `media_derivatives`, replacing older ones
 
-- **Persistent timeline:** one validated JSON document per sequence, with a revision number for conflict detection and a revision history (`sequences`, `sequence_revisions`, `sequence_media`).
-- **Derivatives:** proxies, filmstrips and waveforms are regenerable caches (`media_derivatives`), not user media.
-- **Rendering:** a pure compiler turns the timeline into per-segment FFmpeg graphs. Segments are cached by content hash, so a small edit re-renders only its own segment. Audio is rendered in one whole-timeline pass.
-- **Runner:** the same jobs table, with two worker lanes (light and heavy), data-only jobs and derivative outputs.
+## Video Studio data model (Phase 3, M1)
 
-This section will be replaced by the real description as each milestone lands.
+```
+sequences            current timeline document (validated JSON) + revision number
+sequence_revisions   every saved revision, immutable (database triggers), pinned ones never pruned
+sequence_media       media used by the current revision (composite FKs to sequence and media)
+media_derivatives    proxies / filmstrips / waveforms — caches, not user media   (filled from M2)
+video_analyses, transcripts, renders                                              (filled from M4/M6/M7)
+```
+
+**Saving:** `PUT /api/v2/sequences/<sid>/timeline` with `base_revision` works in four steps:
+
+1. `timeline.validate_timeline()` checks the whole document against a media lookup restricted to the owner and the sequence's project.
+2. One transaction checks the revision, writes `sequences`, inserts the revision row and rebuilds `sequence_media`.
+3. If the base revision is stale, nothing is written and the response is 409 with the current copy.
+4. `studio:sequence` tells the owner's other tabs.
+
+**Browser:** `features/video/useSequence.ts` does the following:
+
+- autosaves 1.5 s after the last change, one request at a time
+- shows Saved / Unsaved / Saving / retrying
+- shows the conflict dialog
+- sends a best-effort keepalive save when the tab is hidden or closed
+
+Frame maths (`video/timebase.py` and `features/video/time.ts`) is integer-only and shared through `tests/fixtures/timeline/`.
 
 ## Image Studio data flow
 
@@ -91,6 +123,7 @@ Each operation is declared once in `image/operations.py`: parameters, ranges and
 FFmpeg processes started by `processors._run` are registered under the operation running on that thread (`processors.operation(key)`):
 
 - `legacy-job:<id>` for old-UI batch jobs
+- `legacy-export:<owner>` for the old editor's timeline export and merge (Phase 3 M1; before, these ran outside the registry and could not be stopped)
 - `studio-job:<id>` for Studio jobs
 
 Stop, remove and cancel kill only the caller's own operation.

@@ -66,12 +66,24 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
                is_cancelled: Callable[[], bool] = lambda: False,
                log: Optional[Callable[[str], None]] = None,
                timeout_s: int = 3600) -> None:
-    """Run FFmpeg for a job with real progress; raises on failure/cancel."""
+    """Run FFmpeg for a job with real progress; raises on failure/cancel.
+    `timeout_s` is a real deadline: a timer kills the process when it passes
+    (reading FFmpeg's output would otherwise block until it ends)."""
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          shell=False, text=True, encoding="utf-8", errors="replace")
     _register(job_id, p)
     stderr_tail: List[str] = []
+    timed_out = threading.Event()
+
+    def _expire():
+        if p.poll() is None:
+            timed_out.set()
+            p.kill()
+
+    watchdog = threading.Timer(max(1, timeout_s), _expire)
+    watchdog.daemon = True
+    watchdog.start()
 
     def _drain_stderr():
         for line in p.stderr:
@@ -92,6 +104,8 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
         t.join(timeout=2)
         if is_cancelled():
             raise JobCancelled()
+        if timed_out.is_set():
+            raise TimeoutError(f"FFmpeg was stopped after its {timeout_s} s time limit.")
         if p.returncode != 0:
             if log:
                 for l in stderr_tail:
@@ -99,6 +113,7 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
             raise RuntimeError(f"FFmpeg failed (exit {p.returncode}): "
                                + (stderr_tail[-1] if stderr_tail else "no output"))
     finally:
+        watchdog.cancel()
         if p.poll() is None:
             p.kill()
         _unregister(job_id, p)

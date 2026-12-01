@@ -86,6 +86,17 @@ MAX_SUBTITLE_BYTES = _env_int("AIKINZ_MAX_SUBTITLE_KB", 2048) * 1024
 MAX_MUSIC_BYTES = _env_int("AIKINZ_MAX_MUSIC_MB", 20) * 1024 * 1024
 FAILED_LOG_RETENTION_DAYS = _env_int("AIKINZ_FAILED_LOG_DAYS", 30)
 
+# Job worker lanes (Phase 3, amendment A4): one process-wide worker, one jobs
+# table, two threads. Each lane has a CPU-thread budget that its jobs pass to
+# FFmpeg / OpenCV / ONNX Runtime, so together they never oversubscribe the CPU,
+# and a maximum run time after which the job's processes are killed.
+CPU_THREADS = os.cpu_count() or 4
+HEAVY_THREADS = max(1, _env_int("AIKINZ_HEAVY_THREADS", max(1, CPU_THREADS * 3 // 4)))
+LIGHT_THREADS = max(1, _env_int("AIKINZ_LIGHT_THREADS", max(1, CPU_THREADS - HEAVY_THREADS)))
+LANE_THREADS = {"heavy": HEAVY_THREADS, "light": LIGHT_THREADS}
+LANE_MAX_RUNTIME_S = {"heavy": _env_int("AIKINZ_HEAVY_MAX_RUNTIME_S", 6 * 3600),
+                      "light": _env_int("AIKINZ_LIGHT_MAX_RUNTIME_S", 15 * 60)}
+
 
 # ── Legacy (old UI) folders — unchanged defaults, overridable for tests ────
 

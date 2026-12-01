@@ -79,6 +79,14 @@ class User:
         headers = {**self.h, **kw.pop("headers", {})}
         return self.client.delete(url, headers=headers, **kw)
 
+    def put(self, url, **kw):
+        headers = {**self.h, **kw.pop("headers", {})}
+        return self.client.put(url, headers=headers, **kw)
+
+    def patch(self, url, **kw):
+        headers = {**self.h, **kw.pop("headers", {})}
+        return self.client.patch(url, headers=headers, **kw)
+
 
 @pytest.fixture
 def make_user(app):

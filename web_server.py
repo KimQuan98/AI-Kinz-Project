@@ -153,6 +153,11 @@ def _legacy_op(jid: str) -> str:
     return f"legacy-job:{jid}"
 
 
+def _legacy_export_op(owner: int) -> str:
+    """Process-ownership key for one owner's old-UI timeline export / merge."""
+    return f"legacy-export:{int(owner)}"
+
+
 def _stop_jobs_of(owner: int) -> None:
     """Kill the FFmpeg processes of this owner's running jobs — only theirs."""
     with _jobs_lock:
@@ -604,6 +609,9 @@ def stop_process():
     if not _queue_active.is_set() and _queue_owner == owner:
         _stop_flag.set()
         _stop_jobs_of(owner)   # kill this owner's FFmpeg now — nobody else's
+    # The old editor's export/merge (not part of the batch queue) stops too —
+    # again only this owner's processes.
+    _proc_mod.kill_operation(_legacy_export_op(owner))
     return jsonify({"status": "stopped"})
 
 
@@ -1317,6 +1325,15 @@ def video_edit_export():
     temp_files   = []
     clip_effdurs = []   # effective duration of each processed segment (seconds)
     transitions  = []   # transition INTO clip i (index 0 unused)
+    # Scratch files go to a private temp folder (not the user's upload folder),
+    # and every FFmpeg process is registered under this owner's export
+    # operation, so /api/stop can end it without touching anyone else's.
+    work = Path(tempfile.mkdtemp(prefix="aikinz_export_"))
+    op = _proc_mod.operation(_legacy_export_op(owner))
+    op.__enter__()
+
+    def _ff(cmd):
+        return _proc_mod._run(cmd, timeout=6 * 3600)
 
     try:
         for clip in clips:
@@ -1426,15 +1443,15 @@ def video_edit_export():
             if af:
                 cmd += ["-af", ",".join(af)]
 
-            with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=udir) as tf:
+            with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=work) as tf:
                 tmp_out = tf.name
             cmd += ["-c:v"] + v_enc + ["-c:a"] + a_enc + [tmp_out]
 
-            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            r = _ff(cmd)
             if r.returncode != 0:
                 return jsonify({"ok": False,
                                 "error": f"Failed to process '{stored['filename']}': "
-                                         + r.stderr.decode("utf-8", errors="replace")[-300:]})
+                                         + (r.stderr or "")[-300:]})
             temp_files.append(tmp_out)
             clip_effdurs.append(eff_dur)
 
@@ -1456,14 +1473,13 @@ def video_edit_export():
             )
             if not has_trans:
                 # Fast path: lossless concat
-                list_file = str(udir / "_ved_concat.txt")
+                list_file = str(work / "_ved_concat.txt")
                 with open(list_file, "w", encoding="utf-8") as fh:
                     for p in temp_files:
                         fh.write(f"file '{p.replace(chr(92), '/')}'\n")
-                r2 = subprocess.run(
+                r2 = _ff(
                     [FFMPEG, "-y", "-f", "concat", "-safe", "0",
-                     "-i", list_file, "-c", "copy", str(out_path)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     "-i", list_file, "-c", "copy", str(out_path)]
                 )
                 try: os.unlink(list_file)
                 except: pass
@@ -1479,7 +1495,7 @@ def video_edit_export():
                     t_type = transitions[i].get("type",     "none")
                     t_dur  = float(transitions[i].get("duration", 0.5))
                     nxt    = temp_files[i]
-                    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=udir) as _tf:
+                    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=work) as _tf:
                         merged = _tf.name
                     extra_temps.append(merged)
 
@@ -1490,39 +1506,36 @@ def video_edit_export():
                             f"duration={t_dur:.2f}:offset={offset:.2f}[v];"
                             f"[0:a][1:a]acrossfade=duration={t_dur:.2f}[a]"
                         )
-                        rx = subprocess.run(
+                        rx = _ff(
                             [FFMPEG, "-y", "-i", current_file, "-i", nxt,
                              "-filter_complex", filt,
                              "-map", "[v]", "-map", "[a]",
-                             "-c:v"] + v_enc + ["-c:a"] + a_enc + [merged],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             "-c:v"] + v_enc + ["-c:a"] + a_enc + [merged]
                         )
                         current_dur = current_dur + clip_effdurs[i] - t_dur
                         if rx.returncode != 0:
                             # Fallback: plain concat for this pair
                             with tempfile.NamedTemporaryFile(suffix=".txt", delete=False,
-                                                             dir=udir, mode="w") as _lf:
+                                                             dir=work, mode="w") as _lf:
                                 _lf.write(f"file '{current_file.replace(chr(92), '/')}'\n")
                                 _lf.write(f"file '{nxt.replace(chr(92), '/')}'\n")
                                 lf = _lf.name
-                            subprocess.run(
+                            _ff(
                                 [FFMPEG, "-y", "-f", "concat", "-safe", "0",
-                                 "-i", lf, "-c", "copy", merged],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 "-i", lf, "-c", "copy", merged]
                             )
                             try: os.unlink(lf)
                             except: pass
                     else:
                         # No transition — plain concat pair
                         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False,
-                                                         dir=udir, mode="w") as _lf:
+                                                         dir=work, mode="w") as _lf:
                             _lf.write(f"file '{current_file.replace(chr(92), '/')}'\n")
                             _lf.write(f"file '{nxt.replace(chr(92), '/')}'\n")
                             lf = _lf.name
-                        subprocess.run(
+                        _ff(
                             [FFMPEG, "-y", "-f", "concat", "-safe", "0",
-                             "-i", lf, "-c", "copy", merged],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             "-i", lf, "-c", "copy", merged]
                         )
                         try: os.unlink(lf)
                         except: pass
@@ -1537,9 +1550,11 @@ def video_edit_export():
                         "download": f"/files/output/{out_name}"})
 
     finally:
+        op.__exit__(None, None, None)
         for f in temp_files:
             try: os.unlink(f)
             except: pass
+        shutil.rmtree(work, ignore_errors=True)
 
 
 @app.route("/api/upload-asset", methods=["POST"])
@@ -1584,11 +1599,10 @@ def merge_videos():
         out_name = f"merged_aikinz_{n}.mp4"
         out_path = odir / out_name
         n += 1
-    r = subprocess.run(
-        [FFMPEG, "-y", "-f", "concat", "-safe", "0",
-         "-i", list_file, "-c", "copy", str(out_path)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    with _proc_mod.operation(_legacy_export_op(owner)):      # stoppable by this owner only
+        r = _proc_mod._run(
+            [FFMPEG, "-y", "-f", "concat", "-safe", "0",
+             "-i", list_file, "-c", "copy", str(out_path)], timeout=6 * 3600)
     try:
         os.unlink(list_file)
     except Exception:

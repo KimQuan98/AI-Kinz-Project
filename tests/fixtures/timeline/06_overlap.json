@@ -1,0 +1,67 @@
+{
+  "description": "Clips on one track may not overlap.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_a",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 2000000
+          },
+          {
+            "id": "c_b",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 1900000,
+            "in_us": 0,
+            "out_us": 1000000
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": false,
+    "message_contains": "overlap"
+  }
+}

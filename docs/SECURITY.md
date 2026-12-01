@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phases 1–2)
+# AI Kinz: Security Model (Phases 1–3)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -58,19 +58,32 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
   - started only by a click in the Model Center
 - **Licences:** background removal always uses U2Net (Apache-2.0). rembg's newer default model is licensed for non-commercial use only, so AI Kinz never uses it.
 
-## Video Studio (Phase 3, planned, not built yet)
+## Video Studio (Phase 3)
 
-`docs/PHASE3_PLAN.md` §9 lists the planned controls:
+**Enforced now (M1):**
 
-- the timeline, cut plans and render settings are validated against closed schemas
-- FFmpeg graphs are built only from allow-listed nodes
-- user text reaches FFmpeg only as sanitised ASS captions written to a file
-- media references must be in the same project
-- the preview cache is per owner
-- size and duration limits
-- model downloads go through the Model Center allow-list
+- **Timelines are data, validated against a closed schema** (`studio_api/video/timeline.py`), on every save, restore and duplicate.
+  - Unknown fields are rejected, and every value is typed and range-checked.
+  - Names come from allow-lists: transitions, looks, fonts, roles, loudness targets.
+  - Control and bidi-override characters are stripped from text.
+  - Limits: tracks, clips (2,000), captions (10,000), markers, 4 h length, 2 MB document. A larger request body gets 413.
+- **Media references** must be the caller's own **and in the sequence's project**, checked on every save.
+  - A media item removed *after* it was placed stays accepted for that sequence, so saving never gets stuck. It is flagged `media_removed`, and previews and renders will refuse it (M7).
+  - Other users' media and other projects' media are rejected.
+- **Database integrity:**
+  - composite `(id, owner_user_id)` foreign keys on `sequences`, `sequence_revisions`, `sequence_media`, `media_derivatives`, `video_analyses`, `transcripts` and `renders`
+  - `renders` must name a stored revision
+  - triggers make revisions immutable and pinned revisions undeletable
+- **Every route:** login required, owner-scoped (404 for other users), CSRF and same-Origin on every change, and `studio:sequence` events go to the owner's room only. Tests are in `tests/test_video_sequences.py`.
+- **Jobs:** per-owner limit of 50 waiting jobs (429), fair claiming, per-lane CPU budgets, and time limits that kill a job's processes.
 
-This section will describe what is actually enforced once it is built.
+**Still to come**, as each milestone lands (plan §9):
+
+- FFmpeg graphs built only from allow-listed nodes
+- user text reaching FFmpeg only as sanitised ASS captions in a file
+- a per-owner preview cache
+- render limits
+- model downloads for Silero VAD and faster-whisper through the Model Center allow-list
 
 ## Known remaining risks
 

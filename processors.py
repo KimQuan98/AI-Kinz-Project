@@ -97,6 +97,34 @@ def face_detector_status() -> tuple:
                        "OpenCV 5 no longer includes the old Haar detector.")
 
 
+def make_face_detector(width: int, height: int, min_score: float = 0.8):
+    """A reusable detector for many frames of one size (video): returns
+    detect(frame_bgr) -> [(x, y, w, h), ...]. Raises FaceDetectorUnavailable."""
+    ok, engine, detail = face_detector_status()
+    if not ok:
+        raise FaceDetectorUnavailable(detail)
+    if engine != "yunet":
+        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        return lambda bgr: [tuple(int(v) for v in f) for f in
+                            cas.detectMultiScale(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), 1.1, 5)]
+    scale = min(1.0, 1024.0 / max(width, height))
+    sw, sh = max(1, int(width * scale)), max(1, int(height * scale))
+    det = cv2.FaceDetectorYN.create(str(yunet_model_path()), "", (sw, sh), min_score, 0.3, 5000)
+
+    def detect(bgr):
+        small = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA) if scale < 1 else bgr
+        _, faces = det.detect(small)
+        out = []
+        for f in (faces if faces is not None else []):
+            x, y, fw, fh = (float(v) / scale for v in f[:4])
+            x0, y0 = max(0, int(x)), max(0, int(y))
+            x1, y1 = min(width, int(x + fw)), min(height, int(y + fh))
+            if x1 > x0 and y1 > y0:
+                out.append((x0, y0, x1 - x0, y1 - y0))
+        return out
+    return detect
+
+
 def detect_faces(arr_rgb, min_score: float = 0.8) -> list:
     """Return [(x, y, w, h), ...] for faces in an RGB uint8 array.
     Raises FaceDetectorUnavailable when no detector is installed."""
@@ -408,6 +436,32 @@ def get_media_info(filepath: str) -> dict:
         return defaults
 
 
+def _load_audio_16k(input_path) -> "np.ndarray":
+    """Decode a file's audio to mono 16 kHz float32 (Whisper's input) with AI
+    Kinz's own FFmpeg, so no `ffmpeg` on PATH is needed. The process is
+    registered like every other FFmpeg call (cancellable per operation)."""
+    cmd = [
+        FFMPEG, "-nostdin", "-y", "-i", str(input_path),
+        "-vn",                        # skip video decode
+        "-f", "s16le",                # raw signed 16-bit PCM
+        "-ac", "1",                   # mono
+        "-ar", "16000",               # 16 kHz (Whisper's required sample rate)
+        "-acodec", "pcm_s16le", "-",  # output to stdout
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    _key = _register_proc(proc)
+    try:
+        stdout, stderr = proc.communicate()
+    finally:
+        _unregister_proc(_key, proc)
+    if proc.returncode != 0 and not stdout:
+        raise RuntimeError(
+            f"FFmpeg audio extraction failed (rc={proc.returncode}):\n"
+            + stderr.decode("utf-8", errors="replace")[-600:]
+        )
+    return np.frombuffer(stdout, dtype=np.int16).astype(np.float32) / 32768.0
+
+
 # ═════════════════════════════════════════════════════════════
 # VIDEO PROCESSOR
 # ═════════════════════════════════════════════════════════════
@@ -583,7 +637,9 @@ class VideoProcessor:
 
     @staticmethod
     def face_blur(input_path: str, output_path: str) -> bool:
-        """Detect faces frame-by-frame with Haar cascade and Gaussian-blur them."""
+        """Detect faces frame-by-frame and Gaussian-blur them.
+        Uses the YuNet DNN detector (OpenCV 5 removed the Haar cascade this
+        used before); returns False when no face detector is installed."""
         if not CV2_AVAILABLE:
             return False
 
@@ -595,24 +651,24 @@ class VideoProcessor:
         fps  = info.get("fps", 30.0)
         W    = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         H    = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        try:
+            detect = make_face_detector(W, H)
+        except FaceDetectorUnavailable:
+            cap.release()
+            return False
 
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
             tmp_vid = f.name
 
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         writer = cv2.VideoWriter(tmp_vid, fourcc, fps, (W, H))
-        cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
 
         try:
             while True:
                 ret, frame = cap.read()
                 if not ret:
                     break
-                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                faces = cascade.detectMultiScale(gray, 1.1, 5)
-                for (x, y, fw, fh) in faces:
+                for (x, y, fw, fh) in detect(frame):
                     frame[y:y+fh, x:x+fw] = cv2.GaussianBlur(
                         frame[y:y+fh, x:x+fw], (55, 55), 30
                     )
@@ -640,21 +696,29 @@ class VideoProcessor:
 
     @staticmethod
     def add_subtitles(input_path: str, output_path: str) -> bool:
-        """Auto-transcribe with OpenAI Whisper and burn subtitles (optional dep)."""
+        """Auto-transcribe with OpenAI Whisper and burn subtitles (optional dep).
+
+        The temporary .srt goes to a private temp folder (it used to be written
+        next to the user's file), the model runs under the shared Whisper lock,
+        and the audio is decoded with AI Kinz's own FFmpeg (Whisper's own
+        loader needs an `ffmpeg` on PATH, which this app does not have)."""
         try:
             import whisper
         except ImportError:
             return False
+        work = tempfile.mkdtemp(prefix="aikinz_subs_")
         try:
-            model = whisper.load_model("base")
-            result = model.transcribe(input_path)
+            audio = _load_audio_16k(input_path)
+            with _whisper_lock:
+                model = whisper.load_model("base")
+                result = model.transcribe(audio)
 
             def _fmt(t: float) -> str:
                 h = int(t // 3600); m = int((t % 3600) // 60)
                 s = int(t % 60);    ms = int((t % 1) * 1000)
                 return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
-            srt = input_path + ".srt"
+            srt = os.path.join(work, "subtitles.srt")
             with open(srt, "w", encoding="utf-8") as f:
                 for i, seg in enumerate(result["segments"], 1):
                     f.write(f"{i}\n{_fmt(seg['start'])} --> {_fmt(seg['end'])}\n"
@@ -665,11 +729,11 @@ class VideoProcessor:
                 "-vf", f"subtitles=filename={_ffmpeg_filter_path(srt)}",
                 "-c:a", "copy", output_path,
             ], timeout=600)
-            if os.path.exists(srt):
-                os.unlink(srt)
             return r.returncode == 0
         except Exception:
             return False
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
     @staticmethod
     def trim(input_path: str, output_path: str,
@@ -947,30 +1011,7 @@ class VideoProcessor:
         """
         import whisper      # noqa — ImportError propagated to caller
 
-        # Extract audio as raw PCM via our known FFMPEG path (imageio-ffmpeg).
-        # Whisper accepts a float32 numpy array directly, so we never need
-        # 'ffmpeg' to be on the system PATH (which it isn't in this project).
-        cmd = [
-            FFMPEG, "-nostdin", "-y", "-i", str(input_path),
-            "-vn",                        # skip video decode
-            "-f", "s16le",                # raw signed 16-bit PCM
-            "-ac", "1",                   # mono
-            "-ar", "16000",               # 16 kHz (Whisper's required sample rate)
-            "-acodec", "pcm_s16le", "-",  # output to stdout
-        ]
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _key = _register_proc(proc)
-        try:
-            stdout, stderr = proc.communicate()
-        finally:
-            _unregister_proc(_key, proc)
-        if proc.returncode != 0 and not stdout:
-            raise RuntimeError(
-                f"FFmpeg audio extraction failed (rc={proc.returncode}):\n"
-                + stderr.decode("utf-8", errors="replace")[-600:]
-            )
-
-        audio_np  = np.frombuffer(stdout, dtype=np.int16).astype(np.float32) / 32768.0
+        audio_np  = _load_audio_16k(input_path)
         total_dur = len(audio_np) / 16000.0
 
         # Acquire lock: PyTorch / Whisper is NOT thread-safe — serialize all inference

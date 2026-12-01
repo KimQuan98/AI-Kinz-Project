@@ -22,7 +22,7 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
-export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant }: {
+export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
   /** Which media the rail lists (e.g. only originals; versions are shown elsewhere). */
@@ -34,6 +34,10 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   renderStage: (w: WorkspaceRender) => ReactNode
   renderFoot: (w: WorkspaceRender) => ReactNode
   renderAssistant: (w: WorkspaceRender) => ReactNode
+  /** Optional block under the project selector (Video Studio: sequences). */
+  renderRailTop?: (w: WorkspaceRender) => ReactNode
+  /** Optional full-width panel under the three zones (Video Studio: timeline). */
+  renderBottom?: (w: WorkspaceRender) => ReactNode
 }) {
   const [params, setParams] = useSearchParams()
   const projectId = params.get('project')
@@ -85,7 +89,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   useEffect(() => { notify.current?.(latest.current) }, [selKey])
 
   return (
-    <div className="studio">
+    <div className={`studio${renderBottom ? ' with-bottom' : ''}`}>
       <aside className="rail" aria-label="Media">
         <div className="field">
           <label htmlFor="ws-project">Project</label>
@@ -109,6 +113,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
           ) : detail.error ? <ErrorState message={detail.error} onRetry={detail.reload} />
           : (
             <>
+              {renderRailTop?.(w)}
               <UploadDropzone accept={accept} formats={formats} onFiles={upload} disabled={!!uploading} busyLabel={uploading} />
               {uploadErrors.length > 0 && (
                 <div className="form-error" role="alert">{uploadErrors.map((e) => <div key={e}>{e}</div>)}</div>
@@ -146,6 +151,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
       </section>
 
       <aside className="assist" aria-label="AI assistant">{renderAssistant(w)}</aside>
+
+      {renderBottom && <div className="studio-bottom">{renderBottom(w)}</div>}
 
       {showNew && (
         <NewProjectDialog defaultKind={kind} openAfter={false} onClose={() => setShowNew(false)}

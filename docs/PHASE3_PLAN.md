@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | **Draft for review.** No Phase 3 feature code is written yet. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1 is in progress. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
 | FFmpeg | 9.0.2 "essentials" build from imageio-ffmpeg. No ffprobe. Has libx264, libx265, libvpx-vp9, libopus, libass, vidstab, zscale and all the filters listed in §6.1. |
-| Decisions needed | §12: six choices that need approval before the milestone that uses them |
+| Review amendments | A1 transition timing (§4.2.1), A2 segment cache contract (§4.4), A3 autosave wording (§3.4), A4 worker limits and fairness (§2.5), A5 revision and foreign-key integrity (§2.4, §4.7), A6 UI direction (§2.3) |
 
 **Goal.** A video editor people can actually use, not a timeline-shaped screen:
 
@@ -125,6 +125,15 @@ src/features/video/
   render/RenderDialog.tsx, RenderList.tsx
 ```
 
+**Layout (review amendment A6).** The Image Studio screen is the visual reference: same shell, colours, type, panels and controls.
+
+- **Left:** project selector, sequence list and media bin.
+- **Centre:** the viewer. It is clearly labelled **Quick preview** or **Rendered preview**, and the user switches between them on purpose.
+- **Right:** the contextual AI Assistant (Analyse, Auto Edit, Captions, Audio) and the inspector for the selected clip, track or transition.
+- **Bottom:** a dedicated timeline panel that the user can **resize** by dragging its top edge (or with the arrow keys). The size is remembered in this browser, and it has a minimum height of 3 tracks, so it is never a thin strip.
+- **Timeline contents:** time ruler, playhead, clip thumbnails (filmstrip), audio waveforms, caption lanes, and per-track controls (mute, solo, lock, hide).
+- **Not offered:** generative video is not shown as available anywhere in Phase 3.
+
 The timeline is drawn with DOM elements and virtualised horizontally: only the clips in view are drawn. Filmstrips and waveforms are pre-computed images and data (§2.5), so drawing stays cheap.
 
 **Keyboard:**
@@ -145,21 +154,44 @@ All controls also work with the mouse, and every control has an accessible name.
 ```sql
 sequences          (id, owner_user_id, project_id, name, timeline_json, revision INTEGER,
                     schema_version, duration_us, created_at, updated_at, deleted_at)
-                    FK (project_id, owner_user_id) → projects
-sequence_revisions (sequence_id, owner_user_id, revision, timeline_json, reason, label,
+                    UNIQUE (id, owner_user_id); FK (project_id, owner_user_id) → projects
+sequence_revisions (sequence_id, owner_user_id, revision, timeline_json, reason, label, pinned,
                     created_at)  PK (sequence_id, revision)
+                    FK (sequence_id, owner_user_id) → sequences
+                    trigger: timeline_json / revision / sequence_id can never be UPDATEd or the row DELETEd
+                    while pinned (immutable history)
 sequence_media     (sequence_id, owner_user_id, media_id)  PK (sequence_id, media_id)
-                    FK (media_id, owner_user_id) → media_assets      -- rebuilt on every save
+                    FK (sequence_id, owner_user_id) → sequences
+                    FK (media_id, owner_user_id)    → media_assets   -- rebuilt on every save
 media_derivatives  (id, owner_user_id, media_id, kind CHECK IN ('proxy','filmstrip','waveform'),
                     storage_relpath UNIQUE, params_json, size_bytes, job_id, created_at)
 video_analyses     (id, owner_user_id, media_id, analyzer_version, result_json, created_at)
 transcripts        (id, owner_user_id, media_id, engine, model, language, result_json, created_at)
 renders            (id, owner_user_id, sequence_id, revision, settings_json, job_id,
                     output_media_id, created_at)
+                    FK (sequence_id, owner_user_id) → sequences
+                    FK (sequence_id, revision) → sequence_revisions   -- a render always names a stored revision
 ALTER TABLE jobs ADD COLUMN result_json TEXT;   -- for jobs whose result is data, not a file
 ```
 
 The design follows the Phase 1 rules: composite `(id, owner_user_id)` foreign keys, so no row can point at another user's data.
+
+**Revision integrity (review amendment A5):**
+
+- **Every saved revision is stored.** Each save writes the new document to `sequences` **and** inserts an immutable `sequence_revisions` row in the same transaction.
+- **Pruning.** Autosave rows that are not pinned are pruned later: at most 50 per sequence are kept, and no more than one every 2 minutes.
+- **Pinned rows are never pruned:**
+  - the creation revision
+  - manual saves
+  - applied plans
+  - restores
+  - any revision a render, preview or job refers to
+- **Jobs work on frozen data.** Render, preview and plan jobs carry `{sequence_id, revision}`. When they run, they read the revision row, never `sequences.timeline_json`, so an edit made during a render cannot change its inputs.
+- **Ownership is re-checked at every step.** Owner and same-project membership of every referenced media item are validated:
+  - on save
+  - on preview submit and when the preview runs
+  - on applying a plan
+  - on render submit and when the render runs
 
 **Why the timeline is one validated JSON document plus a revision number, rather than one row per clip:**
 
@@ -193,7 +225,26 @@ The design follows the Phase 1 rules: composite `(id, owner_user_id)` foreign ke
 
 **Runner changes:** small, backward compatible, and each one tested.
 
-1. **Two lanes.** Two worker threads claim from the *same* jobs table. `claim_next(conn, types)` filters by job type: one thread takes light jobs, the other heavy ones. Without this, a 10-minute render would block every preview and analysis behind it. SQLite already runs in WAL mode with short transactions.
+1. **Two lanes** (review amendment A4).
+   - **Structure:**
+     - one process-wide worker lock, as in Phase 1: only one AI Kinz process runs jobs
+     - one jobs table and one state machine
+     - **two threads** inside that process
+   - **Lane assignment:**
+     - Each job type declares its lane. The default is `heavy`, which keeps every existing type (`image.edit`, `image.export`) running one at a time, as today.
+     - `claim_next(conn, lane)` only takes jobs of its lane. Unknown or unregistered types go to the heavy lane, which fails them honestly.
+   - **Bounded CPU:**
+     - each lane has a thread budget: heavy defaults to ¾ of the CPU threads, light to ¼; `AIKINZ_HEAVY_THREADS` and `AIKINZ_LIGHT_THREADS` override them
+     - jobs pass the budget to FFmpeg (`-threads`, `-filter_threads`), OpenCV (`setNumThreads`) and ONNX Runtime (`intra_op_num_threads`)
+     - so the two lanes together never ask for more threads than the machine has
+   - **Bounded time:**
+     - Each job type has a maximum run time. For example, the light lane defaults to 15 minutes, and a render gets 30 minutes plus 3× the timeline length.
+     - A watchdog kills the job's processes when the limit passes, and the job **fails** with "exceeded its time limit".
+     - `run_ffmpeg` also gets a real per-process deadline. Its current `timeout_s` only applies after FFmpeg's output has ended.
+   - **Fair claiming:**
+     - Within a lane, the next job comes from the owner whose most recent job started longest ago (round-robin between users), and in creation order within one owner.
+     - Each owner may have at most 50 jobs waiting (429 above that).
+   - **Why two lanes:** without them, a 10-minute render would block every preview and analysis.
 2. **Data-only jobs.** `output_media_type=None`. The handler returns a dict, and `on_commit` stores it (analysis, transcript, preview cache key) in the same transaction as the job's completion. `jobs.result_json` keeps a short summary.
 3. **Derivative outputs.** The handler returns `{kind: tmp_path}`. Each file is validated and moved atomically, then all `media_derivatives` rows are written in one transaction.
 
@@ -287,7 +338,7 @@ Both are sent only to the room `user:<owner_id>`.
 
 ### 3.3 Validation rules (`timeline.py`, run on every save, again on every render)
 
-- **Closed schema.** Only the fields above. Every value is typed, ids match `^[a-z]_[0-9a-z]{4,24}$`, and colours are `#RRGGBB`.
+- **Closed schema.** Only the fields above. Every value is typed, ids match `^[a-z]_[0-9a-z]{1,24}$`, and colours are `#RRGGBB`.
 - **Enums from allow-lists:**
   - fit: `contain`, `cover`, `stretch`
   - transition types: an allow-list of FFmpeg `xfade` names
@@ -317,7 +368,11 @@ Both are sent only to the room `user:<owner_id>`.
 
 ### 3.4 Saving, restoring and concurrency
 
-- **Autosave.** 1.5 s after the last change, and when the tab is hidden or closed (`fetch` with `keepalive`, CSRF header included). At most one save request is in flight at a time, and later changes are coalesced.
+- **Autosave** (review amendment A3).
+  - It runs 1.5 s after the last change. At most one save request is in flight at a time, and changes made meanwhile are coalesced into the next save.
+  - When the tab is hidden or closed, a final `fetch` with `keepalive` is sent. That last request is **best-effort**: the browser may drop it, so it is not counted as a guaranteed save.
+  - A visible indicator always shows **Saved · rev N**, **Unsaved changes**, **Saving…** or **Not saved: retrying**.
+  - Closing the tab with unsaved changes asks for confirmation.
 - **Manual save.** Ctrl+S, or the Save button. It saves now and creates a **named checkpoint** in the history.
 - **Revision check.** Every save sends `base_revision`. If the stored revision is different, nothing is written and the server answers 409 with the current document. The UI then offers:
   - **Reload theirs**
@@ -331,10 +386,11 @@ Both are sent only to the room `user:<owner_id>`.
   - Autosave snapshots are capped at 50 per sequence; named ones are never pruned.
   - "Restore" writes a restored copy as a new revision.
 - **Undo/redo.** A command stack in memory for the current session: 200 steps, structural sharing, so it is cheap. After a restart, the user restores from the revision history instead. Undo is in memory only, and the editor says so.
-- **What restart recovery guarantees:**
-  - at most ~1.5 s of edits can be lost (one autosave window)
+- **What restart recovery aims for:**
+  - the normal autosave target is ~1.5 s of edits at most, provided the browser and the server stay available; a request the browser drops on close is lost
+  - the saved/unsaved indicator shows the true state
   - a sequence always reopens at its last saved revision
-  - the playhead, zoom and selected clip are saved per sequence in `user_settings`
+  - the open sequence is in the page address (`?seq=`), so a reload or restart reopens it; saving the playhead, zoom and selection per sequence is planned for M3
 
 ---
 
@@ -374,7 +430,62 @@ Every graph is assembled from a fixed set of node builders. Numbers are formatte
 **For each track:**
 
 - `concat` of the clips and the gaps between them. A gap is a `color` source: the background colour on the bottom track, transparent above it.
-- `xfade` at each transition, with `offset` computed from frame numbers.
+- `xfade` at each transition, exactly as defined in §4.2.1.
+
+#### 4.2.1 Frame and transition semantics (review amendment A1: this is the contract the tests check)
+
+**Frame grid.** The sequence rate is a fraction `N/D` (e.g. `30000/1001`). All arithmetic uses integers.
+
+- *Frame of a time `t` (µs), rounding halves up:* `F(t) = (2·t·N + D·10⁶) // (2·D·10⁶)`
+- *Start time of frame `f` (µs):* `T(f) = ⌈f·D·10⁶ / N⌉`
+- `F(T(f)) = f` for any rate below 500,000 fps, and a test checks this. The editor always writes times as `T(f)`, so stored times and frames agree exactly. A time that is not on the grid still maps to exactly one frame through `F`.
+
+**A clip on the timeline:**
+
+- *Timeline length:* `len_us = round((out_us − in_us) / speed)`
+- *Start frame:* `S = F(start_us)`
+- *End frame (exclusive):* `E = F(start_us + len_us)`
+- *Frame count:* `n = E − S`
+
+Rounding the two **boundaries**, not the length, means touching clips share a boundary frame and rounding errors never accumulate.
+
+- *Output frame `k` (S ≤ k < E) shows source time:* `in_us + (T(k) − T(S))·speed`
+- *How the renderer guarantees `n` frames:*
+  1. input seek `-ss in`
+  2. `setpts=(PTS-STARTPTS)/speed`
+  3. `fps=N/D` (nearest source frame)
+  4. `tpad=stop_mode=clone:stop=n`
+  5. `trim=end_frame=n`
+
+  So each clip produces **exactly `n` frames**. Which source frame appears is accurate to within half a source frame.
+- **Gaps:** frames `[E_prev, S_next)` are the gap colour (opaque on the bottom track, transparent above).
+
+**Transitions:**
+
+- **Where it sits.** `transition_in` on clip B describes the **cut** between B and the clip A before it on the same track. A and B must touch **in frames**: `E_A = S_B = C`. Otherwise the save is rejected with "a transition needs a clip that ends exactly where this one starts". The editor's commands remove or keep transitions consistently when clips move.
+- **Length.** `d = max(1, round(duration_us·N / (D·10⁶)))` frames. It is split around the cut: `L = d // 2` frames before it and `R = d − L` after. The transition occupies output frames **`[C − L, C + R)`**.
+- **Handles.** During those frames, A continues past its out point for `R` frames (source frames after `out`), and B starts `L` frames before its in point (source frames before `in`). If the source has no such frames, the edge frame is held (`tpad=…:stop_mode=clone` / `start_mode=clone`). The save response then carries a `handle_short` **warning**, shown on the transition; it is not an error.
+- **Nothing moves.** Transitions **never move clips and never change the length**: total output length = `max(E)` over all video and audio items and caption cues (at least 1 frame); in µs, `T(max E)`.
+- **Validation.**
+  - `L ≤ n_A`, `R ≤ n_B`
+  - a clip with both an incoming and an outgoing transition needs `R_in + L_out ≤ n`
+  - the type must be on the allow-list
+- **Graph form.**
+  - `A_ext` covers `[S_A, C+R)` and `B_ext` covers `[C−L, E_B)`.
+  - `xfade=transition=<type>:duration=d/fps:offset=(C−L−S_A)/fps` outputs `(C+R−S_A) + (E_B−C+L) − d = E_B − S_A` frames, the same as without a transition.
+  - Further transitions on the track chain onto the result.
+  - **Before every `xfade`**, both inputs go through the same normaliser:
+    - `fps=N/D` and `settb=expr=D/N`, so one frame = one tick and PTS = frame index
+    - `scale`/`pad` to W×H, `setsar=1`
+    - the same pixel format: `yuv420p` on the bottom track, `yuva420p` above
+- **Audio.** An audio item may have `transition_in` of type `crossfade`. It uses the same `L`/`R` split on the 48 kHz sample grid (`acrossfade` with handles). When the user adds a video transition, the editor command adds the matching audio crossfade to the linked audio.
+- **Tests (M7):**
+  - frame-numbered test patterns: every output frame's number is read back
+  - exact transition placement, `[C−L, C+R)`
+  - exact total frame count, with and without transitions
+  - fractional rates `30000/1001` and `24000/1001`
+  - handle-short holding
+  - chains of three transitions
 
 **Across tracks:** `overlay=eof_action=pass` from the bottom track to the top, then `format=yuv420p`, tagged BT.709.
 
@@ -404,16 +515,51 @@ Audio is cheap to process and must not have joins at segment boundaries, so it i
 
 The compiler splits the timeline into **segments** at cut points where no transition or clip-on-an-upper-track crosses the boundary. A segment is up to about 10 s for previews and up to about 60 s for final renders.
 
-Each segment gets a **content key**: SHA-256 of the canonical JSON of:
+**Where segments may end.** A segment boundary is a frame `b` that does **not** fall strictly inside any transition interval: `C−L < b < C+R` is forbidden; `b = C−L` or `b = C+R` is allowed. Clips may cross a boundary: each side reads its own source range.
 
-- its slice of the timeline, with times relative to the segment
-- the SHA-256 of each source file
-- the output settings
-- the compiler version
+**Cache key contract (review amendment A2).** A segment's key is the SHA-256 of canonical JSON (sorted keys, integers only) containing:
 
-Changing a clip at 3:20 changes only the key of the segment that contains 3:20. Every other segment is reused from the cache.
+1. **The timeline slice.**
+   - every item and gap in the segment, with frame numbers relative to the segment start
+   - every clip's parameters, effects, transform, crop, opacity and speed
+   - every transition touching the segment
+   - the exact **source frame range each clip reads**, including handles
+2. **Sources.** The SHA-256 of every source file that is read (from `media_assets.sha256`, computed at upload).
+3. **Output and encoder settings.**
+   - size, rate, pixel format, codec, profile, level, CRF/bitrate, preset
+   - GOP settings, colour tags, thread-independent encoder flags
+4. **Versions.**
+   - the compiler / filter-graph version constant
+   - the **effective FFmpeg build**: the SHA-256 of the FFmpeg binary plus its `-version` text, computed once per process
+5. **Captions**, when they are burned into the segment:
+   - the SHA-256 of the generated ASS text for that segment
+   - the SHA-256 of every font file the caption styles use
 
-- **Video:** each segment is encoded video-only, with identical encoder settings, so the segments join with the concat demuxer using `-c copy` (no re-encoding).
+A change to any of these gives a new key, so a stale segment can never be reused. Changing a clip at 3:20 changes only the keys of the segments that read it. The cache index is the file name, so a damaged or partial file (checked by frame count on reuse) is simply rendered again.
+
+**Joining segments without re-encoding.** All segments of one render share every stream parameter:
+
+- same codec, profile, level, pixel format, size and SAR
+- constant frame rate
+- closed GOPs, each segment starting on an IDR frame
+- the same B-frame settings
+- **no audio** in the segments
+
+How they are joined depends on the codec:
+
+- **H.264 and H.265:** segments are written as **Annex-B elementary streams** and joined in order. The final mux is given the exact rate (`-r N/D`), so timestamps are regenerated uniformly: no timestamp gaps and no edit-list offsets.
+- **ProRes:** intra-only MOV segments, joined with the concat demuxer.
+- **VP9:** IVF segments, each starting with a keyframe, joined with the concat demuxer.
+- **GIF:** made from the finished render.
+
+**Join tests (M7):**
+
+- the final frame count equals `max(E)`
+- segment join points have no duplicated or missing frame numbers
+- timestamps rise monotonically with a constant step
+- **audio sync:** a flash and beep every second stay within one frame across every join
+
+- **Video:** each segment is encoded video-only with identical settings and joined as described above, with no re-encoding.
 - **Audio:** the whole-timeline WAV is cached by its own key (the audio graph). It is encoded to AAC or Opus **once** during the final mux, which avoids clicks and priming gaps at segment joins.
 - **Long graphs:** passed to FFmpeg as a script file (`-/filter_complex <file>`, verified on this build), because Windows command lines are limited to 32,767 characters.
 
@@ -505,7 +651,7 @@ Each function was run on test media for this plan: 1080p, 720p and 320×240 synt
 
 ### 5.2 Correction to the Phase 1 closeout report
 
-The closeout said proxies were tested with real media. The test used a **320×240** clip, which is never scaled, so the odd-width bug was not exercised. It affects any 16:9 HD upload in the old editor today. The fix and a test with 1080p, 720p and portrait sources are in M2, or in M1 if you prefer it fixed sooner.
+The closeout said proxies were tested with real media. The test used a **320×240** clip, which is never scaled, so the odd-width bug was not exercised. It affects any 16:9 HD upload in the old editor today. The fix, with tests on 1080p, 720p and portrait sources, is in **M2** (as decided in the review). The `detect_silence` trailing-piece fix is also in M2, before M4 relies on it.
 
 ### 5.3 Old-UI export (not used by the Studio)
 
@@ -643,7 +789,7 @@ Everything else is signal processing plus rule-based recommendations, and the UI
 These will be added to `docs/SECURITY.md` when they are built:
 
 - The timeline, CutPlan and render settings are **data validated against closed schemas**. The FFmpeg graph is built only by the compiler from allow-listed nodes. User text reaches FFmpeg only as sanitised ASS dialogue in a file the server writes.
-- All media references must be the caller's own and in the sequence's project. They are checked on save and again at render time.
+- All media references must be the caller's own and in the sequence's project. They are checked on save, on preview, on applying a plan and on render, and again when each of those jobs runs. Jobs read immutable revisions only.
 - Derivative, preview and transcript routes are owner-checked. The preview cache is split by owner, and preview responses are `no-store`.
 - Limits:
   - track, item and cue counts
@@ -663,8 +809,8 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 
 | # | Delivers | Proven by |
 |---|---|---|
-| **M1** Foundation | Migration 0003. `timeline.py` validator. `sequences.py` (revisions, conflict check, `sequence_media`). Runner: lanes, data-only and derivative outputs. Sequence API. Job-type registration. Video Studio page skeleton with a real sequence list. Fixes: legacy-export process ownership, `add_subtitles` temp file and lock, video `face_blur` on YuNet. | Migration tests. Validator tests (≥ 60 rejection and normalisation cases). Save/409/restore tests. Two-lane runner tests (a light job completes while a heavy one runs). Ownership tests. Legacy regression. |
-| **M2** Upload and preview | Upload → `video.prepare` (fixed proxy, filmstrip, waveform). Media bin with status. Player on proxies with Range requests. Metadata panel: duration, size, fps, VFR, HDR, rotation, audio. | Proxy tests at 1080p, 720p and portrait. Rotation and VFR fixtures. Durations within 1 frame. Derivatives owner-checked and not in the media list. |
+| **M1** Foundation | Migration 0003. `timeline.py` validator. `sequences.py` (revisions, conflict check, `sequence_media`). Runner: lanes, data-only and derivative outputs. Sequence API. Job-type registration. Video Studio page skeleton with a real sequence list. Fixes: legacy-export process ownership, `add_subtitles` temp file and lock, video `face_blur` on YuNet. Runner limits and fairness (A4). Shared timeline JSON fixtures in `tests/fixtures/timeline/`. | Migration tests. Validator tests (≥ 60 rejection and normalisation cases). Save/409/restore tests. Two-lane runner tests (a light job completes while a heavy one runs). Ownership tests. Legacy regression. |
+| **M2** Upload and preview | **Legacy fixes:** `make_proxy` odd width, and the `detect_silence` trailing piece (needed before M4 uses it). Upload → `video.prepare` (fixed proxy, filmstrip, waveform). Media bin with status. Player on proxies with Range requests. Metadata panel: duration, size, fps, VFR, HDR, rotation, audio. | Proxy tests at 1080p, 720p and portrait. Trailing-silence test. Rotation and VFR fixtures. Durations within 1 frame. Derivatives owner-checked and not in the media list. |
 | **M3** Timeline | Multi-track editor: drag from the bin, move, trim, split, ripple and lift delete, link/unlink, snapping, zoom, track mute/solo/lock/hide, clip and track audio controls, undo/redo, autosave, Ctrl+S, conflict dialog, restore. Quick preview. | TS command tests (vitest, §12 D5) and matching Python validator tests on the same JSON fixtures. Browser run: build an edit, reload, everything restored; two tabs give a conflict. |
 | **M4** Analysis | §6. Analysis panel with findings on the timeline. Silero VAD if approved. | Each degradation detected on generated clips; clean clips give no major findings; at least one real clip; cache; ownership. |
 | **M5** AI-assisted editing | §7: CutPlan, planner, review on the timeline, apply as a revision, short-clip suggestions as new sequences. | Plan validator abuse tests. Applying the silence plan removes exactly the detected ranges (checked by re-analysing the render). Undo and restore. |
@@ -689,9 +835,18 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 
 ---
 
-## 12. Decisions needed
+## 12. Decisions (all approved in the review, with these conditions)
 
-Each decision is needed before the milestone shown. The recommended option is listed first.
+The review's conditions:
+
+- **D1:** pin the versions, keep it **Unavailable** until both the package and a model are installed, keep `openai-whisper` compatibility, and benchmark CPU speed on this machine.
+- **D2:** pin the model revision and check its SHA-256. Without it, label the result "energy-based", never "speech".
+- **D3:** **Inter** and **Noto Sans**, with their OFL notices. The **same files** are used by the browser and by libass.
+- **D4:** see §2.5: limits, fairness, one lock.
+- **D5:** dev-only. The timeline JSON fixtures are shared by vitest and pytest.
+- **D6:** fixes only, with regression tests. Desktop compatibility is kept.
+
+The original proposals:
 
 | # | Decision | Recommendation | Why |
 |---|---|---|---|

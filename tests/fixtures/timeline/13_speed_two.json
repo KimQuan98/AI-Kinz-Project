@@ -1,0 +1,68 @@
+{
+  "description": "Speed 2: 4 s of source occupy 2 s (60 frames) of timeline.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_a",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 1000000,
+            "in_us": 0,
+            "out_us": 4000000,
+            "speed": 2.0
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "duration_us": 3000000,
+    "frames": {
+      "c_a": [
+        30,
+        90
+      ]
+    },
+    "warnings": []
+  }
+}

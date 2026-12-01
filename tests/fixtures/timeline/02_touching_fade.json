@@ -1,0 +1,93 @@
+{
+  "description": "Two touching clips with a 0.5 s fade at 30 fps: d = 15 frames, L = 7 before the cut, R = 8 after. The transition never moves clips or changes the length.",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": false
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 60000000,
+      "has_video": false,
+      "has_audio": true
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": false,
+      "has_audio": false
+    }
+  },
+  "timeline": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      }
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "id": "c_a",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 2000000
+          },
+          {
+            "id": "c_b",
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start_us": 2000000,
+            "in_us": 1000000,
+            "out_us": 3000000,
+            "transition_in": {
+              "type": "fade",
+              "duration_us": 500000
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "valid": true,
+    "duration_us": 4000000,
+    "frames": {
+      "c_a": [
+        0,
+        60
+      ],
+      "c_b": [
+        60,
+        120
+      ]
+    },
+    "transition": {
+      "item": "c_b",
+      "cut": 60,
+      "d": 15,
+      "L": 7,
+      "R": 8,
+      "interval": [
+        53,
+        68
+      ]
+    },
+    "warnings": []
+  }
+}

@@ -5,12 +5,16 @@ import type {
   Activity, CapabilityReport, EditPlan, ExportOptions, ImageAnalysis, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
   VersionsResponse,
 } from '../types/api'
+import type { RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline } from '../types/video'
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** The parsed JSON error body (e.g. the current sequence on a 409 conflict). */
+  readonly body: Record<string, unknown>
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) {
     super(message)
     this.status = status
+    this.body = body
   }
 }
 
@@ -55,8 +59,32 @@ async function request<T>(method: Method, url: string, body?: unknown, retried =
     csrfToken = null
     return request<T>(method, url, body, true)
   }
-  if (!r.ok) throw new ApiError(r.status, data.error ?? `Request failed (${r.status})`)
+  if (!r.ok) throw new ApiError(r.status, data.error ?? `Request failed (${r.status})`, data as Record<string, unknown>)
   return data as T
+}
+
+export interface SaveTimelineBody {
+  base_revision: number
+  timeline: Timeline
+  reason: 'autosave' | 'manual' | 'keep_mine'
+  label?: string
+  tab: string
+}
+
+/**
+ * Last-chance save when the tab is hidden or closed. `keepalive` lets the
+ * request outlive the page, but browsers may still drop it, so callers treat
+ * it as best-effort — never as a confirmed save.
+ */
+export function saveTimelineOnExit(sequenceId: string, body: SaveTimelineBody): void {
+  if (!csrfToken) return
+  try {
+    void fetch(`/api/v2/sequences/${sequenceId}/timeline`, {
+      method: 'PUT', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+      body: JSON.stringify(body),
+    }).catch(() => undefined)
+  } catch { /* best-effort */ }
 }
 
 /** POST JSON, receive a binary body (e.g. a preview image). */
@@ -138,4 +166,22 @@ export const api = {
   downloadModel: (name: string) =>
     request<{ ok: true; started: boolean; model: ModelStatus }>('POST', `/api/v2/models/${name}/download`),
   saveSettings: (s: Partial<Settings>) => request<{ settings: Settings }>('PUT', '/api/v2/settings', s),
+
+  // Video Studio — sequences (persistent timelines)
+  sequences: (projectId: string) =>
+    request<{ sequences: SequenceSummary[] }>('GET', `/api/v2/projects/${projectId}/sequences`),
+  createSequence: (projectId: string, name: string, settings?: Partial<SequenceSettings>) =>
+    request<SequenceFull>('POST', `/api/v2/projects/${projectId}/sequences`, { name, ...(settings ? { settings } : {}) }),
+  sequence: (id: string) => request<SequenceFull>('GET', `/api/v2/sequences/${id}`),
+  saveTimeline: (id: string, body: SaveTimelineBody) =>
+    request<SaveResult>('PUT', `/api/v2/sequences/${id}/timeline`, body),
+  renameSequence: (id: string, name: string) =>
+    request<{ sequence: SequenceSummary }>('PATCH', `/api/v2/sequences/${id}`, { name }),
+  deleteSequence: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/sequences/${id}`),
+  duplicateSequence: (id: string, name?: string) =>
+    request<SequenceFull>('POST', `/api/v2/sequences/${id}/duplicate`, name ? { name } : {}),
+  revisions: (id: string) =>
+    request<{ current: number; revisions: RevisionInfo[] }>('GET', `/api/v2/sequences/${id}/revisions`),
+  restoreRevision: (id: string, revision: number, baseRevision: number, tab: string) =>
+    request<SaveResult>('POST', `/api/v2/sequences/${id}/restore`, { revision, base_revision: baseRevision, tab }),
 }

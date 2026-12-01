@@ -38,21 +38,24 @@ def _media(c, owner, pid, rel=None):
 
 def test_fresh_migration_and_pragmas(tmp_path):
     c = db.connect(tmp_path / "s.db")
-    assert db.migrate(c) == [1, 2]
-    assert db.schema_version(c) == 2
+    assert db.migrate(c) == [1, 2, 3]
+    assert db.schema_version(c) == 3
     assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert c.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"projects", "media_assets", "versions", "jobs", "job_inputs",
-            "job_events", "user_settings", "schema_migrations", "image_analyses"} <= tables
+            "job_events", "user_settings", "schema_migrations", "image_analyses",
+            "sequences", "sequence_revisions", "sequence_media", "media_derivatives",
+            "video_analyses", "transcripts", "renders"} <= tables
+    assert "result_json" in {r[1] for r in c.execute("PRAGMA table_info(jobs)")}
     assert "deleted_at" in {r[1] for r in c.execute("PRAGMA table_info(versions)")}
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 def test_migration_twice_is_safe(conn):
     assert db.migrate(conn) == []
-    assert db.schema_version(conn) == 2
+    assert db.schema_version(conn) == 3
 
 
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
@@ -125,7 +128,7 @@ def test_media_constraints(conn):
 
 
 def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
-    """A Phase 1 database (schema 1, with data) upgrades to 2 without loss."""
+    """A Phase 1 database (schema 1, with data) upgrades to the latest schema without loss."""
     mig = tmp_path / "migs"
     mig.mkdir()
     shutil.copy(db.MIGRATIONS_DIR / "0001_initial.sql", mig / "0001_initial.sql")
@@ -135,7 +138,7 @@ def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
     pid = _project(c, 3)
     mid = _media(c, 3, pid)
     monkeypatch.undo()
-    assert db.migrate(c) == [2]
+    assert db.migrate(c) == [2, 3]
     assert c.execute("SELECT id FROM media_assets WHERE id=?", (mid,)).fetchone()
     c.execute("INSERT INTO image_analyses(id, owner_user_id, media_id, analyzer_version, result_json,"
               " created_at) VALUES (?,?,?,?,?,?)", (_id(), 3, mid, 1, "{}", db.utcnow()))
