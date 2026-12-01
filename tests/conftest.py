@@ -27,6 +27,8 @@ os.environ.update({
     # Flask-SocketIO's test client always uses Host "localhost"; allow it so
     # session cookies are shared between the HTTP and socket test clients.
     "AIKINZ_ALLOWED_HOSTS": "localhost",
+    # Tests drive the job worker directly (see test_jobs.py).
+    "AIKINZ_DISABLE_WORKER": "1",
 })
 
 BASE = "http://localhost"
@@ -38,9 +40,10 @@ def tmp_root():
     return _SESSION_TMP
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 def ws():
-    """The web_server module (imported once, after the env is prepared)."""
+    """The web_server module (imported once, after the env is prepared).
+    Autouse so studio.db is migrated before any test touches it."""
     import web_server
     web_server.app.config["TESTING"] = True
     return web_server

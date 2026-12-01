@@ -1,0 +1,63 @@
+"""
+AI Kinz Studio 2.0 backend package.
+
+`init_studio(app, socketio)` is the single integration point used by
+web_server.py: it migrates studio.db, registers the /api/v2 blueprint and the
+/studio front-end route, wires Socket.IO events and starts the job worker.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from flask import Flask, abort, redirect, request, send_from_directory, url_for
+from flask_login import current_user
+
+from . import api, sockets
+from .db import connect, migrate
+from .jobs.runner import Worker
+
+STUDIO_DIST = Path(__file__).resolve().parent.parent / "static" / "studio"
+
+_worker = None
+
+
+def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
+    global _worker
+    conn = connect()
+    try:
+        migrate(conn)
+    finally:
+        conn.close()
+
+    app.register_blueprint(api.bp)
+    sockets.init(socketio)
+
+    @app.route("/studio", defaults={"subpath": ""})
+    @app.route("/studio/<path:subpath>")
+    def studio(subpath):
+        if not current_user.is_authenticated:
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+        index = STUDIO_DIST / "index.html"
+        if not index.exists():
+            return ("<h2>AI Kinz Studio is not built yet</h2>"
+                    "<p>Run <code>npm install</code> and <code>npm run build</code> in "
+                    "<code>frontend/</code>, then reload.</p>"), 503
+        target = (STUDIO_DIST / subpath).resolve() if subpath else None
+        if target and target.is_file() and STUDIO_DIST in target.parents:
+            return send_from_directory(STUDIO_DIST, subpath)
+        if subpath.startswith("assets/"):
+            abort(404)           # a missing build asset is a real 404, not the SPA
+        # Deep links (e.g. /studio/projects) all serve the single-page app.
+        resp = send_from_directory(STUDIO_DIST, "index.html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    if start_worker and os.environ.get("AIKINZ_DISABLE_WORKER") != "1":
+        _worker = Worker(notify=sockets.emit_job)
+        _worker.start()
+        api.set_worker(_worker)
+
+
+def get_worker():
+    return _worker

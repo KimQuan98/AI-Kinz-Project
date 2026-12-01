@@ -1,0 +1,167 @@
+"""
+Honest capability and hardware report for the Studio (Home, Generator,
+Model Center). Every entry comes from a real check on this machine; nothing
+is assumed. Results are cached briefly because some checks import heavy
+libraries.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import platform
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from . import config
+
+_cache = {"t": 0.0, "data": None}
+_lock = threading.Lock()
+TTL_S = 60
+
+
+def _has(mod: str) -> bool:
+    try:
+        return importlib.util.find_spec(mod) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _cap(id_, name, category, status, detail, phase=None):
+    return {"id": id_, "name": name, "category": category, "status": status,
+            "detail": detail, "phase": phase}
+
+
+def _ffmpeg_info():
+    from processors import FFMPEG, FFPROBE
+    ok_ffmpeg = Path(FFMPEG).exists() or shutil.which(FFMPEG) is not None
+    has_ass = False
+    if ok_ffmpeg:
+        try:
+            r = subprocess.run([FFMPEG, "-hide_banner", "-filters"], capture_output=True,
+                               text=True, timeout=10)
+            has_ass = " subtitles " in r.stdout
+        except Exception:
+            pass
+    ok_probe = Path(FFPROBE).exists() or shutil.which(FFPROBE) is not None
+    return ok_ffmpeg, ok_probe, has_ass
+
+
+def _compute() -> dict:
+    ok_ffmpeg, ok_probe, has_ass = _ffmpeg_info()
+    has_torch = _has("torch")
+    cuda = False
+    if has_torch:
+        try:
+            import torch  # noqa
+            cuda = bool(torch.cuda.is_available())
+        except Exception:
+            cuda = False
+    esrgan = (Path.home() / ".cache" / "aikinz" / "RealESRGAN_x4plus.pth").exists()
+    # generator.check_stable_diffusion() → 'cuda', 'cpu' or '' (not installed)
+    try:
+        from generator import check_stable_diffusion
+        sd_dev = check_stable_diffusion()
+    except Exception:  # noqa
+        sd_dev = ""
+    sd_ok = sd_dev in ("cuda", "cpu")
+    sd = (f"Installed (runs on {sd_dev.upper()}); model downloads on first use."
+          if sd_ok else "Needs PyTorch and diffusers (requirements-ai.txt).")
+
+    caps = [
+        _cap("ffmpeg", "FFmpeg (video/audio engine)", "engine",
+             "available" if ok_ffmpeg else "missing",
+             "Bundled with imageio-ffmpeg." if ok_ffmpeg else "FFmpeg was not found."),
+        _cap("ffprobe", "FFprobe (media metadata)", "engine",
+             "available" if ok_probe else "missing",
+             "Available." if ok_probe else
+             "Not installed. The Studio checks media with FFmpeg instead, but the old "
+             "timeline editor uses FFprobe for clip durations and may show 0 s."),
+        _cap("subtitles", "Subtitle burn-in (libass)", "video",
+             "available" if has_ass else "missing",
+             "FFmpeg subtitles filter is present." if has_ass else "FFmpeg lacks libass."),
+        _cap("bg_removal", "Background removal (rembg / U2Net)", "image",
+             "available" if (_has("rembg") and _has("onnxruntime")) else "missing",
+             "Model downloads on first use (~170 MB)." if _has("rembg") else "Install rembg[cpu]."),
+        _cap("torch", "PyTorch (AI sharpen, retouch, upscaling, local generation)", "runtime",
+             "available" if has_torch else "missing",
+             ("CUDA GPU available." if cuda else "CPU only.") if has_torch
+             else "Not installed — AI sharpen, auto-retouch and local models are unavailable. "
+                  "See requirements-ai.txt."),
+        _cap("upscale", "Real-ESRGAN ×4 upscaling", "image",
+             "available" if (has_torch and _has("spandrel") and esrgan) else "missing",
+             "Ready." if (has_torch and _has("spandrel") and esrgan) else
+             "Needs PyTorch, spandrel and ~/.cache/aikinz/RealESRGAN_x4plus.pth."),
+        _cap("whisper", "Whisper captions (local)", "video",
+             "available" if _has("whisper") else "missing",
+             "Ready." if _has("whisper") else "Install openai-whisper (requirements-ai.txt)."),
+        _cap("sd", "Stable Diffusion text-to-image (local)", "generation",
+             "available" if sd_ok else "missing", str(sd), phase=4),
+        _cap("cogvideox", "CogVideoX image-to-video (local)", "generation",
+             "available" if (has_torch and cuda and _has("diffusers")) else "missing",
+             "Requires a CUDA GPU, PyTorch and diffusers.", phase=4),
+        _cap("ken_burns", "Ken Burns / slideshow image-to-video", "generation",
+             "available" if ok_ffmpeg else "missing",
+             "Works in the original app today; Studio integration arrives in Phase 4.", phase=4),
+        _cap("dalle3", "DALL·E 3 text-to-image (cloud)", "generation", "disabled",
+             "Disabled in the Studio until API keys are stored securely (Phase 4). "
+             "Currently desktop-app only.", phase=4),
+        _cap("kling", "Kling image-to-video (cloud)", "generation", "disabled",
+             "Disabled in the Studio until API keys are stored securely (Phase 4). "
+             "Still usable in the original app.", phase=4),
+        _cap("text_to_video", "Text-to-video", "generation", "not_implemented",
+             "No provider is implemented yet."),
+        _cap("image_to_image", "Image-to-image", "generation", "not_implemented",
+             "No provider is implemented yet."),
+        _cap("image_analysis", "Image analysis (exposure, colour, blur)", "analysis",
+             "not_implemented", "Arrives in Phase 2.", phase=2),
+        _cap("video_analysis", "Video analysis (scenes, silence, loudness)", "analysis",
+             "not_implemented", "Arrives in Phase 3.", phase=3),
+        _cap("ocr", "Text detection (OCR) and object removal", "analysis", "not_implemented",
+             "No OCR or inpainting model is implemented."),
+    ]
+    return {"capabilities": caps, "hardware": _hardware(cuda), "checked_at": time.time()}
+
+
+def _hardware(cuda: bool) -> dict:
+    hw = {"os": f"{platform.system()} {platform.release()}",
+          "cpu": platform.processor() or platform.machine(),
+          "cpu_threads": os.cpu_count(), "ram_gb": None, "gpu": None,
+          "disk_free_gb": None, "data_dir": str(config.data_dir())}
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MEMSTAT(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MEMSTAT()
+            m.dwLength = ctypes.sizeof(MEMSTAT)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            hw["ram_gb"] = round(m.ullTotalPhys / 1024 ** 3, 1)
+    except Exception:
+        pass
+    try:
+        hw["disk_free_gb"] = round(shutil.disk_usage(config.data_dir()).free / 1024 ** 3, 1)
+    except Exception:
+        pass
+    if cuda:
+        try:
+            import torch
+            hw["gpu"] = torch.cuda.get_device_name(0)
+        except Exception:
+            pass
+    return hw
+
+
+def report(force: bool = False) -> dict:
+    with _lock:
+        if force or _cache["data"] is None or time.time() - _cache["t"] > TTL_S:
+            _cache["data"] = _compute()
+            _cache["t"] = time.time()
+        return _cache["data"]

@@ -58,6 +58,10 @@ login_mgr.init_app(app)
 init_db()
 init_security(app)
 
+# AI Kinz Studio 2.0: /api/v2, /studio, studio.db migrations, job worker.
+from studio_api import init_studio
+init_studio(app, socketio)
+
 # Root folders (unchanged default locations). Every user works in their own
 # `user_<id>` subfolder; files from before this change sit directly in the
 # roots, have no known owner and are never served over HTTP.

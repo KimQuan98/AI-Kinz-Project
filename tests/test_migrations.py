@@ -1,0 +1,123 @@
+"""studio.db migrations: fresh install, idempotence, atomicity, integrity constraints."""
+import shutil
+import sqlite3
+import uuid
+
+import pytest
+
+from studio_api import db
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = db.connect(tmp_path / "studio.db")
+    db.migrate(c)
+    yield c
+    c.close()
+
+
+def _id():
+    return uuid.uuid4().hex
+
+
+def _project(c, owner, pid=None):
+    pid = pid or _id()
+    now = db.utcnow()
+    c.execute("INSERT INTO projects(id, owner_user_id, name, kind, created_at, updated_at)"
+              " VALUES (?,?,?,?,?,?)", (pid, owner, "P", "image", now, now))
+    return pid
+
+
+def _media(c, owner, pid, rel=None):
+    mid = _id()
+    c.execute("INSERT INTO media_assets(id, owner_user_id, project_id, role, media_type,"
+              " storage_relpath, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)",
+              (mid, owner, pid, "original", "image", rel or f"media/{owner}/{mid}.png", 10, db.utcnow()))
+    return mid
+
+
+def test_fresh_migration_and_pragmas(tmp_path):
+    c = db.connect(tmp_path / "s.db")
+    assert db.migrate(c) == [1]
+    assert db.schema_version(c) == 1
+    assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert c.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"projects", "media_assets", "versions", "jobs", "job_inputs",
+            "job_events", "user_settings", "schema_migrations"} <= tables
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_migration_twice_is_safe(conn):
+    assert db.migrate(conn) == []
+    assert db.schema_version(conn) == 1
+
+
+def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
+    mig = tmp_path / "migs"
+    mig.mkdir()
+    shutil.copy(db.MIGRATIONS_DIR / "0001_initial.sql", mig / "0001_initial.sql")
+    (mig / "0002_broken.sql").write_text(
+        "CREATE TABLE half_done (id INTEGER);\nTHIS IS NOT SQL;\n", encoding="utf-8")
+    monkeypatch.setattr(db, "MIGRATIONS_DIR", mig)
+    c = db.connect(tmp_path / "s.db")
+    with pytest.raises(sqlite3.Error):
+        db.migrate(c)
+    assert db.schema_version(c) == 1
+    assert c.execute("SELECT name FROM sqlite_master WHERE name='half_done'").fetchone() is None
+
+
+def test_cross_owner_media_reference_blocked(conn):
+    pid = _project(conn, 1)
+    with pytest.raises(sqlite3.IntegrityError):
+        _media(conn, 2, pid)
+
+
+def test_cross_owner_job_input_blocked(conn):
+    pid = _project(conn, 1)
+    mid = _media(conn, 1, pid)
+    jid, now = _id(), db.utcnow()
+    conn.execute("INSERT INTO jobs(id, owner_user_id, project_id, type, status, created_at, updated_at)"
+                 " VALUES (?,?,?,?,?,?,?)", (jid, 2, None, "t", "queued", now, now))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO job_inputs(job_id, position, media_id, owner_user_id) VALUES (?,?,?,?)",
+                     (jid, 0, mid, 2))
+
+
+def test_cross_owner_version_and_cover_blocked(conn):
+    pa, pb = _project(conn, 1), _project(conn, 2)
+    ma = _media(conn, 1, pa)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO versions(id, owner_user_id, project_id, source_media_id, created_at)"
+                     " VALUES (?,?,?,?,?)", (_id(), 2, pb, ma, db.utcnow()))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE projects SET cover_media_id=? WHERE id=?", (ma, pb))
+
+
+@pytest.mark.parametrize("sql,args", [
+    ("UPDATE jobs SET progress=101", ()),
+    ("UPDATE jobs SET progress=-1", ()),
+    ("UPDATE jobs SET status='done'", ()),
+])
+def test_job_check_constraints(conn, sql, args):
+    now = db.utcnow()
+    conn.execute("INSERT INTO jobs(id, owner_user_id, type, status, created_at, updated_at)"
+                 " VALUES (?,?,?,?,?,?)", (_id(), 1, "t", "queued", now, now))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(sql, args)
+
+
+def test_media_constraints(conn):
+    pid = _project(conn, 1)
+    _media(conn, 1, pid, rel="media/1/same.png")
+    with pytest.raises(sqlite3.IntegrityError):          # unique storage path
+        _media(conn, 1, pid, rel="media/1/same.png")
+    with pytest.raises(sqlite3.IntegrityError):          # negative size
+        conn.execute("INSERT INTO media_assets(id, owner_user_id, project_id, role, media_type,"
+                     " storage_relpath, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                     (_id(), 1, pid, "original", "image", "media/1/n.png", -1, db.utcnow()))
+    with pytest.raises(sqlite3.IntegrityError):          # invalid media type
+        conn.execute("INSERT INTO media_assets(id, owner_user_id, project_id, role, media_type,"
+                     " storage_relpath, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                     (_id(), 1, pid, "original", "document", "media/1/d.pdf", 1, db.utcnow()))
