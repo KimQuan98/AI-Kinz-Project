@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict
 
-from flask import Flask, render_template, request, jsonify, send_from_directory, abort
+from flask import Flask, render_template, request, jsonify, send_from_directory, abort, redirect
 from flask_socketio import SocketIO, join_room
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
@@ -34,7 +34,8 @@ from studio_api.security import (
 )
 from studio_api.media_validation import validate_file, MediaValidationError
 
-from processors import VideoProcessor, ImageProcessor, AudioProcessor, kill_active_proc, get_media_info, _whisper_lock
+from processors import VideoProcessor, ImageProcessor, AudioProcessor, get_media_info, _whisper_lock
+import processors as _proc_mod
 from preset_manager import PresetManager
 from generator import (
     FFMPEG,
@@ -145,6 +146,20 @@ _gen_pause    = threading.Event()   # set = pause current generation
 _gen_token    = 0                   # incremented on each new generation; stale threads drop their events
 _gen_owner    = 0                   # user whose generation is running
 _gen_running  = threading.Event()   # set while a generation thread is active
+
+
+def _legacy_op(jid: str) -> str:
+    """Process-ownership key for one old-UI batch job."""
+    return f"legacy-job:{jid}"
+
+
+def _stop_jobs_of(owner: int) -> None:
+    """Kill the FFmpeg processes of this owner's running jobs — only theirs."""
+    with _jobs_lock:
+        running = [j.id for j in _jobs.values()
+                   if j.owner_id == owner and j.status == "running"]
+    for jid in running:
+        _proc_mod.kill_operation(_legacy_op(jid))
 
 
 def _own_job(jid: str):
@@ -296,7 +311,9 @@ def _process_job(job: Job):
 
         def worker():
             try:
-                ok = fn(src, dst)
+                # Tag this job's FFmpeg processes so Stop/Remove kill only them.
+                with _proc_mod.operation(_legacy_op(job.id)):
+                    ok = fn(src, dst)
                 # Processors return False on failure (e.g. a missing optional
                 # dependency). Previously that was ignored and an empty file
                 # was reported as "complete" — now the job fails honestly.
@@ -498,6 +515,12 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/favicon.ico")
+def favicon():
+    # Browsers request /favicon.ico when a page declares no icon.
+    return redirect("/static/favicon.svg", code=301)
+
+
 def _save_validated_upload(f, dest_dir: Path, prefix: str, allowed=("image", "video", "audio")):
     """Save an uploaded file, then check its real content. Returns (path, kind)
     or raises MediaValidationError (the partial file is removed)."""
@@ -577,9 +600,10 @@ def start_process():
 @app.route("/api/stop", methods=["POST"])
 def stop_process():
     # Only the user whose queue is running may stop it.
-    if not _queue_active.is_set() and _queue_owner == current_owner_id():
+    owner = current_owner_id()
+    if not _queue_active.is_set() and _queue_owner == owner:
         _stop_flag.set()
-        kill_active_proc()   # kill FFmpeg immediately — don't wait for it to finish
+        _stop_jobs_of(owner)   # kill this owner's FFmpeg now — nobody else's
     return jsonify({"status": "stopped"})
 
 
@@ -591,9 +615,11 @@ def remove_job(jid):
             _jobs.pop(jid, None)
     if job:
         if job.status == "running":
-            # Kill the active FFmpeg process so the queue stops immediately
-            _stop_flag.set()
-            kill_active_proc()
+            # Stop the queue (it is this owner's — the job is running) and kill
+            # only this job's FFmpeg processes.
+            if _queue_owner == job.owner_id:
+                _stop_flag.set()
+            _proc_mod.kill_operation(_legacy_op(job.id))
         try: os.unlink(job.upload_path)
         except: pass
         if job.checkpoint_path and job.checkpoint_path != job.upload_path:

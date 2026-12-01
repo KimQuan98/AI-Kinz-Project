@@ -160,10 +160,8 @@ Also done:
 
 ## 7. Known limitations and existing issues found
 
-1. **No `ffprobe` on this machine.** `imageio-ffmpeg` ships only `ffmpeg`, so `processors.get_media_info()` returns a **duration of 0** for every file (verified). The old UI's timeline editor uses it for clip durations.
-   - The Studio is not affected; it checks media with `ffmpeg` itself.
-   - Proposed fix (Phase 3): ship `ffprobe.exe` next to the bundled FFmpeg, or make `get_media_info` fall back to parsing `ffmpeg -i`.
-2. **The old timeline editor was not re-tested in a browser.** Its routes are covered by automated tests (upload, auto-cut, export ownership and response shapes), but not its full interactive flow. It was probably already affected by item 1 before Phase 1.
+1. ~~**No `ffprobe` on this machine.**~~ **Fixed in the closeout (§10).** `get_media_info()` now falls back to `ffmpeg -i` when ffprobe is missing.
+2. **The old timeline editor's interactive flow was not re-tested in a browser.** Its server side is now tested end-to-end with real media (§10); the drag-and-drop UI itself was not driven.
 3. **Old-UI upload rejections are silent.** Uploads that fail validation are listed in a new `rejected` field in the response, which the old UI's JavaScript doesn't display. The file just doesn't appear.
 4. **Presets are shared by all accounts** (`~/.aikinz/presets.json`). Any user can add or delete custom presets that other users see. Built-in presets can't be deleted.
 5. **One generation at a time across all users.** Another user's request gets "busy" (409). One batch queue runs at a time.
@@ -177,7 +175,7 @@ Also done:
 | Risk | Severity (local-first) | Plan |
 |---|---|---|
 | Old UI still sends Kling keys with each request (approved temporary exception; never logged or stored) | Medium | Windows Credential Manager via keyring before Phase 4 |
-| Old-UI **Stop** calls the module-wide `kill_active_proc()`, which can terminate whichever FFmpeg process is current, including another user's proxy build | Low–medium | Per-job process tracking for old routes (Phase 3) |
+| ~~Old-UI **Stop** could kill another user's FFmpeg process~~ | — | **Fixed in the closeout (§10)** |
 | No login rate limit or lockout; minimum password length is 6 | Low on localhost | Phase 6 hardening |
 | Werkzeug development server | Low on localhost | Production WSGI server (Phase 6) |
 | FFmpeg parses untrusted uploads (inherent); validation decodes only the first 2 s | Low | Keep FFmpeg updated; consider sandboxing in Phase 6 |
@@ -191,8 +189,19 @@ cd "Project AI Generate\video_editor"
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 cd frontend; npm install; npm run build; cd ..
 .venv\Scripts\python web_server.py          # http://127.0.0.1:5000/  and  /studio
-.venv\Scripts\python -m pytest tests -q     # 108 tests
+.venv\Scripts\python -m pytest tests -q     # 116 tests
 .venv\Scripts\python tests\e2e\capture_screens.py   # browser check + screenshots
 ```
 
 Screenshots of every screen are in `docs/screenshots/phase1/`.
+
+## 10. Phase 1 closeout (after the ChatGPT review)
+
+| Item | Result |
+|---|---|
+| **A1. Missing ffprobe** | `processors.get_media_info()` uses ffprobe when it is installed, otherwise parses the `ffmpeg -i` header: duration, width/height, fps, audio/video streams (cover-art images are not counted as video). Tested on real files, with and without the fallback forced. **The original timeline was tested end-to-end with real media** (`tests/test_phase1_closeout.py`): upload duration 3.5 s (was 0), resolution 640×360, original preview, automatic 480p proxy (valid, correct duration), auto-cut, and export of an untrimmed + trimmed clip (valid MP4, 4.5 s, 640×360, downloadable). |
+| **A2. Legacy FFmpeg ownership** | `processors._run` registers each process under the **operation** running on that thread (`processors.operation(key)`). Each old-UI batch job runs as `legacy-job:<id>`. `/api/stop` kills only the caller's running jobs' processes, and only if the caller owns the running queue. `/api/remove-job` kills only that job's processes, and stops the queue only if it is the caller's. The module-wide kill is gone; `kill_active_proc()` remains for compatibility but can only reach untagged processes. Regression tests run **two users' FFmpeg processes at the same time**: B's Stop and Remove do nothing to A; A's Stop kills only A's process; B's process keeps running; B's Remove kills only B's. |
+| **A3. "/register 404"** | **Not a registration bug.** Reproduced in Edge with a response logger: the failing resource was **`/favicon.ico`**, requested by the browser because the old pages declared no icon. Playwright reported it with the *page* URL (`/register`), which made it look like the register route. Registration and login through the real forms both succeed. Fix: the four old pages now link `/static/favicon.svg`, `/favicon.ico` redirects there, and the e2e harness now records the failing resource's URL. |
+| **A4. `.env.example`** | Added. Lists every supported `AIKINZ_*` variable with safe defaults and no secrets, and states that the app reads environment variables (it does not load `.env` files itself) and that provider keys are deliberately not configured there. |
+
+Tests after the closeout: **116 passed** (`pytest tests`).

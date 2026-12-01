@@ -140,14 +140,58 @@ def _ffmpeg_filter_path(path: str) -> str:
     return p
 
 
-_active_proc = None
+# ── Subprocess ownership ──────────────────────────────────────
+# Every FFmpeg process started through _run() is registered under the
+# *operation* running on the current thread (see operation()). Stopping an
+# operation kills only its own processes — never another user's or another
+# feature's. Code that never sets an operation uses the default key None.
+
+_proc_lock = threading.Lock()
+_procs_by_op: dict = {}            # operation key -> set[Popen]
+_op_local = threading.local()
 
 
-def kill_active_proc() -> None:
-    """Terminate the currently running FFmpeg subprocess immediately."""
-    global _active_proc
-    p = _active_proc
-    if p and p.poll() is None:
+class operation:
+    """Context manager: tag FFmpeg processes started on this thread.
+
+        with processors.operation("legacy-job:ab12cd34"):
+            VideoProcessor.trim(...)
+    """
+    def __init__(self, key):
+        self.key = key
+
+    def __enter__(self):
+        self._prev = getattr(_op_local, "key", None)
+        _op_local.key = self.key
+        return self
+
+    def __exit__(self, *exc):
+        _op_local.key = self._prev
+        return False
+
+
+def current_operation():
+    return getattr(_op_local, "key", None)
+
+
+def _register_proc(proc) -> object:
+    key = current_operation()
+    with _proc_lock:
+        _procs_by_op.setdefault(key, set()).add(proc)
+    return key
+
+
+def _unregister_proc(key, proc) -> None:
+    with _proc_lock:
+        procs = _procs_by_op.get(key)
+        if procs is not None:
+            procs.discard(proc)
+            if not procs:
+                _procs_by_op.pop(key, None)
+
+
+def _terminate(p) -> None:
+    if p.poll() is None:
         p.terminate()
         try:
             p.wait(timeout=2)
@@ -155,17 +199,38 @@ def kill_active_proc() -> None:
             p.kill()
 
 
+def kill_operation(key) -> int:
+    """Terminate the running processes of one operation. Returns how many."""
+    with _proc_lock:
+        procs = list(_procs_by_op.get(key, ()))
+    for p in procs:
+        _terminate(p)
+    return len(procs)
+
+
+def running_operations() -> dict:
+    """{operation key: number of live processes} — for tests and diagnostics."""
+    with _proc_lock:
+        return {k: sum(1 for p in v if p.poll() is None) for k, v in _procs_by_op.items()}
+
+
+def kill_active_proc() -> None:
+    """Backward-compatible: stop processes started *without* an operation tag
+    (single-user callers such as the desktop app). Tagged operations are only
+    stopped through kill_operation()."""
+    kill_operation(None)
+
+
 def _run(cmd: list, timeout: int = 600) -> subprocess.CompletedProcess:
-    global _active_proc
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    _active_proc = proc
+    key = _register_proc(proc)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         stdout, stderr = proc.communicate()
     finally:
-        _active_proc = None
+        _unregister_proc(key, proc)
     return subprocess.CompletedProcess(
         cmd, proc.returncode,
         stdout.decode("utf-8", errors="replace"),
@@ -175,37 +240,83 @@ def _run(cmd: list, timeout: int = 600) -> subprocess.CompletedProcess:
 
 # ── Shared helper ─────────────────────────────────────────────
 
+_HDR_DURATION = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
+_HDR_STREAM   = re.compile(r"Stream #\d+:\d+[^:\n]*:\s*(Video|Audio):\s*([^\n]*)")
+_HDR_RES      = re.compile(r"(?:^|[\s,])(\d{2,5})x(\d{2,5})(?=[\s,\[]|$)")
+_HDR_FPS      = re.compile(r"(\d+(?:\.\d+)?)\s*fps")
+_HDR_TBR      = re.compile(r"(\d+(?:\.\d+)?)k?\s*tbr")
+
+
+def _have_ffprobe() -> bool:
+    return os.path.isfile(FFPROBE) or shutil.which(FFPROBE) is not None
+
+
+def _media_info_from_ffmpeg(filepath: str, info: dict) -> dict:
+    """Fill media info from `ffmpeg -i` header output (no ffprobe needed).
+    FFmpeg prints the container/stream summary to stderr and exits with an
+    error because no output is given — that is expected."""
+    r = _run([FFMPEG, "-hide_banner", "-nostdin", "-i", filepath], timeout=60)
+    text = r.stderr or ""
+    m = _HDR_DURATION.search(text)
+    if m:
+        h, mi, s = m.groups()
+        info["duration"] = round(int(h) * 3600 + int(mi) * 60 + float(s), 3)
+    for kind, rest in _HDR_STREAM.findall(text):
+        if kind == "Video" and not info["has_video"] and "attached pic" not in rest:
+            info["has_video"] = True
+            res = _HDR_RES.search(rest)
+            if res:
+                info["width"], info["height"] = int(res.group(1)), int(res.group(2))
+            fps = _HDR_FPS.search(rest) or _HDR_TBR.search(rest)
+            if fps:
+                try:
+                    info["fps"] = round(float(fps.group(1)), 3)
+                except ValueError:
+                    pass
+        elif kind == "Audio":
+            info["has_audio"] = True
+    return info
+
+
 def get_media_info(filepath: str) -> dict:
-    """Return basic media metadata using ffprobe."""
-    cmd = [
-        FFPROBE, "-v", "quiet",
-        "-print_format", "json",
-        "-show_streams", "-show_format",
-        filepath,
-    ]
+    """Return basic media metadata: ffprobe when installed, otherwise the
+    FFmpeg header (imageio-ffmpeg ships ffmpeg.exe without ffprobe.exe)."""
     defaults = {"width": 0, "height": 0, "fps": 30.0,
                 "duration": 0.0, "has_audio": False, "has_video": False}
+    if _have_ffprobe():
+        cmd = [
+            FFPROBE, "-v", "quiet",
+            "-print_format", "json",
+            "-show_streams", "-show_format",
+            filepath,
+        ]
+        try:
+            r = _run(cmd)
+            data = json.loads(r.stdout)
+            for stream in data.get("streams", []):
+                ct = stream.get("codec_type", "")
+                disp = stream.get("disposition", {}) or {}
+                if ct == "video" and not defaults["has_video"] and not disp.get("attached_pic"):
+                    defaults["has_video"] = True
+                    defaults["width"]  = int(stream.get("width", 0))
+                    defaults["height"] = int(stream.get("height", 0))
+                    fps_str = stream.get("r_frame_rate", "30/1")
+                    try:
+                        n, d = fps_str.split("/")
+                        defaults["fps"] = round(float(n) / float(d), 3)
+                    except Exception:
+                        pass
+                elif ct == "audio":
+                    defaults["has_audio"] = True
+            defaults["duration"] = float(data.get("format", {}).get("duration", 0))
+        except Exception:
+            pass
+        if defaults["duration"] > 0 or defaults["has_video"] or defaults["has_audio"]:
+            return defaults
     try:
-        r = _run(cmd)
-        data = json.loads(r.stdout)
-        for stream in data.get("streams", []):
-            ct = stream.get("codec_type", "")
-            if ct == "video" and not defaults["has_video"]:
-                defaults["has_video"] = True
-                defaults["width"]  = int(stream.get("width", 0))
-                defaults["height"] = int(stream.get("height", 0))
-                fps_str = stream.get("r_frame_rate", "30/1")
-                try:
-                    n, d = fps_str.split("/")
-                    defaults["fps"] = round(float(n) / float(d), 3)
-                except Exception:
-                    pass
-            elif ct == "audio":
-                defaults["has_audio"] = True
-        defaults["duration"] = float(data.get("format", {}).get("duration", 0))
+        return _media_info_from_ffmpeg(filepath, defaults)
     except Exception:
-        pass
-    return defaults
+        return defaults
 
 
 # ═════════════════════════════════════════════════════════════
@@ -759,7 +870,11 @@ class VideoProcessor:
             "-acodec", "pcm_s16le", "-",  # output to stdout
         ]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        stdout, stderr = proc.communicate()
+        _key = _register_proc(proc)
+        try:
+            stdout, stderr = proc.communicate()
+        finally:
+            _unregister_proc(_key, proc)
         if proc.returncode != 0 and not stdout:
             raise RuntimeError(
                 f"FFmpeg audio extraction failed (rc={proc.returncode}):\n"

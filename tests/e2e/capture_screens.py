@@ -88,7 +88,7 @@ def main() -> int:
             results["original_app_console_errors"] = []
             page.on("console", lambda m: m.type == "error" and (
                 results["console_errors"] if "/studio" in page.url else results["original_app_console_errors"]
-            ).append(f"{page.url}: {m.text}"))
+            ).append(f"page {page.url}: {m.text} [resource: {(m.location or {}).get('url', '?')}]"))
 
             def track(req):
                 host = urlsplit(req.url).hostname or ""
