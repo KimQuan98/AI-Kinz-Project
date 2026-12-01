@@ -87,3 +87,23 @@ def test_upload_asset_contract(make_user, media):
     body = u.post("/api/upload-asset", base_url=BASE, data={"file": file_tuple(media["image"])},
                   content_type="multipart/form-data").get_json()
     assert set(body) == {"path"}
+
+
+def test_failed_step_is_reported_not_faked(make_user, media):
+    """A processor that cannot run (sharpen without PyTorch) must fail the job,
+    not produce an empty file marked complete."""
+    import importlib.util
+    if importlib.util.find_spec("torch"):
+        import pytest; pytest.skip("torch installed; sharpen would succeed")
+    u = make_user()
+    jid = u.post("/api/upload", base_url=BASE, data={"files": file_tuple(media["image"])},
+                 content_type="multipart/form-data").get_json()["jobs"][0]["id"]
+    u.post("/api/process", base_url=BASE, json={"sharpen": True})
+    end, job = time.time() + 60, None
+    while time.time() < end:
+        job = {j["id"]: j for j in u.get("/api/jobs", base_url=BASE).get_json()}[jid]
+        if job["status"] in ("complete", "error"):
+            break
+        time.sleep(0.3)
+    assert job["status"] == "error" and "Sharpening failed" in job["message"]
+    assert job["output"] == ""

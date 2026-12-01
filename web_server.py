@@ -292,7 +292,13 @@ def _process_job(job: Job):
 
         def worker():
             try:
-                fn(src, dst)
+                ok = fn(src, dst)
+                # Processors return False on failure (e.g. a missing optional
+                # dependency). Previously that was ignored and an empty file
+                # was reported as "complete" — now the job fails honestly.
+                if ok is False or not os.path.exists(dst) or os.path.getsize(dst) == 0:
+                    raise RuntimeError(f"{name} failed — this step could not produce output "
+                                       f"(an optional component may not be installed).")
             except Exception as e:
                 exc_box[0] = e
             finally:

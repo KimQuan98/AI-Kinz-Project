@@ -120,7 +120,7 @@ def test_legacy_jobs_and_outputs_are_owner_scoped(make_user, media, ws):
     assert any(j["id"] == jid for j in a.get("/api/jobs", base_url=BASE).get_json())
 
     # A processes it; B's queue start must not touch A's pending job
-    assert a.post("/api/process", base_url=BASE, json={"sharpen": True}).get_json()["status"] == "started"
+    assert a.post("/api/process", base_url=BASE, json={"auto_white_balance": True}).get_json()["status"] == "started"
     job = _wait_job(a, jid)
     assert job["status"] == "complete", job
     out = job["output"]
@@ -128,7 +128,8 @@ def test_legacy_jobs_and_outputs_are_owner_scoped(make_user, media, ws):
     assert a.get(f"/files/output/{out}", base_url=BASE).status_code == 200
     assert b.get(f"/files/output/{out}", base_url=BASE).status_code == 404
     assert b.get(f"/preview/output/{out}", base_url=BASE).status_code == 404
-    assert (ws.OUTPUT_DIR / f"user_{a.id}" / out).exists()
+    from studio_api.media_validation import is_valid_output
+    assert is_valid_output(ws.OUTPUT_DIR / f"user_{a.id}" / out, "image")
 
 
 def test_generation_files_are_owner_scoped(make_user, media, ws):

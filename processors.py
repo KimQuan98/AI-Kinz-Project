@@ -120,6 +120,26 @@ FFMPEG  = _ffmpeg_exe()
 FFPROBE = _ffprobe_exe()
 
 
+def _ffmpeg_filter_path(path: str) -> str:
+    """
+    Escape a file path for use as a filter option value inside an FFmpeg
+    filtergraph (e.g. ``subtitles=filename=<here>``).
+
+    FFmpeg parses it in two levels, so it is escaped in two levels (see
+    "Quoting and escaping" in the FFmpeg docs); commands are passed as an
+    argument list (shell=False), so no shell quoting is involved:
+      1. option value:  \\ → \\\\,  ' → \\',  : → \\:
+      2. filtergraph:   \\ ' [ ] , ;  each get a backslash prefix
+    Windows backslashes become forward slashes first (FFmpeg/libass accept
+    them), which also keeps drive letters like C: working.
+    """
+    p = str(path).replace("\\", "/")
+    p = p.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
+    for ch in ("\\", "'", "[", "]", ",", ";"):
+        p = p.replace(ch, "\\" + ch)
+    return p
+
+
 _active_proc = None
 
 
@@ -442,7 +462,7 @@ class VideoProcessor:
 
             r = _run([
                 FFMPEG, "-y", "-i", input_path,
-                "-vf", f"subtitles={srt}",
+                "-vf", f"subtitles=filename={_ffmpeg_filter_path(srt)}",
                 "-c:a", "copy", output_path,
             ], timeout=600)
             if os.path.exists(srt):
@@ -619,9 +639,8 @@ class VideoProcessor:
         if not srt_path or not os.path.exists(srt_path):
             shutil.copy2(input_path, output_path)
             return True
-        safe = srt_path.replace("\\", "/").replace(":", "\\:")
         return _run([FFMPEG, "-y", "-i", input_path,
-                     "-vf", f"subtitles='{safe}'",
+                     "-vf", f"subtitles=filename={_ffmpeg_filter_path(srt_path)}",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "18",
                      "-threads", "0", "-c:a", "copy", output_path],
                     timeout=600).returncode == 0
