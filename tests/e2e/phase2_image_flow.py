@@ -192,6 +192,21 @@ def main() -> int:
                 results["export_download"] = [im.format, im.size]
                 results["checks"]["export_download"] = im.format == "JPEG" and max(im.size) == 1080
 
+            # Generative: replace the background of the original with U2Net, preview it
+            page.get_by_role("option", name="Original").click()
+            page.get_by_role("tab", name="Generative").click()
+            page.wait_for_selector(".gen-card")
+            page.wait_for_timeout(700)
+            page.screenshot(path=str(OUT / "30-generative-tab.png"))
+            page.locator(".gen-card").nth(1).get_by_role("button", name="Add to plan").click()
+            page.wait_for_selector("text=Replace background", timeout=10000)
+            page.get_by_role("button", name="Preview", exact=True).click()
+            page.wait_for_selector(".compare-slider img.compare-after", timeout=120000)
+            page.wait_for_timeout(900)
+            results["checks"]["generative_preview"] = True
+            page.screenshot(path=str(OUT / "31-replace-background-preview.png"))
+            page.get_by_role("button", name="Close preview").click()
+
             page.get_by_role("tab", name="Manual").click()
             page.wait_for_timeout(500)
             page.screenshot(path=str(OUT / "26-manual-operations.png"))

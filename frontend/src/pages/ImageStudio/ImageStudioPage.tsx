@@ -1,11 +1,12 @@
 import { Check, Columns2, Download, Eye, GitCompareArrows, Image as ImageIcon, Maximize2, RefreshCw, RotateCcw, Sparkles, SquareSplitHorizontal, Wand2, X, ZoomIn } from 'lucide-react'
 import { useState } from 'react'
-import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
+import { EmptyState, ErrorState, LoadingRows } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { Button, Tabs, formatBytes } from '../../components/ui'
 import { AnalysisPanel } from '../../features/image/AnalysisPanel'
 import { CompareView, type CompareMode } from '../../features/image/CompareView'
 import { EditJobs } from '../../features/image/EditJobs'
+import { GenerativePanel } from '../../features/image/GenerativePanel'
 import { OperationList } from '../../features/image/OperationList'
 import { PlanEditor, stepFor } from '../../features/image/PlanEditor'
 import { useAnalysis } from '../../features/image/useAnalysis'
@@ -16,7 +17,7 @@ import { VersionStrip } from '../../features/image/VersionStrip'
 import { useAsync } from '../../hooks/useAsync'
 import { api } from '../../services/api'
 import '../../styles/image-studio.css'
-import type { EditPlan, Media, Operation } from '../../types/api'
+import type { EditPlan, Media, Operation, PlanStep } from '../../types/api'
 
 type Tab = 'analyze' | 'auto' | 'manual' | 'generative'
 
@@ -94,9 +95,10 @@ export default function ImageStudioPage() {
       ? { before: original.url, after: viewingVersion.media.url, beforeLabel: 'Original', afterLabel: `Version ${versionNo}` }
       : null
 
-  function addStep(op: Operation) {
+  function addStep(op: Operation | PlanStep) {
     const base: EditPlan = plan ?? { version: 1, steps: [], notes: [] }
-    setPlan({ ...base, steps: [...base.steps, stepFor(op)] })
+    const step = 'op' in op ? op : stepFor(op)
+    setPlan({ ...base, steps: [...base.steps, step] })
     setTab('auto')
   }
 
@@ -247,12 +249,7 @@ export default function ImageStudioPage() {
                 )
             )}
 
-            {viewing && tab === 'generative' && (
-              <UnavailableNotice title="Not implemented">
-                Object removal, text removal and generative fill need an inpainting model, which AI Kinz does not
-                have yet. They will stay unavailable until a real model is added.
-              </UnavailableNotice>
-            )}
+            {viewing && tab === 'generative' && <GenerativePanel ops={opList} images={bgChoices} onAdd={addStep} />}
 
             {viewing && (
               <>

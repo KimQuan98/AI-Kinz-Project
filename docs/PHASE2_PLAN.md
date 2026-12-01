@@ -74,7 +74,7 @@ The five stages are separate code with separate inputs and outputs:
 - `op` must exist in the operation registry **and** be available on this machine.
 - Every parameter is declared in the op's schema: type (`float`, `int` or `enum`), min/max or choices, and a default.
   - Unknown keys are rejected.
-  - Numbers are clamped, never interpreted.
+  - Out-of-range numbers are rejected, never clamped or interpreted.
 - `reason` is display text only. It is length-limited and never executed.
 - Ops that need an extra input reference a **media id owned by the caller**, checked server-side, never a path. Phase 2 has one such op: `replace_background` with `mode=image`.
 
@@ -170,7 +170,7 @@ Image quality rules in the pipeline:
 | `POST /api/v2/media/<id>/analyze` | Run (or return cached) analysis. Synchronous, about 1 s on a downscaled copy plus a full-res noise crop |
 | `GET /api/v2/media/<id>/analysis` | Cached analysis, or 404 |
 | `POST /api/v2/media/<id>/plan` | Recommended `EditPlan` from the analysis |
-| `POST /api/v2/media/<id>/preview` | Body: plan. Returns a JPEG (≤ 1280 px), `Cache-Control: no-store`. At most 2 previews run at once, with a time limit. Not stored |
+| `POST /api/v2/media/<id>/preview` | Body: plan. Returns a JPEG (≤ 1280 px), `Cache-Control: no-store`. At most 2 analyses/previews run at once; a request waits up to 20 s for a slot, then gets 503. Not stored |
 | `POST /api/v2/media/<id>/edits` | Body: plan + label. Validates, then creates an `image.edit` job (202) |
 | `GET /api/v2/media/<id>/versions` | The original plus all live versions (lineage, plan, label, job) |
 | `PATCH /api/v2/versions/<vid>` | Rename the label |
@@ -189,7 +189,7 @@ Previews are synchronous, not jobs. They are bounded (size, concurrency, time), 
 
 ## 8. Advanced editing (Priority 4)
 
-**Built in Phase 2 (first feasible advanced capability): background replacement and removal.** U2Net is a real segmentation model and is already installed. Outputs are colour, blurred original, or another image from the same project. The mask is feathered and colour-decontaminated at the edges.
+**Built in Phase 2 (first feasible advanced capability): background replacement and removal.** U2Net is a real segmentation model and is already installed. Outputs are colour, blurred original, or another image from the same project. The matte is eroded by about 1 px and feathered, then composited in linear light. Blur mode blurs only the background pixels, so there is no halo.
 
 **Designed, not built.** These appear as "Not implemented" in the Generative tab and in capabilities.
 

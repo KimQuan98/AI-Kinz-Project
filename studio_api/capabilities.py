@@ -128,8 +128,18 @@ def _compute() -> dict:
              "Laplacian sharpness and Immerkær noise estimate."),
         _cap("video_analysis", "Video analysis (scenes, silence, loudness)", "analysis",
              "not_implemented", "Arrives in Phase 3.", phase=3),
-        _cap("ocr", "Text detection (OCR) and object removal", "analysis", "not_implemented",
-             "No OCR or inpainting model is implemented."),
+        _cap("text_detection", "Text detection (OCR)", "analysis", "not_implemented",
+             "Not built. Planned engine: a text-detection ONNX model run with onnxruntime "
+             "(see docs/ADVANCED_EDITING.md)."),
+        _cap("text_removal", "Text removal", "image", "not_implemented",
+             "Not built. Needs text detection plus an inpainting model; it is a separate capability."),
+        _cap("object_removal", "Object removal / inpainting", "image", "not_implemented",
+             "Not built. Planned engine: LaMa (ONNX) with a brushed mask. No inpainting model is installed."),
+        _cap("generative_fill", "Generative fill and prompt-guided editing", "image", "not_implemented",
+             "Not built. Needs Stable Diffusion inpainting (PyTorch + GPU) or a cloud provider with secure "
+             "key storage (Phase 4)."),
+        _cap("bg_generation", "AI background generation", "image", "not_implemented",
+             "Not built. Backgrounds can be replaced with a colour, a blur or one of your own images."),
     ]
     return {"capabilities": caps, "hardware": _hardware(cuda), "checked_at": time.time()}
 

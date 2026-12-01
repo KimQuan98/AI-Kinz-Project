@@ -312,8 +312,15 @@ def op_replace_background(st: ImageState, p: dict, ctx: OpContext) -> ImageState
         bg = np.empty_like(st.rgb)
         bg[...] = [int(hexv[i:i + 2], 16) for i in (0, 2, 4)]
     elif mode == "blur":
-        r = float(p["blur"]) * max(h, w) / 1000.0
-        bg = cv2.GaussianBlur(st.rgb, (0, 0), max(1.0, r))
+        # Blur only the background (normalised convolution), so the subject's
+        # colours do not bleed into a halo around it.
+        r = max(1.0, float(p["blur"]) * max(h, w) / 1000.0)
+        w_bg = (1.0 - matte[..., 0]).astype(np.float32)
+        num = cv2.GaussianBlur(st.rgb.astype(np.float32) * w_bg[..., None], (0, 0), r)
+        den = cv2.GaussianBlur(w_bg, (0, 0), r)[..., None]
+        far = cv2.GaussianBlur(st.rgb.astype(np.float32), (0, 0), r * 3)      # fallback deep inside the subject
+        bg = np.where(den > 0.02, num / np.maximum(den, 1e-6), far)
+        bg = np.clip(bg, 0, 255).astype(np.uint8)
     else:
         path = ctx.resolve_media(p["background_media_id"])
         from PIL import Image, ImageOps

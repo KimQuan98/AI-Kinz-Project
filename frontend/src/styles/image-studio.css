@@ -99,3 +99,13 @@
 .export-row:hover { background: var(--card); color: var(--ink); }
 .check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .check-row input { margin-top: 3px; accent-color: var(--primary); }
+
+/* generative */
+.gen-card { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }
+.gen-card > p { font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+.gen-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gen-card-head strong { font-size: 13px; }
+.gen-card .btn { justify-self: start; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; justify-self: start; }
+.seg .btn { border: 0; border-radius: 0; }
+.seg .btn[aria-checked="true"] { background: var(--primary-soft); color: var(--ink); }

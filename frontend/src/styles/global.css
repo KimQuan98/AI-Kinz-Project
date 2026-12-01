@@ -25,7 +25,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .reduce-motion * { animation: none !important; transition: none !important; }
 
 /* ── App shell ──────────────────────────────────────────── */
-.shell { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); height: 100%; }
+.shell { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
 .sidebar {
   background: var(--sidebar); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; overflow-y: auto;
@@ -220,7 +220,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cap-row:last-child { border-bottom: 0; }
 
 /* ── Studios (three-zone workspace) ─────────────────────── */
-.studio { display: grid; grid-template-columns: 260px minmax(0, 1fr) var(--assist-w); height: 100%; }
+.studio { display: grid; grid-template-columns: 260px minmax(0, 1fr) var(--assist-w); grid-template-rows: minmax(0, 1fr); height: 100%; }
 .rail { border-right: 1px solid var(--line); background: var(--sidebar); padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
 .rail-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .thumb {
@@ -252,7 +252,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .assist { border-left: 1px solid var(--line); background: var(--sidebar); display: flex; flex-direction: column; min-height: 0; }
 .assist-head { padding: 16px 16px 0; display: grid; gap: 10px; }
 .assist-head h3 { display: flex; align-items: center; gap: 8px; }
-.assist-body { padding: 16px; display: grid; gap: 12px; overflow-y: auto; align-content: start; }
+.assist-body { padding: 16px; display: grid; gap: 12px; overflow-y: auto; align-content: start; flex: 1; min-height: 0; }
 .op-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }
 .op-row strong { font-size: 13px; }
 .op-row p { font-size: 11.5px; color: var(--ink-3); }
