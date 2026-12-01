@@ -36,8 +36,9 @@ export function EditJobs({ jobs, onChanged, onTrack }: {
       {jobs.map((j) => (
         <div key={j.id} className="edit-job">
           <div className="edit-job-head">
+            <strong className="small">{j.type === 'image.export' ? 'Export' : 'Edit'}</strong>
             <JobBadge status={j.status} />
-            <span className="small muted" style={{ flex: 1 }}>
+            <span className="small muted" style={{ flex: 1, minWidth: 0 }}>
               {ACTIVE.has(j.status) ? (j.current_step ?? 'Waiting to start') : j.error_summary}
             </span>
             {ACTIVE.has(j.status) && !j.cancel_requested && (

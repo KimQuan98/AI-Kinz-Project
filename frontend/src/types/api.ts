@@ -190,8 +190,20 @@ export interface ImageVersion {
   media: Media
 }
 
+export interface ExportMedia extends Media {
+  parent_media_id: string
+}
+
 export interface VersionsResponse {
   original: Media
   versions: ImageVersion[]
+  exports: ExportMedia[]
   jobs: Job[]
+}
+
+export interface ExportOptions {
+  format: 'jpg' | 'png' | 'webp' | 'tiff'
+  quality: number
+  max_long_side: number | null
+  strip_metadata: boolean
 }

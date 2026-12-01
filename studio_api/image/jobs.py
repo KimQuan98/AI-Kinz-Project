@@ -5,6 +5,8 @@ queue):
   image.edit    input: the image to edit (+ any background images the plan
                 references) → output: a new version (role=version) plus a
                 versions row, written in the same transaction.
+  image.export  input: an original or version → output: an export file
+                (role=export) in the chosen format/quality/size.
 
 Job config (set by the API after validation):
   {"plan": EditPlan, "label": str, "source_media_id": original id,
@@ -79,8 +81,63 @@ def _stem(ctx: JobContext) -> str:
     return f"{base}_edit"
 
 
+# ── export ─────────────────────────────────────────────────────────────────
+
+EXPORT_FORMATS = ("jpg", "png", "webp", "tiff")
+
+
+def validate_export(body: dict) -> dict:
+    """Export options from a request body; raises ValueError with a user message."""
+    if not isinstance(body, dict):
+        raise ValueError("Expected a JSON object.")
+    extra = set(body) - {"format", "quality", "max_long_side", "strip_metadata"}
+    if extra:
+        raise ValueError(f"Unknown export option(s): {', '.join(sorted(extra))}.")
+    fmt = body.get("format", "jpg")
+    if fmt not in EXPORT_FORMATS:
+        raise ValueError(f"Format must be one of {', '.join(EXPORT_FORMATS)}.")
+    q = body.get("quality", 92)
+    if isinstance(q, bool) or not isinstance(q, int) or not 60 <= q <= 100:
+        raise ValueError("Quality must be a whole number from 60 to 100.")
+    mls = body.get("max_long_side")
+    if mls is not None and (isinstance(mls, bool) or not isinstance(mls, int) or not 64 <= mls <= 20000):
+        raise ValueError("Maximum size must be between 64 and 20000 pixels.")
+    strip = body.get("strip_metadata", False)
+    if not isinstance(strip, bool):
+        raise ValueError("strip_metadata must be true or false.")
+    return {"format": fmt, "quality": q, "max_long_side": mls, "strip_metadata": strip}
+
+
+def _export_handler(ctx: JobContext) -> Path:
+    import numpy as np
+    from dataclasses import replace
+    opts = ctx.config["export"]
+    items = ctx.input_items()
+    if not items:
+        raise EditError("The image to export is missing.")
+    ctx.progress(10, "Loading image")
+    st = pipeline.load_state(items[0][1])
+    fmt = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP", "tiff": "TIFF"}[opts["format"]]
+    if st.alpha is not None and fmt == "JPEG":
+        # JPEG has no transparency: flatten onto white, as most editors do.
+        a = st.alpha[..., None].astype(np.float32) / 255.0
+        rgb = np.clip(st.rgb.astype(np.float32) * a + 255.0 * (1 - a), 0, 255).round().astype(np.uint8)
+        st = replace(st, rgb=rgb, alpha=None)
+    ctx.progress(50, f"Writing {opts['format'].upper()}")
+    return pipeline.save_state(st, ctx.tmp_dir / "export", fmt=fmt, quality=opts["quality"],
+                               strip_metadata=opts["strip_metadata"], max_long_side=opts["max_long_side"])
+
+
+def _export_stem(ctx: JobContext) -> str:
+    return _stem(ctx)[: -len("_edit")] + "_export"
+
+
 def register() -> None:
     register_job_type(JobType(
         name="image.edit", handler=_edit_handler, output_media_type="image",
         output_role="version", storage_kind="versions", retry_safe=True,
         on_commit=_edit_commit, link_parent=True, name_stem=_stem))
+    register_job_type(JobType(
+        name="image.export", handler=_export_handler, output_media_type="image",
+        output_role="export", storage_kind="exports", retry_safe=True,
+        link_parent=True, name_stem=_export_stem))

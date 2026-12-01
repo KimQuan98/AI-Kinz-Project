@@ -169,6 +169,29 @@ def main() -> int:
             results["checks"]["original_unchanged"] = vs["hash"] == hashlib.sha256(photo_path.read_bytes()).hexdigest()
             results["checks"]["version_full_resolution"] = vs["vsize"] == [1500, 1000]
 
+            # rename the version, then export it as a 1080 px JPEG and download it
+            page.get_by_role("button", name="Rename").click()
+            page.fill("#v-label", "Morning fix")
+            page.locator(".dialog button[type=submit]").click()
+            page.wait_for_selector("text=Morning fix", timeout=15000)
+            results["checks"]["rename_version"] = True
+            page.locator(".version-actions").get_by_role("button", name="Export").click()
+            page.select_option("#ex-size", "1080")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT / "28-export-dialog.png"))
+            page.locator(".dialog button[type=submit]").click()
+            page.wait_for_selector(".export-row", timeout=120000)
+            page.wait_for_timeout(600)
+            page.screenshot(path=str(OUT / "29-export-done.png"))
+            with page.expect_download() as dl:
+                page.locator(".export-row").first.click()
+            saved = tmp / "downloaded.jpg"
+            dl.value.save_as(saved)
+            from PIL import Image
+            with Image.open(saved) as im:
+                results["export_download"] = [im.format, im.size]
+                results["checks"]["export_download"] = im.format == "JPEG" and max(im.size) == 1080
+
             page.get_by_role("tab", name="Manual").click()
             page.wait_for_timeout(500)
             page.screenshot(path=str(OUT / "26-manual-operations.png"))

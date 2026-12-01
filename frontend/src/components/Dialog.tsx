@@ -3,13 +3,17 @@ import { Button } from './ui'
 
 function DialogFrame({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Latest onClose without re-running the focus effect on every render
+  // (an inline onClose would otherwise steal focus back to the first field).
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null
     ref.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey); prev?.focus() }
-  }, [onClose])
+  }, [])
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title} ref={ref}>

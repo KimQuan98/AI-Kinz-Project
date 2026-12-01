@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api'
 import { onJobUpdate } from '../../services/socket'
-import type { ImageVersion, Job, Media } from '../../types/api'
+import type { ExportMedia, ImageVersion, Job, Media } from '../../types/api'
 
 export interface VersionsState {
   original: Media | null
   versions: ImageVersion[]
-  jobs: Job[]                    // running (and recently failed) edits of this image
+  exports: ExportMedia[]
+  jobs: Job[]                    // running (and recently failed) edits and exports of this image
   error: string | null
   reload: () => void
   track: (job: Job) => void      // start following a job we just submitted
@@ -16,8 +17,9 @@ const ACTIVE = new Set(['queued', 'validating', 'scheduled', 'processing'])
 
 /** Versions of one original, kept live from studio:job socket events. */
 export function useVersions(originalId: string | null, onCompleted?: (v: ImageVersion) => void): VersionsState {
-  const [data, setData] = useState<{ id: string | null; original: Media | null; versions: ImageVersion[]; jobs: Job[] }>(
-    { id: null, original: null, versions: [], jobs: [] })
+  const [data, setData] = useState<{
+    id: string | null; original: Media | null; versions: ImageVersion[]; exports: ExportMedia[]; jobs: Job[]
+  }>({ id: null, original: null, versions: [], exports: [], jobs: [] })
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const done = useRef(onCompleted)
@@ -36,7 +38,7 @@ export function useVersions(originalId: string | null, onCompleted?: (v: ImageVe
         const prev = latest.current
         const fresh = prev.id === originalId
           ? r.versions.filter((v) => !prev.versions.some((p) => p.id === v.id)) : []
-        setData({ id: originalId, original: r.original, versions: r.versions, jobs: r.jobs })
+        setData({ id: originalId, original: r.original, versions: r.versions, exports: r.exports, jobs: r.jobs })
         const last = fresh[fresh.length - 1]
         if (last) done.current?.(last)
       })
@@ -48,7 +50,7 @@ export function useVersions(originalId: string | null, onCompleted?: (v: ImageVe
 
   // Live job updates: update progress in place; reload when one finishes.
   useEffect(() => onJobUpdate((job) => {
-    if (job.type !== 'image.edit') return
+    if (job.type !== 'image.edit' && job.type !== 'image.export') return
     setData((prev) => {
       const i = prev.jobs.findIndex((j) => j.id === job.id)
       if (i === -1) return prev
@@ -76,6 +78,7 @@ export function useVersions(originalId: string | null, onCompleted?: (v: ImageVe
   return {
     original: current ? data.original : null,
     versions: current ? data.versions : [],
+    exports: current ? data.exports : [],
     jobs: current ? data.jobs : [],
     error, reload, track,
   }

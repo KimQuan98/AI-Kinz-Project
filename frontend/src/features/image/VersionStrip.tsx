@@ -9,7 +9,7 @@ export function VersionStrip({ original, versions, jobs, viewId, onView }: {
   original: Media; versions: ImageVersion[]; jobs: Job[]; viewId: string
   onView: (mediaId: string) => void
 }) {
-  const running = jobs.filter((j) => ACTIVE.has(j.status))
+  const running = jobs.filter((j) => j.type === 'image.edit' && ACTIVE.has(j.status))
   return (
     <div className="versions" role="listbox" aria-label="Versions">
       <button type="button" role="option" aria-selected={viewId === original.id}

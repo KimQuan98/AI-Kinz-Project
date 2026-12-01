@@ -2,7 +2,7 @@
 // not in components. Session cookies carry auth; state-changing requests
 // carry the CSRF token in a header.
 import type {
-  Activity, CapabilityReport, EditPlan, ImageAnalysis, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
+  Activity, CapabilityReport, EditPlan, ExportOptions, ImageAnalysis, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
   VersionsResponse,
 } from '../types/api'
 
@@ -127,6 +127,11 @@ export const api = {
   applyEdits: (mediaId: string, plan: EditPlan, label?: string) =>
     request<{ job: Job }>('POST', `/api/v2/media/${mediaId}/edits`, { plan, ...(label ? { label } : {}) }),
   versions: (mediaId: string) => request<VersionsResponse>('GET', `/api/v2/media/${mediaId}/versions`),
+  renameVersion: (id: string, label: string) =>
+    request<{ ok: true; label: string }>('PATCH', `/api/v2/versions/${id}`, { label }),
+  deleteVersion: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/versions/${id}`),
+  exportImage: (mediaId: string, opts: ExportOptions) =>
+    request<{ job: Job }>('POST', `/api/v2/media/${mediaId}/export`, opts),
   recommendPlan: (mediaId: string) =>
     request<{ plan: EditPlan; summary: ImageAnalysis['summary'] }>('POST', `/api/v2/media/${mediaId}/plan`),
   models: () => request<{ models: ModelStatus[] }>('GET', '/api/v2/models'),

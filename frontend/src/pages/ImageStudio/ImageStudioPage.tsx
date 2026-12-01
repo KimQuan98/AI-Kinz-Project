@@ -11,6 +11,7 @@ import { PlanEditor, stepFor } from '../../features/image/PlanEditor'
 import { useAnalysis } from '../../features/image/useAnalysis'
 import { usePreview } from '../../features/image/usePreview'
 import { useVersions } from '../../features/image/useVersions'
+import { VersionPanel } from '../../features/image/VersionPanel'
 import { VersionStrip } from '../../features/image/VersionStrip'
 import { useAsync } from '../../hooks/useAsync'
 import { api } from '../../services/api'
@@ -232,10 +233,6 @@ export default function ImageStudioPage() {
                 )
             )}
 
-            {viewing && tab === 'auto' && (
-              <EditJobs jobs={versions.jobs} onChanged={versions.reload} onTrack={versions.track} />
-            )}
-
             {viewing && tab === 'manual' && (
               ops.loading ? <LoadingRows rows={4} height={56} />
                 : ops.error ? <ErrorState message={ops.error} onRetry={ops.reload} />
@@ -258,9 +255,19 @@ export default function ImageStudioPage() {
             )}
 
             {viewing && (
+              <>
+                <EditJobs jobs={versions.jobs} onChanged={versions.reload} onTrack={versions.track} />
+                <VersionPanel viewing={viewing} version={viewingVersion} versionNo={versionNo} exports={versions.exports}
+                  opLabel={(id) => opList.find((o) => o.id === id)?.label ?? id}
+                  onChanged={versions.reload} onTrack={versions.track}
+                  onRemoved={() => { setViewId(original?.id ?? null); setCompareOriginal(false) }} />
+              </>
+            )}
+
+            {viewing && (
               <dl className="meta-list" aria-label="Image details">
                 <dt>Showing</dt><dd>{viewName}</dd>
-                <dt>File</dt><dd>{viewing.filename ?? original?.filename}</dd>
+                <dt>File</dt><dd>{viewing.filename ?? `${original?.filename ?? 'image'} (edited copy)`}</dd>
                 <dt>Size</dt><dd>{viewing.width} × {viewing.height} px</dd>
                 <dt>Type</dt><dd>{viewing.mime}</dd>
                 <dt>File size</dt><dd>{formatBytes(viewing.size_bytes)}</dd>

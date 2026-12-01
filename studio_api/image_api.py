@@ -8,7 +8,10 @@ validated, CSRF + Origin checked on every state-changing request.
   POST /api/v2/media/<id>/plan           (recommended EditPlan from the analysis)
   POST /api/v2/media/<id>/preview        (validated plan → JPEG ≤1280 px, never stored)
   POST /api/v2/media/<id>/edits          (validated plan → image.edit job, 202)
-  GET  /api/v2/media/<id>/versions       (the original + its versions + running edits)
+  GET  /api/v2/media/<id>/versions       (the original + its versions, exports and jobs)
+  PATCH  /api/v2/versions/<vid>          (rename)
+  DELETE /api/v2/versions/<vid>          (remove from project; file kept on disk)
+  POST /api/v2/media/<id>/export         (image.export job, 202)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
 """
 from __future__ import annotations
@@ -24,9 +27,10 @@ from flask import Blueprint, Response, jsonify, request
 
 from . import models, storage
 from . import api as core_api
-from .api import _media_dict, _media_row, db, err
+from .api import _media_dict, _media_row, _valid_id, db, err
 from .db import transaction, utcnow
 from .image import analysis, operations, pipeline, planner
+from .image.jobs import validate_export
 from .image.engine import EditError, OpContext
 from .image.plan import PlanError, describe, media_refs, validate_plan
 from .jobs import repository as repo
@@ -269,13 +273,80 @@ def list_versions(mid):
         " AND m.deleted_at IS NULL ORDER BY v.created_at", (src[0], owner)).fetchall()
     versions = [_version_dict(v, _media_row(v["mid"], owner)) for v in rows]
     jobs = db().execute(
-        "SELECT * FROM jobs WHERE owner_user_id=? AND type='image.edit'"
+        "SELECT * FROM jobs WHERE owner_user_id=? AND type IN ('image.edit','image.export')"
         " AND json_extract(config_json, '$.source_media_id')=?"
         " AND (status IN ('queued','validating','scheduled','processing')"
         "      OR (status IN ('failed','interrupted') AND finished_at >= datetime('now','-1 day')))"
         " ORDER BY created_at DESC LIMIT 10", (owner, src[0])).fetchall()
+    family = [src[0]] + [v["media"]["id"] for v in versions]
+    marks = ",".join("?" * len(family))
+    exports = db().execute(
+        f"SELECT * FROM media_assets WHERE owner_user_id=? AND role='export' AND deleted_at IS NULL"
+        f" AND parent_media_id IN ({marks}) ORDER BY created_at DESC LIMIT 50", (owner, *family)).fetchall()
     return jsonify({"original": _media_dict(original), "versions": versions,
+                    "exports": [dict(_media_dict(e), parent_media_id=e["parent_media_id"]) for e in exports],
                     "jobs": [repo.job_dict(j) for j in jobs]})
+
+
+def _version_row(vid: str, owner: int):
+    if not _valid_id(vid):
+        return None
+    return db().execute("SELECT * FROM versions WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                        (vid, owner)).fetchone()
+
+
+@bp.patch("/versions/<vid>")
+def rename_version(vid):
+    owner = current_owner_id()
+    v = _version_row(vid, owner)
+    if not v:
+        return err("Version not found.", 404)
+    label = (request.get_json(silent=True) or {}).get("label")
+    if not isinstance(label, str) or not 1 <= len(label.strip()) <= 120:
+        return err("Label must be 1-120 characters.", 422)
+    with transaction(db()):
+        db().execute("UPDATE versions SET label=? WHERE id=? AND owner_user_id=?", (label.strip(), vid, owner))
+    return jsonify({"ok": True, "label": label.strip()})
+
+
+@bp.delete("/versions/<vid>")
+def delete_version(vid):
+    """Removes the version from the project. The file stays on disk and the
+    original is never touched; later versions made from it keep working."""
+    owner = current_owner_id()
+    v = _version_row(vid, owner)
+    if not v:
+        return err("Version not found.", 404)
+    now = utcnow()
+    with transaction(db()):
+        db().execute("UPDATE versions SET deleted_at=? WHERE id=? AND owner_user_id=?", (now, vid, owner))
+        db().execute("UPDATE media_assets SET deleted_at=? WHERE id=? AND owner_user_id=? AND role='version'",
+                     (now, v["output_media_id"], owner))
+    return jsonify({"ok": True})
+
+
+@bp.post("/media/<mid>/export")
+def export_image(mid):
+    found, error = _owned_image(mid)
+    if error:
+        return error
+    m, _ = found
+    owner = current_owner_id()
+    src = _source_of(m, owner)
+    if not src or not m["project_id"]:
+        return err("Only originals and versions in a project can be exported.", 400)
+    try:
+        opts = validate_export(request.get_json(silent=True) or {})
+    except ValueError as exc:
+        return err(str(exc), 422)
+    job_id = repo.create_job(db(), owner, "image.export", {"export": opts, "source_media_id": src[0]},
+                             [m["id"]], m["project_id"], retry_safe=True)
+    if core_api._worker:
+        core_api._worker.wake()
+    from . import sockets
+    sockets.emit_job(job_id)
+    row = db().execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    return jsonify({"job": repo.job_dict(row)}), 202
 
 
 # ── allow-listed model downloads ───────────────────────────────────────────

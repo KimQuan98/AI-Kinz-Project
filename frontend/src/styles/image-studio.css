@@ -88,3 +88,14 @@
 .stage-bar > div:first-child { min-width: 150px; flex: 1 1 auto; }
 .stage-bar > div:first-child h2 { white-space: nowrap; }
 .stage-bar > div:first-child .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* version panel + exports */
+.version-panel { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }
+.version-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.applied-steps { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ink-2); display: grid; gap: 2px; }
+.version-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.exports { display: grid; gap: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.export-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-2); padding: 4px 2px; border-radius: 6px; text-decoration: none; }
+.export-row:hover { background: var(--card); color: var(--ink); }
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.check-row input { margin-top: 3px; accent-color: var(--primary); }
