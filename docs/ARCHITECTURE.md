@@ -61,6 +61,17 @@ queued → validating → scheduled → processing → completed
 
 Video job types follow in Phase 3.
 
+## Planned for Phase 3 (not built yet)
+
+The Video Studio design is in `docs/PHASE3_PLAN.md` and is awaiting review. In summary:
+
+- **Persistent timeline:** one validated JSON document per sequence, with a revision number for conflict detection and a revision history (`sequences`, `sequence_revisions`, `sequence_media`).
+- **Derivatives:** proxies, filmstrips and waveforms are regenerable caches (`media_derivatives`), not user media.
+- **Rendering:** a pure compiler turns the timeline into per-segment FFmpeg graphs. Segments are cached by content hash, so a small edit re-renders only its own segment. Audio is rendered in one whole-timeline pass.
+- **Runner:** the same jobs table, with two worker lanes (light and heavy), data-only jobs and derivative outputs.
+
+This section will be replaced by the real description as each milestone lands.
+
 ## Image Studio data flow
 
 ```

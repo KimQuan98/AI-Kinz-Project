@@ -58,6 +58,20 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
   - started only by a click in the Model Center
 - **Licences:** background removal always uses U2Net (Apache-2.0). rembg's newer default model is licensed for non-commercial use only, so AI Kinz never uses it.
 
+## Video Studio (Phase 3, planned, not built yet)
+
+`docs/PHASE3_PLAN.md` §9 lists the planned controls:
+
+- the timeline, cut plans and render settings are validated against closed schemas
+- FFmpeg graphs are built only from allow-listed nodes
+- user text reaches FFmpeg only as sanitised ASS captions written to a file
+- media references must be in the same project
+- the preview cache is per owner
+- size and duration limits
+- model downloads go through the Model Center allow-list
+
+This section will describe what is actually enforced once it is built.
+
 ## Known remaining risks
 
 See `docs/PHASE1_REPORT.md` → "Remaining security risks".
