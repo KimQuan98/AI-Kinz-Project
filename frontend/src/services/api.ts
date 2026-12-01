@@ -59,6 +59,33 @@ async function request<T>(method: Method, url: string, body?: unknown, retried =
   return data as T
 }
 
+/** POST JSON, receive a binary body (e.g. a preview image). */
+async function requestBlob(url: string, body: unknown, retried = false): Promise<Blob> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-CSRFToken': csrfToken ?? (await fetchCsrf()),
+  }
+  let r: Response
+  try {
+    r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), credentials: 'same-origin' })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the local AI Kinz server. Is it running?')
+  }
+  if (r.status === 401) {
+    redirectToLogin()
+    throw new ApiError(401, 'Login required')
+  }
+  if (!r.ok) {
+    const data = (await r.json().catch(() => ({}))) as { error?: string }
+    if (r.status === 400 && !retried && /CSRF/i.test(data.error ?? '')) {
+      csrfToken = null
+      return requestBlob(url, body, true)
+    }
+    throw new ApiError(r.status, data.error ?? `Request failed (${r.status})`)
+  }
+  return r.blob()
+}
+
 export const api = {
   me: () => request<Me>('GET', '/api/v2/me'),
   capabilities: (refresh = false) =>
@@ -95,7 +122,8 @@ export const api = {
   imageOperations: () => request<{ operations: Operation[] }>('GET', '/api/v2/image/operations'),
   analyze: (mediaId: string, refresh = false) =>
     request<{ analysis: ImageAnalysis }>('POST', `/api/v2/media/${mediaId}/analyze`, refresh ? { refresh: true } : {}),
-  analysis: (mediaId: string) => request<{ analysis: ImageAnalysis }>('GET', `/api/v2/media/${mediaId}/analysis`),
+  analysis: (mediaId: string) => request<{ analysis: ImageAnalysis | null }>('GET', `/api/v2/media/${mediaId}/analysis`),
+  preview: (mediaId: string, plan: EditPlan) => requestBlob(`/api/v2/media/${mediaId}/preview`, { plan }),
   applyEdits: (mediaId: string, plan: EditPlan, label?: string) =>
     request<{ job: Job }>('POST', `/api/v2/media/${mediaId}/edits`, { plan, ...(label ? { label } : {}) }),
   versions: (mediaId: string) => request<VersionsResponse>('GET', `/api/v2/media/${mediaId}/versions`),

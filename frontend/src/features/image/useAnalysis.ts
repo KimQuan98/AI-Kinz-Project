@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api } from '../../services/api'
+import { api } from '../../services/api'
 import type { ImageAnalysis } from '../../types/api'
 
 export interface AnalysisState {
@@ -22,10 +22,7 @@ export function useAnalysis(mediaId: string | null): AnalysisState {
     api.analysis(mediaId)
       .then((r) => { if (alive) setState({ id: mediaId, analysis: r.analysis, error: null }) })
       .catch((e: unknown) => {
-        if (!alive) return
-        // 404 simply means "not analysed yet".
-        const msg = e instanceof ApiError && e.status === 404 ? null : e instanceof Error ? e.message : String(e)
-        setState({ id: mediaId, analysis: null, error: msg })
+        if (alive) setState({ id: mediaId, analysis: null, error: e instanceof Error ? e.message : String(e) })
       })
     return () => { alive = false }
   }, [mediaId])

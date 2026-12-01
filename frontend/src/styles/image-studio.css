@@ -58,3 +58,33 @@
 .edit-job-head { display: flex; align-items: center; gap: 8px; }
 .editing-of { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--secondary-soft); color: var(--ink-2); }
 @media (max-width: 980px) { .versions-hint { display: none; } }
+
+/* before / after compare */
+.stage-canvas { --stage-img-max: calc(100dvh - 255px); }
+.compare-slider { position: relative; display: inline-grid; max-width: 100%; touch-action: none; cursor: ew-resize; user-select: none; }
+.compare-slider > img { grid-area: 1 / 1; max-width: 100%; max-height: var(--stage-img-max); border-radius: 6px; box-shadow: var(--shadow); }
+.compare-slider > img.compare-after { width: 100%; height: 100%; object-fit: contain; box-shadow: none; }
+.stage-canvas.actual .compare-slider > img { max-width: none; max-height: none; }
+.compare-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; }
+.compare-handle { pointer-events: auto; position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
+  border: 2px solid #fff; background: rgba(20, 22, 30, .75); cursor: ew-resize; }
+.compare-handle::before { content: '‹ ›'; color: #fff; font-size: 13px; line-height: 26px; display: block; text-align: center; letter-spacing: 2px; }
+.compare-handle:focus-visible { box-shadow: var(--focus); }
+.compare-tag { position: absolute; top: 10px; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: rgba(10, 12, 18, .72); color: #fff; pointer-events: none; }
+.compare-tag.left { left: 10px; }
+.compare-tag.right { right: 10px; }
+.compare-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; align-items: center; }
+.compare-side figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.compare-side img { max-width: 100%; max-height: calc(var(--stage-img-max) - 24px); object-fit: contain; }
+.compare-side figcaption { font-size: 11.5px; color: var(--ink-2); }
+.compare-slider.busy, .compare-side.busy { opacity: .7; transition: opacity .2s; }
+.stage-modes { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.stage-modes .btn { border: 0; border-radius: 0; }
+.preview-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.apply-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.apply-row .btn { flex: 1; justify-content: center; }
+
+/* stage bar: keep the title on one line when compare controls are shown */
+.stage-bar > div:first-child { min-width: 150px; flex: 1 1 auto; }
+.stage-bar > div:first-child h2 { white-space: nowrap; }
+.stage-bar > div:first-child .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

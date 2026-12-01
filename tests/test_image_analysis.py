@@ -123,7 +123,8 @@ def test_analyze_api_caches_and_is_owner_scoped(make_user, tmp_path, monkeypatch
     a, b = make_user(), make_user()
     p = save(DEGRADATIONS["blue_cast"](photo("astronaut")), tmp_path / "blue.jpg", quality=92)
     _, mid = _project_with_image(a, p)
-    assert a.get(f"/api/v2/media/{mid}/analysis", base_url=BASE).status_code == 404
+    r0 = a.get(f"/api/v2/media/{mid}/analysis", base_url=BASE)
+    assert r0.status_code == 200 and r0.get_json() == {"analysis": None}
     r = a.post(f"/api/v2/media/{mid}/analyze", base_url=BASE)
     assert r.status_code == 200
     res = r.get_json()["analysis"]

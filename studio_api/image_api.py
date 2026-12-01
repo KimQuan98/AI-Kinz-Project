@@ -6,6 +6,7 @@ validated, CSRF + Origin checked on every state-changing request.
   GET  /api/v2/image/operations
   POST /api/v2/media/<id>/analyze        GET  /api/v2/media/<id>/analysis
   POST /api/v2/media/<id>/plan           (recommended EditPlan from the analysis)
+  POST /api/v2/media/<id>/preview        (validated plan → JPEG ≤1280 px, never stored)
   POST /api/v2/media/<id>/edits          (validated plan → image.edit job, 202)
   GET  /api/v2/media/<id>/versions       (the original + its versions + running edits)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
@@ -16,13 +17,17 @@ import json
 import threading
 import uuid
 
-from flask import Blueprint, jsonify, request
+import secrets
+import shutil
+
+from flask import Blueprint, Response, jsonify, request
 
 from . import models, storage
 from . import api as core_api
 from .api import _media_dict, _media_row, db, err
 from .db import transaction, utcnow
-from .image import analysis, operations, planner
+from .image import analysis, operations, pipeline, planner
+from .image.engine import EditError, OpContext
 from .image.plan import PlanError, describe, media_refs, validate_plan
 from .jobs import repository as repo
 from .security import current_owner_id
@@ -111,10 +116,8 @@ def get_analysis(mid):
     found, error = _owned_image(mid)
     if error:
         return error
-    cached = _cached_analysis(found[0]["id"], current_owner_id())
-    if not cached:
-        return err("This image has not been analysed yet.", 404)
-    return jsonify({"analysis": cached})
+    # Not analysed yet is a normal state, not an error: {"analysis": null}.
+    return jsonify({"analysis": _cached_analysis(found[0]["id"], current_owner_id())})
 
 
 def media_checker(owner: int):
@@ -152,6 +155,45 @@ def recommend_plan(mid):
         # Same validator as user plans — the planner gets no special trust.
         plan = validate_plan(plan, media_ok=media_checker(owner), require_enabled=False)
     return jsonify({"plan": plan, "summary": result["summary"]})
+
+
+# ── preview ────────────────────────────────────────────────────────────────
+
+@bp.post("/media/<mid>/preview")
+def preview(mid):
+    found, error = _owned_image(mid)
+    if error:
+        return error
+    _m, path = found
+    owner = current_owner_id()
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = validate_plan(body.get("plan"), media_ok=media_checker(owner), require_enabled=False)
+    except PlanError as exc:
+        return err(str(exc), 422)
+
+    def resolve(ref: str):
+        r = _media_row(ref, owner)
+        if not r or r["media_type"] != "image":
+            raise EditError("A referenced image is not available.")
+        return storage.resolve_media(r["storage_relpath"], owner, r["project_id"])
+
+    if not _heavy.acquire(timeout=20):
+        return err("Previews are busy. Try again in a moment.", 503)
+    work = storage.tmp_root() / f"preview_{secrets.token_hex(8)}"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        data = pipeline.render_preview(path, plan, OpContext(tmp_dir=work, resolve_media=resolve))
+    except EditError as exc:
+        return err(str(exc), 422)
+    except Exception as exc:  # noqa: BLE001
+        return err(f"The preview could not be rendered ({type(exc).__name__}).", 422)
+    finally:
+        _heavy.release()
+        shutil.rmtree(work, ignore_errors=True)
+    resp = Response(data, mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # ── apply edits (job) and versions ─────────────────────────────────────────

@@ -1,13 +1,15 @@
-import { Check, Download, Image as ImageIcon, Maximize2, RotateCcw, Sparkles, Wand2, ZoomIn } from 'lucide-react'
+import { Check, Columns2, Download, Eye, GitCompareArrows, Image as ImageIcon, Maximize2, RefreshCw, RotateCcw, Sparkles, SquareSplitHorizontal, Wand2, X, ZoomIn } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { Button, Tabs, formatBytes } from '../../components/ui'
 import { AnalysisPanel } from '../../features/image/AnalysisPanel'
+import { CompareView, type CompareMode } from '../../features/image/CompareView'
 import { EditJobs } from '../../features/image/EditJobs'
 import { OperationList } from '../../features/image/OperationList'
 import { PlanEditor, stepFor } from '../../features/image/PlanEditor'
 import { useAnalysis } from '../../features/image/useAnalysis'
+import { usePreview } from '../../features/image/usePreview'
 import { useVersions } from '../../features/image/useVersions'
 import { VersionStrip } from '../../features/image/VersionStrip'
 import { useAsync } from '../../hooks/useAsync'
@@ -81,6 +83,16 @@ export default function ImageStudioPage() {
     }
   }
 
+  const preview = usePreview(viewing?.id ?? null, plan, ops.data?.operations ?? [])
+  // Stage: a single image, or a before/after comparison (live preview, or a version vs the original).
+  const [compareMode, setCompareMode] = useState<CompareMode>('slider')
+  const [compareOriginal, setCompareOriginal] = useState(false)
+  const comparing = preview.url
+    ? { before: viewing?.url ?? '', after: preview.url, beforeLabel: 'Before', afterLabel: preview.stale ? 'Preview (updating…)' : 'Preview' }
+    : compareOriginal && viewingVersion && original
+      ? { before: original.url, after: viewingVersion.media.url, beforeLabel: 'Original', afterLabel: `Version ${versionNo}` }
+      : null
+
   function addStep(op: Operation) {
     const base: EditPlan = plan ?? { version: 1, steps: [], notes: [] }
     setPlan({ ...base, steps: [...base.steps, stepFor(op)] })
@@ -99,6 +111,7 @@ export default function ImageStudioPage() {
         setOriginal(selected)
         setProjectMedia(pm)
         setViewId(selected?.id ?? null)
+        setCompareOriginal(false)
       }}
       accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.gif,image/*" formats="JPG · PNG · WEBP · BMP · TIFF · GIF"
       renderStage={({ project }) => (
@@ -109,7 +122,19 @@ export default function ImageStudioPage() {
               <span className="small muted">{project ? project.name : 'No project selected'}{viewing ? ` · ${viewName}` : ''}</span>
             </div>
             {viewing && (
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                {comparing && (
+                  <span className="stage-modes" role="group" aria-label="Comparison layout">
+                    <button type="button" className="btn sm" aria-pressed={compareMode === 'slider'} onClick={() => setCompareMode('slider')}><SquareSplitHorizontal size={14} /> Slider</button>
+                    <button type="button" className="btn sm" aria-pressed={compareMode === 'side'} onClick={() => setCompareMode('side')}><Columns2 size={14} /> Side by side</button>
+                  </span>
+                )}
+                {preview.url && <button type="button" className="btn sm" onClick={preview.clear}><X size={14} /> Close preview</button>}
+                {!preview.url && viewingVersion && (
+                  <button type="button" className="btn sm" aria-pressed={compareOriginal} onClick={() => setCompareOriginal((c) => !c)}>
+                    <GitCompareArrows size={14} /> Compare with original
+                  </button>
+                )}
                 <button type="button" className="btn sm" aria-pressed={!actual} onClick={() => setActual(false)}><Maximize2 size={14} /> Fit</button>
                 <button type="button" className="btn sm" aria-pressed={actual} onClick={() => setActual(true)}><ZoomIn size={14} /> 100%</button>
                 <a className="btn sm" href={`${viewing.url}?download=1`}><Download size={14} /> Download</a>
@@ -117,7 +142,8 @@ export default function ImageStudioPage() {
             )}
           </div>
           <div className={`stage-canvas ${actual ? 'actual' : ''}`}>
-            {viewing ? <img src={viewing.url} alt={viewName} />
+            {viewing && comparing ? <CompareView {...comparing} mode={compareMode} busy={preview.busy} />
+              : viewing ? <img src={viewing.url} alt={viewName} />
               : <EmptyState icon={<ImageIcon size={22} />} title="No image selected">
                   Upload an image on the left. It is stored as an untouched original inside the project.
                 </EmptyState>}
@@ -182,10 +208,24 @@ export default function ImageStudioPage() {
                       ? <PlanEditor plan={plan} ops={opList} images={bgChoices} onChange={setPlan} disabled={applying} />
                       : <p className="small muted">No steps. Add edits from the Manual tab.</p>}
                     <div className="apply-bar">
-                      <Button variant="primary" disabled={enabledCount === 0 || applying} onClick={() => void apply()}>
-                        <Check size={15} /> {applying ? 'Starting…' : `Apply ${enabledCount} step${enabledCount === 1 ? '' : 's'}`}
-                      </Button>
-                      <span className="small muted">Creates a new version; runs in the background.</span>
+                      {(preview.busy || preview.error || (preview.stale && !preview.busy)) && (
+                        <div className="preview-status" role="status">
+                          {preview.busy ? 'Rendering preview…'
+                            : preview.error ? <span className="form-error">{preview.error}</span>
+                            : 'The plan changed since this preview.'}
+                        </div>
+                      )}
+                      <div className="apply-row">
+                        <Button disabled={plan.steps.length === 0 || preview.busy} onClick={preview.render}>
+                          {preview.url ? <RefreshCw size={15} /> : <Eye size={15} />} {preview.url ? 'Update preview' : 'Preview'}
+                        </Button>
+                        <Button variant="primary" disabled={enabledCount === 0 || applying} onClick={() => void apply()}>
+                          <Check size={15} /> {applying ? 'Starting…' : `Apply ${enabledCount} step${enabledCount === 1 ? '' : 's'}`}
+                        </Button>
+                      </div>
+                      <span className="small muted">
+                        Preview is a reduced-size render and is not saved. Apply creates a full-resolution version in the background.
+                      </span>
                     </div>
                     {planError && <div className="form-error" role="alert">{planError}</div>}
                   </>
