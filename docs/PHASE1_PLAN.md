@@ -9,7 +9,7 @@
 
 | | Decision | Confirmed implementation |
 |---|---|---|
-| A | Git | `video_editor/` becomes the local repo root and is pushed to the root of `KimQuan98/AI-Kinz-Project`. The existing `README.md` and `docs/PHASE0_AUDIT.md` are kept. The old empty local repo at `AI-Kinz-Project/AI-Kinz-Project/` is retired (deleted only once the owner confirms), so only one repo remains. **Application source is pushed only after the owner chooses public or private.** |
+| A | Git | `video_editor/` becomes the local repo root and is pushed to the root of `KimQuan98/AI-Kinz-Project`. The existing `README.md` and `docs/PHASE0_AUDIT.md` are kept. An unconnected local repo at `AI-Kinz-Project/AI-Kinz-Project/` has already been deleted, with the owner's OK. The real clone of the GitHub repo is the outer `AI-Kinz-Project/` folder. Its `.git` is retired when `video_editor/` takes over (see §7), so only one repo remains. **Application source is pushed only after the owner chooses public or private.** |
 | B | Accounts | `auth.py`, `aikinz_users.db` and all existing user records stay as they are. Logins keep working. Every new record carries `owner_user_id`. No move to single-user mode. |
 | C | Old UI | The old UI stays at `/`. The new Studio is served at `/studio`. The old UI is retired only after the new one is verified to do everything it does. |
 | D | PyQt desktop | Frozen at v1.0, with no redesign. Any change to a shared processor gets a desktop regression test (§8). |
@@ -242,7 +242,10 @@ The root folder can be changed with `AIKINZ_DATA_DIR`.
 7. **Checks before every push:**
    - Search the staged files for secrets: keys, tokens, `sk-`, passwords.
    - Confirm no files over 5 MB and no `.db` files are staged.
-8. The old local repo at `AI-Kinz-Project/AI-Kinz-Project/` contains only `.gitattributes`. It is deleted only after the owner confirms.
+8. **Correction to the audit:** the outer folder `AI-Kinz-Project/` is the actual clone of the GitHub repo. It has no commits beyond `Initial commit` (README only); only a few staged or untracked files: `.vscode/launch.json`, `Project AI Generate/AI.py`, `galactic_siege.py`, the brief PDF, and `video_editor/` itself. A second repo inside `video_editor/` would sit inside it, which is the "two competing repos" problem. So in milestone 1:
+   - Back up the outer `.git` folder as a zip in `~/.aikinz/backups/`.
+   - Remove the outer `.git`, so `video_editor/` is the only repo.
+   - Leave all files in the outer folder (`AI.py`, `galactic_siege.py`, the PDF, `.vscode`) where they are. They are not part of AI Kinz Studio and are not pushed.
 
 ---
 
