@@ -1,0 +1,31 @@
+# UTF-8
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 0, 0, 0),
+    prodvers=(1, 0, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable(
+        u'040904B0',
+        [
+          StringStruct(u'CompanyName',      u'AI Kinz'),
+          StringStruct(u'FileDescription',  u'AI Kinz Video & Image Editor'),
+          StringStruct(u'FileVersion',      u'1.0.0.0'),
+          StringStruct(u'InternalName',     u'AIKinzEditor'),
+          StringStruct(u'LegalCopyright',   u'© 2026 AI Kinz. All rights reserved.'),
+          StringStruct(u'OriginalFilename', u'AIKinzEditor.exe'),
+          StringStruct(u'ProductName',      u'AI Kinz Video & Image Editor'),
+          StringStruct(u'ProductVersion',   u'1.0.0'),
+        ]
+      )
+    ]),
+    VarFileInfo([VarStruct(u'Translation', [0x0409, 0x04B0])])
+  ]
+)

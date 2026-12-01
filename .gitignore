@@ -1,0 +1,67 @@
+# ── Python ──────────────────────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── Secrets / environment ───────────────────────────────
+.env
+.env.*
+!.env.example
+secret_key
+*.key
+*.pem
+credentials*.json
+
+# ── Databases (user accounts, Studio data) ──────────────
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ── Packaging output (keep spec/scripts/icons in build/) ─
+dist/
+build/ai_kinz_editor/
+build/pyinstaller_log.txt
+build/_desktop_check/
+
+# ── Model weights ───────────────────────────────────────
+models/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+
+# ── Generated media / user files ────────────────────────
+aikinz_output/
+aikinz_gen/
+aikinz_uploads/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.mp3
+*.wav
+*.m4a
+
+# ── Frontend ────────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+static/studio/
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+.vscode/
+.idea/
+.claude/

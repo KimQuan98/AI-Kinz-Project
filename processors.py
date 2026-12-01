@@ -1,0 +1,1093 @@
+"""
+Processing pipeline modules: Video, Image, Audio.
+All functions take (input_path, output_path) and return bool (success).
+Uses FFmpeg (via imageio-ffmpeg), OpenCV, Pillow, rembg.
+"""
+
+import os
+import re
+import json
+import shutil
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+from typing import Callable, Optional
+
+# Whisper / PyTorch is NOT thread-safe — only one transcription at a time
+_whisper_lock = threading.Lock()
+
+import numpy as np
+
+try:
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
+
+try:
+    import cv2
+    CV2_AVAILABLE = True
+except ImportError:
+    CV2_AVAILABLE = False
+
+try:
+    from rembg import remove as _rembg_remove
+    REMBG_AVAILABLE = True
+except ImportError:
+    REMBG_AVAILABLE = False
+
+
+# ── Real-ESRGAN model cache ───────────────────────────────────
+_ESRGAN_CACHE: dict = {}
+
+def _get_esrgan():
+    """Load (and cache) the Real-ESRGAN ×4 model onto GPU/CPU."""
+    if "model" in _ESRGAN_CACHE:
+        return _ESRGAN_CACHE["model"], _ESRGAN_CACHE["device"]
+    try:
+        import pathlib, torch
+        from spandrel import ModelLoader
+        model_path = pathlib.Path.home() / ".cache" / "aikinz" / "RealESRGAN_x4plus.pth"
+        if not model_path.exists():
+            return None, None
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        mdl = ModelLoader().load_from_file(str(model_path))
+        mdl = mdl.to(device)
+        mdl.eval()
+        _ESRGAN_CACHE["model"]  = mdl
+        _ESRGAN_CACHE["device"] = device
+        return mdl, device
+    except Exception:
+        return None, None
+
+
+def _esrgan_tile(model, tensor, device, tile: int = 512, overlap: int = 32):
+    """Run Real-ESRGAN on large images via tiled inference to avoid VRAM OOM."""
+    import torch
+    _, c, h, w   = tensor.shape
+    scale        = model.scale
+    out_h, out_w = h * scale, w * scale
+    output       = torch.zeros(1, c, out_h, out_w, device=device)
+    weight       = torch.zeros(1, c, out_h, out_w, device=device)
+
+    for y in range(0, h, tile - overlap):
+        for x in range(0, w, tile - overlap):
+            y2, x2   = min(y + tile, h), min(x + tile, w)
+            y1, x1   = max(y2 - tile, 0), max(x2 - tile, 0)
+            crop     = tensor[:, :, y1:y2, x1:x2].to(device)
+            with torch.no_grad():
+                upscaled = model(crop)
+            sy1, sx1 = y1 * scale, x1 * scale
+            sy2, sx2 = y2 * scale, x2 * scale
+            output[:, :, sy1:sy2, sx1:sx2] += upscaled
+            weight[:, :, sy1:sy2, sx1:sx2] += 1
+    return output / weight.clamp(min=1)
+
+
+# ── FFmpeg path resolution (works in dev + PyInstaller bundle) ─
+
+def _ffmpeg_exe() -> str:
+    import sys, glob
+    # PyInstaller bundle: MEIPASS contains the extracted FFmpeg binary
+    if hasattr(sys, '_MEIPASS'):
+        for pattern in ('ffmpeg*.exe', 'ffmpeg'):
+            hits = glob.glob(os.path.join(sys._MEIPASS, pattern))
+            if hits:
+                return hits[0]
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return shutil.which("ffmpeg") or "ffmpeg"
+
+
+def _ffprobe_exe() -> str:
+    import sys, glob
+    if hasattr(sys, '_MEIPASS'):
+        for pattern in ('ffprobe*.exe', 'ffprobe'):
+            hits = glob.glob(os.path.join(sys._MEIPASS, pattern))
+            if hits:
+                return hits[0]
+    ffmpeg = _ffmpeg_exe()
+    candidate = str(Path(ffmpeg).parent / "ffprobe.exe")
+    if os.path.exists(candidate):
+        return candidate
+    return shutil.which("ffprobe") or "ffprobe"
+
+
+FFMPEG  = _ffmpeg_exe()
+FFPROBE = _ffprobe_exe()
+
+
+_active_proc = None
+
+
+def kill_active_proc() -> None:
+    """Terminate the currently running FFmpeg subprocess immediately."""
+    global _active_proc
+    p = _active_proc
+    if p and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+
+def _run(cmd: list, timeout: int = 600) -> subprocess.CompletedProcess:
+    global _active_proc
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    _active_proc = proc
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        stdout, stderr = proc.communicate()
+    finally:
+        _active_proc = None
+    return subprocess.CompletedProcess(
+        cmd, proc.returncode,
+        stdout.decode("utf-8", errors="replace"),
+        stderr.decode("utf-8", errors="replace"),
+    )
+
+
+# ── Shared helper ─────────────────────────────────────────────
+
+def get_media_info(filepath: str) -> dict:
+    """Return basic media metadata using ffprobe."""
+    cmd = [
+        FFPROBE, "-v", "quiet",
+        "-print_format", "json",
+        "-show_streams", "-show_format",
+        filepath,
+    ]
+    defaults = {"width": 0, "height": 0, "fps": 30.0,
+                "duration": 0.0, "has_audio": False, "has_video": False}
+    try:
+        r = _run(cmd)
+        data = json.loads(r.stdout)
+        for stream in data.get("streams", []):
+            ct = stream.get("codec_type", "")
+            if ct == "video" and not defaults["has_video"]:
+                defaults["has_video"] = True
+                defaults["width"]  = int(stream.get("width", 0))
+                defaults["height"] = int(stream.get("height", 0))
+                fps_str = stream.get("r_frame_rate", "30/1")
+                try:
+                    n, d = fps_str.split("/")
+                    defaults["fps"] = round(float(n) / float(d), 3)
+                except Exception:
+                    pass
+            elif ct == "audio":
+                defaults["has_audio"] = True
+        defaults["duration"] = float(data.get("format", {}).get("duration", 0))
+    except Exception:
+        pass
+    return defaults
+
+
+# ═════════════════════════════════════════════════════════════
+# VIDEO PROCESSOR
+# ═════════════════════════════════════════════════════════════
+
+class VideoProcessor:
+
+    @staticmethod
+    def remove_silence(
+        input_path: str,
+        output_path: str,
+        threshold_db: float = -35.0,
+        min_duration: float = 0.5,
+        padding: float = 0.15,
+        progress_cb: Optional[Callable[[int, str], None]] = None,
+    ) -> bool:
+        """
+        Detect and remove silent segments using FFmpeg silencedetect filter.
+        Non-silent regions are trimmed and concatenated into the output file.
+        """
+        info = get_media_info(input_path)
+        if not info.get("has_audio") or not info.get("duration"):
+            shutil.copy2(input_path, output_path)
+            return True
+
+        duration = info["duration"]
+
+        # Pass 1: detect silence
+        r = _run([
+            FFMPEG, "-i", input_path,
+            "-af", f"silencedetect=n={threshold_db}dB:d={min_duration}",
+            "-f", "null", "-",
+        ], timeout=300)
+
+        starts = [float(x) for x in re.findall(r"silence_start:\s*([\d.]+)", r.stderr)]
+        ends   = [float(x) for x in re.findall(r"silence_end:\s*([\d.]+)", r.stderr)]
+
+        if not starts:
+            shutil.copy2(input_path, output_path)
+            return True
+
+        # Build keep intervals (non-silent with padding)
+        keeps, prev = [], 0.0
+        for s, e in zip(starts, ends):
+            seg_start = max(0.0, prev - padding)
+            seg_end   = min(s + padding, duration)
+            if seg_end - seg_start > 0.05:
+                keeps.append((seg_start, seg_end))
+            prev = e
+        if prev < duration - 0.05:
+            keeps.append((max(0.0, prev - padding), duration))
+
+        if not keeps:
+            shutil.copy2(input_path, output_path)
+            return True
+
+        # Build complex filter: trim each segment, then concat
+        v_parts, a_parts, lv, la = [], [], [], []
+        for i, (s, e) in enumerate(keeps):
+            v_parts.append(f"[0:v]trim={s:.3f}:{e:.3f},setpts=PTS-STARTPTS[v{i}]")
+            a_parts.append(f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS[a{i}]")
+            lv.append(f"[v{i}]"); la.append(f"[a{i}]")
+
+        n = len(keeps)
+        fc = (";".join(v_parts + a_parts) +
+              f";{''.join(lv)}{''.join(la)}concat=n={n}:v=1:a=1[vout][aout]")
+
+        cmd = [
+            FFMPEG, "-y", "-i", input_path,
+            "-filter_complex", fc,
+            "-map", "[vout]", "-map", "[aout]",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-c:a", "aac", "-b:a", "192k",
+            output_path,
+        ]
+        r2 = _run(cmd, timeout=600)
+        return r2.returncode == 0 and os.path.exists(output_path)
+
+    @staticmethod
+    def auto_white_balance(input_path: str, output_path: str) -> bool:
+        """Fast per-frame colour enhancement (eq filter — single pass, no pre-scan)."""
+        cmd = [
+            FFMPEG, "-y", "-i", input_path,
+            "-vf", "eq=brightness=0.02:contrast=1.05:saturation=1.1",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+            "-threads", "0",
+            "-c:a", "copy", output_path,
+        ]
+        r = _run(cmd, timeout=600)
+        return r.returncode == 0
+
+    @staticmethod
+    def auto_crop(input_path: str, output_path: str, ratio: str = "16:9") -> bool:
+        """Center-crop video to the given aspect ratio (e.g. '9:16', '1:1')."""
+        info = get_media_info(input_path)
+        w, h = info.get("width", 0), info.get("height", 0)
+        if not w or not h:
+            shutil.copy2(input_path, output_path)
+            return True
+
+        rw, rh = map(int, ratio.split(":"))
+        target = rw / rh
+        current = w / h
+
+        if abs(target - current) < 0.01:
+            shutil.copy2(input_path, output_path)
+            return True
+
+        if current > target:
+            nw = int(h * target) & ~1
+            x  = (w - nw) // 2
+            crop = f"crop={nw}:{h}:{x}:0"
+        else:
+            nh = int(w / target) & ~1
+            y  = (h - nh) // 2
+            crop = f"crop={w}:{nh}:0:{y}"
+
+        r = _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-vf", crop,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+            "-threads", "0",
+            "-c:a", "copy", output_path,
+        ], timeout=600)
+        return r.returncode == 0
+
+    @staticmethod
+    def stabilize(input_path: str, output_path: str) -> bool:
+        """Two-pass stabilisation using FFmpeg's vidstab filter pair."""
+        with tempfile.NamedTemporaryFile(suffix=".trf", delete=False) as f:
+            trf = f.name
+        try:
+            p1 = _run([
+                FFMPEG, "-y", "-i", input_path,
+                "-vf", f"vidstabdetect=shakiness=6:accuracy=15:result={trf}",
+                "-f", "null", "-",
+            ], timeout=600)
+            if p1.returncode != 0:
+                shutil.copy2(input_path, output_path)
+                return True  # vidstab not compiled in — graceful skip
+
+            p2 = _run([
+                FFMPEG, "-y", "-i", input_path,
+                "-vf", f"vidstabtransform=input={trf}:smoothing=20:crop=black",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                "-threads", "0",
+                "-c:a", "copy", output_path,
+            ], timeout=600)
+            return p2.returncode == 0
+        finally:
+            if os.path.exists(trf):
+                os.unlink(trf)
+
+    @staticmethod
+    def normalize_audio(input_path: str, output_path: str,
+                        target_lufs: float = -14.0) -> bool:
+        """EBU R128 loudness normalisation to target LUFS."""
+        r = _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-af", f"loudnorm=I={target_lufs}:TP=-1.5:LRA=11",
+            "-c:v", "copy", output_path,
+        ], timeout=300)
+        return r.returncode == 0
+
+    @staticmethod
+    def reduce_noise_video(input_path: str, output_path: str) -> bool:
+        """Non-local-means audio denoising (anlmdn) on a video file."""
+        r = _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-af", "anlmdn=s=7:p=0.002:r=0.002:m=15",
+            "-c:v", "copy", output_path,
+        ], timeout=300)
+        return r.returncode == 0
+
+    @staticmethod
+    def face_blur(input_path: str, output_path: str) -> bool:
+        """Detect faces frame-by-frame with Haar cascade and Gaussian-blur them."""
+        if not CV2_AVAILABLE:
+            return False
+
+        cap = cv2.VideoCapture(input_path)
+        if not cap.isOpened():
+            return False
+
+        info = get_media_info(input_path)
+        fps  = info.get("fps", 30.0)
+        W    = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        H    = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            tmp_vid = f.name
+
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(tmp_vid, fourcc, fps, (W, H))
+        cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        )
+
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = cascade.detectMultiScale(gray, 1.1, 5)
+                for (x, y, fw, fh) in faces:
+                    frame[y:y+fh, x:x+fw] = cv2.GaussianBlur(
+                        frame[y:y+fh, x:x+fw], (55, 55), 30
+                    )
+                writer.write(frame)
+        finally:
+            cap.release()
+            writer.release()
+
+        # Re-mux with original audio
+        if info.get("has_audio"):
+            r = _run([
+                FFMPEG, "-y",
+                "-i", tmp_vid,
+                "-i", input_path,
+                "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                "-c:a", "aac",
+                "-map", "0:v:0", "-map", "1:a:0",
+                output_path,
+            ], timeout=300)
+            os.unlink(tmp_vid)
+            return r.returncode == 0
+        else:
+            shutil.move(tmp_vid, output_path)
+            return True
+
+    @staticmethod
+    def add_subtitles(input_path: str, output_path: str) -> bool:
+        """Auto-transcribe with OpenAI Whisper and burn subtitles (optional dep)."""
+        try:
+            import whisper
+        except ImportError:
+            return False
+        try:
+            model = whisper.load_model("base")
+            result = model.transcribe(input_path)
+
+            def _fmt(t: float) -> str:
+                h = int(t // 3600); m = int((t % 3600) // 60)
+                s = int(t % 60);    ms = int((t % 1) * 1000)
+                return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+            srt = input_path + ".srt"
+            with open(srt, "w", encoding="utf-8") as f:
+                for i, seg in enumerate(result["segments"], 1):
+                    f.write(f"{i}\n{_fmt(seg['start'])} --> {_fmt(seg['end'])}\n"
+                            f"{seg['text'].strip()}\n\n")
+
+            r = _run([
+                FFMPEG, "-y", "-i", input_path,
+                "-vf", f"subtitles={srt}",
+                "-c:a", "copy", output_path,
+            ], timeout=600)
+            if os.path.exists(srt):
+                os.unlink(srt)
+            return r.returncode == 0
+        except Exception:
+            return False
+
+    @staticmethod
+    def trim(input_path: str, output_path: str,
+             start_sec: float = 0.0, end_sec: float = 0.0) -> bool:
+        cmd = [FFMPEG, "-y"]
+        if start_sec > 0:
+            cmd += ["-ss", str(start_sec)]
+        cmd += ["-i", input_path]
+        if end_sec > start_sec:
+            cmd += ["-t", str(end_sec - start_sec)]
+        cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                "-c:a", "aac", "-b:a", "192k", output_path]
+        return _run(cmd, timeout=600).returncode == 0
+
+    @staticmethod
+    def resize(input_path: str, output_path: str, resolution: str = "1080p") -> bool:
+        res_map = {"4k": "3840:-2", "2k": "2560:-2", "1080p": "1920:-2",
+                   "720p": "1280:-2", "480p": "854:-2", "360p": "640:-2"}
+        scale = res_map.get(resolution, "1920:-2")
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-vf", f"scale={scale}",
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                     "-threads", "0", "-c:a", "copy", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def speed(input_path: str, output_path: str, factor: float = 1.0) -> bool:
+        if abs(factor - 1.0) < 0.001:
+            shutil.copy2(input_path, output_path)
+            return True
+        vf = f"setpts={1/factor:.4f}*PTS"
+        if factor <= 0.5:
+            af = f"atempo=0.5,atempo={factor / 0.5:.4f}"
+        elif factor >= 4.0:
+            af = f"atempo=2.0,atempo={factor / 2.0:.4f}"
+        else:
+            af = f"atempo={factor:.4f}"
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-vf", vf, "-af", af,
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                     "-c:a", "aac", "-b:a", "192k", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def rotate(input_path: str, output_path: str, direction: str = "cw90") -> bool:
+        _F = {"cw90": "transpose=1", "ccw90": "transpose=2",
+              "180": "transpose=1,transpose=1", "fliph": "hflip", "flipv": "vflip"}
+        vf = _F.get(direction, "transpose=1")
+        return _run([FFMPEG, "-y", "-i", input_path, "-vf", vf,
+                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                     "-threads", "0", "-c:a", "copy", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def mute_audio(input_path: str, output_path: str) -> bool:
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-an", "-c:v", "copy", output_path],
+                    timeout=300).returncode == 0
+
+    @staticmethod
+    def adjust_volume(input_path: str, output_path: str, db: float = 0.0) -> bool:
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-af", f"volume={db:+.1f}dB",
+                     "-c:v", "copy", output_path],
+                    timeout=300).returncode == 0
+
+    @staticmethod
+    def extract_audio(input_path: str, output_path: str) -> bool:
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-vn", "-c:a", "aac", "-b:a", "192k", output_path],
+                    timeout=300).returncode == 0
+
+    @staticmethod
+    def audio_fade(input_path: str, output_path: str,
+                   fade_in: float = 0.0, fade_out: float = 0.0) -> bool:
+        info = get_media_info(input_path)
+        dur  = info.get("duration", 0.0)
+        parts = []
+        if fade_in > 0:
+            parts.append(f"afade=t=in:st=0:d={fade_in:.1f}")
+        if fade_out > 0 and dur > fade_out:
+            parts.append(f"afade=t=out:st={dur - fade_out:.2f}:d={fade_out:.1f}")
+        if not parts:
+            shutil.copy2(input_path, output_path)
+            return True
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-af", ",".join(parts),
+                     "-c:v", "copy", output_path],
+                    timeout=300).returncode == 0
+
+    @staticmethod
+    def color_filter(input_path: str, output_path: str,
+                     preset: str = "none",
+                     brightness: float = 0.0,
+                     contrast: float = 1.0,
+                     saturation: float = 1.0) -> bool:
+        _PRESETS = {
+            "cinematic": "eq=brightness=-0.03:contrast=1.1:saturation=0.85",
+            "vintage":   "eq=brightness=-0.06:contrast=1.05:saturation=0.7,colorbalance=rs=0.05:bs=-0.03",
+            "bw":        "hue=s=0,eq=contrast=1.1",
+            "warm":      "colorbalance=rs=0.1:gs=0.05:bs=-0.1",
+            "cool":      "colorbalance=rs=-0.1:gs=0:bs=0.1",
+            "vivid":     "eq=contrast=1.1:saturation=1.4",
+            "fade":      "eq=brightness=0.08:contrast=0.85:saturation=0.75",
+        }
+        vf = _PRESETS.get(preset) if preset != "none" else None
+        if not vf:
+            vf = f"eq=brightness={brightness:.2f}:contrast={contrast:.2f}:saturation={saturation:.2f}"
+        return _run([FFMPEG, "-y", "-i", input_path, "-vf", vf,
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                     "-threads", "0", "-c:a", "copy", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def add_watermark(input_path: str, output_path: str,
+                      wm_path: str = "", position: str = "bottom-right",
+                      opacity: float = 0.8, scale: float = 0.15) -> bool:
+        if not wm_path or not os.path.exists(wm_path):
+            shutil.copy2(input_path, output_path)
+            return True
+        info = get_media_info(input_path)
+        wm_w = int(info.get("width", 1920) * scale)
+        _POS = {
+            "top-left":     "10:10",
+            "top-center":   "(W-w)/2:10",
+            "top-right":    "W-w-10:10",
+            "center-left":  "10:(H-h)/2",
+            "center":       "(W-w)/2:(H-h)/2",
+            "center-right": "W-w-10:(H-h)/2",
+            "bottom-left":  "10:H-h-10",
+            "bottom-center":"(W-w)/2:H-h-10",
+            "bottom-right": "W-w-10:H-h-10",
+        }
+        pos = _POS.get(position, "W-w-10:H-h-10")
+        fc  = (f"[1:v]scale={wm_w}:-1,format=rgba,"
+               f"colorchannelmixer=aa={opacity:.2f}[wm];"
+               f"[0:v][wm]overlay={pos}")
+        return _run([FFMPEG, "-y", "-i", input_path, "-i", wm_path,
+                     "-filter_complex", fc,
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                     "-threads", "0", "-c:a", "copy", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def export_gif(input_path: str, output_path: str,
+                   fps: int = 10, width: int = 480) -> bool:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            palette = f.name
+        try:
+            r1 = _run([FFMPEG, "-y", "-i", input_path,
+                       "-vf", f"fps={fps},scale={width}:-1:flags=lanczos,palettegen",
+                       palette], timeout=120)
+            if r1.returncode != 0:
+                return False
+            r2 = _run([FFMPEG, "-y", "-i", input_path, "-i", palette,
+                       "-filter_complex",
+                       f"fps={fps},scale={width}:-1:flags=lanczos[x];[x][1:v]paletteuse",
+                       output_path], timeout=300)
+            return r2.returncode == 0
+        finally:
+            if os.path.exists(palette):
+                os.unlink(palette)
+
+    @staticmethod
+    def burn_subtitles_file(input_path: str, output_path: str,
+                            srt_path: str = "") -> bool:
+        if not srt_path or not os.path.exists(srt_path):
+            shutil.copy2(input_path, output_path)
+            return True
+        safe = srt_path.replace("\\", "/").replace(":", "\\:")
+        return _run([FFMPEG, "-y", "-i", input_path,
+                     "-vf", f"subtitles='{safe}'",
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                     "-threads", "0", "-c:a", "copy", output_path],
+                    timeout=600).returncode == 0
+
+    @staticmethod
+    def make_proxy(input_path: str, output_path: str,
+                   max_width: int = 854) -> bool:
+        """
+        Generate a low-resolution proxy for smooth browser preview.
+        854×480 max, ultrafast encode, +faststart for progressive streaming.
+        Typical speed: ~10-30× faster than real-time (a 16-min video → ~1 min).
+        """
+        vf = f"scale='min({max_width},iw)':'min(480,ih)':force_original_aspect_ratio=decrease"
+        return _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+            "-c:a", "aac", "-b:a", "96k",
+            "-movflags", "+faststart",
+            "-threads", "0",
+            output_path,
+        ], timeout=900).returncode == 0
+
+    @staticmethod
+    def detect_silence(input_path: str,
+                       noise_db: float = -30.0,
+                       min_silence_dur: float = 0.5,
+                       padding: float = 0.1) -> list:
+        """
+        Scan the audio track and return a list of NON-silent segments.
+        Each entry: {"start": float, "end": float}
+        Audio-only analysis — much faster than real-time (typically 30-60x speed).
+        """
+        info = get_media_info(input_path)
+        total_dur = info.get("duration", 0.0)
+
+        # Run silencedetect on the audio stream only (-vn = skip video decode)
+        cmd = [
+            FFMPEG, "-y", "-i", input_path,
+            "-vn",
+            "-af", f"silencedetect=noise={noise_db}dB:d={min_silence_dur}",
+            "-f", "null", "-",
+        ]
+        r = _run(cmd, timeout=600)
+        output = r.stderr  # ffmpeg writes filter output to stderr
+
+        # Fallback: parse duration from FFmpeg header if ffprobe returned 0
+        if total_dur <= 0:
+            m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", output)
+            if m:
+                h, mn, s = m.groups()
+                total_dur = int(h) * 3600 + int(mn) * 60 + float(s)
+
+        if total_dur <= 0:
+            return []
+
+        # Parse silence timestamps — use (-?[\d.]+) to handle negative values
+        # that FFmpeg sometimes emits when silence starts before the first frame
+        raw_starts = [float(x) for x in re.findall(r"silence_start:\s*(-?[\d.]+)", output)]
+        raw_ends   = [float(x) for x in re.findall(r"silence_end:\s*(-?[\d.]+)",   output)]
+
+        # No silences detected → entire clip is already speech/audio, return as-is
+        if not raw_starts:
+            return [{"start": 0.0, "end": round(total_dur, 3)}]
+
+        # Build (start, end) pairs; clamp to valid range
+        silences = []
+        for i, s in enumerate(raw_starts):
+            e = raw_ends[i] if i < len(raw_ends) else total_dur
+            silences.append((max(0.0, s), min(total_dur, e)))
+
+        # Invert silences → keep segments (the parts between silences)
+        segments = []
+        prev = 0.0
+        for sil_s, sil_e in silences:
+            seg_s = max(0.0, prev - padding)
+            seg_e = min(total_dur, sil_s + padding)
+            if seg_e - seg_s > 0.05:          # skip slivers shorter than 50 ms
+                segments.append({"start": round(seg_s, 3),
+                                  "end":   round(seg_e, 3)})
+            prev = sil_e
+
+        # Final tail after last silence
+        tail_s = max(0.0, prev - padding)
+        if total_dur - tail_s > 0.05:
+            segments.append({"start": round(tail_s, 3),
+                              "end":   round(total_dur, 3)})
+
+        # If every moment was silence (whole video silent), return empty so caller
+        # can tell the user to lower the threshold
+        return segments
+
+    @staticmethod
+    def generate_captions(input_path: str, language: str = None,
+                          model_name: str = "base") -> list:
+        """
+        Transcribe video/audio using OpenAI Whisper (runs locally).
+        Returns list of {"start": float, "end": float, "text": str} segments.
+        Raises ImportError if whisper is not installed.
+
+        Install:  pip install openai-whisper
+        Models:   tiny (~39M), base (~74M), small (~244M), medium (~769M)
+        Speed:    base ≈ 15–30× real-time on CPU for typical speech.
+        """
+        import whisper      # noqa — ImportError propagated to caller
+
+        # Extract audio as raw PCM via our known FFMPEG path (imageio-ffmpeg).
+        # Whisper accepts a float32 numpy array directly, so we never need
+        # 'ffmpeg' to be on the system PATH (which it isn't in this project).
+        cmd = [
+            FFMPEG, "-nostdin", "-y", "-i", str(input_path),
+            "-vn",                        # skip video decode
+            "-f", "s16le",                # raw signed 16-bit PCM
+            "-ac", "1",                   # mono
+            "-ar", "16000",               # 16 kHz (Whisper's required sample rate)
+            "-acodec", "pcm_s16le", "-",  # output to stdout
+        ]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        stdout, stderr = proc.communicate()
+        if proc.returncode != 0 and not stdout:
+            raise RuntimeError(
+                f"FFmpeg audio extraction failed (rc={proc.returncode}):\n"
+                + stderr.decode("utf-8", errors="replace")[-600:]
+            )
+
+        audio_np  = np.frombuffer(stdout, dtype=np.int16).astype(np.float32) / 32768.0
+        total_dur = len(audio_np) / 16000.0
+
+        # Acquire lock: PyTorch / Whisper is NOT thread-safe — serialize all inference
+        with _whisper_lock:
+            model  = whisper.load_model(model_name)
+            kwargs = {
+                "task":                    "transcribe",
+                "verbose":                 False,
+                "word_timestamps":         True,
+                "condition_on_previous_text": True,
+            }
+            if language:
+                kwargs["language"] = language
+            result = model.transcribe(audio_np, **kwargs)
+
+        segments = []
+        for seg in result.get("segments", []):
+            text = seg.get("text", "").strip()
+            if not text:
+                continue
+
+            words = seg.get("words", [])
+            if words:
+                # Use first/last word timestamps — more precise than segment boundaries
+                seg_start = round(float(words[0]["start"]), 3)
+                seg_end   = round(float(words[-1]["end"]),  3)
+            else:
+                seg_start = round(float(seg["start"]), 3)
+                seg_end   = round(float(seg["end"]),   3)
+
+            # Pad end slightly so text doesn't vanish before the last word finishes
+            seg_end = round(min(total_dur, seg_end + 0.25), 3)
+
+            segments.append({
+                "start": seg_start,
+                "end":   seg_end,
+                "text":  text,
+            })
+        return segments
+
+
+# ═════════════════════════════════════════════════════════════
+# IMAGE PROCESSOR
+# ═════════════════════════════════════════════════════════════
+
+class ImageProcessor:
+
+    @staticmethod
+    def remove_background(input_path: str, output_path: str) -> bool:
+        """AI background removal using rembg (U2Net model — downloads on first use)."""
+        if not REMBG_AVAILABLE or not PIL_AVAILABLE:
+            return False
+        try:
+            with open(input_path, "rb") as f:
+                data = f.read()
+            result = _rembg_remove(data)
+            out_p  = Path(output_path)
+            if out_p.suffix.lower() not in (".png", ".webp"):
+                out_p = out_p.with_suffix(".png")
+            out_p.write_bytes(result)
+            return True
+        except Exception as e:
+            print(f"[BG Removal] {e}")
+            return False
+
+    @staticmethod
+    def auto_white_balance(input_path: str, output_path: str) -> bool:
+        """Gray-world white balance: scale each channel so means equalise."""
+        if not PIL_AVAILABLE:
+            return False
+        try:
+            img = Image.open(input_path).convert("RGB")
+            arr = np.array(img, dtype=np.float32)
+            means = arr.mean(axis=(0, 1))
+            gray  = means.mean()
+            for c in range(3):
+                if means[c] > 0:
+                    arr[:, :, c] *= gray / means[c]
+            Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(output_path)
+            return True
+        except Exception as e:
+            print(f"[White Balance] {e}")
+            return False
+
+    @staticmethod
+    def auto_crop(input_path: str, output_path: str, ratio: str = "1:1") -> bool:
+        """Center-crop image to the given aspect ratio string (e.g. '16:9')."""
+        if not PIL_AVAILABLE:
+            return False
+        try:
+            img = Image.open(input_path)
+            w, h = img.size
+            rw, rh = map(int, ratio.split(":"))
+            target  = rw / rh
+            current = w / h
+
+            if abs(target - current) < 0.01:
+                img.save(output_path)
+                return True
+
+            if current > target:
+                nw  = int(h * target)
+                x   = (w - nw) // 2
+                box = (x, 0, x + nw, h)
+            else:
+                nh  = int(w / target)
+                y   = (h - nh) // 2
+                box = (0, y, w, y + nh)
+
+            img.crop(box).save(output_path)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def upscale(input_path: str, output_path: str,
+                scale: int = 2, target_w: int = 0, target_h: int = 0) -> bool:
+        """Lanczos upscale — maintains aspect ratio when target dims are given."""
+        if not PIL_AVAILABLE:
+            return False
+        try:
+            img = Image.open(input_path)
+            if target_w and target_h:
+                # Scale to fit inside the target box, keeping original proportions
+                ow, oh = img.size
+                ratio  = min(target_w / ow, target_h / oh)
+                new_w  = max(1, int(ow * ratio))
+                new_h  = max(1, int(oh * ratio))
+            else:
+                new_w = img.width  * scale
+                new_h = img.height * scale
+            img.resize((new_w, new_h), Image.LANCZOS).save(output_path)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def sharpen(input_path: str, output_path: str) -> bool:
+        """AI deblur via Real-ESRGAN ×4 (GPU); bilateral fallback when unavailable."""
+        if not PIL_AVAILABLE:
+            return False
+        try:
+            import torch
+            img    = Image.open(input_path).convert("RGB")
+            model, device = _get_esrgan()
+
+            if model is not None:
+                arr    = np.array(img).astype(np.float32) / 255.0
+                tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
+                _, _, h, w = tensor.shape
+                # Use tiled inference for images wider/taller than 512 px
+                if max(h, w) > 512:
+                    upscaled = _esrgan_tile(model, tensor, device)
+                else:
+                    with torch.no_grad():
+                        upscaled = model(tensor.to(device))
+                arr_out = upscaled.squeeze(0).permute(1, 2, 0).cpu().clamp(0, 1).numpy()
+                img = Image.fromarray((arr_out * 255).astype(np.uint8))
+            elif CV2_AVAILABLE:
+                # Fallback: bilateral denoise + frequency-separation sharpen
+                arr    = np.array(img, dtype=np.uint8)
+                smooth = cv2.bilateralFilter(arr, d=9, sigmaColor=75, sigmaSpace=75)
+                blur   = cv2.GaussianBlur(smooth, (0, 0), sigmaX=2.0)
+                result = cv2.addWeighted(smooth, 1.8, blur, -0.8, 0)
+                img    = Image.fromarray(np.clip(result, 0, 255).astype(np.uint8))
+            else:
+                img = img.filter(ImageFilter.UnsharpMask(radius=1.5, percent=150, threshold=3))
+
+            img.save(output_path)
+            return True
+        except Exception as e:
+            print(f"[Sharpen] {e}")
+            return False
+
+    @staticmethod
+    def auto_retouch(input_path: str, output_path: str) -> bool:
+        """
+        Face-aware skin smoothing: bilateral filter on detected face regions,
+        then a global unsharp-mask pass to restore detail edges.
+        """
+        if not PIL_AVAILABLE:
+            return False
+        try:
+            img = Image.open(input_path).convert("RGB")
+
+            if CV2_AVAILABLE:
+                arr  = np.array(img)
+                gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+                cas  = cv2.CascadeClassifier(
+                    cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+                )
+                faces = cas.detectMultiScale(gray, 1.1, 5)
+                for (x, y, fw, fh) in faces:
+                    arr[y:y+fh, x:x+fw] = cv2.bilateralFilter(
+                        arr[y:y+fh, x:x+fw], 9, 75, 75
+                    )
+                img = Image.fromarray(arr)
+
+            img = img.filter(ImageFilter.UnsharpMask(radius=1.5, percent=120, threshold=3))
+            img.save(output_path)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def face_blur(input_path: str, output_path: str) -> bool:
+        """Detect and Gaussian-blur all faces in an image."""
+        if not CV2_AVAILABLE or not PIL_AVAILABLE:
+            return False
+        try:
+            img  = Image.open(input_path).convert("RGB")
+            arr  = np.array(img)
+            gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+            cas  = cv2.CascadeClassifier(
+                cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+            )
+            faces = cas.detectMultiScale(gray, 1.1, 5)
+            for (x, y, fw, fh) in faces:
+                arr[y:y+fh, x:x+fw] = cv2.GaussianBlur(
+                    arr[y:y+fh, x:x+fw], (55, 55), 30
+                )
+            Image.fromarray(arr).save(output_path)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def add_text_overlay(
+        input_path: str,
+        output_path: str,
+        text: str = "",
+        position: str = "bottom-center",
+        size: str = "medium",
+    ) -> bool:
+        """Draw text / emoji onto an image at a named grid position."""
+        if not PIL_AVAILABLE:
+            return False
+        if not text.strip():
+            shutil.copy2(input_path, output_path)
+            return True
+        try:
+            img = Image.open(input_path).convert("RGBA")
+            w, h = img.size
+
+            size_pct = {"small": 0.04, "medium": 0.06, "large": 0.09}
+            font_px  = max(20, int(h * size_pct.get(size, 0.06)))
+
+            font = None
+            for fp in [
+                "C:/Windows/Fonts/seguiemj.ttf",   # Windows Segoe UI Emoji
+                "C:/Windows/Fonts/segoeui.ttf",     # Windows Segoe UI
+                "C:/Windows/Fonts/arial.ttf",       # Windows Arial
+                "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+                "/System/Library/Fonts/Apple Color Emoji.ttc",
+            ]:
+                if os.path.exists(fp):
+                    try:
+                        font = ImageFont.truetype(fp, font_px)
+                        break
+                    except Exception:
+                        pass
+            if font is None:
+                font = ImageFont.load_default()
+
+            draw = ImageDraw.Draw(img)
+            try:
+                bbox = draw.textbbox((0, 0), text, font=font)
+                tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            except AttributeError:
+                tw, th = font.getsize(text)  # Pillow < 8.0 fallback
+
+            margin = int(h * 0.04)
+            pos_map = {
+                "top-left":      (margin, margin),
+                "top-center":    ((w - tw) // 2, margin),
+                "top-right":     (w - tw - margin, margin),
+                "center-left":   (margin, (h - th) // 2),
+                "center":        ((w - tw) // 2, (h - th) // 2),
+                "center-right":  (w - tw - margin, (h - th) // 2),
+                "bottom-left":   (margin, h - th - margin),
+                "bottom-center": ((w - tw) // 2, h - th - margin),
+                "bottom-right":  (w - tw - margin, h - th - margin),
+            }
+            x, y = pos_map.get(position, pos_map["bottom-center"])
+
+            shadow = max(2, font_px // 20)
+            draw.text((x + shadow, y + shadow), text, font=font, fill=(0, 0, 0, 180))
+            draw.text((x, y), text, font=font, fill=(255, 255, 255, 255))
+
+            ext   = Path(output_path).suffix.lower()
+            final = img.convert("RGB") if ext in (".jpg", ".jpeg") else img
+            final.save(output_path)
+            return True
+        except Exception as e:
+            print(f"[TextOverlay] {e}")
+            return False
+
+
+# ═════════════════════════════════════════════════════════════
+# AUDIO PROCESSOR
+# ═════════════════════════════════════════════════════════════
+
+class AudioProcessor:
+
+    @staticmethod
+    def normalize(input_path: str, output_path: str,
+                  target_lufs: float = -14.0) -> bool:
+        """EBU R128 loudness normalisation for standalone audio files."""
+        r = _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-af", f"loudnorm=I={target_lufs}:TP=-1.5:LRA=11",
+            output_path,
+        ], timeout=300)
+        return r.returncode == 0
+
+    @staticmethod
+    def reduce_noise(input_path: str, output_path: str) -> bool:
+        """Non-local-means spectral denoising for standalone audio files."""
+        r = _run([
+            FFMPEG, "-y", "-i", input_path,
+            "-af", "anlmdn=s=7:p=0.002:r=0.002:m=15",
+            output_path,
+        ], timeout=300)
+        return r.returncode == 0
+
+    @staticmethod
+    def duck_music(speech_path: str, music_path: str, output_path: str,
+                   music_level_db: float = -15.0) -> bool:
+        """
+        Mix a speech track over a music bed with the music attenuated.
+        Output matches the length of the speech track.
+        """
+        r = _run([
+            FFMPEG, "-y",
+            "-i", speech_path,
+            "-i", music_path,
+            "-filter_complex",
+            (f"[1:a]volume={music_level_db}dB[music_quiet];"
+             "[0:a][music_quiet]amix=inputs=2:duration=first[aout]"),
+            "-map", "[aout]",
+            output_path,
+        ], timeout=300)
+        return r.returncode == 0

@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create Account — AI Kinz Editor</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root {
+  --brand:    #e94560;
+  --brand-b:  #1a6cf5;
+  --brand-bg: #f0f5ff;
+  --text:     #1a1f2e;
+  --muted:    #6b7280;
+  --border:   #e5e7eb;
+  --surface:  #f9fafb;
+  --nav-h:    64px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: var(--text); min-height: 100vh; }
+a { text-decoration: none; }
+
+/* ── NAVBAR ── */
+.top-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: var(--nav-h);
+  background: rgba(255,255,255,.92);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 40px; gap: 16px;
+}
+.top-nav::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  backdrop-filter: blur(12px); pointer-events: none;
+}
+.nav-logo { display: flex; align-items: center; gap: 10px; }
+.nav-logo .icon-ring {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--brand-b), var(--brand));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; color: #fff;
+  animation: glow-pulse 3s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  0%,100% { box-shadow: 0 2px 12px rgba(26,108,245,.3); }
+  50%      { box-shadow: 0 2px 24px rgba(26,108,245,.65), 0 0 36px rgba(233,69,96,.18); }
+}
+.nav-logo .name { font-size: 17px; font-weight: 700; color: var(--text); }
+.nav-logo .name span { color: var(--brand); }
+.nav-back {
+  margin-left: auto; display: flex; align-items: center; gap: 10px;
+}
+.btn-nav-back {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 18px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
+  color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); cursor: pointer;
+  transition: all .15s;
+}
+.btn-nav-back:hover { color: var(--brand-b); border-color: var(--brand-b); background: var(--brand-bg); }
+.btn-nav-signin {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 20px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
+  color: #fff; background: linear-gradient(135deg, var(--brand-b), #3b82f6);
+  border: none; cursor: pointer;
+  box-shadow: 0 2px 12px rgba(26,108,245,.3);
+  transition: opacity .15s, transform .1s;
+}
+.btn-nav-signin:hover { opacity: .9; transform: translateY(-1px); }
+
+/* ── LAYOUT ── */
+.page-wrap {
+  display: flex; min-height: 100vh;
+  padding-top: var(--nav-h);
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  padding: 60px 56px;
+  background: linear-gradient(160deg, #f0f5ff 0%, #fff 60%);
+  border-right: 1px solid var(--border);
+  position: relative; overflow: hidden;
+  animation: slide-left .7s cubic-bezier(.22,.68,0,1.2) both;
+}
+@keyframes slide-left {
+  from { opacity: 0; transform: translateX(-40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+/* Subtle background orbs */
+.left-panel::before {
+  content: ''; position: absolute; width: 500px; height: 500px;
+  border-radius: 50%; top: -100px; left: -150px;
+  background: radial-gradient(circle, rgba(26,108,245,.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+.left-panel::after {
+  content: ''; position: absolute; width: 400px; height: 400px;
+  border-radius: 50%; bottom: -80px; right: -100px;
+  background: radial-gradient(circle, rgba(233,69,96,.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.lp-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(26,108,245,.09); color: var(--brand-b);
+  border: 1px solid rgba(26,108,245,.2);
+  border-radius: 100px; padding: 5px 14px; font-size: 12px; font-weight: 600;
+  margin-bottom: 24px; width: fit-content;
+  animation: fade-up .5s .15s ease both;
+}
+.lp-title {
+  font-size: clamp(28px, 3.5vw, 42px); font-weight: 800; color: var(--text);
+  line-height: 1.2; letter-spacing: -.02em; margin-bottom: 14px;
+  animation: fade-up .5s .25s ease both;
+}
+.lp-title .hl { color: var(--brand-b); }
+.lp-title .hl2 { color: var(--brand); }
+.lp-sub {
+  font-size: 15px; color: var(--muted); line-height: 1.65;
+  max-width: 420px; margin-bottom: 44px;
+  animation: fade-up .5s .35s ease both;
+}
+
+/* Benefit cards */
+.benefit-list { display: flex; flex-direction: column; gap: 14px; }
+.benefit-item {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 16px 18px; border-radius: 12px;
+  background: #fff; border: 1px solid var(--border);
+  transition: box-shadow .2s, transform .2s, border-color .2s;
+  animation: fade-up .5s ease both;
+}
+.benefit-item:nth-child(1) { animation-delay: .45s; }
+.benefit-item:nth-child(2) { animation-delay: .55s; }
+.benefit-item:nth-child(3) { animation-delay: .65s; }
+.benefit-item:nth-child(4) { animation-delay: .75s; }
+.benefit-item:hover {
+  box-shadow: 0 8px 24px rgba(0,0,0,.08);
+  transform: translateX(6px);
+  border-color: rgba(26,108,245,.2);
+}
+.benefit-icon {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.bi-blue { background: rgba(26,108,245,.1);  color: var(--brand-b); }
+.bi-grn  { background: rgba(16,185,129,.1);  color: #10b981; }
+.bi-pur  { background: rgba(139,92,246,.1);  color: #8b5cf6; }
+.bi-org  { background: rgba(245,158,11,.1);  color: #f59e0b; }
+.benefit-item strong { display: block; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.benefit-item span   { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+.lp-note {
+  margin-top: 36px; font-size: 12px; color: var(--muted);
+  display: flex; align-items: center; gap: 8px;
+  animation: fade-up .5s .85s ease both;
+}
+
+/* ── RIGHT PANEL (form) ── */
+.right-panel {
+  width: 480px; flex-shrink: 0;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 48px 52px; background: #fff;
+  animation: slide-right .7s cubic-bezier(.22,.68,0,1.2) both;
+}
+@keyframes slide-right {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.form-head { margin-bottom: 28px; animation: fade-up .5s .2s ease both; }
+.form-head h2 { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 4px; letter-spacing: -.01em; }
+.form-head p  { font-size: 13px; color: var(--muted); margin: 0; }
+
+/* Steps indicator */
+.steps-row {
+  display: flex; align-items: center; gap: 0; margin-bottom: 28px;
+  animation: fade-up .5s .3s ease both;
+}
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+}
+.step-dot.active { background: var(--brand-b); color: #fff; }
+.step-dot.done   { background: #10b981; color: #fff; }
+.step-dot.idle   { background: var(--surface); color: var(--muted); border: 1.5px solid var(--border); }
+.step-line { flex: 1; height: 2px; background: var(--border); }
+.step-line.done { background: #10b981; }
+.step-label { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: center; }
+
+.form-label-custom {
+  font-size: 11px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; display: block;
+}
+.form-control-auth {
+  width: 100%; background: var(--surface) !important;
+  border: 1.5px solid var(--border) !important;
+  color: var(--text) !important; border-radius: 9px !important;
+  padding: 11px 14px !important; font-size: 14px; outline: none;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.form-control-auth:focus {
+  background: #fff !important;
+  border-color: var(--brand-b) !important;
+  box-shadow: 0 0 0 3px rgba(26,108,245,.12) !important;
+}
+.form-control-auth::placeholder { color: #adb5bd !important; }
+
+.input-group-icon { position: relative; }
+.input-group-icon > .bi {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-size: 14px; pointer-events: none; z-index: 2;
+}
+.input-group-icon input { padding-left: 38px !important; }
+.input-group-icon input.has-pw-toggle { padding-right: 42px !important; }
+.pw-toggle {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  z-index: 3; padding: 4px; font-size: 14px; transition: color .15s;
+}
+.pw-toggle:hover { color: var(--text); }
+
+/* Strength bar */
+.strength-wrap { margin-top: 7px; }
+.strength-bar {
+  height: 4px; border-radius: 4px; background: var(--border); overflow: hidden;
+}
+.strength-fill { height: 100%; border-radius: 4px; width: 0; transition: width .35s, background .35s; }
+.strength-segments {
+  display: flex; gap: 3px; margin-top: 4px;
+}
+.seg {
+  flex: 1; height: 3px; border-radius: 3px; background: var(--border);
+  transition: background .3s;
+}
+.pw-hint { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+
+/* Alert */
+.alert-auth {
+  background: rgba(233,69,96,.07); border: 1px solid rgba(233,69,96,.2);
+  color: #dc2626; border-radius: 9px; padding: 11px 14px; font-size: 13px; margin-bottom: 18px;
+}
+.alert-success-auth {
+  background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25);
+  color: #059669; border-radius: 9px; padding: 16px; font-size: 13px; margin-bottom: 20px;
+  text-align: center;
+}
+
+/* Button */
+.btn-auth {
+  background: linear-gradient(135deg, var(--brand-b), #3b82f6);
+  border: none; color: #fff; font-weight: 700;
+  padding: 13px 20px; border-radius: 9px; font-size: 14px;
+  width: 100%; cursor: pointer; letter-spacing: .02em;
+  box-shadow: 0 4px 16px rgba(26,108,245,.3);
+  transition: opacity .15s, transform .1s, box-shadow .15s;
+  position: relative; overflow: hidden;
+}
+.btn-auth::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+  opacity: 0; transition: opacity .2s;
+}
+.btn-auth:hover  { opacity: .9; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(26,108,245,.4); }
+.btn-auth:hover::after { opacity: 1; }
+.btn-auth:active { transform: translateY(0); }
+
+.link-auth { color: var(--brand-b); text-decoration: none; font-weight: 600; }
+.link-auth:hover { text-decoration: underline; }
+
+.terms-note {
+  font-size: 11.5px; color: var(--muted); margin-top: 14px;
+  text-align: center; line-height: 1.5;
+}
+
+/* Stagger form fields */
+.field-anim { animation: fade-up .45s ease both; }
+.field-anim:nth-child(1) { animation-delay: .38s; }
+.field-anim:nth-child(2) { animation-delay: .46s; }
+.field-anim:nth-child(3) { animation-delay: .54s; }
+.field-anim:nth-child(4) { animation-delay: .62s; }
+.field-anim:nth-child(5) { animation-delay: .70s; }
+.field-anim:nth-child(6) { animation-delay: .78s; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .left-panel { display: none; }
+  .right-panel { width: 100%; padding: 40px 28px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Particles canvas -->
+<canvas id="particles-canvas" style="position:fixed;inset:0;z-index:0;pointer-events:none"></canvas>
+
+<!-- ── NAVBAR ── -->
+<nav class="top-nav">
+  <a href="{{ url_for('auth.login') }}" class="nav-logo">
+    <div class="icon-ring"><i class="bi bi-stars"></i></div>
+    <div class="name">AI <span>Kinz</span> Editor</div>
+  </a>
+  <div class="nav-back">
+    <a href="{{ url_for('auth.login') }}" class="btn-nav-back">
+      <i class="bi bi-arrow-left"></i> Back to Home
+    </a>
+    <a href="{{ url_for('auth.login') }}" class="btn-nav-signin">
+      <i class="bi bi-box-arrow-in-right"></i> Sign In
+    </a>
+  </div>
+</nav>
+
+<!-- ── PAGE ── -->
+<div class="page-wrap" style="position:relative;z-index:1">
+
+  <!-- LEFT: Benefits -->
+  <div class="left-panel">
+    <div class="lp-badge">
+      <i class="bi bi-stars"></i> Free Forever · 100% Local
+    </div>
+    <h1 class="lp-title">
+      Start creating<br>
+      with <span class="hl">AI-powered</span><br>
+      <span class="hl2">tools today.</span>
+    </h1>
+    <p class="lp-sub">
+      Your account lives entirely on your machine. No cloud account, no tracking — just you and your creativity.
+    </p>
+
+    <div class="benefit-list">
+      <div class="benefit-item">
+        <div class="benefit-icon bi-blue"><i class="bi bi-camera-video-fill"></i></div>
+        <div>
+          <strong>Animate Any Photo</strong>
+          <span>Turn still images into fluid 6-second videos using CogVideoX 5B — just describe the motion.</span>
+        </div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-icon bi-grn"><i class="bi bi-sliders"></i></div>
+        <div>
+          <strong>Batch Processing</strong>
+          <span>Process hundreds of videos or images at once — colour grade, upscale, crop, and export in bulk.</span>
+        </div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-icon bi-pur"><i class="bi bi-shield-lock-fill"></i></div>
+        <div>
+          <strong>Fully Private</strong>
+          <span>Every model runs on your own GPU. Your files and account data never leave your machine.</span>
+        </div>
+      </div>
+      <div class="benefit-item">
+        <div class="benefit-icon bi-org"><i class="bi bi-people-fill"></i></div>
+        <div>
+          <strong>Multi-User Workspaces</strong>
+          <span>Create multiple accounts on the same machine — each with its own settings and history.</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="lp-note">
+      <i class="bi bi-lock-fill" style="color:#10b981"></i>
+      Account data stored locally in an encrypted SQLite database.
+    </p>
+  </div>
+
+  <!-- RIGHT: Form -->
+  <div class="right-panel">
+
+    <div class="form-head">
+      <h2 data-i18n="reg.title">Create your account</h2>
+      <p data-i18n="reg.sub">Join and start creating with AI-powered tools</p>
+    </div>
+
+    {% if error %}
+    <div class="alert-auth"><i class="bi bi-exclamation-circle-fill me-2"></i>{{ error }}</div>
+    {% endif %}
+
+    {% if success %}
+    <div class="alert-success-auth">
+      <i class="bi bi-check-circle-fill me-2" style="font-size:22px;display:block;margin-bottom:8px"></i>
+      <strong>Account created!</strong><br>
+      <span style="font-size:12px;color:var(--muted)">{{ success }}</span><br><br>
+      <a href="{{ url_for('auth.login') }}" class="btn-auth" style="display:inline-block;width:auto;padding:10px 28px;border-radius:8px;font-size:13px">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In Now
+      </a>
+    </div>
+    {% endif %}
+
+    {% if not success %}
+    <form method="POST">
+
+      <div class="mb-3 field-anim">
+        <label class="form-label-custom" data-i18n="reg.user_label">Username</label>
+        <div class="input-group-icon position-relative">
+          <i class="bi bi-person-fill"></i>
+          <input type="text" name="username" class="form-control form-control-auth"
+                 data-i18n-ph="reg.user_ph"
+                 placeholder="Choose a username" required minlength="3" autocomplete="username">
+        </div>
+      </div>
+
+      <div class="mb-3 field-anim">
+        <label class="form-label-custom" data-i18n="reg.email_label">Email Address</label>
+        <div class="input-group-icon position-relative">
+          <i class="bi bi-envelope-fill"></i>
+          <input type="email" name="email" class="form-control form-control-auth"
+                 data-i18n-ph="reg.email_ph"
+                 placeholder="Enter your email" required autocomplete="email">
+        </div>
+      </div>
+
+      <div class="mb-3 field-anim">
+        <label class="form-label-custom" data-i18n="reg.pw_label">Password</label>
+        <div class="input-group-icon position-relative">
+          <i class="bi bi-lock-fill"></i>
+          <input type="password" name="password" id="pw1"
+                 class="form-control form-control-auth has-pw-toggle"
+                 data-i18n-ph="reg.pw_ph"
+                 placeholder="Create a password (min 6 chars)" required minlength="6"
+                 oninput="updateStrength(this.value)" autocomplete="new-password">
+          <button type="button" class="pw-toggle" onclick="togglePw('pw1','eye1')">
+            <i class="bi bi-eye-fill" id="eye1"></i>
+          </button>
+        </div>
+        <div class="strength-wrap">
+          <div class="strength-segments" id="segs">
+            <div class="seg" id="s1"></div>
+            <div class="seg" id="s2"></div>
+            <div class="seg" id="s3"></div>
+            <div class="seg" id="s4"></div>
+            <div class="seg" id="s5"></div>
+          </div>
+          <p class="pw-hint" id="strength-label"></p>
+        </div>
+      </div>
+
+      <div class="mb-4 field-anim">
+        <label class="form-label-custom" data-i18n="reg.confirm_label">Confirm Password</label>
+        <div class="input-group-icon position-relative">
+          <i class="bi bi-lock-fill"></i>
+          <input type="password" name="confirm" id="pw2"
+                 class="form-control form-control-auth has-pw-toggle"
+                 data-i18n-ph="reg.confirm_ph"
+                 placeholder="Repeat your password" required minlength="6"
+                 oninput="checkMatch()" autocomplete="new-password">
+          <button type="button" class="pw-toggle" onclick="togglePw('pw2','eye2')">
+            <i class="bi bi-eye-fill" id="eye2"></i>
+          </button>
+        </div>
+        <p class="pw-hint" id="match-label"></p>
+      </div>
+
+      <div class="field-anim">
+        <button type="submit" class="btn-auth">
+          <i class="bi bi-person-plus-fill me-2"></i>
+          <span data-i18n="reg.btn">Create Account</span>
+        </button>
+        <p class="terms-note" data-i18n="reg.terms">
+          By creating an account you agree that your data is stored locally on this device only.
+        </p>
+      </div>
+
+    </form>
+    {% endif %}
+
+    <p class="text-center mt-4 mb-0" style="font-size:13px;color:var(--muted);animation:fade-up .5s .85s ease both">
+      <span data-i18n="reg.have_account">Already have an account?</span>
+      <a href="{{ url_for('auth.login') }}" class="link-auth ms-1" data-i18n="reg.signin">Sign in</a>
+    </p>
+  </div>
+
+</div><!-- /page-wrap -->
+
+<script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
+<script>
+/* ── Eye toggle ── */
+function togglePw(id, eyeId) {
+  const input = document.getElementById(id);
+  const icon  = document.getElementById(eyeId);
+  input.type = input.type === 'password' ? 'text' : 'password';
+  icon.className = input.type === 'password' ? 'bi bi-eye-fill' : 'bi bi-eye-slash-fill';
+}
+
+/* ── Password strength ── */
+const SEG_COLORS = ['#f85149','#f85149','#e3b341','#3fb950','#238636'];
+const SEG_LABELS = ['','Very weak','Weak','Fair','Strong','Very strong'];
+
+function updateStrength(val) {
+  let score = 0;
+  if (val.length >= 6)           score++;
+  if (val.length >= 10)          score++;
+  if (/[A-Z]/.test(val))         score++;
+  if (/[0-9]/.test(val))         score++;
+  if (/[^A-Za-z0-9]/.test(val))  score++;
+
+  for (let i = 1; i <= 5; i++) {
+    const seg = document.getElementById('s' + i);
+    seg.style.background = i <= score ? SEG_COLORS[score - 1] : 'var(--border)';
+  }
+  const lbl = document.getElementById('strength-label');
+  lbl.textContent  = SEG_LABELS[score] || '';
+  lbl.style.color  = score > 0 ? SEG_COLORS[score - 1] : 'var(--muted)';
+}
+
+/* ── Confirm match hint ── */
+function checkMatch() {
+  const pw1 = document.getElementById('pw1').value;
+  const pw2 = document.getElementById('pw2').value;
+  const lbl = document.getElementById('match-label');
+  if (!pw2) { lbl.textContent = ''; return; }
+  if (pw1 === pw2) { lbl.textContent = '✓ Passwords match'; lbl.style.color = '#10b981'; }
+  else             { lbl.textContent = '✗ Passwords do not match'; lbl.style.color = '#ef4444'; }
+}
+
+/* ── Floating particles ── */
+(function () {
+  const canvas = document.getElementById('particles-canvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H, particles;
+  const COLORS = ['rgba(26,108,245,','rgba(233,69,96,','rgba(139,92,246,','rgba(16,185,129,'];
+
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+
+  function Particle() {
+    this.reset = function () {
+      this.x = Math.random() * W; this.y = Math.random() * H;
+      this.r = Math.random() * 1.8 + 0.4;
+      this.vx = (Math.random() - 0.5) * 0.3; this.vy = (Math.random() - 0.5) * 0.3 - 0.12;
+      this.alpha = Math.random() * 0.4 + 0.08;
+      this.color = COLORS[Math.floor(Math.random() * COLORS.length)];
+    };
+    this.reset();
+  }
+
+  function init() { resize(); particles = Array.from({ length: 80 }, () => new Particle()); }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of particles) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.color + p.alpha + ')'; ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if (p.y < -4 || p.x < -4 || p.x > W + 4) p.reset();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  init(); draw();
+})();
+</script>
+</body>
+</html>

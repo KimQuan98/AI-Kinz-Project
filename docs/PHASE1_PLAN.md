@@ -1,7 +1,8 @@
 # AI Kinz Studio 2.0: Phase 1 Plan (Foundation)
 
-**Status:** Plan for approval. Nothing below has been implemented yet.
-**Responds to:** "Product Owner Approval for Phase 1" (ChatGPT review of `PHASE0_AUDIT.md`).
+**Status:** **Approved with amendments.** Implementation is in progress on the branch `phase1/foundation`.
+**Responds to:** "Product Owner Approval for Phase 1" and "Final Phase 1 Plan Review" (ChatGPT, on behalf of the owner).
+**Where §1–§9 and §10 differ, §10 (the amendments) wins.**
 
 ---
 
@@ -227,7 +228,7 @@ The root folder can be changed with `AIKINZ_DATA_DIR`.
 
 ## 7. Git preparation and repository visibility
 
-1. **Before pushing any source:** the owner confirms whether `KimQuan98/AI-Kinz-Project` stays **public** or becomes **private**. ChatGPT can read a public repo directly. For a private repo, ChatGPT needs its GitHub connector.
+1. **Visibility is decided: the repo stays PUBLIC** (owner's decision, 1 Dec 2026). No licence is added without the owner's approval.
 2. Run `git init` in `video_editor/`, connect it to the GitHub repo, and fetch.
 3. Base the work on the existing branch so `README.md` and `docs/PHASE0_AUDIT.md` are kept. A "mixed reset" points git at that branch without changing any file on disk.
 4. Work on the branch `phase1/foundation`, with one commit per milestone, and open a pull request into `main` when Phase 1 passes its exit conditions.
@@ -288,3 +289,100 @@ These come from the owner's approval note:
 - The Flask server starts.
 - The old routes keep working.
 - The security baseline tests pass.
+
+---
+
+## 10. Amendments from the final review (approved, 1 Dec 2026)
+
+### 10.1 Database
+
+- **Composite ownership keys.** Every parent table has `UNIQUE(id, owner_user_id)`. Children reference it with `FOREIGN KEY (x_id, owner_user_id) REFERENCES parent(id, owner_user_id)`. So a media item, version, job or job input can't point at another user's project or asset.
+- **New table `job_inputs(job_id, media_id, owner_user_id, position)`**, with composite keys to `jobs` and `media_assets`. It replaces the JSON array of input IDs.
+- **Relationships added:**
+  - `projects.cover_media_id` → `media_assets`
+  - `versions.parent_version_id`, `output_media_id` and `created_by_job_id`
+  - `jobs.output_media_id` and `retry_of_job_id`
+- **CHECK constraints:**
+  - `progress BETWEEN 0 AND 100`
+  - valid enums for `media_type`, `role`, `status` and `kind`
+  - `size_bytes >= 0`
+  - `storage_relpath UNIQUE`
+- **On every connection:** `PRAGMA foreign_keys=ON`, `journal_mode=WAL` and `busy_timeout=5000`.
+- **Atomic migrations.** Each migration and its `schema_migrations` row are applied in one `BEGIN IMMEDIATE … COMMIT`. `PRAGMA foreign_key_check` must return nothing afterwards.
+- **Ownership comes only from the logged-in session.** Flask-Login loads the user from `aikinz_users.db` on every request, so a deleted user means no session. No route accepts an owner ID from the browser.
+- **Paths are contained.** Every stored path is resolved and checked to stay inside `media/<owner>/<project>/`. Anything else raises an error.
+
+### 10.2 Jobs and restart recovery
+
+- **Atomic claim:** `UPDATE jobs SET status='validating' … WHERE id=(SELECT … status='queued' ORDER BY created_at LIMIT 1) AND status='queued' RETURNING id`.
+- **Single-instance worker.** An OS-level exclusive lock on `~/.aikinz/worker.lock` (`msvcrt` on Windows, `fcntl` elsewhere). A second server process runs without a worker and logs why.
+- **Output safety:**
+  - Each job writes to `tmp/<job_id>/`.
+  - The output is **checked** with ffprobe or Pillow: the type matches and the file is readable.
+  - It's then **moved into place in one step** (`os.replace`) to a unique final path.
+- **Recovery:**
+  - Jobs that were `queued` stay queued.
+  - Jobs that were `validating`, `scheduled` or `processing` become `interrupted`.
+  - A job is marked completed **only** if its expected final output exists **and passes the same check**. A file merely existing isn't enough.
+  - Nothing is retried automatically.
+- **Per-job FFmpeg tracking.** A registry maps each job ID to its processes. Cancelling kills only that job's processes.
+- **Diagnostics.** Each job keeps a log at `logs/jobs/<job_id>.log`. Failed-job logs are kept for 30 days. Completed-job logs and temp folders are cleaned up automatically, and orphaned `tmp/` folders are swept at start-up.
+- **Cancellation** happens only through an explicit request from the logged-in owner. It never happens because a socket disconnected.
+- **One worker thread.** No distributed infrastructure.
+
+### 10.3 Ownership of old-UI data (critical)
+
+Requiring a login is not enough on its own. The old UI's resources become **owned**:
+
+| Old-UI resource | How ownership is enforced |
+|---|---|
+| Batch jobs (`_jobs`) | Each `Job` records its owner. `/api/jobs`, `process`, `stop`, `remove-job`, `clear-done` and `merge-videos` only see or act on the caller's jobs. The queue processes only the caller's pending jobs, with the caller's settings. Stop affects only a queue the caller started. |
+| Uploads, proxies and timeline clips | Stored in `uploads/user_<id>/`. `_ved_clips` records the owner. `veditor-*`, `auto-cut` and `video-edit-export` check it. `/preview/veditor/<f>` serves only from the caller's folder. |
+| Batch and timeline outputs | `aikinz_output/user_<id>/`. `/files/output` and `/preview/output` serve only from the caller's folder. `open-output` opens only the caller's folder. |
+| Generation inputs and results | `aikinz_gen/user_<id>/`. `gen-upload`, `gen-delete`, `music-analyze`, `generate`, `/files/gen` and `/preview/gen` work only in the caller's folder. One generation runs at a time. Only its owner can pause, resume or cancel it, and another user gets "busy". |
+| Asset tokens (`upload-asset`) | Random 128-bit tokens tied to the owner, checked on the server, and turned back into a path only for that owner. Raw paths are refused. |
+| Progress events | Every server event goes to the Socket.IO room `user:<id>`. Nothing is broadcast to everyone. |
+
+**Files from before this change** (sitting directly in `aikinz_output/` and `aikinz_gen/` from before Phase 1) have no known owner. The web app **does not serve them to anyone**. They stay untouched on disk and can be opened from Windows Explorer by the computer's owner. This is written up in `docs/SECURITY.md`.
+
+**Visible change for the old UI:** new outputs go into a per-user subfolder, e.g. `Desktop\aikinz_output\user_1\`.
+
+### 10.4 Other security points
+
+- **CSRF:** the script added to the old UI puts the token in a header only. It never changes the request body or `Content-Type`, so `FormData` uploads, including the XHR upload, keep working. A test covers this.
+- **Host check:** the `Host` header must be one of the allowed local addresses, to block DNS-rebinding attacks.
+- **Origin/Referer check:** on any request that changes data, `Origin`/`Referer` must be one of the allowed origins.
+- **Vite dev server:** its address (`http://localhost:5173`) is allowed only when `AIKINZ_DEV=1`.
+- **No wildcard CORS anywhere.**
+- **Deezer music:** the server downloads the preview itself, over HTTPS, from `*.dzcdn.net` only, and **re-checks every redirect**. It enforces a size cap and a timeout, then passes a local file to `create_slideshow(music_path=…)`. `generator.py` is unchanged.
+- **Resource limits** (all configurable):
+  - upload size
+  - media duration
+  - image pixel count (`Image.MAX_IMAGE_PIXELS`)
+  - a time limit on each ffprobe check
+- **Provider keys:** keys sent by the old UI are **never logged or stored**. The React Studio exposes **no** cloud generation until keyring storage exists, which is required before Phase 4.
+
+### 10.5 Packaging and processors
+
+- **`.gitignore`** excludes only generated packaging output (`dist/`, `build/ai_kinz_editor/`, `build/pyinstaller_log.txt`). The spec file, scripts, installer, version file and icons stay in git.
+- **One new helper, `_ffmpeg_filter_path()`, in `processors.py`.** It escapes at both FFmpeg levels, the option-value level and the filtergraph level, rather than relying on shell quoting.
+  - It's used by `add_subtitles` and `burn_subtitles_file`.
+  - Commands keep `shell=False`.
+  - **Integration test:** real subtitle rendering with paths that contain spaces, `C:`, commas, quotes, brackets, backslashes and Unicode.
+
+### 10.6 Git
+
+- `video_editor/` becomes the repo root.
+- The outer `AI-Kinz-Project/.git` is backed up as a zip to `~/.aikinz/backups/` and then removed.
+- Git is pointed at the existing remote branch with a mixed reset, so **no file on disk changes**.
+- Branch `phase1/foundation`, one commit per milestone, then a PR into `main`.
+- **Before the first push**, scan the staged files and the whole remote history for secrets, and check that no `.db` files, media or model weights are included.
+- No licence file is added without the owner's approval.
+
+### 10.7 Stronger exit conditions
+
+Every item in the owner's "Strengthened Phase 1 exit conditions" is required: Git, backend, database, security, frontend, regression and documentation. That includes:
+- refreshing a deep link under `/studio`
+- frontend assets that work **offline**: fonts and icons are bundled, with no CDN
+- the PyQt desktop app still building, into a separate output folder so the v1.0 `dist/` is kept
+- `docs/PHASE1_REPORT.md`, listing completed, partial and untested work, test failures and remaining risks
