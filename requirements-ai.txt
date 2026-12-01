@@ -1,0 +1,9 @@
+# Optional local AI models — several GB; install only what you need.
+# Pick the torch build matching your GPU first: https://pytorch.org/get-started/locally/
+-r requirements.txt
+torch>=2.3
+openai-whisper>=20240930        # captions / subtitles
+spandrel>=0.4                   # Real-ESRGAN upscaling (weights: ~/.cache/aikinz/RealESRGAN_x4plus.pth)
+diffusers>=0.30                 # Stable Diffusion, CogVideoX (CUDA GPU required for CogVideoX)
+transformers>=4.44
+accelerate>=0.33
