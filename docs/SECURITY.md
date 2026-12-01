@@ -1,0 +1,47 @@
+# AI Kinz: Security Model (Phase 1)
+
+AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
+
+## Request protections (`studio_api/security.py`)
+
+| Protection | Applies to | Notes |
+|---|---|---|
+| Login required | `/api/*`, `/files/*`, `/preview/*`, `/studio`, Socket.IO | Anonymous API calls get `401`. Pages redirect to `/login`. |
+| CSRF token (Flask-WTF) | Every POST, PUT, PATCH and DELETE | Old UI: a header-only shim added to `fetch` and `XMLHttpRequest`, so FormData uploads are unchanged. Studio: token from `GET /api/v2/csrf`. Login and register forms: hidden field. |
+| Host allow-list | All requests | `127.0.0.1:<port>`, `localhost:<port>`, plus `AIKINZ_ALLOWED_HOSTS`. Blocks DNS rebinding. |
+| Origin / Referer check | State-changing requests | Must match an allowed origin. The Vite dev origin is allowed only with `AIKINZ_DEV=1`. |
+| Socket.IO | Connections | CORS limited to allowed origins (never `*`). The connection is refused without a login. Events go only to the room `user:<id>`. |
+| Session cookies | All | HttpOnly and SameSite=Lax. Signed with a per-installation secret in `<data dir>/secret_key`, never stored in the repo. |
+| Post-login redirect | `/login?next=` | Only same-site relative paths are followed. |
+| Security headers | All responses | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`. |
+
+## Files and paths
+
+- **The browser never sends file paths.**
+  - Studio media is addressed by server-generated IDs.
+  - The old UI's watermark and subtitle uploads return random 128-bit tokens tied to the owner (`asset_…`), which the server turns back into paths. Raw paths are refused.
+- **Path containment.** Every stored path is resolved and must stay inside `media/<owner>/<project>/`. Old-UI files are served only from the caller's own `user_<id>` folder.
+- **Content validation.** Uploads are checked by their real content, not their extension:
+  - images: Pillow decode, with a pixel limit
+  - audio and video: FFmpeg container check plus a decode of the first 2 seconds
+  - subtitles: UTF-8 and structure check
+  - limits on size (`AIKINZ_MAX_UPLOAD_MB`), duration (`AIKINZ_MAX_DURATION_S`) and pixels (`AIKINZ_MAX_IMAGE_PIXELS`), and a timeout on each check (`AIKINZ_PROBE_TIMEOUT_S`)
+- **FFmpeg filter paths** are escaped at both FFmpeg levels by `processors._ffmpeg_filter_path`. All subprocesses use argument lists (`shell=False`).
+- **Music downloads** (`music_url`): HTTPS from `*.dzcdn.net` only, with every redirect re-checked, a size cap and a timeout. The server downloads the file and passes a local path to the slideshow renderer.
+
+## Ownership
+
+Every Studio record (project, media, version, job, job input, setting) has an `owner_user_id`, taken **only** from the logged-in session. Composite `(id, owner_user_id)` foreign keys stop one user's record from pointing at another user's data.
+
+The old UI's shared resources are now owned per user too: jobs, the queue, uploads, timeline clips, outputs, generation files, previews, deletes and progress events.
+
+**Files created before Phase 1.** These sit directly in `Desktop\aikinz_output\` and `Desktop\aikinz_gen\`, and their owner cannot be determined. They are **not served over HTTP to anyone**. They stay untouched on disk and can be opened in Windows Explorer by the computer's owner. New files go into per-user subfolders (`user_<id>`).
+
+## Provider API keys
+
+- **Studio:** cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in Windows Credential Manager. That's planned for Phase 4, before cloud generation is enabled. The Studio never accepts or stores keys.
+- **Old UI:** as a temporary measure, the old UI still sends Kling keys with each generate request. The server uses them for that request only and never logs or stores them.
+
+## Known remaining risks
+
+See `docs/PHASE1_REPORT.md` → "Remaining security risks".
