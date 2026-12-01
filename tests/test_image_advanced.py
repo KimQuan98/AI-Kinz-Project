@@ -75,3 +75,65 @@ def test_replace_background_job(make_user, tmp_path, params):
         assert np.abs(corner - [0x20, 0xa0, 0x60]).max() < 20
     else:
         assert np.abs(im[:24, -24:].astype(int) - photo("astronaut")[:24, -24:].astype(int)).mean() > 2
+
+
+# ── Phase 2 review correction: plans may only reference media in the same project ──
+
+def _project_with_image(u, tmp_path, name, img="coffee"):
+    pid = u.post("/api/v2/projects", base_url=BASE, json={"name": name, "kind": "image"}).get_json()["project"]["id"]
+    m = u.post(f"/api/v2/projects/{pid}/media", base_url=BASE,
+               data={"file": file_tuple(save(photo(img), tmp_path / f"{name}.jpg", quality=92))},
+               content_type="multipart/form-data").get_json()["media"]
+    return pid, m["id"]
+
+
+def _bg_plan(ref):
+    return {"version": 1, "steps": [{"op": "replace_background",
+                                     "params": {"mode": "image", "background_media_id": ref}}]}
+
+
+def test_background_image_from_another_project_is_rejected(make_user, tmp_path, monkeypatch):
+    from studio_api.image import operations
+    monkeypatch.setattr(operations, "_u2net", lambda: (True, ""))
+    u = make_user()
+    _p1, subject = _project_with_image(u, tmp_path, "One")
+    _p2, elsewhere = _project_with_image(u, tmp_path, "Two", img="chelsea")
+    for path in ("preview", "edits"):
+        r = u.post(f"/api/v2/media/{subject}/{path}", base_url=BASE, json={"plan": _bg_plan(elsewhere)})
+        assert r.status_code == 422, (path, r.status_code)
+    c = Worker().conn
+    assert repo.claim_next(c) is None
+    c.close()
+
+
+def test_background_image_in_the_same_project_is_accepted(make_user, tmp_path, monkeypatch):
+    from studio_api.image import operations
+    monkeypatch.setattr(operations, "_u2net", lambda: (True, ""))
+    u = make_user()
+    pid, subject = _project_with_image(u, tmp_path, "Same")
+    bg = u.post(f"/api/v2/projects/{pid}/media", base_url=BASE,
+                data={"file": file_tuple(save(photo("chelsea"), tmp_path / "bg.jpg", quality=92))},
+                content_type="multipart/form-data").get_json()["media"]["id"]
+    r = u.post(f"/api/v2/media/{subject}/edits", base_url=BASE, json={"plan": _bg_plan(bg)})
+    assert r.status_code == 202, r.get_data(as_text=True)[:200]
+    c = Worker().conn                                    # don't leave it queued for other tests
+    repo.transition(c, r.get_json()["job"]["id"], "cancelled", message="test cleanup")
+    c.close()
+
+
+def test_job_refuses_inputs_from_another_project_at_run_time(make_user, tmp_path):
+    """Defence in depth: even a job row built outside the API cannot mix projects."""
+    u = make_user()
+    p1, subject = _project_with_image(u, tmp_path, "One")
+    _p2, elsewhere = _project_with_image(u, tmp_path, "Two", img="chelsea")
+    w = Worker()
+    try:
+        cfg = {"plan": _bg_plan(elsewhere), "label": "x", "source_media_id": subject, "parent_version_id": None}
+        jid = repo.create_job(w.conn, u.id, "image.edit", cfg, [subject, elsewhere], p1)
+        while (row := repo.claim_next(w.conn)) is not None:
+            w.run_one(row)
+        job = w.conn.execute("SELECT status, error_summary, output_media_id FROM jobs WHERE id=?", (jid,)).fetchone()
+    finally:
+        w.conn.close()
+    assert job["status"] == "failed" and job["output_media_id"] is None
+    assert "another project" in (job["error_summary"] or "")

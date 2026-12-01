@@ -124,19 +124,23 @@ def get_analysis(mid):
     return jsonify({"analysis": _cached_analysis(found[0]["id"], current_owner_id())})
 
 
-def media_checker(owner: int):
-    """media_ok() for plan validation: a live image owned by this user."""
+def media_checker(owner: int, project_id):
+    """media_ok() for plan validation: a live image owned by this user and in
+    the same project as the image being edited (e.g. a background picture).
+    Policy: a plan may only reference media from its own project, so a
+    project is self-contained and never depends on another project's files."""
     def ok(mid: str) -> bool:
         r = _media_row(mid, owner)
-        return bool(r and r["media_type"] == "image")
+        return bool(r and r["media_type"] == "image" and project_id
+                    and r["project_id"] == project_id)
     return ok
 
 
-def parse_plan(body, owner: int) -> dict:
+def parse_plan(body, owner: int, project_id) -> dict:
     """Validate a plan from a request body; raises PlanError."""
     if not isinstance(body, dict) or "plan" not in body:
         raise PlanError("Missing 'plan'.")
-    return validate_plan(body["plan"], media_ok=media_checker(owner))
+    return validate_plan(body["plan"], media_ok=media_checker(owner, project_id))
 
 
 # ── recommendations ────────────────────────────────────────────────────────
@@ -157,7 +161,7 @@ def recommend_plan(mid):
     plan = planner.build_plan(result)
     if plan["steps"]:
         # Same validator as user plans — the planner gets no special trust.
-        plan = validate_plan(plan, media_ok=media_checker(owner), require_enabled=False)
+        plan = validate_plan(plan, media_ok=media_checker(owner, m["project_id"]), require_enabled=False)
     return jsonify({"plan": plan, "summary": result["summary"]})
 
 
@@ -168,17 +172,18 @@ def preview(mid):
     found, error = _owned_image(mid)
     if error:
         return error
-    _m, path = found
+    m, path = found
     owner = current_owner_id()
     body = request.get_json(silent=True) or {}
     try:
-        plan = validate_plan(body.get("plan"), media_ok=media_checker(owner), require_enabled=False)
+        plan = validate_plan(body.get("plan"), media_ok=media_checker(owner, m["project_id"]),
+                             require_enabled=False)
     except PlanError as exc:
         return err(str(exc), 422)
 
     def resolve(ref: str):
         r = _media_row(ref, owner)
-        if not r or r["media_type"] != "image":
+        if not r or r["media_type"] != "image" or r["project_id"] != m["project_id"]:
             raise EditError("A referenced image is not available.")
         return storage.resolve_media(r["storage_relpath"], owner, r["project_id"])
 
@@ -228,7 +233,7 @@ def apply_edits(mid):
         return err("Only originals and edited versions can be edited.", 400)
     body = request.get_json(silent=True) or {}
     try:
-        plan = parse_plan(body, owner)
+        plan = parse_plan(body, owner, m["project_id"])
     except PlanError as exc:
         return err(str(exc), 422)
     label = body.get("label")

@@ -28,8 +28,16 @@ from .plan import validate_plan
 
 
 def _resolver(ctx: JobContext):
-    """media id → path, limited to this job's own (owner-checked) inputs."""
+    """media id → path, limited to this job's own (owner-checked) inputs,
+    which must all belong to the job's project (checked again at run time)."""
     items = dict(ctx.input_items())
+    outside = ctx.worker.conn.execute(
+        "SELECT COUNT(*) FROM job_inputs i JOIN media_assets m"
+        " ON m.id=i.media_id AND m.owner_user_id=i.owner_user_id"
+        " WHERE i.job_id=? AND (m.project_id IS NULL OR m.project_id IS NOT ?)",
+        (ctx.job_id, ctx.project_id)).fetchone()[0]
+    if outside:
+        raise EditError("A referenced image belongs to another project.")
 
     def resolve(mid: str) -> Path:
         if mid not in items:

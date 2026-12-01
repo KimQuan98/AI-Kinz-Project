@@ -45,14 +45,16 @@ The five stages are separate code with separate inputs and outputs:
 
 - **The analysis is real measurement.**
   - exposure and clipping: histogram percentiles on luminance
-  - colour cast: mean a*/b* of near-neutral pixels in CIELAB
+  - colour cast: gray-edge illuminant estimate (van de Weijer et al. 2007, Minkowski p = 6, Gaussian σ = 1) in linear light, reported as the angle from neutral and a hue name
+    - *Changed during implementation:* the first design (mean a*/b* of near-neutral pixels) missed casts in scenes dominated by one colour, so it was replaced.
   - contrast: RMS and percentile spread
-  - sharpness: variance of the Laplacian plus Tenengrad, at a normalised scale
-  - noise: wavelet sigma estimate (scikit-image `estimate_sigma`) on a full-resolution crop
+  - sharpness: 90th percentile of the Laplacian variance over an 8×8 tile grid, at ≤ 1024 px
+  - noise: Immerkær fast noise estimate on flat areas of a full-resolution crop (*changed:* PyWavelets, which `estimate_sigma` needs, is not installed)
   - resolution, JPEG quality: estimated from the file's quantisation tables
   - faces: YuNet DNN, when its model is installed
 - **The edit plan comes from a deterministic, rule-based recommendation engine** working from those measurements. It is not a language model.
   - Each recommendation carries the measured value, the threshold, a plain-language reason and a confidence value.
+  - Confidence is a **heuristic estimate**, not a statistically calibrated probability. It is 0.55 when a measurement sits exactly on its threshold and rises towards 1.0 the further past the threshold it is. It says how clearly a measurement crosses a line, not how often the finding is right.
   - The UI calls it the "Auto Edit plan" and says it is generated from the analysis.
 - **The plan format is designed so a future language-model planner can be added** (prompt-guided editing, §8).
   - Its output would go through the same validator.
@@ -86,7 +88,7 @@ The five stages are separate code with separate inputs and outputs:
 | `exposure` | New: EV adjustment in linear light (sRGB↔linear LUT) | `ev` −2…+2 | Always |
 | `contrast` | New: S-curve around mid-grey (LUT) | `amount` −0.5…+0.8 | Always |
 | `highlights_shadows` | New: tone-mapping on L* with smooth masks | `highlights` −1…0, `shadows` 0…+1 | Always |
-| `white_balance` | **Reuses** `ImageProcessor.auto_white_balance`, blended by strength | `strength` 0–1 | Always |
+| `white_balance` | `method` **gray-edge** (default, new: divides out the gray-edge illuminant in linear light) or **gray-world** (reuses `ImageProcessor.auto_white_balance`); blended by strength | `strength` 0–1, `method` | Always |
 | `saturation` | New: vibrance-style chroma scaling in LAB | `amount` −1…+1 | Always |
 | `denoise` | New: OpenCV fast non-local means (colour) | `strength` 1–20 | Always |
 | `sharpen` | New: unsharp mask on luminance | `amount` 0–2, `radius` 0.5–3 | Always |
@@ -104,7 +106,7 @@ Unavailable ops are listed with the reason, never hidden or faked. The planner n
 
 | Finding | Measurement | Recommends |
 |---|---|---|
-| Colour cast | Neutral-pixel mean chroma C* = √(a*²+b*²) > 4 (major > 8) | `white_balance`, strength scaled by C* |
+| Colour cast | Gray-edge cast angle from neutral above the minor threshold (larger angle → major) | `white_balance` (gray-edge), strength scaled by the angle |
 | Underexposed / overexposed | Median L* < 35 / > 72, with clipping guards | `exposure` with EV from the median (capped), plus `highlights_shadows` when clipping |
 | Clipped highlights / crushed shadows | > 1 % pixels at ≥ 250 / ≤ 5 | `highlights_shadows` (recover), or a warning only when the detail is gone |
 | Low contrast | L* p95−p5 < 45 | `auto_levels`, then `contrast` |

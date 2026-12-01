@@ -48,7 +48,7 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
   - Every edit plan, whether from the recommendation engine, the user, or in future a language model, passes `studio_api/image/plan.validate_plan()`.
   - It accepts only registered operations that are available on this computer, with declared parameters checked for type, range and choices.
   - Unknown fields are rejected and the number of steps is limited.
-  - Images referenced inside a plan must be the caller's own, by id. When the job runs, the plan is checked again and may only reference that job's own inputs.
+  - Images referenced inside a plan (for example a replacement background) must be the caller's own **and in the same project** as the image being edited, by id. When the job runs, the plan is checked again: it may only reference that job's own inputs, and every input must belong to the job's project.
 - **Previews and analysis** run in the request, at most two at a time. A request waits up to 20 s for a slot, then gets `503`. Previews are reduced to ≤ 1280 px, never stored, and their scratch folder is removed.
 - **Versions and exports** belong to their owner like all media. Removing a version only hides it; the file stays on disk and the original is never modified.
 - **Model downloads** (`studio_api/models.py`):

@@ -13,7 +13,7 @@
 The Image Studio now runs a real editing workflow end to end, on real photographs:
 
 1. **Upload:** the original is stored and never rewritten.
-2. **Analyse:** measured findings, each with a confidence value.
+2. **Analyse:** measured findings, each with a heuristic confidence estimate.
 3. **Plan:** an editable, allow-listed plan with the reason for every step.
 4. **Preview:** before/after, as a slider or side by side.
 5. **Apply:** a job in the Phase 1 queue, which saves a new **version**.
@@ -22,7 +22,7 @@ The Image Studio now runs a real editing workflow end to end, on real photograph
 Background removal and replacement (U2Net, a trained segmentation model) is the first advanced AI capability and works end to end. OCR, text removal, inpainting and generative fill are designed but **not built**, and the app says so everywhere they could appear.
 
 **Tests run:**
-- **pytest:** 264 tests (126 new in Phase 2, 8 for the Phase 1 closeout), all passing.
+- **pytest:** 264 tests (147 new in Phase 2, 8 for the Phase 1 closeout, 109 from Phase 0–1), all passing. `pytest --collect-only` on commit 55ee4fd reports 264. *(Corrected: an earlier version of this line said 126 new; the per-file table in §6 was right.)*
 - **Browser runs (real Edge):** the new Phase 2 flow passes all 11 checks, and the Phase 1 screen run still passes. Both had 0 console errors and 0 requests to other hosts.
 
 ## 2. Phase 1 closeout (from the review)
@@ -66,7 +66,7 @@ All of these are **implemented**. Thresholds were calibrated on real photographs
 | Resolution and quality | Pixel size, print size at 300 ppi, JPEG quality from the quantisation tables, 16-bit note |
 | Faces | YuNet DNN detector, when its model is installed. Otherwise the result says "not checked". |
 
-Results are cached per media item and analyser version. Each finding has a severity, a plain-language explanation, the measured value with its threshold, and a confidence.
+Results are cached per media item and analyser version. Each finding has a severity, a plain-language explanation, the measured value with its threshold, and a confidence value. Confidence is a **heuristic estimate**, not a statistically calibrated probability. It is 0.55 when a measurement sits exactly on its threshold and rises towards 1.0 the further past the threshold it is. It says how clearly a measurement crosses a line, not how often the finding is right.
 
 ### Priority 2: existing image processors
 
@@ -190,13 +190,22 @@ Screenshots are in `docs/screenshots/phase2/` (`20-analysis` … `31-replace-bac
 
 Remaining risks from Phase 1 still apply (see `docs/PHASE1_REPORT.md` §8). New in Phase 2: CPU-heavy synchronous analysis and preview work is bounded but not time-boxed per request. This is low risk on localhost.
 
-## 11. How to run
+## 11. Corrections after the Phase 2 review (made on `phase3/video-studio`)
+
+| Review item | Change |
+|---|---|
+| Test counts | §1 corrected to 147 new Phase 2 tests (it said 126). The §6 table already matched `pytest --collect-only` (264 at 55ee4fd). With the 3 tests below the suite is 267. |
+| `PHASE2_PLAN.md` described the first colour-cast design | Updated to the implemented gray-edge analysis, the gray-edge default white balance (gray-world still selectable), the tile-Laplacian sharpness measure and the Immerkær noise estimate. |
+| Background-image references could cross projects | **Enforced.** A plan may only reference images in the same project as the image being edited: checked by the plan validator for `/plan`, `/preview` and `/edits`, by the preview resolver, and again by the `image.edit` job at run time. The UI already only offered same-project images. Tests: `test_image_advanced.py` (other project rejected at the API, same project accepted, job refuses mixed projects at run time). |
+| Confidence wording | Documented as a heuristic estimate, not a calibrated probability (§3, plan §2), and the UI tooltip says so. |
+
+## 12. How to run
 
 ```powershell
 cd "Project AI Generate\video_editor"
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 cd frontend; npm install; npm run build; cd ..
 .venv\Scripts\python web_server.py                      # http://127.0.0.1:5000/studio/image
-.venv\Scripts\python -m pytest tests -q                 # 264 tests
+.venv\Scripts\python -m pytest tests -q                 # 267 tests
 .venv\Scripts\python tests\e2e\phase2_image_flow.py     # real-browser Image Studio check
 ```

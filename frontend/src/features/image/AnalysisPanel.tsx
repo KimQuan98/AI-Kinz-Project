@@ -24,7 +24,7 @@ export function FindingRow({ f }: { f: Finding }) {
         </div>
         <p>{f.detail}</p>
         {(f.severity === 'major' || f.severity === 'minor') && (
-          <div className="confidence" title="How sure the measurement is">
+          <div className="confidence" title="A heuristic estimate of how clearly the measurement passes its threshold, not a calibrated probability">
             <span>Confidence</span>
             <span className="conf-bar"><span style={{ width: `${Math.round(f.confidence * 100)}%` }} /></span>
             <span>{Math.round(f.confidence * 100)}%</span>
