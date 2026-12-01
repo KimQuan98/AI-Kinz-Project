@@ -285,8 +285,9 @@ def findings_for(m: dict, width: int, height: int, facts: dict,
                            f"Median L* {med:.0f}, highlights reach L* {p98:.0f}.",
                            {"median_L": round(med, 1), "p98_L": round(p98, 1)}, 0.8))
     if crush > CRUSHED_PCT:
-        out.append(Finding("crushed_shadows", "exposure", "minor", "Blocked-up shadows",
-                           f"{crush:.1f}% of pixels are pure black, so shadow detail there is lost.",
+        out.append(Finding("crushed_shadows", "exposure", "info", "Large pure-black areas",
+                           f"{crush:.1f}% of pixels are pure black. That is fine for black backgrounds or night "
+                           "skies; otherwise shadow detail there is lost and cannot be brought back.",
                            {"crushed_pct": round(crush, 2), "threshold": CRUSHED_PCT},
                            _conf(crush, CRUSHED_PCT, 10)))
 

@@ -5,6 +5,7 @@ validated, CSRF + Origin checked on every state-changing request.
 
   GET  /api/v2/image/operations
   POST /api/v2/media/<id>/analyze        GET  /api/v2/media/<id>/analysis
+  POST /api/v2/media/<id>/plan           (recommended EditPlan from the analysis)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
 """
 from __future__ import annotations
@@ -18,7 +19,8 @@ from flask import Blueprint, jsonify, request
 from . import models, storage
 from .api import _media_row, db, err
 from .db import transaction, utcnow
-from .image import analysis, operations
+from .image import analysis, operations, planner
+from .image.plan import PlanError, validate_plan
 from .security import current_owner_id
 
 bp = Blueprint("studio_image", __name__, url_prefix="/api/v2")
@@ -109,6 +111,43 @@ def get_analysis(mid):
     if not cached:
         return err("This image has not been analysed yet.", 404)
     return jsonify({"analysis": cached})
+
+
+def media_checker(owner: int):
+    """media_ok() for plan validation: a live image owned by this user."""
+    def ok(mid: str) -> bool:
+        r = _media_row(mid, owner)
+        return bool(r and r["media_type"] == "image")
+    return ok
+
+
+def parse_plan(body, owner: int) -> dict:
+    """Validate a plan from a request body; raises PlanError."""
+    if not isinstance(body, dict) or "plan" not in body:
+        raise PlanError("Missing 'plan'.")
+    return validate_plan(body["plan"], media_ok=media_checker(owner))
+
+
+# ── recommendations ────────────────────────────────────────────────────────
+
+@bp.post("/media/<mid>/plan")
+def recommend_plan(mid):
+    found, error = _owned_image(mid)
+    if error:
+        return error
+    m, path = found
+    owner = current_owner_id()
+    try:
+        result = get_or_run_analysis(m["id"], owner, path)
+    except TimeoutError as exc:
+        return err(str(exc), 503)
+    except Exception as exc:  # noqa: BLE001
+        return err(f"The image could not be analysed ({type(exc).__name__}).", 422)
+    plan = planner.build_plan(result)
+    if plan["steps"]:
+        # Same validator as user plans — the planner gets no special trust.
+        plan = validate_plan(plan, media_ok=media_checker(owner), require_enabled=False)
+    return jsonify({"plan": plan, "summary": result["summary"]})
 
 
 # ── allow-listed model downloads ───────────────────────────────────────────

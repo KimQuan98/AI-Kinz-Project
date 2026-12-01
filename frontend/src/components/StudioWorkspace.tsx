@@ -13,6 +13,8 @@ import { UploadDropzone } from './UploadDropzone'
 export interface WorkspaceRender {
   project: Project | null
   selected: Media | null
+  /** Every live media item in the project (including versions). */
+  projectMedia: Media[]
 }
 
 /**
@@ -73,8 +75,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
     projects.reload()
   }
 
-  const w: WorkspaceRender = { project, selected }
-  const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}`
+  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [] }
+  const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}:${w.projectMedia.map((m) => m.id).join(',')}`
   const notify = useRef(onSelectionChange)
   useEffect(() => { notify.current = onSelectionChange })
   const latest = useRef(w)

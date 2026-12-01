@@ -163,3 +163,19 @@ export interface ImageAnalysis {
   summary: { issues: number; major: number; headline: string }
   source: { format: string; mode: string; bit_depth: number; jpeg_quality: number | null; icc_profile: boolean }
 }
+
+export type ParamValue = number | string | null
+
+export interface PlanStep {
+  op: string
+  params: Record<string, ParamValue>
+  enabled: boolean
+  reason: string
+  finding?: string
+}
+
+export interface EditPlan {
+  version: 1
+  steps: PlanStep[]
+  notes: string[]
+}
