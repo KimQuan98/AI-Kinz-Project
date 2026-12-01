@@ -396,6 +396,7 @@ a { text-decoration: none; }
 
     {% if not success %}
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="mb-3 field-anim">
         <label class="form-label-custom" data-i18n="reg.user_label">Username</label>

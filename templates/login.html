@@ -727,7 +727,8 @@ a { text-decoration: none; }
     <div class="alert-auth"><i class="bi bi-exclamation-circle-fill me-2"></i>{{ error }}</div>
     {% endif %}
 
-    <form method="POST" action="{{ url_for('auth.login') }}{% if request.args.get('next') %}?next={{ request.args.get('next') }}{% endif %}">
+    <form method="POST" action="{{ url_for('auth.login') }}{% if request.args.get('next') %}?next={{ request.args.get('next')|urlencode }}{% endif %}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="mb-3">
         <label class="form-label-custom" data-i18n="modal.id_label">Username or Email</label>

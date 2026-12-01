@@ -3,6 +3,7 @@ AI Kinz — Authentication blueprint
 Handles login, registration, logout, and forgot-password.
 Users are stored in a local SQLite database (aikinz_users.db).
 """
+import os
 import sqlite3
 from datetime import timedelta
 from pathlib import Path
@@ -14,12 +15,15 @@ from flask_login import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from studio_api.security import safe_next_url
+
 auth_bp    = Blueprint("auth", __name__)
 login_mgr  = LoginManager()
 login_mgr.login_view       = "auth.login"
 login_mgr.login_message    = ""
 
-DB_PATH = Path(__file__).parent / "aikinz_users.db"
+# Location unchanged; AIKINZ_USERS_DB lets tests use a throwaway copy.
+DB_PATH = Path(os.environ.get("AIKINZ_USERS_DB") or (Path(__file__).parent / "aikinz_users.db"))
 
 
 # ── Database ─────────────────────────────────────────────────
@@ -83,7 +87,8 @@ def login():
             login_user(User(row[0], row[1], row[2]),
                        remember=remember,
                        duration=timedelta(days=30))
-            return redirect(request.args.get("next") or url_for("index"))
+            # Only same-site relative paths are accepted (no open redirect).
+            return redirect(safe_next_url(request.args.get("next"), url_for("index")))
 
         error = "Invalid username / email or password."
 
@@ -134,9 +139,8 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
-@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+@auth_bp.route("/forgot-password", methods=["GET"])
 def forgot_password():
-    sent = False
-    if request.method == "POST":
-        sent = True   # UI acknowledgement only; email sending not configured
-    return render_template("forgot_password.html", sent=sent)
+    # No email service exists in the local app; the page says so honestly
+    # instead of pretending a reset link was sent.
+    return render_template("forgot_password.html")

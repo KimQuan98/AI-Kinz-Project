@@ -18,15 +18,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict
 
-from flask import Flask, render_template, request, jsonify, send_from_directory
-from flask_socketio import SocketIO
-from flask_login import login_required
+from flask import Flask, render_template, request, jsonify, send_from_directory, abort
+from flask_socketio import SocketIO, join_room
+from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from auth import auth_bp, login_mgr, init_db
+from studio_api import config as studio_config
+from studio_api import storage as studio_storage
 from studio_api.config import get_secret_key
+from studio_api.security import (
+    init_security, current_owner_id, asset_tokens, download_music_preview,
+)
+from studio_api.media_validation import validate_file, MediaValidationError
 
 from processors import VideoProcessor, ImageProcessor, AudioProcessor, kill_active_proc, get_media_info, _whisper_lock
 from preset_manager import PresetManager
@@ -41,19 +47,54 @@ from generator import (
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = get_secret_key()   # per-installation, stored outside the repo
-app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024 * 1024  # 4 GB
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
+app.config["MAX_CONTENT_LENGTH"] = studio_config.MAX_UPLOAD_MB * 1024 * 1024
+# Same-origin only (plus the Vite dev server when AIKINZ_DEV=1) — never "*".
+socketio = SocketIO(app, cors_allowed_origins=studio_config.allowed_origins(),
+                    async_mode="threading")
 
-# Auth
+# Auth + request security (CSRF, Host/Origin checks, login guard)
 app.register_blueprint(auth_bp)
 login_mgr.init_app(app)
 init_db()
+init_security(app)
 
-UPLOAD_DIR = Path(tempfile.gettempdir()) / "aikinz_uploads"
-OUTPUT_DIR = Path.home() / "Desktop" / "aikinz_output"
-GEN_DIR    = Path.home() / "Desktop" / "aikinz_gen"
+# Root folders (unchanged default locations). Every user works in their own
+# `user_<id>` subfolder; files from before this change sit directly in the
+# roots, have no known owner and are never served over HTTP.
+UPLOAD_DIR = studio_config.legacy_upload_root()
+OUTPUT_DIR = studio_config.legacy_output_root()
+GEN_DIR    = studio_config.legacy_gen_root()
 for d in (UPLOAD_DIR, OUTPUT_DIR, GEN_DIR):
     d.mkdir(parents=True, exist_ok=True)
+
+
+def _room(owner_id: int) -> str:
+    return f"user:{int(owner_id)}"
+
+
+def _upload_dir(owner_id: int) -> Path:
+    return studio_storage.legacy_user_dir(UPLOAD_DIR, owner_id)
+
+
+def _output_dir(owner_id: int) -> Path:
+    return studio_storage.legacy_user_dir(OUTPUT_DIR, owner_id)
+
+
+def _gen_dir(owner_id: int) -> Path:
+    return studio_storage.legacy_user_dir(GEN_DIR, owner_id)
+
+
+def _gen_file(owner_id: int, name: str) -> Path:
+    """A file in the owner's generation folder; rejects traversal/foreign names."""
+    return studio_storage.legacy_child(_gen_dir(owner_id), name)
+
+
+@socketio.on("connect")
+def on_client_connect(auth=None):
+    """Only logged-in browsers may connect; each joins its own private room."""
+    if not current_user.is_authenticated:
+        return False
+    join_room(_room(int(current_user.get_id())))
 
 preset_mgr = PresetManager()
 
@@ -86,6 +127,7 @@ class Job:
     checkpoint_path: str = ""   # last successfully completed step's output file
     checkpoint_step: int = 0    # next step index to run on resume
     checkpoint_prog: int = 0    # progress % at the last checkpoint
+    owner_id: int = 0           # user who uploaded it; only they can see/act on it
 
 
 _jobs: Dict[str, Job] = {}
@@ -93,9 +135,18 @@ _jobs_lock    = threading.Lock()
 _stop_flag    = threading.Event()
 _queue_active = threading.Event()
 _queue_active.set()   # set = idle, clear = queue thread is running
+_queue_owner  = 0                   # user whose queue is running (only they may stop it)
 _gen_cancel   = threading.Event()   # set = cancel current generation
 _gen_pause    = threading.Event()   # set = pause current generation
 _gen_token    = 0                   # incremented on each new generation; stale threads drop their events
+_gen_owner    = 0                   # user whose generation is running
+_gen_running  = threading.Event()   # set while a generation thread is active
+
+
+def _own_job(jid: str):
+    """The caller's job, or None (other users' jobs are invisible)."""
+    job = _jobs.get(jid)
+    return job if job and job.owner_id == current_owner_id() else None
 
 
 # ── Processing pipeline ──────────────────────────────────────────
@@ -103,7 +154,8 @@ _gen_token    = 0                   # incremented on each new generation; stale 
 def _emit_progress(job: Job, pct: int, msg: str):
     job.progress = pct
     job.message  = msg
-    socketio.emit("job_progress", {"id": job.id, "pct": pct, "msg": msg})
+    socketio.emit("job_progress", {"id": job.id, "pct": pct, "msg": msg},
+                  to=_room(job.owner_id))
 
 
 def _process_job(job: Job):
@@ -225,8 +277,12 @@ def _process_job(job: Job):
         job.checkpoint_step = 0
         job.checkpoint_prog = 0
 
+    room = _room(job.owner_id)
+    user_upload_dir = _upload_dir(job.owner_id)
+    user_output_dir = _output_dir(job.owner_id)
+
     def next_tmp(ext: str) -> str:
-        t = tempfile.NamedTemporaryFile(suffix=ext, delete=False, dir=UPLOAD_DIR)
+        t = tempfile.NamedTemporaryFile(suffix=ext, delete=False, dir=user_upload_dir)
         t.close()
         return t.name
 
@@ -250,7 +306,7 @@ def _process_job(job: Job):
         while not done_evt.wait(timeout=0.9):
             if _stop_flag.is_set():
                 if not stopping_notified:
-                    socketio.emit("job_stopping", {"id": job.id})
+                    socketio.emit("job_stopping", {"id": job.id}, to=room)
                     stopping_notified = True
                 continue
             if pct < ceiling:
@@ -352,10 +408,10 @@ def _process_job(job: Job):
         else:
             ext = Path(current).suffix
         fname = f"{stem}_aikinz{ext}"
-        dest  = OUTPUT_DIR / fname
+        dest  = user_output_dir / fname
         n_dup = 1
         while dest.exists():
-            dest = OUTPUT_DIR / f"{stem}_aikinz_{n_dup}{ext}"
+            dest = user_output_dir / f"{stem}_aikinz_{n_dup}{ext}"
             n_dup += 1
         shutil.move(current, str(dest))
 
@@ -368,7 +424,7 @@ def _process_job(job: Job):
         job.message  = "Done"
         socketio.emit("job_status", {
             "id": job.id, "status": "complete", "output": dest.name,
-        })
+        }, to=room)
 
     except Exception as e:
         # Clean up only the partial output of the step that failed/was stopped
@@ -384,7 +440,7 @@ def _process_job(job: Job):
             job.message = "Stopped"
             socketio.emit("job_status", {
                 "id": job.id, "status": "stopped", "progress": job.progress,
-            })
+            }, to=room)
         else:
             # Real error — clear checkpoint so next run starts fresh
             ckpt = job.checkpoint_path
@@ -396,14 +452,16 @@ def _process_job(job: Job):
             job.checkpoint_prog = 0
             job.status  = "error"
             job.message = str(e)
-            socketio.emit("job_status", {"id": job.id, "status": "error", "msg": str(e)})
+            socketio.emit("job_status", {"id": job.id, "status": "error", "msg": str(e)}, to=room)
 
 
-def _run_queue(settings: dict):
-    _queue_active.clear()
+def _run_queue(settings: dict, owner_id: int):
+    """Process only this owner's pending jobs, with this owner's settings."""
+    global _queue_owner
     _stop_flag.clear()
     with _jobs_lock:
-        pending = [j for j in _jobs.values() if j.status == "pending"]
+        pending = [j for j in _jobs.values()
+                   if j.status == "pending" and j.owner_id == owner_id]
         for j in pending:
             j.settings = settings
 
@@ -412,13 +470,14 @@ def _run_queue(settings: dict):
             if _stop_flag.is_set():
                 break
             job.status = "running"
-            socketio.emit("job_status", {"id": job.id, "status": "running"})
+            socketio.emit("job_status", {"id": job.id, "status": "running"}, to=_room(owner_id))
             _process_job(job)
     finally:
+        _queue_owner = 0
         _queue_active.set()
         # Only signal "all done" when we ran to completion — not when stopped
         if not _stop_flag.is_set():
-            socketio.emit("all_complete", {})
+            socketio.emit("all_complete", {}, to=_room(owner_id))
 
 
 # ── Routes ────────────────────────────────────────────────────────
@@ -429,55 +488,97 @@ def index():
     return render_template("index.html")
 
 
+def _save_validated_upload(f, dest_dir: Path, prefix: str, allowed=("image", "video", "audio")):
+    """Save an uploaded file, then check its real content. Returns (path, kind)
+    or raises MediaValidationError (the partial file is removed)."""
+    fname = secure_filename(f.filename or "")
+    if not fname:
+        raise MediaValidationError("Missing file name.")
+    dest = dest_dir / f"{prefix}_{fname}"
+    f.save(str(dest))
+    try:
+        info = validate_file(dest, allowed)
+    except MediaValidationError:
+        try: os.unlink(dest)
+        except OSError: pass
+        raise
+    return dest, fname, info.media_type
+
+
 @app.route("/api/upload", methods=["POST"])
 def upload():
+    owner = current_owner_id()
     files = request.files.getlist("files")
-    added = []
+    added, rejected = [], []
     for f in files:
         if not f.filename:
             continue
-        fname = secure_filename(f.filename)
-        jid   = uuid.uuid4().hex[:8]
-        dest  = str(UPLOAD_DIR / f"{jid}_{fname}")
-        f.save(dest)
-        mtype = detect_type(fname)
-        job   = Job(id=jid, filename=fname, upload_path=dest, media_type=mtype)
+        jid = uuid.uuid4().hex[:8]
+        try:
+            dest, fname, mtype = _save_validated_upload(f, _upload_dir(owner), jid)
+        except MediaValidationError as exc:
+            rejected.append({"filename": secure_filename(f.filename), "error": str(exc)})
+            continue
+        job = Job(id=jid, filename=fname, upload_path=str(dest), media_type=mtype, owner_id=owner)
         with _jobs_lock:
             _jobs[jid] = job
         added.append({"id": jid, "filename": fname, "type": mtype})
-    return jsonify({"jobs": added})
+    return jsonify({"jobs": added, "rejected": rejected})
 
 
 @app.route("/api/jobs")
 def get_jobs():
+    owner = current_owner_id()
     with _jobs_lock:
         return jsonify([{
             "id": j.id, "filename": j.filename, "type": j.media_type,
             "status": j.status, "progress": j.progress, "message": j.message,
             "output": j.output_filename,
-        } for j in _jobs.values()])
+        } for j in _jobs.values() if j.owner_id == owner])
+
+
+def _resolve_asset_settings(settings: dict, owner: int) -> dict:
+    """Replace asset tokens with server paths; browser paths are refused."""
+    s = dict(settings)
+    for key, kind in (("watermark_path", "image"), ("srt_path", "subtitle")):
+        val = s.get(key) or ""
+        if val:
+            s[key] = asset_tokens.resolve(owner, val, kind)
+    return s
 
 
 @app.route("/api/process", methods=["POST"])
 def start_process():
-    if not _queue_active.is_set():
-        return jsonify({"status": "busy"})
-    settings = request.json or {}
-    threading.Thread(target=_run_queue, args=(settings,), daemon=True).start()
+    global _queue_owner
+    owner = current_owner_id()
+    try:
+        settings = _resolve_asset_settings(request.json or {}, owner)
+    except PermissionError as exc:
+        return jsonify({"status": "error", "error": str(exc)}), 400
+    with _jobs_lock:
+        if not _queue_active.is_set():
+            return jsonify({"status": "busy"})
+        _queue_active.clear()
+        _queue_owner = owner
+    threading.Thread(target=_run_queue, args=(settings, owner), daemon=True).start()
     return jsonify({"status": "started"})
 
 
 @app.route("/api/stop", methods=["POST"])
 def stop_process():
-    _stop_flag.set()
-    kill_active_proc()   # kill FFmpeg immediately — don't wait for it to finish
+    # Only the user whose queue is running may stop it.
+    if not _queue_active.is_set() and _queue_owner == current_owner_id():
+        _stop_flag.set()
+        kill_active_proc()   # kill FFmpeg immediately — don't wait for it to finish
     return jsonify({"status": "stopped"})
 
 
 @app.route("/api/remove-job/<jid>", methods=["DELETE"])
 def remove_job(jid):
     with _jobs_lock:
-        job = _jobs.pop(jid, None)
+        job = _own_job(jid)
+        if job:
+            _jobs.pop(jid, None)
     if job:
         if job.status == "running":
             # Kill the active FFmpeg process so the queue stops immediately
@@ -493,8 +594,10 @@ def remove_job(jid):
 
 @app.route("/api/clear-done", methods=["POST"])
 def clear_done():
+    owner = current_owner_id()
     with _jobs_lock:
-        done = [jid for jid, j in _jobs.items() if j.status in ("complete", "error")]
+        done = [jid for jid, j in _jobs.items()
+                if j.status in ("complete", "error") and j.owner_id == owner]
         for jid in done:
             try: os.unlink(_jobs[jid].upload_path)
             except: pass
@@ -555,18 +658,21 @@ def _open_folder_foreground(path: str):
 
 @app.route("/api/open-output", methods=["POST"])
 def open_output():
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    _open_folder_foreground(str(OUTPUT_DIR))
+    _open_folder_foreground(str(_output_dir(current_owner_id())))
     return jsonify({"status": "ok"})
 
 
 @app.route("/api/gen-delete", methods=["POST"])
 def gen_delete():
+    owner = current_owner_id()
     files = (request.json or {}).get("files", [])
     deleted = []
-    for fname in files:
-        path = GEN_DIR / secure_filename(fname)
-        if path.exists():
+    for fname in files if isinstance(files, list) else []:
+        try:
+            path = _gen_file(owner, str(fname))
+        except PermissionError:
+            continue
+        if path.is_file():
             path.unlink()
             deleted.append(fname)
     return jsonify({"deleted": deleted})
@@ -574,45 +680,55 @@ def gen_delete():
 
 @app.route("/api/open-gen", methods=["POST"])
 def open_gen():
-    GEN_DIR.mkdir(parents=True, exist_ok=True)
-    _open_folder_foreground(str(GEN_DIR))
+    _open_folder_foreground(str(_gen_dir(current_owner_id())))
     return jsonify({"status": "ok"})
 
 
+# File routes serve only from the logged-in user's own folder.
 @app.route("/files/output/<filename>")
 def serve_output(filename):
-    return send_from_directory(str(OUTPUT_DIR), filename, as_attachment=True)
+    return send_from_directory(str(_output_dir(current_owner_id())), filename, as_attachment=True)
 
 
 @app.route("/preview/output/<filename>")
 def preview_output(filename):
-    return send_from_directory(str(OUTPUT_DIR), filename)
+    return send_from_directory(str(_output_dir(current_owner_id())), filename)
 
 
 @app.route("/files/gen/<filename>")
 def serve_gen(filename):
-    return send_from_directory(str(GEN_DIR), filename, as_attachment=True)
+    return send_from_directory(str(_gen_dir(current_owner_id())), filename, as_attachment=True)
 
 
 @app.route("/preview/gen/<filename>")
 def preview_gen(filename):
-    return send_from_directory(str(GEN_DIR), filename)
+    return send_from_directory(str(_gen_dir(current_owner_id())), filename)
 
 
 # ── Generation ────────────────────────────────────────────────────
 
 @app.route("/api/gen-upload", methods=["POST"])
 def gen_upload():
+    owner = current_owner_id()
+    gdir  = _gen_dir(owner)
     files = request.files.getlist("images")
-    saved = []
+    saved, rejected = [], []
     for f in files:
         if not f.filename:
             continue
-        fname = secure_filename(f.filename)
-        dest  = str(GEN_DIR / fname)
-        f.save(dest)
+        # Never overwrite an earlier upload or result with the same name.
+        fname = studio_storage.unique_legacy_name(gdir, f.filename)
+        dest  = gdir / fname
+        f.save(str(dest))
+        try:
+            validate_file(dest, ("image",))
+        except MediaValidationError as exc:
+            try: os.unlink(dest)
+            except OSError: pass
+            rejected.append({"filename": secure_filename(f.filename), "error": str(exc)})
+            continue
         saved.append(fname)
-    return jsonify({"files": saved})
+    return jsonify({"files": saved, "rejected": rejected})
 
 
 @app.route("/api/music-search", methods=["POST"])
@@ -626,8 +742,16 @@ def music_search():
 
 @app.route("/api/music-analyze", methods=["POST"])
 def music_analyze():
+    owner = current_owner_id()
     img_names = (request.json or {}).get("images", [])
-    image_paths = [str(GEN_DIR / n) for n in img_names if (GEN_DIR / n).exists()]
+    image_paths = []
+    for n in img_names if isinstance(img_names, list) else []:
+        try:
+            p = _gen_file(owner, str(n))
+        except PermissionError:
+            continue
+        if p.is_file():
+            image_paths.append(str(p))
     if not image_paths:
         return jsonify({"mood": "upbeat positive", "query": "upbeat", "tracks": []})
     result = analyze_image_mood(image_paths)
@@ -650,40 +774,57 @@ def cogvideox_status():
     return jsonify({"available": check_cogvideox()})
 
 
-@socketio.on("disconnect")
-def on_client_disconnect():
-    """Cancel any running generation when the browser tab closes or refreshes."""
-    _gen_pause.clear()
-    _gen_cancel.set()
+# Generation is cancelled ONLY by an explicit request from the user who started
+# it. (Previously any socket disconnect — e.g. another tab closing — cancelled it.)
+
+def _owns_generation() -> bool:
+    return _gen_running.is_set() and _gen_owner == current_owner_id()
 
 
 @app.route("/api/gen-cancel", methods=["POST"])
 def gen_cancel():
-    _gen_pause.clear()   # unblock pause loop so cancel is seen immediately
-    _gen_cancel.set()
+    if _owns_generation():
+        _gen_pause.clear()   # unblock pause loop so cancel is seen immediately
+        _gen_cancel.set()
     return jsonify({"status": "cancelled"})
 
 
 @app.route("/api/gen-pause", methods=["POST"])
 def gen_pause():
-    _gen_pause.set()
+    if _owns_generation():
+        _gen_pause.set()
     return jsonify({"status": "paused"})
 
 
 @app.route("/api/gen-resume", methods=["POST"])
 def gen_resume():
-    _gen_pause.clear()
+    if _owns_generation():
+        _gen_pause.clear()
     return jsonify({"status": "resumed"})
 
 
 @app.route("/api/generate", methods=["POST"])
 def start_generate():
-    global _gen_token
-    data = request.json or {}
-    GEN_DIR.mkdir(parents=True, exist_ok=True)
+    global _gen_token, _gen_owner
+    data  = request.json or {}
+    owner = current_owner_id()
+    if _gen_running.is_set() and _gen_owner != owner:
+        return jsonify({"status": "busy",
+                        "error": "Another user's generation is running. Try again when it finishes."}), 409
+    gen_dir = _gen_dir(owner)
 
     _gen_token += 1          # invalidate any previous generation thread
     my_token = _gen_token    # this thread owns this token
+    _gen_owner = owner
+    _gen_running.set()
+    room = _room(owner)
+
+    def in_gen_dir(name) -> str:
+        return str(_gen_file(owner, str(name)))
+
+    def unique_out(stem: str, ext: str = ".mp4"):
+        p = studio_storage.unique_path(gen_dir, stem, ext)
+        return str(p), p.name
 
     def run():
         try:
@@ -692,12 +833,12 @@ def start_generate():
             def cb(pct, msg):
                 if _gen_token != my_token:
                     return   # stale thread — drop the event
-                socketio.emit("gen_progress", {"pct": pct, "msg": msg})
+                socketio.emit("gen_progress", {"pct": pct, "msg": msg}, to=room)
 
             def done(payload):
                 if _gen_token != my_token:
                     return   # stale thread — ignore
-                socketio.emit("gen_done", payload)
+                socketio.emit("gen_done", payload, to=room)
 
             if mode == "dalle3":
                 paths = generate_dalle3(
@@ -706,7 +847,7 @@ def start_generate():
                     size=data.get("size", "1024x1024"),
                     quality=data.get("quality", "standard"),
                     count=int(data.get("count", 1)),
-                    output_dir=str(GEN_DIR),
+                    output_dir=str(gen_dir),
                     progress_cb=cb,
                 )
                 done({"ok": True, "files": [Path(p).name for p in paths]})
@@ -723,15 +864,21 @@ def start_generate():
                     guidance=float(data.get("guidance", 7.5)),
                     count=int(data.get("count", 1)),
                     width=w, height=h,
-                    output_dir=str(GEN_DIR),
+                    output_dir=str(gen_dir),
                     progress_cb=cb,
                 )
                 done({"ok": True, "files": [Path(p).name for p in paths]})
 
             elif mode == "slideshow":
                 img_names = data.get("images", [])
-                image_paths = [str(GEN_DIR / n) for n in img_names
-                               if (GEN_DIR / n).exists()]
+                image_paths = []
+                for n in img_names:
+                    try:
+                        p = in_gen_dir(n)
+                    except PermissionError:
+                        continue
+                    if os.path.exists(p):
+                        image_paths.append(p)
                 if not image_paths:
                     done({"ok": False, "error": "No images uploaded"})
                     return
@@ -746,23 +893,42 @@ def start_generate():
                 }
                 slide_w, slide_h = ar_map.get(ar, (1920, 1080))
 
-                out = str(GEN_DIR / "slideshow.mp4")
-                ok  = create_slideshow(
-                    image_paths=image_paths,
-                    output_path=out,
-                    duration_per_image=float(data.get("duration", 3.0)),
-                    transition_duration=float(data.get("transition", 0.5)),
-                    transition_type=data.get("transition_type", "fade"),
-                    ken_burns_each=bool(data.get("ken_burns_each", False)),
-                    width=slide_w, height=slide_h,
-                    music_url=data.get("music_url", ""),
-                    progress_cb=cb,
-                    cancel_check=_gen_cancel.is_set,
-                    pause_check=_gen_pause.is_set,
-                )
+                out, out_name = unique_out("slideshow")
+
+                # Music: downloaded here (HTTPS Deezer CDN only, redirects
+                # re-checked, size-capped) and passed as a local file.
+                music_path = None
+                music_url  = (data.get("music_url") or "").strip()
+                if music_url:
+                    tmp_music = studio_storage.unique_path(_upload_dir(owner), "music", ".mp3")
+                    try:
+                        cb(2, "Downloading music…")
+                        music_path = str(download_music_preview(music_url, tmp_music))
+                    except Exception as exc:
+                        try: os.unlink(tmp_music)
+                        except OSError: pass
+                        cb(3, f"Music skipped: {exc}")
+                try:
+                    ok = create_slideshow(
+                        image_paths=image_paths,
+                        output_path=out,
+                        duration_per_image=float(data.get("duration", 3.0)),
+                        transition_duration=float(data.get("transition", 0.5)),
+                        transition_type=data.get("transition_type", "fade"),
+                        ken_burns_each=bool(data.get("ken_burns_each", False)),
+                        width=slide_w, height=slide_h,
+                        music_path=music_path,
+                        progress_cb=cb,
+                        cancel_check=_gen_cancel.is_set,
+                        pause_check=_gen_pause.is_set,
+                    )
+                finally:
+                    if music_path:
+                        try: os.unlink(music_path)
+                        except OSError: pass
                 if _gen_cancel.is_set():
                     return
-                done({"ok": ok, "files": ["slideshow.mp4"] if ok else [],
+                done({"ok": ok, "files": [out_name] if ok else [],
                       "error": "" if ok else "Slideshow render failed"})
 
             elif mode == "ken_burns":
@@ -776,7 +942,11 @@ def start_generate():
                 motion_prompt = data.get("motion_prompt", "").strip()
                 engine        = data.get("engine", "cogvideox")
 
-                img_paths = [str(GEN_DIR / n) for n in img_names]
+                try:
+                    img_paths = [in_gen_dir(n) for n in img_names]
+                except PermissionError:
+                    done({"ok": False, "error": "Invalid image reference. Please re-upload the image."})
+                    return
 
                 missing = [p for p in img_paths if not os.path.exists(p)]
                 if missing:
@@ -792,11 +962,12 @@ def start_generate():
 
                 if engine == "kling":
                     if len(img_paths) > 1:
-                        tmp_scene = str(GEN_DIR / "_scene_composite.png")
+                        tmp_scene = str(studio_storage.unique_path(_upload_dir(owner), "scene", ".png"))
                         scene_img.save(tmp_scene)
                         scene_img = tmp_scene
-                    out   = str(GEN_DIR / "kling_video.mp4")
-                    fname = "kling_video.mp4"
+                    out, fname = unique_out("kling_video")
+                    # Keys come from the request (old-UI behaviour, Phase 4 moves
+                    # them to Windows Credential Manager). Never logged or stored.
                     ok = generate_kling(
                         image_path=scene_img,
                         output_path=out,
@@ -806,8 +977,7 @@ def start_generate():
                         progress_cb=cb,
                     )
                 elif engine == "cogvideox" and check_cogvideox():
-                    out   = str(GEN_DIR / "cogvx_video.mp4")
-                    fname = "cogvx_video.mp4"
+                    out, fname = unique_out("cogvx_video")
                     ok = generate_cogvideox(
                         image_path=scene_img,
                         output_path=out,
@@ -817,8 +987,7 @@ def start_generate():
                         progress_cb=cb,
                     )
                 else:
-                    out   = str(GEN_DIR / "ken_burns.mp4")
-                    fname = "ken_burns.mp4"
+                    out, fname = unique_out("ken_burns")
                     if len(img_paths) > 1:
                         cb(10, f"Rendering crossfade for {len(img_paths)} images…")
                         ok = create_slideshow(
@@ -851,6 +1020,9 @@ def start_generate():
 
         except Exception as e:
             done({"ok": False, "error": str(e)})
+        finally:
+            if _gen_token == my_token:
+                _gen_running.clear()
 
     threading.Thread(target=run, daemon=True).start()
     return jsonify({"status": "started"})
@@ -858,24 +1030,36 @@ def start_generate():
 
 # ── Video Editor ─────────────────────────────────────────────────
 
-_ved_clips: Dict[str, dict] = {}   # id → {filename, path, duration}
+_ved_clips: Dict[str, dict] = {}   # id → {filename, path, duration, owner_id}
+
+
+def _own_clip(clip_id: str):
+    """The caller's timeline clip, or None (other users' clips are invisible)."""
+    c = _ved_clips.get(clip_id)
+    return c if c and c.get("owner_id") == current_owner_id() else None
 
 
 @app.route("/api/veditor-upload", methods=["POST"])
 @login_required
 def veditor_upload():
+    owner  = current_owner_id()
+    udir   = _upload_dir(owner)
+    room   = _room(owner)
     files  = request.files.getlist("files")
-    result = []
+    result, rejected = [], []
     for f in files:
         if not f.filename:
             continue
-        fname = secure_filename(f.filename)
-        jid   = uuid.uuid4().hex[:8]
-        dest  = str(UPLOAD_DIR / f"{jid}_{fname}")
-        f.save(dest)
+        jid = uuid.uuid4().hex[:8]
+        try:
+            dest_p, fname, _kind = _save_validated_upload(f, udir, jid)
+        except MediaValidationError as exc:
+            rejected.append({"filename": secure_filename(f.filename), "error": str(exc)})
+            continue
+        dest  = str(dest_p)
         info  = get_media_info(dest)
         dur   = round(info.get("duration", 0), 3)
-        _ved_clips[jid] = {"filename": fname, "path": dest, "duration": dur}
+        _ved_clips[jid] = {"filename": fname, "path": dest, "duration": dur, "owner_id": owner}
         result.append({
             "id":       jid,
             "filename": fname,
@@ -886,23 +1070,23 @@ def veditor_upload():
         # ── Background tasks: start the moment the file is saved ──────
         # 1. Proxy (480p preview)
         proxy_name = f"proxy_{jid}.mp4"
-        proxy_path = str(UPLOAD_DIR / proxy_name)
+        proxy_path = str(udir / proxy_name)
         proxy_url  = f"/preview/veditor/{proxy_name}"
 
         def _build_proxy(_dest=dest, _jid=jid, _proxy_path=proxy_path, _proxy_url=proxy_url):
             if VideoProcessor.make_proxy(_dest, _proxy_path):
-                socketio.emit("ved_proxy_ready", {"clip_id": _jid, "url": _proxy_url})
+                socketio.emit("ved_proxy_ready", {"clip_id": _jid, "url": _proxy_url}, to=room)
 
         threading.Thread(target=_build_proxy, daemon=True).start()
         # CC transcription is now user-triggered per card (no auto-start on upload)
 
-    return jsonify({"clips": result})
+    return jsonify({"clips": result, "rejected": rejected})
 
 
 @app.route("/preview/veditor/<path:filename>")
 @login_required
 def preview_veditor(filename):
-    return send_from_directory(str(UPLOAD_DIR), filename)
+    return send_from_directory(str(_upload_dir(current_owner_id())), filename)
 
 
 @app.route("/api/veditor-proxy", methods=["POST"])
@@ -914,12 +1098,13 @@ def veditor_proxy():
     """
     data    = request.get_json() or {}
     clip_id = data.get("clip_id", "")
-    stored  = _ved_clips.get(clip_id)
+    stored  = _own_clip(clip_id)
     if not stored:
         return jsonify({"ok": False, "error": "Clip not found"})
+    room = _room(stored["owner_id"])
 
-    proxy_name = f"proxy_{clip_id}.mp4"
-    proxy_path = str(UPLOAD_DIR / proxy_name)
+    proxy_name = f"proxy_{secure_filename(clip_id)}.mp4"
+    proxy_path = str(_upload_dir(stored["owner_id"]) / proxy_name)
     proxy_url  = f"/preview/veditor/{proxy_name}"
 
     # If proxy already exists (e.g. second import), return immediately
@@ -929,7 +1114,7 @@ def veditor_proxy():
     def _build():
         ok = VideoProcessor.make_proxy(stored["path"], proxy_path)
         if ok:
-            socketio.emit("ved_proxy_ready", {"clip_id": clip_id, "url": proxy_url})
+            socketio.emit("ved_proxy_ready", {"clip_id": clip_id, "url": proxy_url}, to=room)
 
     threading.Thread(target=_build, daemon=True).start()
     return jsonify({"ok": True, "url": proxy_url, "ready": False})
@@ -951,9 +1136,13 @@ def veditor_cc():
     model_name = data.get("model", "small")   # tiny|base|small|medium
     language   = data.get("language") or None
 
-    stored = _ved_clips.get(clip_id)
+    stored = _own_clip(clip_id)
     if not stored:
         return jsonify({"ok": False, "error": "Clip not found on server. Re-import and try again."})
+    room = _room(stored["owner_id"])
+
+    def _cc_emit(event, payload):
+        socketio.emit(event, payload, to=room)
 
     if importlib.util.find_spec("whisper") is None:
         return jsonify({
@@ -967,11 +1156,11 @@ def veditor_cc():
         try:
             # If another clip is already being transcribed, show "queued" status
             if _whisper_lock.locked():
-                socketio.emit("ved_cc_progress",
+                _cc_emit("ved_cc_progress",
                               {"clip_id": clip_id, "pct": 0,
                                "msg": "Queued — waiting for another transcription…"})
             else:
-                socketio.emit("ved_cc_progress",
+                _cc_emit("ved_cc_progress",
                               {"clip_id": clip_id, "pct": 0,
                                "msg": f"Loading Whisper '{model_name}' model…"})
 
@@ -991,11 +1180,11 @@ def veditor_cc():
                     elapsed = time.time() - start
                     if _whisper_lock.locked():
                         pct = min(92, int(elapsed / expected_sec * 100))
-                        socketio.emit("ved_cc_progress",
+                        _cc_emit("ved_cc_progress",
                                       {"clip_id": clip_id, "pct": pct,
                                        "msg": f"Transcribing… {pct}%"})
                     else:
-                        socketio.emit("ved_cc_progress",
+                        _cc_emit("ved_cc_progress",
                                       {"clip_id": clip_id, "pct": 0,
                                        "msg": "Queued — waiting for another transcription…"})
 
@@ -1008,11 +1197,11 @@ def veditor_cc():
             finally:
                 progress_done.set()
 
-            socketio.emit("ved_cc_progress",
+            _cc_emit("ved_cc_progress",
                           {"clip_id": clip_id, "pct": 100, "msg": "Done"})
-            socketio.emit("ved_cc_ready", {"clip_id": clip_id, "segments": segs})
+            _cc_emit("ved_cc_ready", {"clip_id": clip_id, "segments": segs})
         except Exception as exc:
-            socketio.emit("ved_cc_error", {"clip_id": clip_id, "error": str(exc)})
+            _cc_emit("ved_cc_error", {"clip_id": clip_id, "error": str(exc)})
 
     threading.Thread(target=_run_transcription, daemon=True).start()
     return jsonify({"ok": True})
@@ -1027,7 +1216,7 @@ def auto_cut():
     min_silence = float(data.get("min_silence",   0.5))
     padding     = float(data.get("padding",       0.1))
 
-    stored = _ved_clips.get(clip_id)
+    stored = _own_clip(clip_id)
     if not stored:
         return jsonify({"ok": False,
                         "error": f"Clip not found on server (id={clip_id}). "
@@ -1060,6 +1249,9 @@ def auto_cut():
 @login_required
 def video_edit_export():
     data       = request.json or {}
+    owner      = current_owner_id()
+    udir       = _upload_dir(owner)
+    odir       = _output_dir(owner)
     clips      = data.get("clips", [])
     exp_fmt    = data.get("format",     "mp4")
     exp_res    = data.get("resolution", "original")   # "original" | "1920x1080" etc.
@@ -1093,7 +1285,7 @@ def video_edit_export():
     try:
         for clip in clips:
             cid    = clip.get("id", "")
-            stored = _ved_clips.get(cid)
+            stored = _own_clip(cid)
             if not stored or not os.path.exists(stored["path"]):
                 return jsonify({"ok": False, "error": f"Clip '{cid}' not found — re-import it"})
 
@@ -1198,7 +1390,7 @@ def video_edit_export():
             if af:
                 cmd += ["-af", ",".join(af)]
 
-            with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=UPLOAD_DIR) as tf:
+            with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=udir) as tf:
                 tmp_out = tf.name
             cmd += ["-c:v"] + v_enc + ["-c:a"] + a_enc + [tmp_out]
 
@@ -1212,11 +1404,11 @@ def video_edit_export():
 
         # ── Assemble final output ────────────────────────────────────────
         out_name = f"edited_aikinz.{ext}"
-        out_path = OUTPUT_DIR / out_name
+        out_path = odir / out_name
         n = 1
         while out_path.exists():
             out_name = f"edited_aikinz_{n}.{ext}"
-            out_path = OUTPUT_DIR / out_name
+            out_path = odir / out_name
             n += 1
 
         if len(temp_files) == 1:
@@ -1228,7 +1420,7 @@ def video_edit_export():
             )
             if not has_trans:
                 # Fast path: lossless concat
-                list_file = str(UPLOAD_DIR / "_ved_concat.txt")
+                list_file = str(udir / "_ved_concat.txt")
                 with open(list_file, "w", encoding="utf-8") as fh:
                     for p in temp_files:
                         fh.write(f"file '{p.replace(chr(92), '/')}'\n")
@@ -1251,7 +1443,7 @@ def video_edit_export():
                     t_type = transitions[i].get("type",     "none")
                     t_dur  = float(transitions[i].get("duration", 0.5))
                     nxt    = temp_files[i]
-                    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=UPLOAD_DIR) as _tf:
+                    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False, dir=udir) as _tf:
                         merged = _tf.name
                     extra_temps.append(merged)
 
@@ -1273,7 +1465,7 @@ def video_edit_export():
                         if rx.returncode != 0:
                             # Fallback: plain concat for this pair
                             with tempfile.NamedTemporaryFile(suffix=".txt", delete=False,
-                                                             dir=UPLOAD_DIR, mode="w") as _lf:
+                                                             dir=udir, mode="w") as _lf:
                                 _lf.write(f"file '{current_file.replace(chr(92), '/')}'\n")
                                 _lf.write(f"file '{nxt.replace(chr(92), '/')}'\n")
                                 lf = _lf.name
@@ -1287,7 +1479,7 @@ def video_edit_export():
                     else:
                         # No transition — plain concat pair
                         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False,
-                                                         dir=UPLOAD_DIR, mode="w") as _lf:
+                                                         dir=udir, mode="w") as _lf:
                             _lf.write(f"file '{current_file.replace(chr(92), '/')}'\n")
                             _lf.write(f"file '{nxt.replace(chr(92), '/')}'\n")
                             lf = _lf.name
@@ -1316,37 +1508,45 @@ def video_edit_export():
 
 @app.route("/api/upload-asset", methods=["POST"])
 def upload_asset():
+    """Watermark image or subtitle file. Returns an owner-scoped random token
+    in the existing `path` field — the server never accepts a raw path back."""
+    owner = current_owner_id()
     f = request.files.get("file")
     if not f or not f.filename:
         return jsonify({"error": "No file"}), 400
-    fname = secure_filename(f.filename)
-    dest  = str(UPLOAD_DIR / f"asset_{fname}")
-    f.save(dest)
-    return jsonify({"path": dest})
+    try:
+        dest, _fname, kind = _save_validated_upload(
+            f, _upload_dir(owner), f"asset_{uuid.uuid4().hex[:8]}", ("image", "subtitle"))
+    except MediaValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"path": asset_tokens.issue(owner, str(dest), kind)})
 
 
 @app.route("/api/merge-videos", methods=["POST"])
 def merge_videos():
+    owner   = current_owner_id()
+    odir    = _output_dir(owner)
     job_ids = (request.json or {}).get("job_ids", [])
     with _jobs_lock:
-        jobs = [_jobs[jid] for jid in job_ids if jid in _jobs]
+        jobs = [_jobs[jid] for jid in job_ids
+                if jid in _jobs and _jobs[jid].owner_id == owner]
     paths = []
     for j in jobs:
-        p = str(OUTPUT_DIR / j.output_filename) if (j.status == "complete" and j.output_filename) else j.upload_path
+        p = str(odir / j.output_filename) if (j.status == "complete" and j.output_filename) else j.upload_path
         if os.path.exists(p):
             paths.append(p)
     if len(paths) < 2:
         return jsonify({"ok": False, "error": "Need at least 2 valid video files"})
-    list_file = str(UPLOAD_DIR / "_merge_list.txt")
+    list_file = str(studio_storage.unique_path(_upload_dir(owner), "merge_list", ".txt"))
     with open(list_file, "w", encoding="utf-8") as fh:
         for p in paths:
             fh.write(f"file '{p.replace(chr(92), '/')}'\n")
     out_name = "merged_aikinz.mp4"
-    out_path = OUTPUT_DIR / out_name
+    out_path = odir / out_name
     n = 1
     while out_path.exists():
         out_name = f"merged_aikinz_{n}.mp4"
-        out_path = OUTPUT_DIR / out_name
+        out_path = odir / out_name
         n += 1
     r = subprocess.run(
         [FFMPEG, "-y", "-f", "concat", "-safe", "0",
@@ -1363,5 +1563,7 @@ def merge_videos():
 
 
 if __name__ == "__main__":
-    print("\n  AI Kinz Editor  ->  http://localhost:5000\n")
-    socketio.run(app, host="127.0.0.1", port=5000, debug=False, allow_unsafe_werkzeug=True)
+    print(f"\n  AI Kinz Editor  ->  http://{studio_config.HOST}:{studio_config.PORT}/"
+          f"   (Studio: /studio)\n")
+    socketio.run(app, host=studio_config.HOST, port=studio_config.PORT,
+                 debug=False, allow_unsafe_werkzeug=True)
