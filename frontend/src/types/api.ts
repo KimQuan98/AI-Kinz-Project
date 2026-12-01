@@ -1,0 +1,99 @@
+// Shapes returned by the Flask /api/v2 blueprint (studio_api/api.py).
+
+export type ProjectKind = 'image' | 'video' | 'generation' | 'mixed'
+export type MediaType = 'image' | 'video' | 'audio' | 'subtitle'
+export type JobStatus =
+  | 'queued' | 'validating' | 'scheduled' | 'processing'
+  | 'completed' | 'failed' | 'cancelled' | 'interrupted'
+
+export interface Me {
+  id: number
+  username: string
+  data_dir: string
+  worker_running: boolean
+}
+
+export interface Project {
+  id: string
+  name: string
+  kind: ProjectKind
+  cover_media_id: string | null
+  cover_url: string | null
+  created_at: string
+  updated_at: string
+  media_count?: number
+}
+
+export interface Media {
+  id: string
+  project_id: string | null
+  role: string
+  media_type: MediaType
+  filename: string | null
+  mime: string | null
+  size_bytes: number
+  width: number | null
+  height: number | null
+  duration_s: number | null
+  created_at: string
+  url: string
+}
+
+export interface Job {
+  id: string
+  project_id: string | null
+  type: string
+  status: JobStatus
+  progress: number
+  current_step: string | null
+  output_media_id: string | null
+  error_summary: string | null
+  attempt: number
+  retry_of_job_id: string | null
+  created_at: string
+  updated_at: string
+  started_at: string | null
+  finished_at: string | null
+  cancel_requested: boolean
+  retry_safe: boolean
+}
+
+export type CapabilityStatus = 'available' | 'missing' | 'disabled' | 'not_implemented'
+
+export interface Capability {
+  id: string
+  name: string
+  category: string
+  status: CapabilityStatus
+  detail: string
+  phase: number | null
+}
+
+export interface Hardware {
+  os: string
+  cpu: string
+  cpu_threads: number | null
+  ram_gb: number | null
+  gpu: string | null
+  disk_free_gb: number | null
+  data_dir: string
+}
+
+export interface CapabilityReport {
+  capabilities: Capability[]
+  hardware: Hardware
+  checked_at: number
+}
+
+export interface Settings {
+  language: 'en' | 'zh' | 'es' | 'ms'
+  confirm_before_delete: boolean
+  reduce_motion: boolean
+  default_project_kind: ProjectKind
+}
+
+export interface Activity {
+  projects: Project[]
+  jobs: Job[]
+  job_counts: Partial<Record<JobStatus, number>>
+}

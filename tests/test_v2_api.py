@@ -148,4 +148,10 @@ def test_studio_serves_spa_and_deep_links(make_user):
         d = u.get(deep, base_url=BASE)
         assert d.status_code == 200 and b'<div id="root">' in d.data
     assert u.get("/studio/assets/missing-file.js", base_url=BASE).status_code == 404
-    assert u.get("/studio/../web_server.py", base_url=BASE).status_code in (302, 308, 404)
+    # Traversal never serves files outside the build folder: either a 404 or
+    # the SPA's own index page — never the server source.
+    for bad in ("/studio/../web_server.py", "/studio/assets/../../web_server.py",
+                "/studio/..%2Fweb_server.py"):
+        r = u.get(bad, base_url=BASE)
+        assert b"socketio" not in r.data and b"import " not in r.data
+        assert r.status_code == 404 or b'<div id="root">' in r.data

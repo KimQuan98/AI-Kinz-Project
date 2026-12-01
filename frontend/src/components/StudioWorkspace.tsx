@@ -1,0 +1,152 @@
+import { FolderPlus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useAsync } from '../hooks/useAsync'
+import { api } from '../services/api'
+import type { Media, MediaType, Project, ProjectKind } from '../types/api'
+import { ConfirmDialog } from './Dialog'
+import { NewProjectDialog } from './projects'
+import { EmptyState, ErrorState, LoadingRows } from './states'
+import { Button, formatDuration } from './ui'
+import { UploadDropzone } from './UploadDropzone'
+
+export interface WorkspaceRender {
+  project: Project | null
+  selected: Media | null
+}
+
+/**
+ * Three-zone editing layout shared by Image Studio and Video Studio:
+ * media rail (real project + upload + selection) | stage | assistant panel.
+ */
+export function StudioWorkspace({ kind, mediaTypes, accept, formats, renderStage, renderFoot, renderAssistant }: {
+  kind: Extract<ProjectKind, 'image' | 'video'>
+  mediaTypes: MediaType[]
+  accept: string
+  formats: string
+  renderStage: (w: WorkspaceRender) => ReactNode
+  renderFoot: (w: WorkspaceRender) => ReactNode
+  renderAssistant: (w: WorkspaceRender) => ReactNode
+}) {
+  const [params, setParams] = useSearchParams()
+  const projectId = params.get('project')
+  const projects = useAsync(() => api.projects(), [])
+  const detail = useAsync(async () => (projectId ? api.project(projectId) : null), [projectId])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [uploading, setUploading] = useState<string | null>(null)
+  const [uploadErrors, setUploadErrors] = useState<string[]>([])
+  const [showNew, setShowNew] = useState(false)
+  const [removing, setRemoving] = useState<Media | null>(null)
+
+  const usable = useMemo(
+    () => (projects.data?.projects ?? []).filter((p) => p.kind === kind || p.kind === 'mixed'),
+    [projects.data, kind])
+
+  // pick the most recent suitable project when none is chosen
+  useEffect(() => {
+    if (!projectId && usable.length > 0) setParams({ project: usable[0]!.id }, { replace: true })
+  }, [projectId, usable, setParams])
+
+  const media = (detail.data?.media ?? []).filter((m) => mediaTypes.includes(m.media_type))
+  const selected = media.find((m) => m.id === selectedId) ?? media[0] ?? null
+  const project = detail.data?.project ?? null
+
+  async function upload(files: File[]) {
+    if (!projectId) return
+    setUploadErrors([])
+    for (const [i, f] of files.entries()) {
+      setUploading(`Uploading ${i + 1} of ${files.length}: ${f.name}`)
+      try {
+        const { media: m } = await api.uploadMedia(projectId, f)
+        detail.setData((d) => d && { ...d, media: [...d.media, m] })
+        setSelectedId(m.id)
+      } catch (e) {
+        setUploadErrors((errs) => [...errs, `${f.name}: ${e instanceof Error ? e.message : String(e)}`])
+      }
+    }
+    setUploading(null)
+    projects.reload()
+  }
+
+  const w: WorkspaceRender = { project, selected }
+
+  return (
+    <div className="studio">
+      <aside className="rail" aria-label="Media">
+        <div className="field">
+          <label htmlFor="ws-project">Project</label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <select id="ws-project" className="select" value={projectId ?? ''}
+              onChange={(e) => { setSelectedId(null); setParams(e.target.value ? { project: e.target.value } : {}) }}>
+              {usable.length === 0 && <option value="">No {kind} projects</option>}
+              {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <Button icon aria-label="New project" title="New project" onClick={() => setShowNew(true)}><FolderPlus size={16} /></Button>
+          </div>
+        </div>
+
+        {projects.loading || (projectId && detail.loading) ? <LoadingRows rows={3} height={70} />
+          : projects.error ? <ErrorState message={projects.error} onRetry={projects.reload} />
+          : !projectId ? (
+            <EmptyState icon={<FolderPlus size={20} />} title={`Create a ${kind} project`}
+              action={<Button variant="primary" size="sm" onClick={() => setShowNew(true)}>New project</Button>}>
+              Your uploads are stored inside a project so originals, versions and exports stay together.
+            </EmptyState>
+          ) : detail.error ? <ErrorState message={detail.error} onRetry={detail.reload} />
+          : (
+            <>
+              <UploadDropzone accept={accept} formats={formats} onFiles={upload} disabled={!!uploading} busyLabel={uploading} />
+              {uploadErrors.length > 0 && (
+                <div className="form-error" role="alert">{uploadErrors.map((e) => <div key={e}>{e}</div>)}</div>
+              )}
+              {media.length === 0 ? (
+                <p className="small muted">No {kind === 'image' ? 'images' : 'videos or audio'} in this project yet.</p>
+              ) : (
+                <div className="rail-list">
+                  {media.map((m) => (
+                    <div key={m.id} style={{ display: 'grid', gap: 4 }}>
+                      <button type="button" className="thumb" aria-pressed={selected?.id === m.id}
+                        aria-label={`Select ${m.filename ?? 'media'}`} onClick={() => setSelectedId(m.id)}>
+                        {m.media_type === 'image' ? <img src={m.url} alt="" loading="lazy" />
+                          : m.media_type === 'video' ? <video src={`${m.url}#t=0.5`} preload="metadata" muted />
+                          : <span className="small">Audio</span>}
+                        {m.duration_s != null && <span className="thumb-tag">{formatDuration(m.duration_s)}</span>}
+                      </button>
+                      <span className="thumb-name" title={m.filename ?? ''}>{m.filename}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {selected && (
+                <Button size="sm" variant="ghost" onClick={() => setRemoving(selected)}>
+                  <Trash2 size={14} /> Remove selected from project
+                </Button>
+              )}
+            </>
+          )}
+      </aside>
+
+      <section className="stage" aria-label="Preview">
+        {renderStage(w)}
+        {renderFoot(w)}
+      </section>
+
+      <aside className="assist" aria-label="AI assistant">{renderAssistant(w)}</aside>
+
+      {showNew && (
+        <NewProjectDialog defaultKind={kind} openAfter={false} onClose={() => setShowNew(false)}
+          onCreated={(p) => { projects.reload(); setParams({ project: p.id }) }} />
+      )}
+      {removing && (
+        <ConfirmDialog title="Remove from project?" confirmLabel="Remove" danger
+          message={<>“{removing.filename}” will be removed from this project. The file itself is kept on disk.</>}
+          onClose={() => setRemoving(null)}
+          onConfirm={async () => {
+            await api.removeMedia(removing.id)
+            detail.setData((d) => d && { ...d, media: d.media.filter((x) => x.id !== removing.id) })
+            setSelectedId(null)
+          }} />
+      )}
+    </div>
+  )
+}

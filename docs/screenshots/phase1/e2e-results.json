@@ -1,0 +1,28 @@
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "register_button_clickable": true,
+    "old_ui_fetch_with_csrf_shim": [
+      200,
+      200
+    ],
+    "upload_.png": 201,
+    "upload_.mp4": 201,
+    "render_02-home": true,
+    "render_03-projects": true,
+    "render_04-image-studio": true,
+    "render_05-video-studio": true,
+    "render_06-generator": true,
+    "render_07-queue": true,
+    "render_08-model-center": true,
+    "render_09-settings": true,
+    "video_playback": true,
+    "create_project_dialog": true
+  },
+  "original_app_console_errors": [
+    "http://127.0.0.1:5055/register: Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+  ],
+  "stuck_requests": {},
+  "server_log_tail": "dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:00] \"GET /api/v2/media/dfebf4dc98a84540bbe81b8354caade9/file HTTP/1.1\" 206 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/projects HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/index-BqHrNfCk.js HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/index-BrdtFemv.css HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/me HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/ProjectsPage-BqdY2z9o.js HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/media/06227442c3014902b088b8ebdd3fa4b3/file HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"POST /api/v2/projects HTTP/1.1\" 201 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/ImageStudioPage-CRIKcJKG.js HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/StudioWorkspace-BMtbtW86.js HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/projects/f54822b73f9846de8854409134db0eeb HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/index-BqHrNfCk.js HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/index-BrdtFemv.css HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/capabilities HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/activity HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/me HTTP/1.1\" 200 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [01/Dec/2026 21:16:01] \"GET /api/v2/media/06227442c3014902b088b8ebdd3fa4b3/file HTTP/1.1\" 304 -\n"
+}

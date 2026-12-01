@@ -122,6 +122,13 @@ def me():
                     "worker_running": bool(_worker and _worker.running)})
 
 
+@bp.get("/csrf")
+def csrf_token():
+    """CSRF token for the static React app (sent back in X-CSRFToken)."""
+    from flask_wtf.csrf import generate_csrf
+    return jsonify({"token": generate_csrf()})
+
+
 @bp.get("/capabilities")
 def get_capabilities():
     return jsonify(capabilities.report(force=request.args.get("refresh") == "1"))

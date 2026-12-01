@@ -1,0 +1,48 @@
+/* AI Kinz Studio 2.0 design tokens (Implementation Brief v2, §2). */
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bg: #0b0d12;          /* main background */
+  --sidebar: #10131b;     /* navigation */
+  --panel: #151923;       /* cards and panels */
+  --card: #1a1f2b;        /* elevated surfaces */
+  --card-hover: #202636;
+  --line: #262c3a;
+  --line-strong: #343c4f;
+
+  /* text */
+  --ink: #eef0f6;
+  --ink-2: #b4bacb;
+  --ink-3: #7d859a;
+
+  /* accents */
+  --primary: #927cff;
+  --primary-strong: #7c63ff;
+  --primary-soft: rgba(146, 124, 255, 0.14);
+  --secondary: #58a9f7;
+  --secondary-soft: rgba(88, 169, 247, 0.14);
+  --success: #47d6a0;
+  --success-soft: rgba(71, 214, 160, 0.14);
+  --warning: #f5b84a;
+  --warning-soft: rgba(245, 184, 74, 0.14);
+  --error: #ff6b6b;
+  --error-soft: rgba(255, 107, 107, 0.14);
+
+  /* type */
+  --font: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --fs-h1: 28px;
+  --fs-h2: 20px;
+  --fs-h3: 16px;
+  --fs-body: 14px;
+  --fs-small: 12.5px;
+
+  /* layout */
+  --nav-w: 232px;
+  --topbar-h: 60px;
+  --assist-w: 330px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
+}
