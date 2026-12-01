@@ -1,5 +1,5 @@
 import { FolderPlus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '../hooks/useAsync'
 import { api } from '../services/api'
@@ -19,11 +19,13 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
-export function StudioWorkspace({ kind, mediaTypes, railFilter, accept, formats, renderStage, renderFoot, renderAssistant }: {
+export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
   /** Which media the rail lists (e.g. only originals; versions are shown elsewhere). */
   railFilter?: (m: Media) => boolean
+  /** Called when the selected media (or project) changes. */
+  onSelectionChange?: (w: WorkspaceRender) => void
   accept: string
   formats: string
   renderStage: (w: WorkspaceRender) => ReactNode
@@ -72,6 +74,12 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, accept, formats,
   }
 
   const w: WorkspaceRender = { project, selected }
+  const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}`
+  const notify = useRef(onSelectionChange)
+  useEffect(() => { notify.current = onSelectionChange })
+  const latest = useRef(w)
+  useEffect(() => { latest.current = w })
+  useEffect(() => { notify.current?.(latest.current) }, [selKey])
 
   return (
     <div className="studio">

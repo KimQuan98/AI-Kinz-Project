@@ -140,3 +140,26 @@ export interface ModelStatus {
   progress: number
   error: string | null
 }
+
+export type Severity = 'good' | 'info' | 'minor' | 'major'
+
+export interface Finding {
+  id: string
+  category: 'exposure' | 'contrast' | 'colour' | 'sharpness' | 'noise' | 'resolution' | 'content'
+  severity: Severity
+  title: string
+  detail: string
+  metric: Record<string, unknown>
+  confidence: number
+}
+
+export interface ImageAnalysis {
+  analyzer_version: number
+  width: number
+  height: number
+  has_alpha: boolean
+  faces: number | null
+  findings: Finding[]
+  summary: { issues: number; major: number; headline: string }
+  source: { format: string; mode: string; bit_depth: number; jpeg_quality: number | null; icc_profile: boolean }
+}

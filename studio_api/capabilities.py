@@ -122,8 +122,10 @@ def _compute() -> dict:
              "No provider is implemented yet."),
         _cap("image_to_image", "Image-to-image", "generation", "not_implemented",
              "No provider is implemented yet."),
-        _cap("image_analysis", "Image analysis (exposure, colour, blur)", "analysis",
-             "not_implemented", "Arrives in Phase 2.", phase=2),
+        _cap("image_analysis", "Image analysis (exposure, colour cast, contrast, sharpness, noise)",
+             "analysis", "available",
+             "Measured with OpenCV/NumPy: CIELAB tone statistics, gray-edge colour-cast estimate, "
+             "Laplacian sharpness and Immerkær noise estimate."),
         _cap("video_analysis", "Video analysis (scenes, silence, loudness)", "analysis",
              "not_implemented", "Arrives in Phase 3.", phase=3),
         _cap("ocr", "Text detection (OCR) and object removal", "analysis", "not_implemented",

@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { Tabs, formatBytes } from '../../components/ui'
+import { AnalysisPanel } from '../../features/image/AnalysisPanel'
 import { OperationList } from '../../features/image/OperationList'
+import { useAnalysis } from '../../features/image/useAnalysis'
+import type { Media } from '../../types/api'
 import { useAsync } from '../../hooks/useAsync'
 import { api } from '../../services/api'
 import '../../styles/image-studio.css'
@@ -14,10 +17,13 @@ export default function ImageStudioPage() {
   const [tab, setTab] = useState<Tab>('analyze')
   const [actual, setActual] = useState(false)
   const ops = useAsync(() => api.imageOperations(), [])
+  const [current, setCurrent] = useState<Media | null>(null)
+  const analysis = useAnalysis(current?.id ?? null)
 
   return (
     <StudioWorkspace
       kind="image" mediaTypes={['image']} railFilter={(m) => m.role === 'original'}
+      onSelectionChange={({ selected }) => setCurrent(selected)}
       accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.gif,image/*" formats="JPG · PNG · WEBP · BMP · TIFF · GIF"
       renderStage={({ selected, project }) => (
         <>
@@ -67,12 +73,9 @@ export default function ImageStudioPage() {
             ]} />
           </div>
           <div className="assist-body">
-            {tab === 'analyze' && (
-              <UnavailableNotice title="Image analysis is being built (Phase 2)">
-                Exposure and clipping, colour cast, blur, noise and resolution checks will appear here. Nothing is
-                analysed yet, so no findings are shown.
-              </UnavailableNotice>
-            )}
+            {tab === 'analyze' && (selected
+              ? <AnalysisPanel state={analysis} />
+              : <p className="small muted">Select or upload an image to analyse it.</p>)}
             {tab === 'auto' && (
               <UnavailableNotice title="Auto Edit is being built (Phase 2)">
                 You will review an editable plan built from the analysis before anything is applied.

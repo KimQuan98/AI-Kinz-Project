@@ -1,3 +1,24 @@
 /* Image Studio (Phase 2) */
 .op-row.op-off { opacity: 0.72; }
 .op-row .op-engine { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: var(--ink-3); opacity: 0.85; }
+
+/* analysis */
+.analysis-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.analysis-head > div { display: grid; gap: 2px; }
+.analyzing { display: grid; gap: 10px; color: var(--ink-2); font-size: var(--fs-small); }
+.analyzing > svg { color: var(--primary); }
+.finding { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 10px 12px;
+  border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }
+.finding .finding-icon { margin-top: 2px; color: var(--ink-3); }
+.finding.sev-major { border-color: color-mix(in srgb, var(--error) 45%, var(--line)); }
+.finding.sev-major .finding-icon { color: var(--error); }
+.finding.sev-minor .finding-icon { color: var(--warning); }
+.finding.sev-good .finding-icon { color: var(--success); }
+.finding.sev-info .finding-icon { color: var(--secondary); }
+.finding-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.finding-head strong { font-size: 13px; }
+.finding p { font-size: 12px; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+.confidence { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.conf-bar { flex: 1; height: 4px; border-radius: 99px; background: var(--card); overflow: hidden; max-width: 120px; }
+.conf-bar > span { display: block; height: 100%; background: var(--primary); }
+.finding-more summary { cursor: pointer; font-size: var(--fs-small); color: var(--ink-2); padding: 4px 0; }
