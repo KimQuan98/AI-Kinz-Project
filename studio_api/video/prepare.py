@@ -162,11 +162,15 @@ def queue(conn, owner: int, media_row) -> str:
     InputUnavailable (both mapped to HTTP errors by the app)."""
     if media_row["media_type"] not in ("video", "audio"):
         raise ValueError("Only video and audio files are prepared.")
-    existing = active_job(conn, owner, media_row["id"])
-    if existing:
-        return existing["id"]
-    return repo.create_job(conn, owner, TYPE, {"media_id": media_row["id"]}, [media_row["id"]],
-                           media_row["project_id"])
+    # Check and create in ONE write transaction, so two simultaneous requests
+    # (upload + "Prepare", two tabs) can never queue two jobs for one file.
+    from ..db import transaction
+    with transaction(conn):
+        existing = active_job(conn, owner, media_row["id"])
+        if existing:
+            return existing["id"]
+        return repo.create_job_in_tx(conn, owner, TYPE, {"media_id": media_row["id"]}, [media_row["id"]],
+                                     media_row["project_id"])
 
 
 def status(conn, owner: int, media_row) -> dict:

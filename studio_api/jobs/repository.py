@@ -72,26 +72,35 @@ def add_event(conn, job_id: str, status=None, progress=None, step=None, message=
 def create_job(conn, owner_id: int, job_type: str, config: dict,
                input_media_ids: Iterable[str] = (), project_id: Optional[str] = None,
                retry_safe: bool = True, retry_of: Optional[str] = None, attempt: int = 1) -> str:
+    with transaction(conn):
+        return create_job_in_tx(conn, owner_id, job_type, config, input_media_ids, project_id,
+                                retry_safe, retry_of, attempt)
+
+
+def create_job_in_tx(conn, owner_id: int, job_type: str, config: dict,
+                     input_media_ids: Iterable[str] = (), project_id: Optional[str] = None,
+                     retry_safe: bool = True, retry_of: Optional[str] = None, attempt: int = 1) -> str:
+    """create_job() for a caller that already holds a BEGIN IMMEDIATE
+    transaction (e.g. to check for an existing job and create one atomically)."""
     job_id = uuid.uuid4().hex
     now = utcnow()
     input_media_ids = list(input_media_ids)
-    with transaction(conn):
-        _check_inputs_in_tx(conn, owner_id, project_id, input_media_ids)
-        waiting = conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_user_id=? AND status='queued'",
-                               (owner_id,)).fetchone()[0]
-        if waiting >= MAX_QUEUED_PER_OWNER:
-            raise QueueFull(f"You already have {waiting} jobs waiting. Wait for some to finish, "
-                            "or cancel them, before adding more.")
-        conn.execute(
-            "INSERT INTO jobs(id, owner_user_id, project_id, type, status, progress, config_json,"
-            " retry_safe, attempt, retry_of_job_id, created_at, updated_at)"
-            " VALUES (?,?,?,?,'queued',0,?,?,?,?,?,?)",
-            (job_id, owner_id, project_id, job_type, json.dumps(config), int(retry_safe),
-             attempt, retry_of, now, now))
-        for pos, mid in enumerate(input_media_ids):
-            conn.execute("INSERT INTO job_inputs(job_id, position, media_id, owner_user_id)"
-                         " VALUES (?,?,?,?)", (job_id, pos, mid, owner_id))
-        add_event(conn, job_id, "queued", 0, None, "Job created")
+    _check_inputs_in_tx(conn, owner_id, project_id, input_media_ids)
+    waiting = conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_user_id=? AND status='queued'",
+                           (owner_id,)).fetchone()[0]
+    if waiting >= MAX_QUEUED_PER_OWNER:
+        raise QueueFull(f"You already have {waiting} jobs waiting. Wait for some to finish, "
+                        "or cancel them, before adding more.")
+    conn.execute(
+        "INSERT INTO jobs(id, owner_user_id, project_id, type, status, progress, config_json,"
+        " retry_safe, attempt, retry_of_job_id, created_at, updated_at)"
+        " VALUES (?,?,?,?,'queued',0,?,?,?,?,?,?)",
+        (job_id, owner_id, project_id, job_type, json.dumps(config), int(retry_safe),
+         attempt, retry_of, now, now))
+    for pos, mid in enumerate(input_media_ids):
+        conn.execute("INSERT INTO job_inputs(job_id, position, media_id, owner_user_id)"
+                     " VALUES (?,?,?,?)", (job_id, pos, mid, owner_id))
+    add_event(conn, job_id, "queued", 0, None, "Job created")
     return job_id
 
 

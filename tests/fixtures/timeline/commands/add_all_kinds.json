@@ -1,0 +1,217 @@
+{
+  "description": "addClip: video+audio, silent video, audio file, still image",
+  "media": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "media_type": "video",
+      "duration_us": 10000000,
+      "has_video": true,
+      "has_audio": true,
+      "filename": "interview.mp4"
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "media_type": "video",
+      "duration_us": 6000000,
+      "has_video": true,
+      "has_audio": false,
+      "filename": "broll.mp4"
+    },
+    "cccccccccccccccccccccccccccccccc": {
+      "media_type": "audio",
+      "duration_us": 30000000,
+      "has_video": false,
+      "has_audio": true,
+      "filename": "music.mp3"
+    },
+    "dddddddddddddddddddddddddddddddd": {
+      "media_type": "image",
+      "duration_us": null,
+      "has_video": true,
+      "has_audio": false,
+      "filename": "logo.png"
+    }
+  },
+  "after": {
+    "schema": 1,
+    "settings": {
+      "width": 1920,
+      "height": 1080,
+      "fps": {
+        "num": 30,
+        "den": 1
+      },
+      "sample_rate": 48000,
+      "background": "#000000"
+    },
+    "tracks": [
+      {
+        "id": "t_v1",
+        "kind": "video",
+        "name": "Video 1",
+        "locked": false,
+        "hidden": false,
+        "items": [
+          {
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "link": "l_7lveeeee",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 10000000,
+            "speed": 1,
+            "effects": [],
+            "transition_in": null,
+            "id": "c_pjesssss",
+            "fit": "contain",
+            "transform": {
+              "scale": 1,
+              "x": 0,
+              "y": 0,
+              "rotate": 0
+            },
+            "crop": {
+              "l": 0,
+              "t": 0,
+              "r": 0,
+              "b": 0
+            },
+            "opacity": 1
+          },
+          {
+            "media_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "link": null,
+            "start_us": 10000000,
+            "in_us": 0,
+            "out_us": 6000000,
+            "speed": 1,
+            "effects": [],
+            "transition_in": null,
+            "id": "c_qlhlllll",
+            "fit": "contain",
+            "transform": {
+              "scale": 1,
+              "x": 0,
+              "y": 0,
+              "rotate": 0
+            },
+            "crop": {
+              "l": 0,
+              "t": 0,
+              "r": 0,
+              "b": 0
+            },
+            "opacity": 1
+          },
+          {
+            "media_id": "dddddddddddddddddddddddddddddddd",
+            "link": null,
+            "start_us": 40000000,
+            "in_us": 0,
+            "out_us": 5000000,
+            "speed": 1,
+            "effects": [],
+            "transition_in": null,
+            "id": "c_2a8eeeee",
+            "fit": "contain",
+            "transform": {
+              "scale": 1,
+              "x": 0,
+              "y": 0,
+              "rotate": 0
+            },
+            "crop": {
+              "l": 0,
+              "t": 0,
+              "r": 0,
+              "b": 0
+            },
+            "opacity": 1
+          }
+        ]
+      },
+      {
+        "id": "t_a1",
+        "kind": "audio",
+        "name": "Dialogue",
+        "locked": false,
+        "role": "dialogue",
+        "gain_db": 0,
+        "muted": false,
+        "solo": false,
+        "duck": null,
+        "items": [
+          {
+            "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "link": "l_7lveeeee",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 10000000,
+            "speed": 1,
+            "effects": [],
+            "transition_in": null,
+            "id": "c_jom77777",
+            "gain_db": 0,
+            "muted": false,
+            "fade_in_us": 0,
+            "fade_out_us": 0
+          },
+          {
+            "media_id": "cccccccccccccccccccccccccccccccc",
+            "link": null,
+            "start_us": 10000000,
+            "in_us": 0,
+            "out_us": 30000000,
+            "speed": 1,
+            "effects": [],
+            "transition_in": null,
+            "id": "c_ti100000",
+            "gain_db": 0,
+            "muted": false,
+            "fade_in_us": 0,
+            "fade_out_us": 0
+          }
+        ]
+      },
+      {
+        "id": "t_a2",
+        "kind": "audio",
+        "name": "Music",
+        "locked": false,
+        "role": "music",
+        "gain_db": 0,
+        "muted": false,
+        "solo": false,
+        "duck": null,
+        "items": []
+      },
+      {
+        "id": "t_c1",
+        "kind": "caption",
+        "name": "Captions",
+        "locked": false,
+        "language": "en",
+        "hidden": false,
+        "style": {
+          "font": "Inter",
+          "size": 54,
+          "color": "#FFFFFF",
+          "outline": "#000000",
+          "outline_px": 3,
+          "bold": false,
+          "box": false,
+          "box_color": "#000000",
+          "box_opacity": 0.6,
+          "position": "bottom",
+          "margin_v": 60,
+          "max_chars_per_line": 42
+        },
+        "cues": []
+      }
+    ],
+    "markers": [],
+    "master": {
+      "gain_db": 0,
+      "loudness_target": "off",
+      "limiter": true
+    }
+  },
+  "duration_us": 45000000
+}

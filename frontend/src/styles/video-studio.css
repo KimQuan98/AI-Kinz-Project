@@ -56,11 +56,13 @@
 .save-state .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
 
 .tl-scroll { overflow: auto; position: relative; min-height: 0; }
-.tl-grid { position: relative; display: grid; grid-template-columns: 176px max-content;
+.tl-grid { --tl-head-w: 176px; position: relative; display: grid; grid-template-columns: var(--tl-head-w) max-content;
   grid-template-rows: 26px; grid-auto-rows: var(--tl-track-h, 46px); }
-.tl-corner { position: sticky; left: 0; z-index: 2; background: var(--sidebar); border-bottom: 1px solid var(--line);
-  border-right: 1px solid var(--line); height: 26px; }
-.tl-ruler { position: relative; height: 26px; border-bottom: 1px solid var(--line); cursor: pointer;
+.tl-corner { position: sticky; left: 0; top: 0; z-index: 4; background: var(--sidebar); border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line); height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.tl-add { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--ink-3); font-size: 11px; padding: 1px 6px; cursor: pointer; }
+.tl-add:hover { color: var(--ink); border-color: var(--line-strong); }
+.tl-ruler { position: sticky; top: 0; z-index: 3; background-color: var(--panel); height: 26px; border-bottom: 1px solid var(--line); cursor: pointer;
   background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255, 255, 255, 0.04) 39px 40px); }
 .tl-ruler:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .tl-tick { position: absolute; top: 0; bottom: 0; padding: 5px 0 0 4px; font-size: 10.5px; color: var(--ink-3);
@@ -87,11 +89,31 @@
   position: absolute; top: 5px; bottom: 5px; border-radius: 5px; padding: 0 8px; display: flex; align-items: center; gap: 4px;
   font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink);
 }
+.tl-clip { padding: 0; cursor: grab; touch-action: none; user-select: none; }
+.tl-clip:active { cursor: grabbing; }
+.tl-clip.locked { cursor: not-allowed; }
+.tl-clip.selected { outline: 2px solid var(--primary); outline-offset: 0; z-index: 1; }
+.tl-clip.linked-sel { outline: 1px dashed var(--primary); }
+.clip-strip { position: absolute; inset: 0; overflow: hidden; opacity: 0.85; pointer-events: none; }
+.clip-tile { position: absolute; top: 0; background-repeat: no-repeat; }
+.clip-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.clip-label { position: relative; z-index: 1; padding: 1px 6px; margin-left: 4px; border-radius: 4px; background: rgba(5, 6, 10, 0.6);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 8px); display: inline-flex; align-items: center; gap: 3px;
+  pointer-events: none; font-size: 11px; }
+.clip-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 2; }
+.clip-edge.l { left: 0; } .clip-edge.r { right: 0; }
+.tl-clip:hover .clip-edge, .tl-clip.selected .clip-edge { background: rgba(255, 255, 255, 0.18); }
+.tl-lane.locked { background: repeating-linear-gradient(45deg, transparent 0 8px, rgba(255, 255, 255, 0.025) 8px 16px); }
+.tl-drop { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--primary); pointer-events: none; z-index: 2; }
+.tl-snapline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--warning); pointer-events: none; z-index: 2; }
+.tl-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+.tl-tbtn.wide { width: 30px; height: 28px; }
+.tl-drag-error { padding: 4px 14px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border-bottom: 1px solid var(--line); }
 .tl-clip.video { background: var(--secondary-soft); border: 1px solid rgba(88, 169, 247, 0.55); }
 .tl-clip.audio { background: var(--success-soft); border: 1px solid rgba(71, 214, 160, 0.5); }
 .tl-clip.missing { border-color: var(--error); color: var(--error); background: var(--error-soft); }
 .tl-cue { top: 9px; bottom: 9px; background: var(--warning-soft); border: 1px solid rgba(245, 184, 74, 0.45); }
-.tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); pointer-events: none; z-index: 1; }
+.tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); pointer-events: none; z-index: 3; }
 .tl-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--error); }
 .tl-empty { position: sticky; left: 0; padding: 10px 14px; }
 .tl-banner { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 12.5px; color: var(--ink-2);
@@ -112,7 +134,7 @@
 @media (max-width: 980px) {
   .studio.with-bottom { grid-template-rows: auto minmax(360px, 1fr) auto auto; }
   .studio-bottom { grid-column: 1; }
-  .tl-grid { grid-template-columns: 128px max-content; }
+  .tl-grid { --tl-head-w: 128px; }
 }
 
 /* M2: media bin preparing state, filmstrip thumbnails, preview-copy player */
@@ -129,3 +151,18 @@
 .meta-block { display: grid; gap: 10px; justify-items: start; }
 .meta-block .meta-list { width: 100%; }
 .meta-title { font-size: 13px; color: var(--ink); margin: 6px 0 0; }
+
+/* M3: quick preview, clip inspector */
+.qp { display: grid; gap: 8px; justify-items: center; width: 100%; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr) auto auto; }
+.qp-frame { position: relative; max-width: 100%; max-height: 100%; height: 100%; overflow: hidden; border-radius: 6px; }
+.qp-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.qp-empty { position: absolute; inset: 0; display: grid; place-items: center; }
+.qp-bar { display: flex; align-items: center; gap: 8px; }
+.qp-note { max-width: 640px; text-align: center; margin: 0; }
+.ci-field { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); width: 100%; }
+.ci-field input[type='range'] { width: 100%; accent-color: var(--primary); }
+.ci-input { display: flex; align-items: center; gap: 6px; }
+.ci-input .input { width: 100px; }
+.ci-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.add-to-tl { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.input.sm, .select.sm { padding: 4px 8px; font-size: 12.5px; }

@@ -17,15 +17,15 @@
     "prepare_jobs_completed": true
   },
   "seek_ms": [
-    24,
-    2,
-    47,
-    9
+    66,
+    25,
+    11,
+    3
   ],
   "proxy_statuses": [
     206
   ],
-  "metadata_text": "Selected file\nFile\ntalk_1440p.mp4\nDuration\n0:30 (30.00 s)\nFile size\n46.3 MB \u00b7 13.0 Mb/s\nContainer\nmov,mp4,m4a,3gp,3g2,mj2\nResolution\n2560 \u00d7 1440\nFrame rate\n30 fps \u00b7 constant\nVideo\nh264 \u00b7 8-bit \u00b7 yuv420p\nHDR\nNo (SDR)\nAudio\naac \u00b7 44.1 kHz \u00b7 mono\nPreview copy\n960 \u00d7 540 \u00b7 2.3 MB\nRebuild preview files",
+  "metadata_text": "Selected file\nFile\ntalk_1440p.mp4\nDuration\n0:30 (30.00 s)\nFile size\n46.3 MB \u00b7 13.0 Mb/s\nContainer\nMP4\nResolution\n2560 \u00d7 1440\nFrame rate\n30 fps \u00b7 constant\nVideo\nh264 \u00b7 8-bit \u00b7 yuv420p\nHDR\nNo (SDR)\nAudio\naac \u00b7 44.1 kHz \u00b7 mono\nPreview copy\n960 \u00d7 540 \u00b7 2.3 MB\nRebuild preview files",
   "prepare_jobs": [
     [
       "video.prepare",
@@ -40,5 +40,5 @@
       "completed"
     ]
   ],
-  "server_log_tail": "api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/derivatives/proxy?v=feb3d98bcaa7 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/derivatives/proxy?v=feb3d98bcaa7 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/e299cac12f27448f8225647f7e0a220d/derivatives/proxy?v=7c4a61d789b9 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/e299cac12f27448f8225647f7e0a220d/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/projects/63773145fe614a2aadec30c35d00fbea HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"POST /api/v2/projects/63773145fe614a2aadec30c35d00fbea/sequences HTTP/1.1\" 201 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"PUT /api/v2/sequences/31b5f9f9ac91449bb26fcca5598f221a/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/jobs?project_id=63773145fe614a2aadec30c35d00fbea HTTP/1.1\" 200 -\n"
+  "server_log_tail": "a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/969f2d48c3f14c1881bdc0b4003578f3/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/projects/b1ec134104bb4fbabd25f0e8451427e1 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"POST /api/v2/projects/b1ec134104bb4fbabd25f0e8451427e1/sequences HTTP/1.1\" 201 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"PUT /api/v2/sequences/e627676fc02e4350acb0dd585739cb4b/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/media/33a0df1de3154a50a35c9e12b1f678d2/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:04:50] \"GET /api/v2/jobs?project_id=b1ec134104bb4fbabd25f0e8451427e1 HTTP/1.1\" 200 -\n"
 }

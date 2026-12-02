@@ -103,8 +103,21 @@ def _removed_media_row(mid: str, owner: int):
                         " AND m.purged_at IS NULL", (mid, owner)).fetchone()
 
 
+def _streams(r) -> tuple:
+    """(has_video, has_audio) from the probe stored at upload."""
+    if r["media_type"] == "image":
+        return True, False
+    try:
+        d = json.loads(r["probe_json"] or "{}")
+    except ValueError:
+        d = {}
+    return bool(d.get("video")), bool(d.get("audio"))
+
+
 def _media_dict(r) -> dict:
+    has_video, has_audio = _streams(r)
     return {"id": r["id"], "project_id": r["project_id"], "role": r["role"],
+            "has_video": has_video, "has_audio": has_audio,
             "media_type": r["media_type"], "filename": r["original_filename"],
             "mime": r["mime"], "size_bytes": r["size_bytes"], "width": r["width"],
             "height": r["height"], "duration_s": r["duration_s"], "created_at": r["created_at"],

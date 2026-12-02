@@ -25,7 +25,7 @@
     16,
     18,
     19,
-    21,
+    20,
     22,
     23,
     25,
@@ -42,23 +42,23 @@
     40,
     42,
     43,
-    45,
+    44,
     46,
     47,
     49,
     50,
     52,
     53,
-    55
+    54
   ],
   "sample_lines": [
     "0% \u00b7 0 B of 28.8 MB",
     "0% \u00b7 0 B of 28.8 MB",
-    "0% \u00b7 0 B of 28.8 MB",
+    "1% \u00b7 352.0 KB of 28.8 MB",
     "Uploaded. Checking the file\u2026",
     "Uploaded. Checking the file\u2026",
     "Uploaded. Checking the file\u2026"
   ],
   "cancel_message": "long take.mp4: Upload cancelled",
-  "server_log_tail": ":50] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:50] \"GET /api/v2/projects/8fdb95a76c284b878ae2226786ce8181/derivatives HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:21:50] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:50] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:50] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:51] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:51] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:51] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:52] \"POST /api/v2/projects/8fdb95a76c284b878ae2226786ce8181/media HTTP/1.1\" 400 -\n127.0.0.1 - - [02/Dec/2026 09:21:52] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:21:52] \"GET /api/v2/projects/8fdb95a76c284b878ae2226786ce8181/sequences HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:21:52] \"GET /api/v2/projects/8fdb95a76c284b878ae2226786ce8181/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:21:52] \"GET /api/v2/media/8429d73d903e4534b9887806984d79fe/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:21:53] \"GET /api/v2/projects/8fdb95a76c284b878ae2226786ce8181 HTTP/1.1\" 200 -\n"
+  "server_log_tail": "94f04c44f47febe0f634d4fcc5713/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/media/179b8188a089446da290aa1621575d04/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/media/179b8188a089446da290aa1621575d04/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/derivatives HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/derivatives HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/media/179b8188a089446da290aa1621575d04/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/derivatives HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/media/179b8188a089446da290aa1621575d04/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:02:36] \"GET /api/v2/media/179b8188a089446da290aa1621575d04/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:02:38] \"POST /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/media HTTP/1.1\" 400 -\n127.0.0.1 - - [02/Dec/2026 10:02:38] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:38] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:38] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713/sequences HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:02:39] \"GET /api/v2/projects/6cd94f04c44f47febe0f634d4fcc5713 HTTP/1.1\" 200 -\n"
 }

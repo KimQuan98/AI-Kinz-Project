@@ -455,3 +455,49 @@ def test_project_derivatives_batch(make_user, worker, auto_prepare, clips):
     got = u.get(f"/api/v2/projects/{pid}/derivatives", base_url=BASE).get_json()["media"]
     assert got[a]["state"] == "ready" and got[b]["state"] == "ready"
     assert other.get(f"/api/v2/projects/{pid}/derivatives", base_url=BASE).status_code == 404
+
+
+def test_prepare_dedup_is_atomic_across_connections(make_user, clips, monkeypatch):
+    """Two connections ask at the same moment; the first is held inside its
+    transaction right after its 'no job yet' check. Only one job is created."""
+    u = make_user()
+    pid = project(u)
+    mid = upload(u, pid, clips["720p"])["media"]["id"]           # auto-prepare is off here
+    row = connect().execute("SELECT * FROM media_assets WHERE id=?", (mid,)).fetchone()
+    real = prepare.active_job
+    first_checked, release = threading.Event(), threading.Event()
+
+    def slow_check(conn, owner, media_id):
+        found = real(conn, owner, media_id)
+        if not first_checked.is_set():
+            first_checked.set()
+            release.wait(5)                      # hold the write lock after the check
+        return found
+    monkeypatch.setattr(prepare, "active_job", slow_check)
+    ids, errors = [], []
+
+    def ask():
+        c = connect()
+        try:
+            ids.append(prepare.queue(c, u.id, row))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+        finally:
+            c.close()
+    a = threading.Thread(target=ask)
+    a.start()
+    assert first_checked.wait(5)
+    b = threading.Thread(target=ask)
+    b.start()
+    time.sleep(0.3)                              # b is now waiting for the lock
+    release.set()
+    a.join(10); b.join(10)
+    assert not errors and len(ids) == 2 and ids[0] == ids[1]
+    c = connect()
+    try:
+        n = c.execute("SELECT COUNT(*) FROM jobs j JOIN job_inputs i ON i.job_id=j.id WHERE i.media_id=?"
+                      " AND j.type='video.prepare'", (mid,)).fetchone()[0]
+        assert n == 1
+        c.execute("UPDATE jobs SET status='cancelled' WHERE id=?", (ids[0],))
+    finally:
+        c.close()

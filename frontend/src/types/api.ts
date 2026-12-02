@@ -29,6 +29,8 @@ export interface Media {
   project_id: string | null
   role: string
   media_type: MediaType
+  has_video: boolean
+  has_audio: boolean
   filename: string | null
   mime: string | null
   size_bytes: number

@@ -104,6 +104,8 @@ video_analyses, transcripts, renders                                            
 
 Frame maths (`video/timebase.py` and `features/video/time.ts`) is integer-only and shared through `tests/fixtures/timeline/`.
 
+**Editing (M3):** every edit is a pure command in `features/video/commands.ts` (document in → new document out). `useSequence` keeps earlier documents for undo/redo and autosaves the result; the server re-validates every save. The TS `check()` mirrors the server's clip rules, and the command results in `tests/fixtures/timeline/commands/` are validated by pytest unchanged, so the two sides cannot drift apart. `TimelinePanel` only previews a command while dragging and commits it on release. Zoom maths is in `zoom.ts` (pointer-anchored); zoom and scroll are per-sequence browser preferences, never revisions. `QuickPreview` plays the timeline from the M2 preview copies using the rules in `playback.ts`.
+
 ## Image Studio data flow
 
 ```

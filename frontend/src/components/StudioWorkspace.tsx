@@ -23,7 +23,7 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
-export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom, renderThumb, renderThumbBadge }: {
+export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom, renderThumb, renderThumbBadge, draggableMedia }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
   /** Which media the rail lists (e.g. only originals; versions are shown elsewhere). */
@@ -43,6 +43,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   renderThumb?: (m: Media) => ReactNode | null
   /** Optional badge on a thumbnail (Video Studio: preparing status). */
   renderThumbBadge?: (m: Media) => ReactNode
+  /** Thumbnails can be dragged (Video Studio: onto the timeline). */
+  draggableMedia?: boolean
 }) {
   const [params, setParams] = useSearchParams()
   const projectId = params.get('project')
@@ -156,7 +158,14 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
                   {media.map((m) => (
                     <div key={m.id} style={{ display: 'grid', gap: 4 }}>
                       <button type="button" className="thumb" aria-pressed={selected?.id === m.id}
-                        aria-label={`Select ${m.filename ?? 'media'}`} onClick={() => setSelectedId(m.id)}>
+                        aria-label={`Select ${m.filename ?? 'media'}`} onClick={() => setSelectedId(m.id)}
+                        draggable={draggableMedia || undefined}
+                        onDragStart={draggableMedia ? (e) => {
+                          e.dataTransfer.setData('application/x-aikinz-media', m.id)
+                          e.dataTransfer.setData('text/plain', m.filename ?? '')
+                          e.dataTransfer.effectAllowed = 'copy'
+                        } : undefined}
+                        title={draggableMedia ? 'Drag onto the timeline' : undefined}>
                         {renderThumb?.(m) ?? (m.media_type === 'image' ? <img src={m.url} alt="" loading="lazy" />
                           : m.media_type === 'video' ? <video src={`${m.url}#t=0.5`} preload="metadata" muted />
                           : <span className="small">Audio</span>)}

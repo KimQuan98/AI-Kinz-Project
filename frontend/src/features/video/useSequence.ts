@@ -20,12 +20,17 @@ export interface SequenceState {
   conflict: SequenceFull | null      // the newer server copy, when a save was refused
   otherTabSaved: boolean             // another tab saved while this one had no unsaved changes
   edit: (fn: (doc: Timeline) => Timeline) => void
+  undo: () => void
+  redo: () => void
+  canUndo: boolean
+  canRedo: boolean
   saveNow: (label?: string) => Promise<void>
   resolveConflict: (choice: 'theirs' | 'mine') => Promise<void>
   reload: () => void
 }
 
 const AUTOSAVE_MS = 1500
+const HISTORY_MAX = 200
 const RETRY_MS = 5000
 
 interface Local {
@@ -39,10 +44,12 @@ interface Local {
   conflict: SequenceFull | null
   otherTabSaved: boolean
   loadError: string | null
+  undoDepth: number
+  redoDepth: number
 }
 
 const EMPTY: Local = { sid: null, data: null, doc: null, revision: 0, status: 'saved', message: null,
-  warnings: [], conflict: null, otherTabSaved: false, loadError: null }
+  warnings: [], conflict: null, otherTabSaved: false, loadError: null, undoDepth: 0, redoDepth: 0 }
 
 /**
  * Load a sequence and keep it saved (PHASE3_PLAN §3.4):
@@ -67,6 +74,10 @@ export function useSequence(sid: string | null): SequenceState {
   const changeNo = useRef(0)                  // bumps on every local edit
   const inFlight = useRef(false)
   const timer = useRef<number | null>(null)
+  // Undo/redo: earlier and later documents of this tab (in memory only).
+  // Every edit is a whole-document command, so undo is just going back.
+  const past = useRef<Timeline[]>([])
+  const future = useRef<Timeline[]>([])
 
   // load
   useEffect(() => {
@@ -76,6 +87,7 @@ export function useSequence(sid: string | null): SequenceState {
       .then((d) => {
         if (!alive) return
         changeNo.current = 0
+        past.current = []; future.current = []
         setSt({ ...EMPTY, sid, data: d, doc: d.timeline, revision: d.sequence.revision, warnings: d.warnings })
       })
       .catch((e: unknown) => {
@@ -132,10 +144,36 @@ export function useSequence(sid: string | null): SequenceState {
     return () => { if (timer.current) window.clearTimeout(timer.current) }
   }, [st.status, st.doc, runSave])
 
-  const edit = useCallback((fn: (doc: Timeline) => Timeline) => {
+  const apply = useCallback((next: Timeline, depths: { undoDepth: number; redoDepth: number }) => {
     changeNo.current += 1
-    setSt((x) => (x.doc && x.status !== 'conflict' ? { ...x, doc: fn(x.doc), status: x.status === 'saving' ? 'saving' : 'dirty' } : x))
+    latest.current = { ...latest.current, doc: next }
+    setSt((x) => ({ ...x, doc: next, status: x.status === 'saving' ? 'saving' : 'dirty', ...depths }))
   }, [])
+
+  const edit = useCallback((fn: (doc: Timeline) => Timeline) => {
+    const x = latest.current
+    if (!x.doc || x.status === 'conflict') return
+    const next = fn(x.doc)
+    if (next === x.doc) return
+    past.current.push(x.doc)
+    if (past.current.length > HISTORY_MAX) past.current.shift()
+    future.current = []
+    apply(next, { undoDepth: past.current.length, redoDepth: 0 })
+  }, [apply])
+
+  const undo = useCallback(() => {
+    const x = latest.current
+    if (!x.doc || x.status === 'conflict' || !past.current.length) return
+    future.current.push(x.doc)
+    apply(past.current.pop()!, { undoDepth: past.current.length, redoDepth: future.current.length })
+  }, [apply])
+
+  const redo = useCallback(() => {
+    const x = latest.current
+    if (!x.doc || x.status === 'conflict' || !future.current.length) return
+    past.current.push(x.doc)
+    apply(future.current.pop()!, { undoDepth: past.current.length, redoDepth: future.current.length })
+  }, [apply])
 
   // Edits made *during* a save keep 'saving' until it returns; runSave then
   // sees changeNo moved on and leaves the status 'dirty', which re-arms autosave.
@@ -150,8 +188,10 @@ export function useSequence(sid: string | null): SequenceState {
     if (!x.conflict) return
     if (choice === 'theirs') {
       changeNo.current = 0
+      past.current = []; future.current = []
       setSt((s) => ({ ...s, data: x.conflict, doc: x.conflict!.timeline, revision: x.conflict!.sequence.revision,
-        status: 'saved', conflict: null, message: null, warnings: x.conflict!.warnings, otherTabSaved: false }))
+        status: 'saved', conflict: null, message: null, warnings: x.conflict!.warnings, otherTabSaved: false,
+        undoDepth: 0, redoDepth: 0 }))
       return
     }
     // Keep mine: save on top of the newer revision (the newer one stays in history).
@@ -198,5 +238,5 @@ export function useSequence(sid: string | null): SequenceState {
   const loading = !!sid && !st.data && !st.loadError
   return { loading, error: st.loadError, data: st.data, doc: st.doc, revision: st.revision, status: st.status,
     message: st.message, warnings: st.warnings, conflict: st.conflict, otherTabSaved: st.otherTabSaved,
-    edit, saveNow, resolveConflict, reload }
+    edit, undo, redo, canUndo: st.undoDepth > 0, canRedo: st.redoDepth > 0, saveNow, resolveConflict, reload }
 }

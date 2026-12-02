@@ -1,10 +1,16 @@
-import { AlertTriangle, Clapperboard, Download, Film, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertTriangle, Clapperboard, Download, Film, ListPlus, Plus, Sparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
+import { ClipInspector } from '../../features/video/ClipInspector'
+import {
+  type EditResult, type MediaInfo, addClip, addTrack, appendClip, liftDelete, linkClips, removeTrack, rippleDelete,
+  sequenceEnd, setTrackProps, splitAt, unlinkClips,
+} from '../../features/video/commands'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
+import { QuickPreview } from '../../features/video/QuickPreview'
 import { RevisionHistory } from '../../features/video/RevisionHistory'
 import { SequenceList } from '../../features/video/SequenceList'
 import { fpsLabel, timecode } from '../../features/video/time'
@@ -12,21 +18,45 @@ import { MIN_TIMELINE_H, TimelinePanel } from '../../features/video/TimelinePane
 import { usePrepareStatuses } from '../../features/video/usePrepare'
 import { TAB_ID, useSequence } from '../../features/video/useSequence'
 import { api } from '../../services/api'
+import type { Media } from '../../types/api'
 import '../../styles/video-studio.css'
 
 type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio'
-type View = 'quick' | 'rendered'
+type View = 'source' | 'quick' | 'rendered'
+
+function infoOf(m: Media): MediaInfo & { url: string } {
+  return {
+    id: m.id, media_type: m.media_type as MediaInfo['media_type'], filename: m.filename, url: m.url,
+    duration_us: m.media_type === 'image' ? null : Math.round((m.duration_s ?? 0) * 1e6),
+    has_video: m.media_type === 'image' ? true : m.has_video, has_audio: m.has_audio,
+  }
+}
+
+function typing(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+}
 
 export default function VideoStudioPage() {
   const [params, setParams] = useSearchParams()
   const seqId = params.get('seq')
   const seq = useSequence(seqId)
   const [tab, setTab] = useState<Tab>('inspector')
-  const [view, setView] = useState<View>('quick')
+  const [viewChoice, setView] = useState<View>('quick')
   const [listKey, setListKey] = useState(0)
   const [copyError, setCopyError] = useState<string | null>(null)
   const [ws, setWs] = useState<WorkspaceRender | null>(null)
   const prep = usePrepareStatuses(ws?.project?.id ?? null, ws?.projectMedia ?? [])
+  const [playheadUs, setPlayheadUs] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [selection, setSelection] = useState<string[]>([])
+  // Quick preview plays a sequence; with none open, the viewer shows the source file.
+  const view: View = viewChoice === 'quick' && !seqId ? 'source' : viewChoice
+  const [notice, setNotice] = useState<{ text: string; err: boolean } | null>(null)
+
+  // Switching sequences starts at 0 with nothing selected.
+  const [lastSeq, setLastSeq] = useState(seqId)
+  if (lastSeq !== seqId) { setLastSeq(seqId); setPlayheadUs(0); setPlaying(false); setSelection([]); setNotice(null) }
 
   const select = (id: string | null) => setParams((p) => {
     const n = new URLSearchParams(p)
@@ -35,21 +65,73 @@ export default function VideoStudioPage() {
     return n
   }, { replace: true })
 
-  // Ctrl+S / Cmd+S saves now (a named point in the history).
-  const saveNow = seq.saveNow
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        void saveNow()
-      }
+  // Facts for every file the editor may place or trim: the project's media
+  // (live) plus the sequence's own (which may include removed items).
+  const media = useMemo(() => {
+    const map = new Map<string, MediaInfo & { url?: string; removed?: boolean }>()
+    for (const m of seq.data?.media ?? []) {
+      map.set(m.id, { id: m.id, media_type: m.media_type, duration_us: m.duration_us, has_video: m.has_video || m.media_type === 'image',
+        has_audio: m.has_audio, filename: m.filename, url: m.url, removed: m.removed })
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [saveNow])
+    for (const m of ws?.projectMedia ?? []) if (m.media_type !== 'subtitle') map.set(m.id, infoOf(m))
+    return map
+  }, [seq.data, ws])
 
   const doc = seq.doc
   const s = seq.data?.sequence ?? null
+  const edit = seq.edit
+  const commit = useCallback((r: EditResult) => {
+    if (!r.ok) { setNotice({ text: r.error, err: true }); return }
+    edit(() => r.doc)
+    if (r.select) setSelection(r.select)
+    setNotice(r.note ? { text: r.note, err: false } : null)
+  }, [edit])
+
+  const actions = useMemo(() => ({
+    split: () => doc && commit(splitAt(doc, playheadUs, selection, media)),
+    lift: () => doc && selection.length && commit(liftDelete(doc, selection, media)),
+    ripple: () => doc && selection.length && commit(rippleDelete(doc, selection, media)),
+    link: () => doc && commit(linkClips(doc, selection, media)),
+    unlink: () => doc && commit(unlinkClips(doc, selection, media)),
+    addTrack: (kind: 'video' | 'audio') => doc && commit(addTrack(doc, kind)),
+    removeTrack: (id: string) => doc && commit(removeTrack(doc, id)),
+    setTrack: (id: string, patch: Partial<Record<'hidden' | 'locked' | 'muted' | 'solo', boolean>>) =>
+      edit((d) => setTrackProps(d, id, patch)),
+    dropMedia: (mediaId: string, trackId: string | null, timeUs: number) => {
+      const m = media.get(mediaId)
+      if (!doc || !m) return
+      const t = doc.tracks.find((x) => x.id === trackId)
+      commit(addClip(doc, m, timeUs, media, t?.kind === 'video' ? { videoTrack: t.id } : t?.kind === 'audio' ? { audioTrack: t.id } : {}))
+    },
+  }), [doc, playheadUs, selection, media, commit, edit])
+
+  // Keyboard: Ctrl+S save, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo/redo, Space
+  // play, S split, Delete lift, Shift+Delete ripple, Escape deselect.
+  const { saveNow, undo, redo } = seq
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); void saveNow(); return }
+      if (typing(e) || !doc) return
+      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
+      if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return }
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (k === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); setView('quick'); setPlaying((p) => !p) }
+      else if (k === 's') { e.preventDefault(); actions.split() }
+      else if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (e.shiftKey) actions.ripple(); else actions.lift() }
+      else if (k === 'escape') setSelection([])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [saveNow, undo, redo, doc, actions])
+
+  // Selection only keeps clips that still exist (after undo, delete, reload).
+  const liveSelection = useMemo(() => {
+    if (!doc) return []
+    const ids = new Set(doc.tracks.flatMap((t) => (t.kind === 'caption' ? [] : t.items.map((i) => i.id))))
+    return selection.filter((id) => ids.has(id))
+  }, [doc, selection])
+
   const clipCount = doc ? doc.tracks.reduce((n, t) => n + (t.kind === 'caption' ? t.cues.length : t.items.length), 0) : 0
 
   async function saveMineAsCopy(projectId: string) {
@@ -67,12 +149,21 @@ export default function VideoStudioPage() {
     }
   }
 
+  const addSelected = (m: Media, where: 'playhead' | 'end') => {
+    if (!doc) return
+    const info = media.get(m.id)
+    if (!info) return
+    commit(where === 'end' ? appendClip(doc, info, media) : addClip(doc, info, playheadUs, media))
+    setView('quick')
+  }
+
   return (
     <StudioWorkspace
       kind="video" mediaTypes={['video', 'audio', 'image']}
       accept=".mp4,.mov,.mkv,.webm,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.jpg,.jpeg,.png,.webp,video/*,audio/*,image/*"
       formats="MP4 · MOV · MKV · WEBM · MP3 · WAV · JPG · PNG"
       onSelectionChange={setWs}
+      draggableMedia={!!doc}
       renderThumb={(m) => {
         const fs = prep.byId[m.id]?.derivatives.filmstrip
         return fs ? <FilmstripFrame info={fs} /> : null
@@ -90,10 +181,12 @@ export default function VideoStudioPage() {
               <span className="small muted">{project ? project.name : 'No project selected'}{s ? ` · ${s.name}` : ''}</span>
             </div>
             <div className="view-switch" role="tablist" aria-label="Viewer">
+              <button type="button" role="tab" aria-selected={view === 'source'} className="view-tab"
+                onClick={() => { setPlaying(false); setView('source') }}>Source</button>
               <button type="button" role="tab" aria-selected={view === 'quick'} className="view-tab"
                 onClick={() => setView('quick')}>Quick preview</button>
               <button type="button" role="tab" aria-selected={view === 'rendered'} className="view-tab"
-                onClick={() => setView('rendered')}>Rendered preview</button>
+                onClick={() => { setPlaying(false); setView('rendered') }}>Rendered preview</button>
             </div>
             {selected && <a className="btn sm" href={`${selected.url}?download=1`}><Download size={14} /> Original</a>}
           </div>
@@ -101,8 +194,16 @@ export default function VideoStudioPage() {
             {view === 'rendered' ? (
               <UnavailableNotice title="Rendered preview is not built yet">
                 Rendered preview will show the exact result of the timeline (every track, transition, effect, the audio
-                mix and captions), rendered on this computer. Only the parts you change will be rendered again.
+                mix and captions), rendered on this computer from the original files. Only the parts you change will be
+                rendered again.
               </UnavailableNotice>
+            ) : view === 'quick' && doc ? (
+              <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing}
+                onTime={setPlayheadUs} onPlaying={setPlaying} />
+            ) : view === 'quick' ? (
+              <EmptyState icon={<Film size={22} />} title="Open a sequence to preview it">
+                Quick preview plays the timeline. Create a sequence with “New” under Sequences, then drag files onto it.
+              </EmptyState>
             ) : selected ? (
               selected.media_type === 'image' ? (
                 <div className="viewer-col">
@@ -125,9 +226,8 @@ export default function VideoStudioPage() {
           return (
             <section className="tl-panel tl-placeholder" style={{ minHeight: MIN_TIMELINE_H }} aria-label="Timeline">
               <EmptyState icon={<Film size={20} />} title="No sequence open">
-                A sequence is one edit of this project's clips. Create one with “New” under Sequences to open its
-                timeline. In this build the timeline saves track settings and history; putting clips on it,
-                trimming and exporting are not available yet.
+                A sequence is one edit of this project's clips. Create one with “New” under Sequences, then drag files
+                from the media bin onto its timeline to arrange, trim and split them.
               </EmptyState>
             </section>
           )
@@ -149,9 +249,18 @@ export default function VideoStudioPage() {
             {(seq.status === 'invalid' || seq.status === 'retrying') && seq.message && (
               <div className="tl-banner err" role="alert"><AlertTriangle size={14} /> {seq.message}</div>
             )}
-            <TimelinePanel name={s.name} doc={doc} media={seq.data?.media ?? []} durationUs={s.duration_us}
+            {notice && (
+              <div className={`tl-banner${notice.err ? ' err' : ''}`} role={notice.err ? 'alert' : 'status'}>
+                {notice.err && <AlertTriangle size={14} />} {notice.text}
+                <button type="button" className="tl-tbtn" aria-label="Dismiss" onClick={() => setNotice(null)}><X size={13} /></button>
+              </div>
+            )}
+            <TimelinePanel sequenceId={s.id} name={s.name} doc={doc} media={media} prep={prep.byId}
+              durationUs={Math.max(s.duration_us, sequenceEnd(doc))}
               status={seq.status} revision={seq.revision} message={seq.message}
-              onEdit={seq.edit} onSave={() => void seq.saveNow()} />
+              playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
+              selection={liveSelection} onSelect={setSelection} onCommit={commit} onSave={() => void seq.saveNow()}
+              undo={seq.undo} redo={seq.redo} canUndo={seq.canUndo} canRedo={seq.canRedo} actions={actions} />
             {seq.conflict && (
               <div className="dialog-backdrop">
                 <div className="dialog" role="alertdialog" aria-modal="true" aria-label="Sequence changed elsewhere">
@@ -185,13 +294,18 @@ export default function VideoStudioPage() {
           <div className="assist-body">
             {tab === 'inspector' && (
               <>
-                {doc && s ? (
+                {doc && liveSelection.length > 0 && (
+                  <ClipInspector doc={doc} selection={liveSelection} media={media} onCommit={commit}
+                    onTrackGain={(id, db) => edit((d) => setTrackProps(d, id, { gain_db: db }))}
+                    onLink={actions.link} onUnlink={actions.unlink} onDelete={actions.lift} />
+                )}
+                {doc && s && liveSelection.length === 0 && (
                   <>
                     <dl className="meta-list" aria-label="Sequence details">
                       <dt>Sequence</dt><dd>{s.name}</dd>
                       <dt>Format</dt><dd>{doc.settings.width} × {doc.settings.height}</dd>
                       <dt>Frame rate</dt><dd>{fpsLabel(doc.settings.fps)}</dd>
-                      <dt>Length</dt><dd>{timecode(s.duration_us, doc.settings.fps)}</dd>
+                      <dt>Length</dt><dd>{timecode(sequenceEnd(doc), doc.settings.fps)}</dd>
                       <dt>Tracks</dt><dd>{doc.tracks.length} · {clipCount} item{clipCount === 1 ? '' : 's'}</dd>
                       <dt>Revision</dt><dd>{seq.revision}</dd>
                     </dl>
@@ -201,7 +315,17 @@ export default function VideoStudioPage() {
                     <RevisionHistory sequenceId={s.id} current={seq.revision} refreshKey={seq.revision}
                       canRestore={seq.status === 'saved'} onRestored={seq.reload} />
                   </>
-                ) : <p className="small muted">Choose a sequence to see its settings and history.</p>}
+                )}
+                {!doc && <p className="small muted">Choose a sequence to see its settings and history.</p>}
+                {selected && doc && (
+                  <div className="add-to-tl">
+                    <h4 className="meta-title">Add “{selected.filename}” to the timeline</h4>
+                    <div className="ci-actions">
+                      <Button size="sm" onClick={() => addSelected(selected, 'playhead')}><Plus size={13} /> At the playhead</Button>
+                      <Button size="sm" onClick={() => addSelected(selected, 'end')}><ListPlus size={13} /> At the end</Button>
+                    </div>
+                  </div>
+                )}
                 {selected && <MetadataPanel media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare} />}
               </>
             )}
@@ -225,8 +349,8 @@ export default function VideoStudioPage() {
             )}
             {tab === 'audio' && (
               <UnavailableNotice title="Audio tools are not built yet">
-                Clip and track volume, fades, noise reduction, music ducking and loudness targets will appear here.
-                Track mute and solo on the timeline already save.
+                Noise reduction, music ducking and loudness targets will appear here. Clip volume, mute and fades are in
+                the Inspector when a clip is selected; track mute and solo are on the timeline.
               </UnavailableNotice>
             )}
           </div>
