@@ -1,8 +1,8 @@
 # Phase 3 / M5: AI-assisted editing — implementation plan and test strategy
 
-Status: **revision 2, for review; nothing implemented.**
+Status: **revision 3, for review; nothing implemented.**
 - Revision 1 (`11a4135`) was approved in direction. R1, R3, R4, R5 and R6 were accepted with clarifications, and R2 as static reframing only.
-- This revision answers review items 1–9; the change log is at the end.
+- Revision 2 (`b190a1a`) answered review items 1–9. This revision answers the five final clarifications (preflight, no measurable audio, music and duration, multi-track scoring, transitions). Both change logs are at the end.
 - It builds on M4 (accepted at `dfa0baf`) and follows `PHASE3_PLAN.md` §7 and the M5 row in §10, including the additions approved after M3.
 
 "AI-assisted" means rules over **measured** M4 findings (and, where stated, an extra measurement pass with the same FFmpeg filter). Every operation states its reason and the measurement behind it. The scoring is heuristic, not content understanding. There is no language model and no generative video.
@@ -87,7 +87,12 @@ Status: **revision 2, for review; nothing implemented.**
 ### 2.3 Which tracks ripple, and what happens to markers and captions
 
 - **On every `ripple_tracks` track,** material inside a removed range goes and later material moves left by the removed length.
-- **Tracks not listed** (music by default) are untouched: their clips keep their times, and the music plays on under the shorter edit.
+- **Tracks not listed** (music by default) are untouched: their clips keep their times and lengths. Nothing is trimmed or moved to make the sequence look shorter.
+- **Sequence duration:** the validator's rule is unchanged: duration = the latest end across all tracks and cues. So if music is not listed and still runs to its original end, **the sequence keeps that length**.
+  - The rippled tracks end earlier, and the rest is an **audio-only tail** (music over no picture or dialogue).
+  - The report gives, before → after: the rippled tracks' end, the sequence duration and the audio-only tail. For example: "Picture and dialogue 1:00 → 0:50; sequence stays 1:00 because the music runs on; 0:10 of music after the picture ends."
+  - The panel shows this text and shades the tail on the timeline. It never says the sequence got shorter when it did not.
+  - With **"Also cut music"**, the music clips are cut by the same ranges, and the duration shrinks accordingly.
 - **Markers** are sequence-level and follow the ripple mapping (§2.4):
   - a marker after a removed range moves left
   - a marker **inside** a removed range (start ≤ at < end) moves to the cut point and keeps its label; the report says so
@@ -114,6 +119,18 @@ All op times are in the **base revision's** coordinates. Earlier cuts never move
 6. **`set_gain` and `add_transition`:** applied to the referenced item's surviving pieces. Gain goes on all pieces; the transition goes on the first piece, and is clamped by the timeline's transition rules or dropped and reported. If the item was removed entirely, the op is dropped and reported.
 7. **Order:** toggling ops only changes R and the set of markers and splits. The result does not depend on op order.
 
+### 2.4a Existing transitions (`transition_in`)
+
+A clip's `transition_in` belongs to its **boundary**: the time b where the previous clip on the same track ends and this one starts. It uses `left` frames before b and `right` frames after b (`split_transition`). After the cut, the applier keeps a transition only if **all** of these hold. Otherwise it drops it and reports the reason in the preview and apply report.
+1. **The boundary survives:** b is not inside or on the edge of a removed range (or, for `keep_only_ranges`, outside the kept ranges or on a range join), and the pieces on both sides of b still exist. If the previous clip was removed entirely → dropped: "the clip before it was removed".
+2. **No cut passes through it:** no removed range intersects the transition's span [b − left, b + right). If one does → dropped: "a removed range cuts through the transition". For `keep_only_ranges`, a kept range that starts or ends inside the span → dropped: "the clip range starts or ends inside the transition".
+3. **It still fits:** after mapping, the existing validator rules hold. The neighbours touch, `left` ≤ the previous piece's length, `right` ≤ this piece's length, and the two transitions on a clip's ends fit together. These are checked with the same `timebase` helpers. If not → dropped: "the clip is now too short for the transition".
+
+**Other rules:**
+- **New boundaries** created by a cut, where pieces are brought together, are **hard cuts**: a plan never invents a transition (R3).
+- **Split items:** the transition stays on the **first** piece only.
+- **Validation:** the result then passes `validate_timeline`, and a test asserts that this never fails because of a transition.
+
 ### 2.5 `keep_only_ranges`: short-form extraction into a new sequence
 
 - **Input and output:** the input is a copy of the source timeline. The output is a **new** sequence; the source sequence and its revision are never written, and a test asserts it.
@@ -130,6 +147,23 @@ All op times are in the **base revision's** coordinates. Earlier cuts never move
 ## 3. Goals (planners, `studio_api/video/planner.py`, pure over measurements)
 
 Findings are in **source** seconds. They are mapped to sequence time through each clip's `in_us`, `out_us` and `speed`; only the part inside the clip counts.
+
+### 3.0 Which media each goal needs analysed (preflight)
+
+"Relevant" clips are decided per goal. Only **video or audio** media are ever sent to M4 analysis: the existing `video.analyze` endpoint accepts only those, and **still images never are**.
+
+| Goal | Relevant clips (analysis required) | Not analysed |
+|---|---|---|
+| Remove silences | Clips on `ripple_tracks` audio tracks whose role is not `music` | Video tracks, music tracks, images |
+| Dead air | Video-media clips on **non-hidden** video tracks, plus the silence goal's audio clips | Images (a still image is visible content, never dead air) |
+| Scene markers | Video-media clips on non-hidden video tracks | Images; audio tracks |
+| Short-form | Speech/sound and level: non-music audio clips (every audio track, since extraction keeps all tracks). Scene rate and dead air: video-media clips on non-hidden video tracks. | Images (for 9:16 an image item is read directly by YuNet: one frame, no M4 job) |
+
+- **`needs_analysis`** lists only relevant **video or audio** media without a current-version analysis. If a goal has no relevant sources at all, the API answers **422 with a goal-specific code** (`no_measurable_audio`, `no_video_to_analyse`) and a message. It queues no job and makes no plan.
+- **Tests:**
+  - an image-only V1 with the scene-marker goal → 422 `no_video_to_analyse`, with no M4 job requested
+  - an image on V1 plus dialogue on A1 with the dead-air goal → `needs_analysis` lists only the dialogue's media
+  - the M4 endpoint is never called with an image id; a spy on `analyze.queue` checks this
 
 ### 3.1 Remove silences
 
@@ -149,15 +183,17 @@ Findings are in **source** seconds. They are mapped to sequence time through eac
 - **Emitting:** an op is emitted only if the removed amount after padding is ≥ 2 frames. The panel counts the pauses kept because they were too short.
 
 **Safety rule: a cut must be quiet on every affected audio track** (review item 3). Candidates are built at **sequence level**, never from one source alone:
-1. For each listed non-music audio track, compute where it is quiet: gaps with no clip, plus each clip's quiet source ranges mapped to sequence time. Quiet means its media's silences, or pauses for `pauses`, under the same parameters.
+1. For each listed non-music audio track, compute where it is quiet: each clip's quiet source ranges, mapped to sequence time. Quiet means its media's silences, or pauses for `pauses`, under the same parameters. A track's gaps (no clip) are **neutral**: they neither block nor support a cut.
    - A clip whose media has **no current analysis** counts as **not quiet**; the API asks for analysis first (§4.1).
    - Muted clips and tracks still count. They are in the edit and would lose material, so they must be quiet too. This is conservative and stated.
-2. The candidate quiet ranges are the **intersection** across those tracks. Audio on an unlisted track (music by default) does not block a cut, because it is not cut.
+2. A time t is a candidate only if **at least one** relevant audio clip covers t **and** every relevant audio clip covering t is measured quiet there. Times covered by no relevant audio clip are **unmeasured, never silent**: an empty intersection is not evidence of silence, and no silence evidence is ever fabricated for them. Audio on an unlisted track (music by default) does not block a cut, because it is not cut.
 3. `min_pause_s` and padding then apply to each intersected range.
 4. Ranges blocked or shortened by another track are reported, for example "3 pauses kept: Dialogue 2 has sound there".
 5. When "Also cut music" is on, music tracks are cut but not required to be quiet. This is the user's explicit choice, and the panel says so.
 
 **Picture is not checked** for silence removal: a jump cut over visible content is the purpose of this goal. Dead air (§3.2) is different.
+
+**No measurable non-music audio:** if the sequence has no non-music audio track, or no clip on one, the API answers 422 `no_measurable_audio` and makes no plan. The panel says "There is no dialogue or effects audio to measure silence in. Music is not used for this." The same applies when every listed non-music audio track is empty. Tests: a video-only sequence and a music-only sequence → 422, no ops, no evidence.
 
 **Regression fixture:**
 - track A1 (dialogue) has a silence at 8.0–11.5 s, and track A2 (dialogue) has speech at 9.0–10.0 s
@@ -169,7 +205,9 @@ Findings are in **source** seconds. They are mapped to sequence time through eac
 
 - **The top visible picture is used, not a lower clip.** At each time, the deciding picture is the clip Quick Preview shows: the top non-hidden video track with a clip there (`pictureAt`). A **lower** clip's black or frozen finding never counts while an upper visible clip covers it.
 - **Opacity:** if the top clip's opacity is < 1, the clips below must also be dead for the time to count. This is conservative, because Quick Preview does not composite.
-- **Dead time** = (top picture black or frozen, or no picture at all) **and** every listed non-music audio track quiet (the §3.1 intersection with M4's `silence` at −30 dB).
+- **Dead time** = (top picture black or frozen, or no picture at all) **and** the §3.1 audio condition holds (with M4's `silence` at −30 dB): at least one relevant audio clip covers the time and every one covering it is quiet.
+  - Picture-dead times with **no** relevant audio clip are unmeasured. They are reported ("black at the start, no dialogue audio to confirm silence"), not cut.
+  - A video-only or music-only sequence therefore gets no dead-air cuts. Its black or frozen edges are reported, and the 422 rule for silences does not apply here.
 - Only the **leading** run from 0 and the **trailing** run to the end become cuts (one `remove_range` each, ≥ 2 frames). Dead air in the middle is reported as a finding, not cut by this goal.
 - **Fixture:** V1 has black at 0–3 s, V2 has a visible title at 1–2 s, and the sound is silent at 0–3 s. Only 0–1 s is cut; 1–2 s stays because V2 covers it, and 2–3 s is not leading any more.
 
@@ -185,6 +223,12 @@ M4's confirmed cuts of the **top visible picture** become `add_marker` ops, with
   - `speech` = the seconds of Silero speech in the window ÷ L; without Silero, the energy-based sound seconds ÷ L, labelled "sound (energy-based)"
   - `level` = the mean of the per-second levels in the window (R4: per-second dB from the analysis, floored at −60 dBFS)
   - `scenes` = confirmed scene cuts in the window per minute
+- **Several audio tracks** (deterministic):
+  - **Speech:** the **union** of the speech intervals (or energy-based sound intervals) of every relevant non-music audio clip, mapped to sequence time and frame-snapped. Overlapping tracks count once, so speech ≤ 100% of L.
+  - **Engine:** Silero speech is used only if **every** relevant clip has Silero results; otherwise energy-based sound is used for all, labelled. The two are never mixed.
+  - **Per-second level:** at each sequence second, the **power sum** of the clips heard then, `10·log10(Σ 10^((lₖ + gainₖ)/10))`. Here lₖ is the clip's media level at the mapped source second and gainₖ its clip + track gain. Muted clips and tracks contribute nothing, because this measures what is heard. A second with no heard clip is −60 dBFS (the floor).
+  - **Missing levels:** if any relevant clip lacks the per-second series, the `level` measure is **excluded for the whole sequence** (stated), never filled in. The same goes for `speech` if any relevant clip has no speech or sound ranges.
+  - **Order:** clips are processed sorted by (track order, start, id). Scores are compared after rounding to 1e-9, and ties go to the earlier window. The same input always gives the same scores and ranking.
 - **Normalisation:** each measure is min–max normalised across **all** candidate windows of this sequence: `(x − min) / (max − min)`.
   - If `max − min` < 1e-9 (the measure is constant) or the measure is missing (for example no audio), it is **excluded** and the remaining weights are renormalised. The panel says "loudness was constant here and not used".
   - If every measure is excluded, there are no suggestions, with the reason given.
@@ -217,7 +261,7 @@ M4's confirmed cuts of the **top visible picture** become `add_marker` ops, with
 ### 4.1 `video.plan` job (light lane, data-only)
 
 - **Input:** sequence id, base revision, goal, and the **normalised** parameters (defaults filled, numbers rounded to their step, keys sorted).
-- **Missing analysis:** if any media item in the sequence lacks a current-version analysis, the API answers **409 `needs_analysis`** with the list. The UI queues those analyses through the deduplicated M4 endpoint and requests the plan again when they finish, so there are no nested jobs.
+- **Missing analysis:** if any **relevant video or audio** media item for the goal (§3.0) lacks a current-version analysis, the API answers **409 `needs_analysis`** with the list. Images are never listed. If there are no relevant sources, it answers the goal-specific 422 (§3.0). The UI queues those analyses through the deduplicated M4 endpoint and requests the plan again when they finish, so there are no nested jobs.
 - **Deduplication key** = SHA-256 of the canonical JSON of:
   - `sequence_id`, `base_revision`, `goal`, the normalised `params`
   - `ANALYZER_VERSION`, `PLANNER_VERSION`
@@ -370,7 +414,20 @@ Original media files are never opened for writing.
   - **Ops on items:**
     - `set_gain` on a split item
     - `add_transition` on a removed item (dropped)
+  - **Music and duration:**
+    - a 60 s edit with a 60 s music clip and one 10 s removal: picture and dialogue end at 50 s, the music is unchanged (same start, `in_us`, `out_us`), the sequence duration stays 60 s, and the report gives a 10 s audio-only tail
+    - the same with the music listed: the music is cut identically and the duration is 50 s
+  - **Existing transitions:**
+    - a transition before the affected range stays and is valid
+    - a transition intersected by a removed range is dropped, with the reason
+    - a transition whose preceding clip is removed is dropped, with the reason
+    - a transition whose clip becomes too short is dropped, with the reason
+    - `keep_only_ranges` starting inside a transition, and one ending inside a transition: dropped
+    - a transition fully inside a kept range stays
+    - every result passes `validate_timeline`
   - Every result passes `validate_timeline`.
+- **Preflight fixtures:** image-only V1 (scene markers → 422 `no_video_to_analyse`, no M4 job); image V1 + dialogue A1 (only the dialogue requested); a spy asserts `analyze.queue` never receives an image.
+- **No measurable audio:** a video-only and a music-only sequence → 422 `no_measurable_audio` for silences, and no dead-air cuts with the edges reported; the gaps-are-neutral rule (a video-only stretch between dialogue clips is never cut).
 - **Safety fixtures:**
   - the two-dialogue-track silence (§3.1), plus the muted variant
   - a clip without analysis (blocks)
@@ -383,6 +440,9 @@ Original media files are never opened for writing.
     - empty tracks are kept
     - the source revision and document are unchanged
   - **Scoring:**
+    - the multi-track fixture: dialogue on A1 with speech at 0–20 s, effects on A2 with sound at 10–30 s → the union 0–30 s, speech ≤ 100%; two −20 dB tracks power-sum to −17 dB; a muted track adds nothing; run twice, identical scores and ranking
+    - a relevant clip without the level series → `level` excluded for the whole sequence
+    - Silero results missing for one clip → energy used for all, labelled
     - constant measures excluded with renormalised weights
     - no measures → no suggestions
     - a window > 50% dead air scores 0
@@ -435,8 +495,9 @@ Original media files are never opened for writing.
 3. **Show result:** Quick Preview plays the shorter edit; the measured length and audio meters are recorded.
 4. **Apply:** a new "Auto Edit applied" revision, then Undo and Restore.
 5. Dead-air trim and scene markers.
-6. **Short-form:** two suggestions become new sequences, one of them 9:16 with a face; the source revision is unchanged.
-7. Another user gets 404. 0 console errors. Screenshots.
+6. **Music tail:** a 60 s edit with 60 s music and one 10 s cut. The panel says the sequence stays 1:00 with a 0:10 music tail. After applying, Quick Preview plays the tail with no picture and the music audible, and the timeline duration reads 1:00. Then "Also cut music" gives a 0:50 sequence.
+7. **Short-form:** two suggestions become new sequences, one of them 9:16 with a face; the source revision is unchanged.
+8. Another user gets 404. 0 console errors. Screenshots.
 
 Plus `m5_timeline_perf.py` (§6.1) and the gap-at-cut measurement (§6.2), before and after.
 
@@ -512,3 +573,11 @@ These stay labelled "not implemented":
    - R1 compares speech intervals one by one and is stated to validate cut semantics only.
    - Two-player tests cover one active picture, no duplicated or interrupted audio, same-media cuts, seeking and not-ready.
    - The virtualisation measurement is fully specified for reproducibility.
+
+## Change log (revision 3, final clarifications)
+
+1. **Preflight per goal (§3.0):** a table of relevant clips per goal. Only video or audio media go to M4 analysis, and images never do (images are read directly by YuNet for 9:16). No relevant sources → a goal-specific 422 with no job. Tests: image-only V1, image + dialogue, and a spy on `analyze.queue`.
+2. **No measurable audio (§3.1, §3.2):** a track's gaps are neutral; a time needs at least one covering relevant audio clip, all measured quiet. Unmeasured times are never cut and no evidence is fabricated. Video-only or music-only sequences → 422 `no_measurable_audio` for silences, and dead-air edges reported but not cut. Tests added.
+3. **Music and duration (§2.3):** unlisted music keeps its times, and the sequence keeps its duration (the validator's max-end rule). The report and panel show the rippled end, the unchanged duration and the audio-only tail; nothing is silently trimmed. Applier and browser tests: a 60 s edit with 60 s music and a 10 s cut → 60 s with a 10 s tail; "Also cut music" → 50 s.
+4. **Multi-track scoring (§3.4):** speech is the union across tracks (≤ 100%), using one engine for all; the per-second level is the power sum of heard clips with gains (muted add nothing, −60 dBFS floor). A missing series excludes the measure for the whole sequence. The ordering is deterministic, and the multi-track fixture is run twice.
+5. **Existing transitions (§2.4a):** kept only if the boundary survives, no cut passes through its span, and it still fits the validator's rules; otherwise dropped with a reason. New joins are hard cuts, and a split item keeps its transition on the first piece. Fixtures for all four requested cases, plus too-short and fully-kept.
