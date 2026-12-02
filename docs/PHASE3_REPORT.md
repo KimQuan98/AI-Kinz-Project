@@ -461,11 +461,11 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | Picture does not change | `freezedetect` −50 dB, ≥ 2 s, minus black time | Preview copy | Minor ("a frozen camera, or a static screen or slide") |
 | Dead air | Black or frozen **and** silent at the same time, ≥ 2 s | Both | Major |
 | Black bars | `cropdetect` at 2 fps, median box of the non-black frames | Preview copy | Minor if each bar is ≥ 3% of the frame |
-| Camera shake | 10 fps, 160 px grey frames → OpenCV phase correlation → trajectory. Shake = RMS of (trajectory − its 1 s moving average), as % of the frame width, per 2 s window. Motion across confirmed cuts is ignored. **Only windows whose frames match well (median response ≥ 0.8) count.** If fewer than half do, the result is "Camera shake not measured reliably" (info), not a shake value. | Preview copy | Minor ≥ 0.3%, major ≥ 1.0% (over trusted windows) |
+| Camera shake | 10 fps, 160 px grey frames → OpenCV phase correlation → trajectory. Shake = RMS of (trajectory − its 1 s moving average), as % of the frame width, per 2 s window. Motion across confirmed cuts is ignored. **Only windows whose frames match well (median response ≥ 0.8) count.** If fewer than half do, the result is "Camera shake not measured reliably" (info), not a shake value. The moving average uses odd-reflection padding, so a steady pan stays straight at the file's ends. | Preview copy | Severity from the **strongest trusted 2 s window**: minor ≥ 0.3%, major ≥ 1.0%. The overall RMS over trusted windows is reported as context (closeout). |
 | Silences | `silencedetect` −30 dB / 0.5 s: the existing `detect_silence` parameters and parsing rules, proven equal by test | Original | Minor if one is ≥ 2 s, or ≥ 1 s at the start or end; otherwise info |
 | Loudness | `ebur128`: integrated LUFS, LRA, true peak | Original | Quiet < −24 LUFS (major < −30); loud > −9; true peak > −1 dBTP; LRA > 15 LU |
 | Level changes | 3 s blocks of sound more than 10 dB from the median block | Original | Minor |
-| Noise floor / SNR | 50 ms RMS windows of 16 kHz mono. Noise = 10th percentile of the non-speech windows (digital silence excluded). SNR = speech (or sound) RMS − noise. Measured **only** in real pauses (≥ 1 s), and only with ≥ 5% speech or sound present; otherwise "not measured". | Original | Noise > −50 dBFS minor (> −40 major); SNR < 20 dB minor (< 10 major) |
+| Noise floor / SNR | 50 ms RMS windows of 16 kHz mono. Noise = 10th percentile of the non-speech windows (digital silence excluded). SNR = speech (or sound) RMS − noise. Measured **only** in continuous pauses: runs of ≥ 1.0 s of non-speech, non-digital-silence windows (short gaps between words do not add up), and only with ≥ 5% speech or sound present; otherwise "not measured" (closeout). | Original | Noise > −50 dBFS minor (> −40 major); SNR < 20 dB minor (< 10 major) |
 | Clipping | Share of samples at ≥ −0.1 dBFS, streamed at the native rate and channels | Original | Minor ≥ 0.01%, major ≥ 0.1% |
 | Speech | **Silero VAD v5.1.2** when installed (Silero's own window and hysteresis rules) | Original, 16 kHz | Info |
 | Sound vs. quiet | Without the model: an energy threshold halfway between the file's quiet and loud levels. Labelled **"energy-based … not speech detection"**. | Original | Info |
@@ -492,29 +492,31 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 
 ### Calibration on generated clips
 
-`tests/videolib.py` builds 19 clips:
+`tests/videolib.py` builds 21 clips (19 at M4, plus `shake_burst` and `hiss_continuous` in the closeout):
 - **Picture:** real photographs (scikit-image samples) as a still "set", per-frame sensor noise, a small moving subject, and a 1280×720 camera crop that stays still, jitters (shake) or moves smoothly (pan).
 - **Sound:** a ~23 s synthetic speech passage (Windows speech synthesiser; fixture `tests/fixtures/audio/speech_tts.wav`), with faint room noise.
 - **Defects** are inserted at known times.
 
-`tests/calibrate_video_analysis.py` runs the same analysis code. Results: **19/19 as expected with energy-based sound, and 19/19 with Silero VAD** (`m4-calibration-energy.json`, `m4-calibration-vad.json`).
+`tests/calibrate_video_analysis.py` runs the same analysis code. Results after the closeout (`ANALYZER_VERSION` 3): **21/21 as expected with energy-based sound, and 21/21 with Silero VAD** (`m4-calibration-energy.json`, `m4-calibration-vad.json`).
 
 | Clip (defect) | Major/minor findings | Picture measured | Sound measured | Sound/speech share (energy / VAD) |
 |---|---|---|---|---|
-| clean | — | 0 cuts · shake 0.025% | −22.6 LUFS · TP −3.0 · noise −81 dBFS · clip 0% | 0.74 / 0.75 |
+| clean | — | 0 cuts · shake 0.024% (strongest window 0.048%) | −22.6 LUFS · TP −3.0 · noise **not measured** (the synthetic speech never pauses for 1 s) · clip 0% | 0.74 / 0.75 |
 | black (3.5 s at 8 s) | black **major** | black 3.53 s (8.0–11.5) | as clean | 0.74 / 0.75 |
 | frozen (4 s at 8 s) | frozen minor | frozen 3.4 s | as clean | 0.74 / 0.75 |
 | dead air (black + silence 8–11.5 s) | dead air **major**, black **major**, silence minor | black 3.53 s | −22.8 LUFS | 0.61 / 0.62 |
 | long silence (3.5 s) | silence minor | — | −22.8 LUFS | 0.61 / 0.61 |
-| hiss (white noise, amplitude 0.025) | noise minor | — | noise −42.2 dBFS, SNR 20.9 | 0.66 / 0.75 |
-| noisy (white noise, amplitude 0.063) | noise **major** | — | noise −34.3 dBFS, SNR 13.1 | 0.65 / 0.76 |
+| hiss (white noise, amplitude 0.025; the speaker pauses 9–11 s) | noise minor, silence minor (the 2 s pause is under −30 dB) | — | noise −42.3 dBFS (energy: 5 pauses ≥ 1 s; VAD: 1) | 0.59 / 0.68 |
+| hiss, continuous speech (closeout) | energy: noise minor · **VAD: none** | — | energy −42.3 dBFS (level gaps between words reach 1.0–1.15 s) · VAD: noise **not measured, no pause of 1 s or longer** | 0.66 / 0.75 |
+| noisy (white noise, amplitude 0.063; pause 9–11 s) | noise **major** | — | noise −34.3 / −34.4 dBFS | 0.57 / 0.69 |
 | quiet (−19 dB) | too quiet **major** | — | −38.6 LUFS | 0.66 / 0.75 |
 | level jump (−20 dB for 9 s) | level changes minor, loudness range minor | — | LRA 21.3 LU, block deviation 18.2 dB | 0.70 / 0.76 |
 | clipped (+14 dB, hard clip) | clipping **major**, true peak minor | — | 3.01% of samples clipped, TP +0.4 | 0.70 / 0.77 |
 | letterbox (2.39:1 in 16:9) | black bars minor | bars 15.6% per side (expected 15.6%) | — | — |
-| shaky (±24 px of 1280 per frame) | shake **major** | 1.49% · 0 false cuts | — | — |
-| gentle shake (±7 px) | shake minor | 0.44% | — | — |
-| smooth pan (15 px/s) | — (not shake) | 0.041% | — | — |
+| shaky (±24 px of 1280 per frame) | shake **major** | strongest window 1.61%, overall 1.51% · 0 false cuts | — | — |
+| gentle shake (±7 px) | shake minor | strongest window 0.49%, overall 0.45% | — | — |
+| shake burst (±24 px only at 9–12 s; closeout) | shake **major** | strongest window 1.51%, overall **0.61%** (the old overall rule said minor) · 0 false cuts | — | — |
+| smooth pan (15 px/s) | — (not shake) | strongest window 0.061%, overall 0.040% | — | — |
 | turbulent (fixed camera, picture changing everywhere every frame; added after the real clip) | — (info: shake not measured reliably) | median frame match 0.74, 0% of windows trusted | — | — |
 | scenes (4 shots) | — (info: 3 cuts at 5/10/15 s) | cut scores 24.9 / 19.0 / 21.4 | — | — |
 | speech WAV | — | — | as clean | 0.74 / 0.75 |
@@ -527,6 +529,8 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 3. A steady tone has no level dynamics, so a percentile threshold called it all quiet and reported its level as "noise". Sound activity now adapts to the file's level spread, and the noise floor is measured only in real pauses.
 4. **From the real clip:** shake on footage dominated by moving water was a false positive (see below). Windows are now trusted only when frames match well, and the "turbulent" clip was added to cover this.
 5. Freeze tolerance: −60 dB missed the first ~0.6 s of an encoded freeze (x264 keeps refining the held frame), and −40 dB flagged camera noise as frozen. I chose −50 dB. The start is still reported up to ~0.65 s late; this is documented and tested.
+6. **Closeout, noise:** the noise floor counted quiet windows across the whole file, so many short gaps between words could add up to "a pause". It now uses only continuous pauses of ≥ 1.0 s. Consequence, measured: the synthetic speech never pauses for 1 s, so clean speech clips now report noise as not measured (they read −81 dBFS before). The hiss and noisy clips were given a realistic 2 s pause, and `hiss_continuous` keeps the continuous case: with Silero it is "not measured"; energy-based it is still measured, because in hiss the level gaps between words reach 1.0–1.15 s.
+7. **Closeout, shake:** severity came from the overall RMS, so a short violent shake in a long steady recording was diluted. The new `shake_burst` clip (1.51% in its worst window, 0.61% overall) was minor under the old rule and is major now. Testing the smooth-pan case at the strongest-window level exposed an end-of-file artefact: edge padding made a steady pan read as jitter in the first and last windows. Odd-reflection padding fixed it.
 
 ### Real-clip validation
 
@@ -539,7 +543,7 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 
 | Finding | Result (energy / Silero VAD) | Checked against the clip | Verdict |
 |---|---|---|---|
-| Background noise **major** | Noise floor −26.6 / −25.6 dBFS; sound or speech 11.7 / 12.4 dB above it | Broadband noise up to the 17 kHz codec limit, swelling every few seconds (waves and wind on the phone mic) | **Correct** |
+| Background noise **major** | Noise floor −26.1 / −25.7 dBFS (closeout: from 9 / 3 continuous pauses, 15.5 / 38.5 s); sound or speech 11.3 / 12.5 dB above it | Broadband noise up to the 17 kHz codec limit, swelling every few seconds (waves and wind on the phone mic) | **Correct** |
 | Peaks close to full scale (minor) | True peak +0.9 dBTP; sample peak +0.5 dBFS | Clear gust peaks in the waveform. Clipping share 0.003%, under the 0.01% limit, so clipping is correctly *not* flagged. | **Correct** |
 | No black, frozen, cuts or letterbox | 0 scene candidates (max score 5.0); bars 0% | One continuous handheld shot, full frame | **Correct** |
 | Silence | None ≥ 0.5 s below −30 dB | The wave noise never drops that low | **Correct** |
@@ -549,36 +553,59 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | Camera shake, **after the fix** | "Camera shake not measured reliably" (info): only 19% of windows trusted, median match 0.69 | The footage cannot be judged automatically, and the picture finding now says shake "could not be checked" | **Correct, and honest** |
 
 **Result after the fix:** two things to look at (background noise, major; peaks near full scale, minor). Both match the clip.
+- **Re-validated after the closeout** (`ANALYZER_VERSION` 3, `m4-real-clip.json`): the same findings and severities in both modes. The noise floor moved by ≤ 0.5 dB with the continuous-pause rule. The speech ranges are unchanged. Shake is still "not measured reliably" (19% trusted); its strongest window (1.92%) is not used because the file as a whole is not measurable.
 - Analysis took 0.6 s (energy) and 0.9 s (with VAD), on a 304×540 preview copy.
 - **The synthetic stand-in has a limit.** The "turbulent" clip reproduces the weak frame match that now triggers "not measured reliably". It does not reproduce the inflated shake value: 0.05% on it, against up to 6.5% on real water. The real clip remains the evidence for that failure.
 - **Still to validate:** footage that is genuinely shaky and textured (handheld walking on land). The water clip could only show the false-positive side.
 
-### Performance (measured on this machine, light-lane budget of 4 threads)
+### Performance and memory (measured on this machine, light-lane budget of 4 threads)
 
-16 min 13 s clip (the length of the user's real recording), 1920×1080 30 fps, camera-style picture, stereo AAC (`tests/perf_video_analysis.py`, `m4-performance.json`):
+`tests/perf_video_analysis.py` (`m4-performance.json`; the pre-closeout code in `m4-memory-before.json`):
+- **Recordings:** a 16 min 13 s clip (the length of the user's real recording), 1920×1080 30 fps, camera-style picture, stereo AAC, with its preview copy (960×540). A **4.05-hour** recording is the same clip and preview copy repeated 15 times with stream copy, so it decodes like one long file.
+- **Isolation:** each run is a fresh Python process. Peak memory comes from Windows `GetProcessMemoryInfo`, for the analysis process and for every FFmpeg process it started.
 
-| Run | Picture | Sound | Speech (VAD) | Total | Speed |
-|---|---|---|---|---|---|
-| Preview copy (960×540), energy-based | 6.5 s | 3.6 s | — | **10.2 s** | 95× real time |
-| Preview copy, with Silero VAD | 6.5 s | 3.6 s | 4.3 s | **14.5 s** | 67× real time |
-| No preview copy yet (1080p original) | 8.0 s | 3.6 s | — | 11.7 s | 83× real time |
+| Recording | Mode | Picture | Sound | Speech | Total | Speed | Python peak working set | Python peak private | FFmpeg peak | Temp disk |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 16 min | energy | 5.8 s | 3.3 s | — | **9.1 s** | 107× | 235 MB | 1,121 MB | 40 MB | 34 MB |
+| 16 min | Silero VAD | 5.8 s | 3.3 s | 3.6 s | **12.7 s** | 77× | 252 MB | 1,134 MB | 40 MB | 34 MB |
+| 4.05 h | energy | 84.8 s | 48.9 s | — | **134 s** | 109× | 670 MB | 1,142 MB | 100 MB | 513 MB |
+| 4.05 h | Silero VAD | 84.7 s | 50.2 s | 55.9 s | **191 s** | 76× | 691 MB | 1,160 MB | 100 MB | 513 MB |
 
-- Stored result: 15 KB.
-- Temporary disk: the 16 kHz PCM, about 31 MB for 16 minutes (about 460 MB at the 4-hour limit), deleted when the pass ends.
-- Preparing the preview copy is an M2 cost, measured then (87 s for the user's 16-minute 1440p recording) and not included above.
+**Before the closeout, the same 4.05-hour file peaked at 4,282 MB working set and 5,206 MB private** (16 min: 465 / 1,382 MB). The whole 16 kHz PCM was loaded (460 MB), converted to float64 for the RMS windows (1.8 GB, plus the same again for the squares), and converted to float32 again for VAD (0.9 GB). The 70 MB picture log was also read whole and split into lines.
+
+What changed:
+- The PCM file is memory-mapped.
+- RMS windows and Silero VAD convert it 60 s at a time.
+- The picture log is read line by line, keeping only frames that can be cut candidates (score ≥ 10).
+
+The results are identical: equivalence tests, the same findings at 16 min and 4 h, and the same real-clip numbers.
+
+- **Private memory is now flat with length:** 1,121 MB at 16 min and 1,142 MB at 4 h (+21 MB).
+  - Most of the ~1.1 GB is committed by the libraries (OpenCV, onnxruntime, numpy) at start-up. It is not used memory: the working set before analysis is 186 MB.
+  - The working-set growth at 4 h (to ~690 MB) is mainly pages of the memory-mapped PCM file, which Windows can drop under pressure.
+- **Practical requirement:**
+  - About 1.2 GB of committable memory and ~0.7 GB resident for the analysis process, plus ≤ 100 MB for FFmpeg, for any length up to 4 h.
+  - Temporary disk: about 2 MB per minute of audio, plus the picture log (~17 MB per hour). That is about 513 MB at 4 h, deleted when the job ends.
+- **Verified up to 4.05 h**, which covers the 4-hour upload limit (`MAX_MEDIA_DURATION_S`). Longer files are refused at upload.
+- **Other figures:**
+  - Stored result: 15 KB (16 min) and 81 KB (4 h).
+  - Preparing the preview copy is an M2 cost, measured then (87 s for the user's 16-minute 1440p recording), and is not included above.
+  - The no-preview-copy case (1080p original) measured 11.7 s for 16 min at M4.
 
 ### Tests actually run (M4)
 
 | Suite | Result |
 |---|---|
-| `tests/test_video_analysis.py` | **55 passed** with `AIKINZ_TEST_SILERO` set (**47 passed, 8 skipped** without the model file). |
-| **Total `pytest`** | **545 passed** (490 before M4), with the Silero model available |
+| `tests/test_video_analysis.py` | **71 passed** with `AIKINZ_TEST_SILERO` set (**60 passed, 11 skipped** without the model file). History: 55 at the M4 commit `a793bfb`, 56 after `6d5cfee`, 71 after the closeout. |
+| **Total `pytest`** | **561 passed** with the Silero model available (490 before M4; 545 at `a793bfb`, 546 at `6d5cfee`, 561 after the closeout) |
 | vitest | **72 passed** (+2: `analysisMarks.test.ts`) |
 | `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
-| `tests/calibrate_video_analysis.py` | 19/19 (energy) and 19/19 (Silero VAD) |
+| `tests/calibrate_video_analysis.py` | 21/21 (energy, `--no-vad`) and 21/21 (Silero VAD) after the closeout (19/19 and 19/19 at M4) |
 | Real clip (`Testing123.mp4`) | Every finding checked against the clip. The shake false positive was found and fixed; the user confirmed the Silero speech ranges by ear. |
-| `tests/e2e/phase3_m4_flow.py` (real Edge, server and worker) | **14/14**, run twice, 0 console errors |
-| Regression: `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m1_flow` 14/14, `phase3_m2_flow` 13/13, `phase2_image_flow`, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` | Pass |
+| `tests/e2e/phase3_m4_flow.py` (real Edge, server and worker) | **14/14**, 0 console errors (run twice at M4, again after the closeout) |
+| Regression after the closeout: `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m1_flow` 14/14, `phase3_m2_flow` 13/13, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app) | All pass, 0 console errors |
+| Real clip after the closeout | Same findings and severities in both modes (`m4-real-clip.json`) |
+| Long-file memory (`perf_video_analysis.py`, 16 min and 4.05 h, energy and VAD) | Recorded above; private memory flat with length |
 
 `test_video_analysis.py` covers:
 - **Parsers and rules:** shake trusted only on well-matched windows, and reported as "not measured reliably" otherwise; scdet, black, freeze, silence, ebur128, crop with all-black frames; cut confirmation; range maths; energy activity and noise rules; the clipping meter across chunk boundaries; "energy-based, not speech"; bounded confidence; Silero's segment rules; the pinned allow-list entry.
@@ -607,6 +634,30 @@ Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysi
 **Fixed after the report (user's re-analysis with Silero installed):**
 - The "No scene changes" finding showed "Measured 0 scdet score": the value was the number of cuts, labelled as a score. It now shows the highest scene-change score (compared with the 10 threshold). When high-scoring moments were rejected by cut confirmation, the finding says how many were camera or subject motion. `ANALYZER_VERSION` is 2, so results stored by version 1 are analysed again. New unit test; pytest **546 passed** with the model, calibration 19/19 in both modes (`--no-vad` added so the energy-based run stays reproducible when Silero is installed).
 
+### M4 closeout (review of `6d5cfee` / `94be2a5`)
+
+1. **Noise floor from continuous pauses.**
+   - `sound_level_stats` keeps only runs of ≥ 1.0 s of non-speech, non-digital-silence windows (`long_runs`, `NOISE_PAUSE_MIN_S`). It no longer counts quiet windows across the file.
+   - The ≥ 5% sound/speech minimum is unchanged.
+   - Results record how many pauses and seconds were used (`noise_pauses`, `noise_pause_s`), and the finding says so, for example "measured in 3 pauses of 1 s or longer, 38.5 s in all".
+   - **Tests, energy and VAD paths:**
+     - 12 pauses of 0.5 s do not qualify, and 0.95 s does not either; one continuous 1.0 s pause does, and only it is measured.
+     - The VAD path gives the same results from speech ranges, keeps the 5% rule and ignores digital silence.
+     - On generated clips: `hiss` and `noisy` are measured in their 2 s pause in both modes, and `hiss_continuous` is "not measured" with Silero.
+2. **Localised shake.**
+   - Severity comes from the strongest trusted 2 s window. The overall RMS, shaky and severe seconds are kept in the finding's metric and text.
+   - **New `shake_burst` clip:** major, 1.51% strongest window against 0.61% overall.
+   - **Unit tests:** localised major in 2 minutes of steady footage (overall < 0.3%); sustained major; sustained minor; smooth pan with no finding; an untrusted severe window cannot make it major.
+   - The pan test exposed the edge-padding artefact, now fixed. A severe untrusted window's offset can spill ≤ 0.5 s into the next trusted window and read as minor there; this is documented in the test.
+3. **Peak memory.**
+   - Measured on a 4.05-hour recording, with and without Silero (see *Performance and memory*): 4.3 GB before, 0.7 GB working set after, and private memory flat with length (+21 MB from 16 min to 4 h).
+   - Streaming processing was implemented because the old figure was excessive. Equivalence tests: blocked RMS equals whole-file RMS, memory-mapped equals in-memory, the streamed log equals the text parser, int16 blocks of VAD equal float whole-file VAD to 1e-5, and the PCM file is still deleted.
+   - **Four-hour support is verified (4.05 h).**
+4. **Docs and regression.**
+   - Test counts reconciled (table above).
+   - `ANALYZER_VERSION` is 3, so cached version-2 results are analysed again.
+   - Full regression: pytest 561, vitest 72, tsc, oxlint and build clean; calibration 21/21 in both modes; real clip re-validated; every browser test passes (table above).
+
 ### Missing dependencies and limitations after M4
 
 - **Silero VAD is not installed by default.** Until a user downloads it (Model Center, about 2.3 MB), there is no speech detection: analysis reports energy-based sound vs. quiet and says so. Its pytest cases are skipped unless `AIKINZ_TEST_SILERO` points to the model file.
@@ -618,4 +669,7 @@ Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysi
 - **Letterbox** uses one median box for the whole file; mixed aspect ratios are not split per shot.
 - Cut confirmation needs the shake samples (10 fps). Very short files fall back to the scene score alone.
 - Analysis is per file, not per sequence. Marks appear on clips of analysed files only.
-- Long files need temporary disk for the 16 kHz PCM (about 460 MB at 4 hours).
+- Long files need temporary disk: the 16 kHz PCM plus the picture log, about 513 MB at 4 hours (measured), deleted when the job ends.
+- **Noise during continuous speech:** the noise floor needs one pause of ≥ 1 s. Speech with no such pause (as in the synthetic fixture) gets "noise not measured" rather than a guess, so heavy noise under non-stop talking is not flagged with Silero. Without Silero, level-based gaps can still qualify (the `hiss_continuous` clip).
+- **Shake bleed:** the 1 s moving average spreads the offset left by a strong motion up to ~0.5 s into the neighbouring window, which can read as minor shake there.
+- **Memory** was verified up to 4.05 h (about 1.2 GB committable and 0.7 GB resident for the analysis process, plus ≤ 100 MB per FFmpeg process). Longer recordings are refused at upload.

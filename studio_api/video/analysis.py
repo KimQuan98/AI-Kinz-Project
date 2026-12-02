@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-ANALYZER_VERSION = 2   # 2: scene finding reports the highest score, not the cut count
+ANALYZER_VERSION = 3   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window
 
 # ── thresholds ─────────────────────────────────────────────────────────────
 SCENE_SCORE = 10.0            # scdet score (0–100) that makes a frame a cut candidate
@@ -75,6 +75,7 @@ SHAKE_MIN_MATCH = 0.8
 SHAKE_MIN_RELIABLE = 0.5      # below this share of trusted windows: "not measured reliably"
 SHAKE_FPS, SHAKE_W = 10, 160
 RMS_WINDOW_S = 0.05
+NOISE_PAUSE_MIN_S = 1.0       # the noise floor is measured only in continuous pauses at least this long
 PCM_RATE = 16000
 MAX_RANGES = 2000
 
@@ -157,11 +158,12 @@ def total(ranges: Sequence[Range]) -> float:
 _NUM = r"(-?[\d.]+(?:e-?\d+)?)"
 
 
-def parse_scene_scores(log: str) -> List[Tuple[float, float]]:
-    """(time, score) for every frame, from `metadata=mode=print` after scdet."""
+def parse_scene_scores(log) -> List[Tuple[float, float]]:
+    """(time, score) for every frame, from `metadata=mode=print` after scdet.
+    `log` is the text or an iterable of lines."""
     out: List[Tuple[float, float]] = []
     t: Optional[float] = None
-    for line in log.splitlines():
+    for line in (log.splitlines() if isinstance(log, str) else log):
         m = re.search(r"pts_time:" + _NUM, line)
         if m:
             t = float(m.group(1))
@@ -206,6 +208,36 @@ def confirm_cuts(cands: List[Tuple[float, float]], responses: Sequence[float],
         if not near or min(near) < CUT_RESPONSE:
             out.append((t, sc))
     return out
+
+
+def read_picture_log(path: Path) -> Tuple[List[Tuple[float, float]], float, int, str]:
+    """Stream the picture pass log once: per-frame scene scores are parsed as
+    they are read and only the frames that can be cut candidates (score ≥
+    SCENE_SCORE) are kept. Returns (those scores, the highest score, frames
+    scored, the rest of the log for the black/freeze/crop parsers). Memory
+    does not grow with the per-frame metadata print (~70 MB of log at 4 h)."""
+    keep: List[Tuple[float, float]] = []
+    top, frames = 0.0, 0
+    rest: List[str] = []
+    t: Optional[float] = None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if "pts_time:" in line and "Parsed_metadata" in line:
+                m = re.search(r"pts_time:" + _NUM, line)
+                t = float(m.group(1)) if m else None
+                continue
+            if "lavfi.scd.score=" in line:
+                m = re.search(r"lavfi\.scd\.score=" + _NUM, line)
+                if m and t is not None:
+                    sc = float(m.group(1))
+                    frames += 1
+                    top = max(top, sc)
+                    if sc >= SCENE_SCORE:
+                        keep.append((t, sc))
+                t = None
+                continue
+            rest.append(line)
+    return keep, top, frames, "".join(rest)
 
 
 def parse_black(log: str) -> List[Range]:
@@ -318,7 +350,7 @@ class ShakeMeter:
         pad = k // 2
 
         def smooth(v):
-            vp = np.pad(v, pad, mode="edge")
+            vp = np.pad(v, pad, mode="reflect", reflect_type="odd")   # keeps a steady pan straight at the ends
             return np.convolve(vp, kernel, mode="valid")
         jx, jy = tx - smooth(tx), ty - smooth(ty)
         mag = np.sqrt(jx ** 2 + jy ** 2) / self.w * 100      # % of the frame width
@@ -385,16 +417,31 @@ class ClipMeter:
                 "ranges": ranges}
 
 
+PCM_BLOCK_WINDOWS = 1200        # 60 s of audio per block: memory stays flat with length
+
+
 def rms_windows(pcm: np.ndarray, rate: int = PCM_RATE) -> np.ndarray:
-    """RMS level (dBFS) of each 50 ms window of int16 mono audio."""
+    """RMS level (dBFS) of each 50 ms window of int16 mono audio. Works in
+    blocks, so a memory-mapped 4-hour file is never converted all at once."""
     n = int(rate * RMS_WINDOW_S)
     k = len(pcm) // n
     if k == 0:
         return np.zeros(0)
-    x = pcm[:k * n].astype(np.float64).reshape(k, n) / 32768.0
-    rms = np.sqrt(np.mean(x * x, axis=1))
+    out = np.empty(k, dtype=np.float64)
+    for b in range(0, k, PCM_BLOCK_WINDOWS):
+        e = min(k, b + PCM_BLOCK_WINDOWS)
+        x = np.asarray(pcm[b * n:e * n], dtype=np.float32).reshape(e - b, n) / 32768.0
+        rms = np.sqrt(np.mean(np.square(x, dtype=np.float64), axis=1))
+        out[b:e] = rms
     with np.errstate(divide="ignore"):
-        return np.maximum(20 * np.log10(np.maximum(rms, 1e-12)), -120.0)
+        return np.maximum(20 * np.log10(np.maximum(out, 1e-12)), -120.0)
+
+
+def open_pcm(path: Path) -> np.ndarray:
+    """The 16 kHz int16 PCM file, memory-mapped (read on demand, not loaded)."""
+    if Path(path).stat().st_size < 2:
+        return np.zeros(0, dtype="<i2")
+    return np.memmap(path, dtype="<i2", mode="r")
 
 
 def ranges_to_mask(ranges: Sequence[Range], n: int, step: float) -> np.ndarray:
@@ -420,6 +467,21 @@ def mask_to_ranges(mask: np.ndarray, step: float, min_len: float = 0.0, gap: flo
     return [r for r in out if r[1] - r[0] >= min_len]
 
 
+def long_runs(mask: np.ndarray, min_windows: int) -> np.ndarray:
+    """Only the runs of consecutive True windows that are at least
+    `min_windows` long (shorter runs are cleared)."""
+    out = np.zeros(len(mask), dtype=bool)
+    if not len(mask) or min_windows <= 0:
+        return mask.copy() if min_windows <= 0 else out
+    m = np.concatenate([[False], mask.astype(bool), [False]])
+    d = np.diff(m.astype(np.int8))
+    starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+    for a, b in zip(starts, ends):
+        if b - a >= min_windows:
+            out[a:b] = True
+    return out
+
+
 def energy_activity(db: np.ndarray) -> np.ndarray:
     """Sound vs. quiet from the level alone (no speech model). The threshold
     sits halfway between the quiet and loud levels of this file (10th and 90th
@@ -440,25 +502,29 @@ def energy_activity(db: np.ndarray) -> np.ndarray:
 def sound_level_stats(db: np.ndarray, speech: Optional[List[Range]]) -> dict:
     """Noise floor, SNR, and the sound (or speech) ranges.
     `speech` = VAD ranges, or None to use energy-based sound activity.
-    The noise floor is only measured in real pauses (≥ 1 s of non-speech,
-    non-digital-silence windows) and only when there is sound or speech to
-    compare it with; otherwise it is reported as not measured."""
+    The noise floor is only measured in real pauses: continuous runs of at
+    least NOISE_PAUSE_MIN_S of non-speech, non-digital-silence windows (many
+    short gaps between words do not add up to a pause), and only when at least
+    5% of the file is sound or speech to compare it with; otherwise it is
+    reported as not measured."""
     n = len(db)
     if n == 0:
         return {"noise_floor_db": None, "signal_db": None, "snr_db": None, "active_ranges": [],
-                "active_share": 0.0, "noise_from": "no audio"}
+                "active_share": 0.0, "noise_from": "no audio", "noise_pauses": 0, "noise_pause_s": 0.0}
     live = db > DIGITAL_SILENCE_DB
     active = ranges_to_mask(speech, n, RMS_WINDOW_S) if speech is not None else energy_activity(db)
     quiet = (~active) & live
+    pauses = long_runs(quiet, int(round(NOISE_PAUSE_MIN_S / RMS_WINDOW_S)))
+    pause_ranges = mask_to_ranges(pauses, RMS_WINDOW_S)
     noise, noise_from = None, "pauses"
     if active.mean() < 0.05:
         noise_from = "not measured: no speech found" if speech is not None else "not measured: no sound"
-    elif quiet.sum() >= int(1.0 / RMS_WINDOW_S):
-        noise = float(np.percentile(db[quiet], 10))
+    elif pauses.any():
+        noise = float(np.percentile(db[pauses], 10))
     elif (~active).any() and not quiet.any():
         noise_from = "digital silence"
     else:
-        noise_from = "not measured: no pauses"
+        noise_from = f"not measured: no pause of {NOISE_PAUSE_MIN_S:g} s or longer"
     sig = None
     if active.any():
         p = np.mean(10 ** (db[active] / 10))
@@ -466,7 +532,9 @@ def sound_level_stats(db: np.ndarray, speech: Optional[List[Range]]) -> dict:
     snr = (sig - noise) if sig is not None and noise is not None else None
     return {"noise_floor_db": noise, "signal_db": sig, "snr_db": snr, "noise_from": noise_from,
             "active_ranges": mask_to_ranges(active, RMS_WINDOW_S, min_len=0.25),
-            "active_share": float(active.mean())}
+            "active_share": float(active.mean()),
+            "noise_pauses": len(pause_ranges) if noise is not None else 0,
+            "noise_pause_s": round(total(pause_ranges), 2) if noise is not None else 0.0}
 
 
 def level_jumps(db: np.ndarray, active_ranges: List[Range]) -> dict:
@@ -563,19 +631,29 @@ def findings_for(m: dict) -> List[Finding]:
                 [], {"value": round(sh["match_median"], 2), "threshold": SHAKE_MIN_MATCH,
                      "unit": "median frame match", "compare": "<"}, 0.7))
         elif sh.get("rms_pct") is not None:
+            # Severity comes from the strongest trusted 2 s window, so a short
+            # violent shake is not diluted by a long steady recording; the
+            # overall RMS (trusted windows only) is kept as context.
             v = sh["rms_pct"]
             good = [w for w in sh["windows"] if w[3] >= SHAKE_MIN_MATCH]
+            worst_w = max(good, key=lambda w: w[2]) if good else None
+            worst = worst_w[2] if worst_w else v
             shaky = merge([(w[0], w[1]) for w in good if w[2] >= SHAKE_MINOR])
-            if v >= SHAKE_MINOR or shaky:
-                worst = max([w[2] for w in good] or [v])
-                sev = "major" if v >= SHAKE_MAJOR else "minor"
+            severe = merge([(w[0], w[1]) for w in good if w[2] >= SHAKE_MAJOR])
+            if worst >= SHAKE_MINOR:
+                sev = "major" if worst >= SHAKE_MAJOR else "minor"
+                where = f" at {_fmt_ranges([(worst_w[0], worst_w[1])], 1)}" if worst_w else ""
+                detail = (f"Strongest 2 s window: {worst:.2f}% of the frame width (RMS){where}; "
+                          f"{v:.2f}% over the whole file. Shaky (≥ {SHAKE_MINOR:g}%) for {total(shaky):.0f} s"
+                          + (f", strongly (≥ {SHAKE_MAJOR:g}%) for {total(severe):.0f} s" if severe else "")
+                          + f": {_fmt_ranges(shaky)}.")
                 out.append(Finding(
-                    "shake", "picture", sev, "Camera shake",
-                    f"Jitter of {v:.2f}% of the frame width overall (RMS), up to {worst:.2f}% in 2 s windows"
-                    + (f"; shaky at {_fmt_ranges(shaky)}." if shaky else "."),
-                    shaky or [(0.0, dur)],
-                    {"value": round(v, 3), "threshold": SHAKE_MINOR, "unit": "% of width (RMS)", "compare": ">="},
-                    heuristic_confidence(max(v, worst), SHAKE_MINOR, 1.0)))
+                    "shake", "picture", sev, "Camera shake", detail, shaky or [(0.0, dur)],
+                    {"value": round(worst, 3), "threshold": SHAKE_MINOR,
+                     "unit": "% of width (RMS, strongest 2 s window)", "compare": ">=",
+                     "major_threshold": SHAKE_MAJOR, "overall_pct": round(v, 3),
+                     "shaky_s": round(total(shaky), 1), "severe_s": round(total(severe), 1)},
+                    heuristic_confidence(worst, SHAKE_MINOR, 1.0)))
 
     if snd:
         sil = snd["silence"]
@@ -636,7 +714,10 @@ def findings_for(m: dict) -> List[Finding]:
         bad_snr = snr is not None and snr < SNR_MINOR_DB
         if bad_noise or bad_snr:
             sev = "major" if (nf is not None and nf > NOISE_MAJOR_DB) or (snr is not None and snr < SNR_MAJOR_DB) else "minor"
-            detail = (f"Noise floor {nf:.1f} dBFS (measured in the {st['noise_from']})"
+            where = (f"measured in {st['noise_pauses']} pause{'s' if st['noise_pauses'] != 1 else ''} of "
+                     f"{NOISE_PAUSE_MIN_S:g} s or longer, {st['noise_pause_s']:.1f} s in all"
+                     if st.get("noise_pauses") else f"measured in the {st['noise_from']}")
+            detail = (f"Noise floor {nf:.1f} dBFS ({where})"
                       + (f"; {basis} is {snr:.1f} dB above it." if snr is not None else "."))
             out.append(Finding("noise", "sound", sev, "Background noise", detail, [(0.0, dur)],
                                {"value": round(nf, 1) if nf is not None else None, "threshold": NOISE_MINOR_DB,
@@ -755,8 +836,7 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
         ctx.ffmpeg_stream(args, chunk_bytes=sw * sh * 50, on_chunk=meter.feed,
                           total_bytes=int(dur * SHAKE_FPS + 1) * sw * sh, step="Analysing the picture",
                           progress_span=span_v, stderr_file=log)
-        text = log.read_text(encoding="utf-8", errors="replace")
-        scores = parse_scene_scores(text)
+        scores, score_max, frames_scored, text = read_picture_log(log)
         candidates = scene_cuts(scores)
         cuts = confirm_cuts(candidates, meter.resp)
         black = parse_black(text)
@@ -767,9 +847,9 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
             "scenes": cuts, "black": black, "frozen": frozen,
             "letterbox": parse_crop(text, W, H, black),
             "shake": meter.result([t for t, _ in cuts]),
-            "scene_score_max": max([s for _, s in scores] or [0.0]),
+            "scene_score_max": score_max,
             "scene_candidates": len(candidates),
-            "frames_scored": len(scores),
+            "frames_scored": frames_scored,
         }
         timings["picture_s"] = round(time.perf_counter() - tv, 2)
 
@@ -793,7 +873,7 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
                           total_bytes=int(dur * rate * ch * 4), step="Analysing the sound",
                           progress_span=(lo, 90.0), stderr_file=log)
         text = log.read_text(encoding="utf-8", errors="replace")
-        pcm = np.fromfile(pcm_path, dtype="<i2")
+        pcm = open_pcm(pcm_path)               # memory-mapped: read in blocks, never loaded whole
         db = rms_windows(pcm)
         timings["sound_s"] = round(time.perf_counter() - ta, 2)
         speech = None
@@ -802,7 +882,7 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
             tvad = time.perf_counter()
             ctx.progress(90, "Detecting speech")
             model = vad.Silero(vad.model_path())
-            probs = model.probs(pcm.astype(np.float32) / 32768.0, is_cancelled=ctx.cancelled,
+            probs = model.probs(pcm, is_cancelled=ctx.cancelled,
                                 on_progress=lambda p: ctx.progress(90 + 8 * p / 100))
             speech = vad.speech_ranges(probs, dur)
             engine = vad.ENGINE
@@ -817,9 +897,13 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
             "levels": level_jumps(db, stats["active_ranges"]),
             "speech_engine": engine,
         }
+        mm = getattr(pcm, "_mmap", None)
+        del pcm
         try:
+            if mm is not None:
+                mm.close()                     # Windows cannot delete a mapped file
             pcm_path.unlink()
-        except OSError:
+        except (OSError, BufferError):
             pass
 
     measures["format"] = {"video": v, "audio": a, "container": facts.get("container"),
@@ -852,6 +936,7 @@ def _measurements_json(m: dict) -> dict:
     pic = m.get("picture")
     if pic:
         sh = pic["shake"]
+        trusted_w = [w[2] for w in sh.get("windows", []) if w[3] >= SHAKE_MIN_MATCH]
         out["picture"] = {"ran_on": pic["ran_on"], "scene_cuts": len(pic["scenes"]),
                           "scene_cut_scores": [[round(t, 3), round(sc, 1)] for t, sc in pic["scenes"][:200]],
                           "scene_score_max": round(pic["scene_score_max"], 2), "frames_scored": pic["frames_scored"],
@@ -859,6 +944,8 @@ def _measurements_json(m: dict) -> dict:
                           "black_s": round(total(pic["black"]), 2), "frozen_s": round(total(pic["frozen"]), 2),
                           "letterbox": pic["letterbox"],
                           "shake_rms_pct": round(sh["rms_pct"], 3) if sh.get("rms_pct") is not None else None,
+                          "shake_worst_window_pct": round(max(trusted_w), 3) if trusted_w else None,
+                          "shake_major_windows": sum(1 for x in trusted_w if x >= SHAKE_MAJOR),
                           "shake_frames": sh.get("frames"),
                           "shake_reliable_share": round(sh.get("reliable_share", 0.0), 3),
                           "shake_match_median": round(sh["match_median"], 3) if sh.get("match_median") is not None else None,
@@ -872,6 +959,7 @@ def _measurements_json(m: dict) -> dict:
                         "silence_s": round(total(snd["silence"]), 2), "silences": len(snd["silence"]),
                         "noise_floor_db": _r(st.get("noise_floor_db")), "signal_db": _r(st.get("signal_db")),
                         "snr_db": _r(st.get("snr_db")), "noise_from": st.get("noise_from"),
+                        "noise_pauses": st.get("noise_pauses", 0), "noise_pause_s": st.get("noise_pause_s", 0.0),
                         "active_share": round(st["active_share"], 3),
                         "clipped_share": cl["share"], "sample_peak_dbfs": _r(cl.get("peak_dbfs")),
                         "level_median_db": _r(snd["levels"].get("median_db")),

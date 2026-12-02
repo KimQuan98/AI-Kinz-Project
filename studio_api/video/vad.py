@@ -41,6 +41,9 @@ def model_path():
     return models.model_path(MODEL_NAME)
 
 
+BLOCK_WINDOWS = 1875                     # 60 s of 16 kHz audio converted at a time
+
+
 class Silero:
     def __init__(self, path):
         import onnxruntime as ort
@@ -51,15 +54,22 @@ class Silero:
 
     def probs(self, x: np.ndarray, is_cancelled: Callable[[], bool] = lambda: False,
               on_progress: Optional[Callable[[float], None]] = None) -> np.ndarray:
-        """Speech probability for every 32 ms window of 16 kHz mono float audio."""
+        """Speech probability for every 32 ms window of 16 kHz mono audio:
+        float in [-1, 1], or int16 (for example the memory-mapped PCM file).
+        Converted one block at a time, so memory does not grow with length."""
         n = len(x) // WINDOW
         out = np.zeros(n, dtype=np.float32)
         state = np.zeros((2, 1, 128), dtype=np.float32)
         ctx = np.zeros(CONTEXT, dtype=np.float32)
         sr = np.array(SR, dtype=np.int64)
-        x = x.astype(np.float32, copy=False)
+        scale = 1.0 / 32768.0 if x.dtype == np.int16 else 1.0
+        block = np.zeros(0, dtype=np.float32)
+        b0 = 0
         for i in range(n):
-            chunk = x[i * WINDOW:(i + 1) * WINDOW]
+            if i - b0 >= len(block) // WINDOW:
+                b0 = i
+                block = np.asarray(x[i * WINDOW:min(n, i + BLOCK_WINDOWS) * WINDOW], dtype=np.float32) * scale
+            chunk = block[(i - b0) * WINDOW:(i - b0 + 1) * WINDOW]
             inp = np.concatenate([ctx, chunk])[None, :]
             p, state = self.session.run(None, {"input": inp, "state": state, "sr": sr})
             out[i] = p[0, 0]

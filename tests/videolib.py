@@ -111,14 +111,25 @@ def long_silence(out):
     _av(out, aextra=",volume=enable='between(t,8,11.5)':volume=0")
 
 
+PAUSE = ",volume=enable='between(t,9,11)':volume=0"      # the speaker pauses 9–11 s; the noise goes on
+
+
 def hiss(out):
-    # white noise (amplitude 0.025, floor ≈ −42 dBFS RMS) under the speech
+    # white noise (amplitude 0.025, floor ≈ −42 dBFS RMS) under the speech, with a
+    # 2 s pause (the noise floor is measured only in pauses of ≥ 1 s)
+    _av(out, noise=0.0251, aextra=PAUSE)
+
+
+def hiss_continuous(out):
+    # the same hiss under continuous speech (no pause of 1 s between words): with
+    # Silero the noise floor cannot be measured, and the analysis must say so.
+    # Energy-based activity trims word edges in the hiss, so its gaps reach 1.0–1.15 s.
     _av(out, noise=0.0251)
 
 
 def noisy(out):
-    # heavy white noise (amplitude 0.063, floor ≈ −34 dBFS RMS) under the speech
-    _av(out, noise=0.063)
+    # heavy white noise (amplitude 0.063, floor ≈ −34 dBFS RMS) under the speech, 2 s pause
+    _av(out, noise=0.063, aextra=PAUSE)
 
 
 def quiet(out):
@@ -153,6 +164,13 @@ def shaky(out, amp=24):
 
 def gentle_shake(out):
     return shaky(out, amp=7)
+
+
+def shake_burst(out, amp=24):
+    # steady footage with one short, violent shake (9–12 s, the same jitter as
+    # `shaky`): a long steady recording must not dilute it to "minor"
+    j = lambda k: f"if(between(t,9,12),{amp}*(2*random({k})-1),0)"   # noqa: E731
+    _av(out, cam_x=f"160+{j(1)}", cam_y=f"90+{j(2)}")
 
 
 def pan(out):
@@ -212,6 +230,8 @@ CLIPS = {
     "dead_air": (dead_air, {"dead_air": "major", "black": "major", "silence": "minor"}, []),
     "long_silence": (long_silence, {"silence": "minor"}, ["dead_air", "black", "frozen"]),
     "hiss": (hiss, {"noise": "minor"}, ["clipping"]),
+    # no 1 s pause per Silero (noise not measured); energy-based gaps by level reach 1.0–1.15 s (measured)
+    "hiss_continuous": (hiss_continuous, {}, ["clipping"]),
     "noisy": (noisy, {"noise": "major"}, ["clipping"]),
     "quiet": (quiet, {"too_quiet": "major"}, ["clipping"]),
     "level_jump": (level_jump, {"level_jumps": "minor"}, ["clipping"]),
@@ -219,6 +239,7 @@ CLIPS = {
     "letterbox": (letterbox, {"letterbox": "minor"}, ["black"]),
     "shaky": (shaky, {"shake": "major"}, ["letterbox"]),
     "gentle_shake": (gentle_shake, {"shake": "minor"}, []),
+    "shake_burst": (shake_burst, {"shake": "major"}, ["letterbox"]),
     "pan": (pan, {}, ["shake"]),
     "turbulent": (turbulent, {"shake_unmeasured": "info"}, ["shake"]),
     "scenes": (scenes, {"scenes": "info"}, ["black", "shake"]),

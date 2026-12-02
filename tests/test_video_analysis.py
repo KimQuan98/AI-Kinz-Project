@@ -104,7 +104,7 @@ def test_energy_activity_and_noise_rules():
     assert st["noise_floor_db"] == pytest.approx(-70.0) and st["snr_db"] == pytest.approx(50.0, abs=0.5)
     steady = np.full(step * 10, -15.0)                  # a steady tone: all sound, noise not measured
     st = an.sound_level_stats(steady, None)
-    assert st["active_share"] == 1.0 and st["noise_floor_db"] is None and "no pauses" in st["noise_from"]
+    assert st["active_share"] == 1.0 and st["noise_floor_db"] is None and "no pause of 1 s" in st["noise_from"]
     st = an.sound_level_stats(steady, [])               # VAD found no speech
     assert st["noise_floor_db"] is None and "no speech" in st["noise_from"]
     zeros = np.full(step * 10, -120.0)
@@ -276,7 +276,8 @@ def silero(monkeypatch, tmp_path):
     assert vad.available()          # size and SHA-256 match the pinned model
 
 
-@pytest.mark.parametrize("name", ["clean", "long_silence", "noisy", "hiss", "tone_wav", "speech_wav", "dead_air"])
+@pytest.mark.parametrize("name", ["clean", "long_silence", "noisy", "hiss", "hiss_continuous", "tone_wav", "speech_wav",
+                                  "dead_air"])
 def test_generated_clip_with_silero_vad(built, silero, name, tmp_path):
     _fn, must, must_not = videolib.CLIPS[name]
     r = analyse_file(built[1][name], tmp_path)
@@ -581,3 +582,183 @@ def test_scene_finding_reports_highest_score_not_cut_count():
                                                                   "scene_score_max": 40.0,
                                                                   "scene_candidates": 1}})}["scenes"]
     assert cut.title == "1 scene change" and cut.metric["value"] == 40.0
+
+
+# ── M4 closeout: continuous pauses, localised shake ────────────────────────
+
+def _levels(pattern):
+    """50 ms windows from [(seconds, dBFS), …]."""
+    step = int(round(1 / an.RMS_WINDOW_S))
+    return np.concatenate([np.full(int(round(s * step)), db, dtype=float) for s, db in pattern])
+
+
+def test_long_runs_keeps_only_runs_long_enough():
+    m = np.array([1, 1, 0, 1, 1, 1, 0, 1], dtype=bool)
+    assert an.long_runs(m, 3).tolist() == [0, 0, 0, 1, 1, 1, 0, 0]
+    assert an.long_runs(m, 1).tolist() == m.tolist()
+    assert not an.long_runs(m, 4).any()
+    assert an.long_runs(np.zeros(0, dtype=bool), 3).size == 0
+
+
+def test_noise_floor_needs_one_continuous_pause_energy_based():
+    # 12 short pauses of 0.5 s (6 s of quiet in all, far more than 1 s): no pause qualifies
+    short = _levels([(1.5, -20.0), (0.5, -70.0)] * 12)
+    st = an.sound_level_stats(short, None)
+    assert st["noise_floor_db"] is None and st["noise_from"] == "not measured: no pause of 1 s or longer"
+    assert st["noise_pauses"] == 0
+    # 0.95 s is still too short
+    almost = _levels([(5.0, -20.0), (0.95, -70.0), (5.0, -20.0)])
+    assert an.sound_level_stats(almost, None)["noise_floor_db"] is None
+    # one continuous 1.0 s pause among the short ones qualifies, and only it is measured
+    one = _levels([(1.5, -20.0), (0.5, -60.0)] * 6 + [(1.5, -20.0), (1.0, -75.0)] + [(1.5, -20.0), (0.5, -60.0)] * 6)
+    st = an.sound_level_stats(one, None)
+    assert st["noise_floor_db"] == pytest.approx(-75.0) and st["noise_pauses"] == 1
+    assert st["noise_pause_s"] == pytest.approx(1.0) and st["snr_db"] == pytest.approx(55.0, abs=0.5)
+
+
+def test_noise_floor_needs_one_continuous_pause_with_vad():
+    # the same rule when the speech ranges come from Silero: level alone is not used
+    db = _levels([(20.0, -50.0)])                      # uniform level; the ranges decide
+    words = [(t, t + 1.5) for t in np.arange(0, 20, 2.0)]          # 0.5 s gaps
+    st = an.sound_level_stats(db, words)
+    assert st["noise_floor_db"] is None and "no pause of 1 s" in st["noise_from"]
+    gap = [(0.0, 8.0), (9.0, 20.0)]                                 # one 1.0 s gap
+    st = an.sound_level_stats(db, gap)
+    assert st["noise_floor_db"] == pytest.approx(-50.0) and st["noise_pauses"] == 1
+    # the 5% minimum is kept: under 5% speech → not measured, even with long pauses
+    st = an.sound_level_stats(db, [(0.0, 0.5)])
+    assert st["noise_floor_db"] is None and st["noise_from"] == "not measured: no speech found"
+    # a long digital-silence gap is not a pause to measure noise in
+    ds = _levels([(5.0, -30.0), (3.0, -120.0), (5.0, -30.0)])
+    st = an.sound_level_stats(ds, [(0.0, 5.0), (8.0, 13.0)])
+    assert st["noise_floor_db"] is None and st["noise_from"] == "digital silence"
+
+
+def _shake_finding(dx, resp=None):
+    resp = resp or [0.97] * len(dx)
+    sh = _meter_with(dx, resp).result()
+    base = {"duration_s": len(dx) / 10, "has_video": True, "has_audio": False,
+            "picture": {"scenes": [], "black": [], "frozen": [], "letterbox": None, "shake": sh}}
+    return {f.id: f for f in an.findings_for(base)}.get("shake"), sh
+
+
+def test_localised_severe_shake_is_major_not_diluted():
+    rng = np.random.default_rng(3)
+    steady = np.zeros(1200)                              # 2 minutes
+    steady[600:620] = rng.normal(0, 3, 20)              # one violent 2 s window
+    f, sh = _shake_finding(steady)
+    assert sh["rms_pct"] < an.SHAKE_MINOR                # the overall RMS alone would say "fine"
+    assert f.severity == "major" and f.metric["value"] >= an.SHAKE_MAJOR
+    assert f.metric["overall_pct"] < an.SHAKE_MINOR and f.metric["severe_s"] == pytest.approx(2.0)
+    (s, e), = f.ranges
+    assert 59.5 <= s <= 60.5 and 61.5 <= e <= 62.5
+
+
+def test_sustained_minor_shake_and_smooth_pan():
+    rng = np.random.default_rng(4)
+    f, _ = _shake_finding(rng.normal(0, 3, 300))         # sustained major
+    assert f.severity == "major" and f.metric["overall_pct"] >= an.SHAKE_MAJOR
+    f, _ = _shake_finding(rng.normal(0, 0.9, 300))       # sustained minor
+    assert f.severity == "minor" and an.SHAKE_MINOR <= f.metric["value"] < an.SHAKE_MAJOR
+    f, sh = _shake_finding(np.full(300, 1.5))            # a smooth pan: steady motion, no jitter
+    assert f is None and sh["rms_pct"] < 0.05
+    # a severe window whose frames do not match is not trusted and cannot make it major
+    # (the offset it leaves spills ≤ 0.5 s into the next trusted window through the
+    # 1 s moving average, which can still read as minor there)
+    dx = np.zeros(300)
+    dx[100:120] = rng.normal(0, 3, 20)
+    f, _ = _shake_finding(dx, [0.97] * 100 + [0.6] * 20 + [0.97] * 180)
+    assert f is None or (f.severity == "minor" and f.metric["value"] < an.SHAKE_MAJOR)
+
+
+def test_shake_burst_clip_is_major_at_the_burst(built, tmp_path):
+    r = analyse_file(built[1]["shake_burst"], tmp_path)
+    f = next(x for x in r["findings"] if x["id"] == "shake")
+    assert f["severity"] == "major" and f["metric"]["overall_pct"] < an.SHAKE_MAJOR
+    assert all(s >= 7.9 and e <= 12.3 for s, e in f["ranges"])     # burst at 9–12 s, 2 s windows
+    assert r["measurements"]["picture"]["scene_cuts"] == 0
+
+
+# ── M4 closeout: bounded memory ────────────────────────────────────────────
+
+def test_blocked_rms_matches_whole_file_and_memmap(tmp_path):
+    rng = np.random.default_rng(5)
+    n = int(an.PCM_RATE * an.RMS_WINDOW_S)
+    k = an.PCM_BLOCK_WINDOWS * 2 + 37                    # spans blocks, ragged end
+    pcm = (rng.normal(0, 3000, k * n + 123)).clip(-32768, 32767).astype("<i2")
+    x = pcm[:k * n].astype(np.float64).reshape(k, n) / 32768.0
+    ref = np.maximum(20 * np.log10(np.maximum(np.sqrt(np.mean(x * x, axis=1)), 1e-12)), -120.0)
+    assert np.allclose(an.rms_windows(pcm), ref, atol=1e-4)
+    f = tmp_path / "a.raw"
+    pcm.tofile(f)
+    mm = an.open_pcm(f)
+    assert isinstance(mm, np.memmap) and np.allclose(an.rms_windows(mm), ref, atol=1e-4)
+    del mm
+    (tmp_path / "empty.raw").write_bytes(b"")
+    assert an.rms_windows(an.open_pcm(tmp_path / "empty.raw")).size == 0
+
+
+def test_streamed_picture_log_matches_the_text_parser(tmp_path):
+    lines = []
+    for i in range(3000):
+        t = i / 30
+        sc = 40.0 if i in (300, 900) else (12.0 if i == 1500 else 0.5)
+        lines += [f"[Parsed_metadata_2 @ 0000] frame:{i} pts:{i * 512} pts_time:{t:.6g}\n",
+                  f"[Parsed_metadata_2 @ 0000] lavfi.scd.score={sc:.3f}\n"]
+        if i == 600:
+            lines.append("[blackdetect @ 0000] black_start:20 black_end:21.5 black_duration:1.5\n")
+    log = tmp_path / "picture.log"
+    log.write_text("".join(lines), encoding="utf-8")
+    scores, top, frames, rest = an.read_picture_log(log)
+    full = an.parse_scene_scores(log.read_text(encoding="utf-8"))
+    assert frames == len(full) == 3000 and top == 40.0
+    assert scores == [(t, s) for t, s in full if s >= an.SCENE_SCORE]
+    assert an.scene_cuts(scores) == an.scene_cuts(full)
+    assert "lavfi.scd.score" not in rest and an.parse_black(rest) == [(20.0, 21.5)]
+
+
+def test_analysis_deletes_its_pcm_file(built, tmp_path):
+    r = analyse_file(built[1]["clean"], tmp_path)
+    assert r["measurements"]["sound"]
+    assert not list(tmp_path.rglob("audio16k.raw"))      # the memory map is closed, so it can be deleted
+
+
+def test_vad_int16_blocks_match_float_whole(silero, built, tmp_path):
+    import subprocess
+    from processors import FFMPEG
+    raw = tmp_path / "s.raw"
+    subprocess.run([FFMPEG, "-v", "error", "-i", str(built[1]["speech_wav"]), "-ac", "1", "-ar", "16000",
+                    "-f", "s16le", str(raw)], check=True)
+    pcm = an.open_pcm(raw)
+    m = vad.Silero(vad.model_path())
+    a = m.probs(np.asarray(pcm).astype(np.float32) / 32768.0)
+    old = vad.BLOCK_WINDOWS
+    try:
+        vad.BLOCK_WINDOWS = 100                           # many block edges in a 20 s clip
+        b = m.probs(pcm)
+    finally:
+        vad.BLOCK_WINDOWS = old
+    assert len(a) == len(b) and np.allclose(a, b, atol=1e-5)
+    assert vad.speech_ranges(a) == vad.speech_ranges(b)
+
+
+def _noise_measurement(path, tmp_path):
+    s = analyse_file(path, tmp_path)["measurements"]["sound"]
+    return s["noise_floor_db"], s["noise_from"], s["noise_pauses"]
+
+
+def test_noise_is_measured_only_in_the_real_pause_energy_based(built, tmp_path):
+    nf, src, n = _noise_measurement(built[1]["hiss"], tmp_path)
+    assert -45 < nf < -39 and src == "pauses" and n >= 1
+    # without a speech model, gaps are found by level; in hiss, word edges fall under the
+    # threshold, so gaps between words reach 1.0–1.15 s and count as pauses
+    nf, src, n = _noise_measurement(built[1]["hiss_continuous"], tmp_path)
+    assert -45 < nf < -39 and src == "pauses"
+
+
+def test_noise_is_measured_only_in_the_real_pause_with_vad(built, silero, tmp_path):
+    for name, lo, hi in (("hiss", -45, -39), ("noisy", -37, -31)):
+        nf, src, n = _noise_measurement(built[1][name], tmp_path)
+        assert lo < nf < hi and src == "pauses" and n >= 1, (name, nf, src)
+    nf, src, n = _noise_measurement(built[1]["hiss_continuous"], tmp_path)
+    assert nf is None and src == "not measured: no pause of 1 s or longer" and n == 0
