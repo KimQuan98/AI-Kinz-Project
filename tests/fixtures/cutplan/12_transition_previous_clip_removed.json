@@ -1,0 +1,6 @@
+{"name": "a transition whose preceding clip is removed is dropped, with the reason",
+ "media": {"A": ["video", 120]}, "tracks": {"t_v1": [["c_a", "A", 0, 0, 10, null, null], ["c_b", "A", 10, 20, 30, null, 1.0], ["c_c", "A", 20, 40, 50, null, 1.0], ["c_d", "A", 30, 60, 70, null, 1.0]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 10, 20]]}, "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 40, 50], [20, 60, 70]]},
+            "transitions": {"c_c": false, "c_d": true},
+            "dropped": {"c_c": "the clip before it was removed"}, "duration_s": 30}}

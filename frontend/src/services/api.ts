@@ -7,7 +7,8 @@ import type {
   VersionsResponse,
 } from '../types/api'
 import type {
-  AnalysisState, MediaMetadata, PrepareStatus, RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline,
+  AnalysisState, ApplyReport, MediaMetadata, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
+  SequenceFull, SequenceSummary, SequenceSettings, Timeline,
 } from '../types/video'
 
 export class ApiError extends Error {
@@ -259,4 +260,23 @@ export const api = {
   videoAnalyze: (id: string, force = false) =>
     request<AnalysisState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/video-analyze${force ? '?force=1' : ''}`),
   mediaMetadata: (id: string) => request<MediaMetadata>('GET', `/api/v2/media/${id}/metadata`),
+
+  // Auto Edit (M5): plans are made by the video.plan job and applied as a new revision
+  createPlan: (sequenceId: string, goal: PlanGoal, params: Record<string, unknown>, baseRevision: number) =>
+    request<{ plan: PlanRecord | null; job_id?: string }>('POST', `/api/v2/sequences/${sequenceId}/plans`,
+      { goal, params, base_revision: baseRevision }),
+  planPreflight: (sequenceId: string, goal: PlanGoal, params: Record<string, unknown>) =>
+    request<{ revision: number; needs_analysis: string[]; code: string | null; error: string | null }>('GET',
+      `/api/v2/sequences/${sequenceId}/plan-preflight?goal=${goal}&params=${encodeURIComponent(JSON.stringify(params))}`),
+  plans: (sequenceId: string) =>
+    request<{ plans: PlanRecord[]; jobs: PlanJob[] }>('GET', `/api/v2/sequences/${sequenceId}/plans`),
+  previewPlan: (planId: string, enabled: string[]) =>
+    request<PlanPreview>('POST', `/api/v2/plans/${planId}/preview`, { enabled }),
+  applyPlan: (planId: string, enabled: string[], baseRevision: number, tab: string) =>
+    request<{ revision: number; previous_revision: number; report: ApplyReport }>('POST', `/api/v2/plans/${planId}/apply`,
+      { enabled, base_revision: baseRevision, confirm: true, tab }),
+  discardPlan: (planId: string) => request<{ ok: true }>('POST', `/api/v2/plans/${planId}/discard`),
+  planSequences: (planId: string, suggestions: string[]) =>
+    request<{ sequences: { id: string; name: string; duration_us: number; op: string }[] }>('POST',
+      `/api/v2/plans/${planId}/sequences`, { suggestions }),
 }

@@ -1,3 +1,4 @@
+import { filmstripTiles } from './virtual'
 import { useEffect, useRef, useState } from 'react'
 import type { FilmstripInfo, WaveformInfo } from '../../types/video'
 
@@ -52,15 +53,17 @@ export function ClipWaveform({ info, inUs, outUs, width, height }: {
 }
 
 /** Filmstrip tiles across a video clip: each tile shows the source frame
- *  nearest to the time at its left edge. */
-export function ClipFilmstrip({ info, inUs, speed, width, height, pps }: {
+ *  nearest to the time at its left edge. Only the tiles in the visible slice
+ *  [visibleFrom, visibleTo) px of the clip are drawn (M5 virtualisation); the
+ *  80-tile cap bounds the visible tiles. */
+export function ClipFilmstrip({ info, inUs, speed, width, height, pps, visibleFrom = 0, visibleTo = Infinity }: {
   info: FilmstripInfo; inUs: number; speed: number; width: number; height: number; pps: number
+  visibleFrom?: number; visibleTo?: number
 }) {
   const tileW = Math.max(8, Math.round((height * info.tile_w) / info.tile_h))
-  const n = Math.min(80, Math.ceil(width / tileW))
   const rows = Math.ceil(info.count / info.cols)
   const tiles = []
-  for (let k = 0; k < n; k++) {
+  for (const k of filmstripTiles(width, tileW, visibleFrom, visibleTo)) {
     const srcS = inUs / 1e6 + ((k * tileW) / pps) * speed
     const idx = Math.min(info.count - 1, Math.max(0, Math.floor(srcS / info.interval_s)))
     const col = idx % info.cols, row = Math.floor(idx / info.cols)

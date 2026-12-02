@@ -1,0 +1,10 @@
+{"name": "caption cues: crossing (trimmed), inside (deleted), under 0.2 s after the cut (deleted), spanning (one shorter cue), after (shifted)",
+ "media": {"A": ["video", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, null]]},
+ "cues": {"t_c1": [["q_cross", 8, 12, "cross"], ["q_in", 13, 15, "in"], ["q_short", 19, 20.1, "short"],
+                   ["q_span", 38, 52, "span"], ["q_after", 55, 56, "after"]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 10, 20], ["remove_range", 40, 50]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 20, 40], [30, 50, 60]]},
+            "cues": {"t_c1": [["q_cross", 8, 10], ["q_span", 28, 32], ["q_after", 35, 36]]},
+            "duration_s": 40, "report_counts": {"cues_deleted": 2, "cues_trimmed": 2}}}

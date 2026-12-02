@@ -1,0 +1,90 @@
+{
+  "label": "after",
+  "machine": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "threads": "16",
+    "ram_gb": "31.1",
+    "commit": "34da156",
+    "frontend_src_changed_since_commit": true
+  },
+  "procedure": "M5 measurements (PHASE3_M5_PLAN.md \u00a76), run BEFORE and AFTER the change with\nthe same script (not part of pytest):\n\n1. Timeline virtualisation: a 4-hour sequence of 2,000 clips (1,000 on V1 and\n   1,000 linked on A1 \u2014 the timeline's item limit, so no extra music clip),\n   generated with a fixed seed through the API: clip k starts at k \u00d7 14.4 s,\n   lengths uniform 3\u201311 s, from 4 prepared videolib media (filmstrips ready).\n   Edge headless 1600\u00d71000, device scale factor 1. Procedure: zoom to fit,\n   then zoom so 60 s spans the view; one warm-up run, then 3 runs of 60\n   Shift+wheel steps of 400 px at 16 ms spacing and 20 Ctrl+wheel zoom steps\n   with the pointer at x = 800. Recorded: requestAnimationFrame frame-time\n   p50/p95/max (median of the 3 runs) and DOM nodes under .tl-grid.\n2. Gap at cuts in Quick Preview: a sequence with cuts between different media\n   and within the same media; while it plays, requestVideoFrameCallback\n   timestamps of every picture element give the gaps between presented frames.",
+  "browser": "Microsoft Edge 158.0.4370.45 (headless)",
+  "sequence": {
+    "clips": 2000,
+    "duration_h": 4.0,
+    "seed": 5
+  },
+  "dom_nodes_fit": 19089,
+  "dom_nodes_60s_view": 269,
+  "scroll": {
+    "p50_ms": 5.6,
+    "p95_ms": 5.7,
+    "max_ms": 5.8
+  },
+  "zoom": {
+    "p50_ms": 5.6,
+    "p95_ms": 5.7,
+    "max_ms": 5.7
+  },
+  "dom_nodes_after_scroll": 341,
+  "runs": [
+    {
+      "scroll": {
+        "frames": 425,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.8
+      },
+      "zoom": {
+        "frames": 133,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.9
+      },
+      "dom_nodes": 341
+    },
+    {
+      "scroll": {
+        "frames": 356,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.8
+      },
+      "zoom": {
+        "frames": 142,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.7
+      },
+      "dom_nodes": 344
+    },
+    {
+      "scroll": {
+        "frames": 426,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.7
+      },
+      "zoom": {
+        "frames": 136,
+        "p50_ms": 5.6,
+        "p95_ms": 5.7,
+        "max_ms": 5.7
+      },
+      "dom_nodes": 335
+    }
+  ],
+  "gap_at_cuts": {
+    "cuts": 6,
+    "frames_presented": 629,
+    "max_gap_ms": 66.7,
+    "gaps_over_2_frames": [
+      66.7
+    ],
+    "p99_gap_ms": 39.0,
+    "video_elements": 2
+  },
+  "console_errors": []
+}

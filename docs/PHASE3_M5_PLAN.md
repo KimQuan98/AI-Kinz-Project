@@ -1,6 +1,6 @@
 # Phase 3 / M5: AI-assisted editing — implementation plan and test strategy
 
-Status: **revision 3, for review; nothing implemented.**
+Status: **revision 3, approved (`34da156`); implemented in the M5 closeout.** The deviations found during implementation are listed in `PHASE3_REPORT.md` → M5.
 - Revision 1 (`11a4135`) was approved in direction. R1, R3, R4, R5 and R6 were accepted with clarifications, and R2 as static reframing only.
 - Revision 2 (`b190a1a`) answered review items 1–9. This revision answers the five final clarifications (preflight, no measurable audio, music and duration, multi-track scoring, transitions). Both change logs are at the end.
 - It builds on M4 (accepted at `dfa0baf`) and follows `PHASE3_PLAN.md` §7 and the M5 row in §10, including the additions approved after M3.

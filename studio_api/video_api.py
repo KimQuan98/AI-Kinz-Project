@@ -18,6 +18,11 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/media/<mid>/metadata            (fps, VFR, HDR, rotation, audio)
   POST /api/v2/media/<mid>/video-analyze       (queue analysis; cached result unless ?force=1)
   GET  /api/v2/media/<mid>/video-analysis      (cached analysis or null, latest job, speech engine)
+  POST /api/v2/sequences/<sid>/plans           (Auto Edit plan job; 409 needs_analysis / conflict,
+                                                422 no_measurable_audio / no_video_to_analyse)
+  GET  /api/v2/sequences/<sid>/plan-preflight  (the same preflight as a read)
+  GET  /api/v2/sequences/<sid>/plans           GET /api/v2/plans/<id>
+  POST /api/v2/plans/<id>/preview | apply | discard | sequences
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -443,3 +448,193 @@ def project_derivatives(pid):
     rows = db().execute("SELECT * FROM media_assets WHERE project_id=? AND owner_user_id=? AND deleted_at IS NULL"
                         " AND media_type IN ('video','audio')", (pid, owner)).fetchall()
     return jsonify({"media": {r["id"]: prepare.status(db(), owner, r) for r in rows}})
+
+
+# ── Auto Edit plans (M5, PHASE3_M5_PLAN.md §4.2) ───────────────────────────
+
+_PLAN_STATUS = {"not_found": 404, "stale": 409, "not_applicable": 400, "apply_failed": 500}
+
+
+def _plan_error(exc):
+    code = getattr(exc, "code", "invalid_plan")
+    return jsonify({"error": exc.message, "path": exc.path or None, "code": code}), _PLAN_STATUS.get(code, 422)
+
+
+def _plan_or_404(pid: str):
+    from .video import plan_job
+    if not _valid_id(pid):
+        return None
+    row = plan_job.plan_row(db(), current_owner_id(), pid)
+    if row is None or seqs.get(db(), current_owner_id(), row["sequence_id"]) is None:
+        return None
+    return row
+
+
+@bp.post("/sequences/<sid>/plans")
+def create_plan(sid):
+    """Queue a plan (202), or return the identical proposed plan (200).
+    409 needs_analysis lists the files to analyse first; 409 conflict when
+    base_revision is not current; 422 no_measurable_audio /
+    no_video_to_analyse when the goal has nothing it can measure."""
+    from .video import cutplan, plan_job
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return err("Expected a JSON object.", 400)
+    base = body.get("base_revision")
+    if isinstance(base, bool) or not isinstance(base, int) or base < 1:
+        return err("base_revision must be the current revision.", 422)
+    if base != row["revision"]:
+        return jsonify({"error": "This sequence was changed; plan again from the current version.",
+                        "code": "conflict", "revision": row["revision"]}), 409
+    try:
+        goal = body.get("goal")
+        if goal not in cutplan.GOALS:
+            raise cutplan.PlanError(f"goal must be one of {', '.join(cutplan.GOALS)}", "goal")
+        params = cutplan.normalise_params(goal, body.get("params"))
+        missing, code = plan_job.preflight(db(), owner, row, goal, params)
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    if code:
+        from .video import planner
+        return jsonify({"error": planner.MESSAGES[code], "code": code}), 422
+    if missing:
+        return jsonify({"error": "Some files need to be analysed first.", "code": "needs_analysis",
+                        "media": missing}), 409
+    kind, val = plan_job.queue(db(), owner, row, goal, params)
+    if kind == "plan":
+        return jsonify({"plan": plan_job.plan_dict(val), "job": None})
+    return jsonify({"plan": None, "job_id": val}), 202
+
+
+@bp.get("/sequences/<sid>/plan-preflight")
+def plan_preflight(sid):
+    """The same goal preflight as POST /plans, as a read: which files need an
+    analysis first, or the goal-specific reason nothing can be measured
+    (?goal=…&params=<json>). The browser asks this before planning."""
+    from .video import cutplan, plan_job, planner
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    try:
+        goal = request.args.get("goal")
+        if goal not in cutplan.GOALS:
+            raise cutplan.PlanError(f"goal must be one of {', '.join(cutplan.GOALS)}", "goal")
+        try:
+            raw = json.loads(request.args.get("params") or "{}")
+        except ValueError:
+            raise cutplan.PlanError("params must be JSON", "params") from None
+        params = cutplan.normalise_params(goal, raw)
+        missing, code = plan_job.preflight(db(), owner, row, goal, params)
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    return jsonify({"revision": row["revision"], "needs_analysis": missing, "code": code,
+                    "error": planner.MESSAGES.get(code) if code else None})
+
+
+@bp.get("/sequences/<sid>/plans")
+def list_plans(sid):
+    from .video import plan_job
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    plans = db().execute("SELECT * FROM cut_plans WHERE sequence_id=? AND owner_user_id=?"
+                         " ORDER BY created_at DESC LIMIT 20", (sid, owner)).fetchall()
+    jobs = db().execute("SELECT * FROM jobs WHERE owner_user_id=? AND type=? AND"
+                        " json_extract(config_json, '$.sequence_id')=? ORDER BY created_at DESC LIMIT 5",
+                        (owner, plan_job.TYPE, sid)).fetchall()
+    return jsonify({"plans": [plan_job.plan_dict(p) for p in plans],
+                    "jobs": [{"id": j["id"], "status": j["status"], "progress": j["progress"],
+                              "step": j["current_step"], "error": j["error_summary"],
+                              "goal": json.loads(j["config_json"]).get("goal")} for j in jobs]})
+
+
+@bp.get("/plans/<pid>")
+def get_plan(pid):
+    from .video import plan_job
+    row = _plan_or_404(pid)
+    if not row:
+        return err("Plan not found.", 404)
+    return jsonify({"plan": plan_job.plan_dict(row)})
+
+
+@bp.post("/plans/<pid>/preview")
+def preview_plan(pid):
+    from .video import cutplan, plan_job
+    row = _plan_or_404(pid)
+    if not row:
+        return err("Plan not found.", 404)
+    body = request.get_json(silent=True) or {}
+    try:
+        res = plan_job.preview(db(), current_owner_id(), row, body.get("enabled"))
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    return jsonify(res)
+
+
+@bp.post("/plans/<pid>/apply")
+def apply_plan(pid):
+    from .video import cutplan, plan_job
+    owner = current_owner_id()
+    row = _plan_or_404(pid)
+    if not row:
+        return err("Plan not found.", 404)
+    body = request.get_json(silent=True) or {}
+    if body.get("confirm") is not True:
+        return jsonify({"error": "Applying needs an explicit confirmation.", "code": "confirm_required"}), 422
+    base = body.get("base_revision")
+    if isinstance(base, bool) or not isinstance(base, int) or base < 1:
+        return err("base_revision must be the current revision.", 422)
+    try:
+        res = plan_job.apply(db(), owner, pid, body.get("enabled"), base)
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    except plan_job.StateConflict as exc:
+        return jsonify({"error": str(exc), "code": "plan_state"}), 409
+    except seqs.Conflict as c:
+        return jsonify({"error": "This sequence was changed since the plan was made; plan again.",
+                        "code": "conflict", "current": _full(c.row)}), 409
+    srow = seqs.get(db(), owner, row["sequence_id"])
+    _emit(srow, body.get("tab"))
+    return jsonify({**res, "sequence": _full(srow)})
+
+
+@bp.post("/plans/<pid>/discard")
+def discard_plan(pid):
+    from .video import cutplan, plan_job
+    row = _plan_or_404(pid)
+    if not row:
+        return err("Plan not found.", 404)
+    try:
+        plan_job.discard(db(), current_owner_id(), pid)
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    except plan_job.StateConflict as exc:
+        return jsonify({"error": str(exc), "code": "plan_state"}), 409
+    return jsonify({"ok": True})
+
+
+@bp.post("/plans/<pid>/sequences")
+def plan_sequences(pid):
+    """Short-form suggestions → new sequences. The source is never written."""
+    from .video import cutplan, plan_job
+    owner = current_owner_id()
+    row = _plan_or_404(pid)
+    if not row:
+        return err("Plan not found.", 404)
+    body = request.get_json(silent=True) or {}
+    src = seqs.get(db(), owner, row["sequence_id"])
+    try:
+        made = plan_job.create_sequences(db(), owner, pid, body.get("suggestions"), src["name"])
+    except cutplan.PlanError as exc:
+        return _plan_error(exc)
+    except plan_job.StateConflict as exc:
+        return jsonify({"error": str(exc), "code": "plan_state"}), 409
+    except TimelineError as exc:
+        return jsonify({"error": exc.message, "path": exc.path, "code": "apply_failed"}), 500
+    return jsonify({"sequences": made}), 201

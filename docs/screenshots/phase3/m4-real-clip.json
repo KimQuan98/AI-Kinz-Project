@@ -7,8 +7,8 @@
   },
   "energy": {
     "headline": "2 things to look at",
-    "wall_s": 0.6,
-    "analyzer_version": 4,
+    "wall_s": 0.58,
+    "analyzer_version": 5,
     "findings": {
       "noise": [
         "major",
@@ -138,8 +138,8 @@
   },
   "vad": {
     "headline": "2 things to look at",
-    "wall_s": 0.78,
-    "analyzer_version": 4,
+    "wall_s": 0.76,
+    "analyzer_version": 5,
     "findings": {
       "noise": [
         "major",

@@ -1,0 +1,9 @@
+{"name": "short-form extraction 42–72 s: picture, dialogue and music all start at 0 with in = 42 s; markers inside kept, outside dropped",
+ "keep": [[42, 72]],
+ "media": {"A": ["video", 200], "M": ["audio", 200]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 180, "l_1"]], "t_a1": [["c_a", "A", 0, 0, 180, "l_1"]],
+            "t_a2": [["c_m", "M", 0, 0, 180, null]]},
+ "markers": [["m_in", 50, "inside"], ["m_out", 100, "outside"]],
+ "expect": {"tracks": {"t_v1": [[0, 42, 72]], "t_a1": [[0, 42, 72]], "t_a2": [[0, 42, 72]]},
+            "linked": [["t_v1", 0, "t_a1", 0]],
+            "markers": [[8, "inside"]], "duration_s": 30}}

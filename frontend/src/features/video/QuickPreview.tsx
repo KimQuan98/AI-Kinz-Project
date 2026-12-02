@@ -5,6 +5,7 @@ import type { PrepareStatus, Timeline } from '../../types/video'
 import { type MediaInfo, sequenceEnd } from './commands'
 import { audioGraph, level, newMeter, setAudioProbe, unlockAudio } from './audioEngine'
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
+import { type Slot, decide, nextCut, objectPositionX } from './twoPlayer'
 import { timecode } from './time'
 
 const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts more than this while playing
@@ -24,8 +25,15 @@ type Url = (mediaId: string) => string
  * Plays the timeline itself in the browser from the preview copies, following
  * every edit immediately: cuts, clip and track order, hidden tracks, speed,
  * volume, mute/solo and fades. One clock drives everything; media elements
- * are re-seeked when they drift. Transitions, looks, transforms and captions
- * are not drawn here — the rendered preview (M7) shows the exact result.
+ * are re-seeked when they drift. Transitions, looks, scale/rotation and
+ * captions are not drawn here — the rendered preview (M7) shows the exact
+ * result. A cover-fit clip's static horizontal position (transform.x, e.g.
+ * 9:16 face-centred framing) is shown with object-position.
+ *
+ * Pictures use TWO elements (M5, twoPlayer.ts): exactly one is visible; the
+ * idle one is loaded and seeked ~1.5 s before the next cut and swapped in at
+ * the cut, so cuts (also within the same file) do not wait for a seek. Both
+ * are muted; sound is unchanged on the Web Audio graph.
  *
  * Audio goes through one Web Audio graph (audioEngine). The Play button
  * resumes it and starts the clips under the playhead inside the click itself,
@@ -40,8 +48,13 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   onTime: (us: number) => void
   onPlaying: (p: boolean) => void
 }) {
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const videoA = useRef<HTMLVideoElement>(null)
+  const videoB = useRef<HTMLVideoElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
+  const slots = useRef<[Slot, Slot]>([{ itemId: null, mediaId: null, ready: false }, { itemId: null, mediaId: null, ready: false }])
+  const activeSlot = useRef<0 | 1>(0)
+  const late = useRef({ swaps: 0, lateSwaps: 0, since: 0, totalMs: 0, maxMs: 0 })
   const pool = useRef(new Map<string, { el: HTMLAudioElement; nodes: AudioNode[]; gain: GainNode | null; meter: AnalyserNode | null }>())
   const clock = useRef({ t0: playheadUs, n0: 0 })
   const latest = useRef({ doc, playheadUs, playing })
@@ -53,39 +66,79 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   useEffect(() => { urlRef.current = { url, audioUrl } })
   const end = sequenceEnd(doc)
 
+  // Load a clip into one picture element, paused at a source time; it is
+  // "ready" once that seek has completed.
+  const load = (slot: 0 | 1, item: { id: string; media_id: string }, sourceS: number) => {
+    const el = (slot === 0 ? videoA : videoB).current
+    if (!el) return
+    slots.current[slot] = { itemId: item.id, mediaId: item.media_id, ready: false }
+    const src = urlRef.current.url(item.media_id)
+    if (!el.paused) el.pause()
+    el.onseeked = () => {
+      if (slots.current[slot].itemId !== item.id) return
+      slots.current[slot] = { ...slots.current[slot], ready: true }
+      if (!latest.current.playing) syncRef.current(latest.current.playheadUs, false)
+    }
+    const seek = () => { el.currentTime = sourceS }
+    if (el.dataset.src !== src) { el.dataset.src = src; el.src = src; el.onloadedmetadata = seek }
+    else if (el.readyState >= 1) seek()
+    else el.onloadedmetadata = seek
+  }
+
   // Draw one moment: picture + audio, seeking when needed.
   const sync = (t: number, isPlaying: boolean) => {
     const d = latest.current.doc
-    const v = videoRef.current, img = imgRef.current
+    const els = [videoA.current, videoB.current] as const
+    const img = imgRef.current
     const pic = pictureAt(d, t)
     const m = pic ? media.get(pic.item.media_id) : null
-    if (v && img) {
-      if (pic && m?.media_type !== 'image') {
-        const src = urlRef.current.url(pic.item.media_id)
-        if (v.dataset.src !== src) { v.dataset.src = src; v.src = src }
-        const want = sourceTime(pic.item, t)
-        if (!isPlaying || Math.abs(v.currentTime - want) > PICTURE_TOLERANCE_S) {
-          if (v.readyState >= 1) v.currentTime = want
-          else v.onloadedmetadata = () => { v.currentTime = sourceTime(pic.item, latest.current.playheadUs) }
-        }
-        v.playbackRate = pic.item.speed
-        v.style.objectFit = pic.item.fit === 'stretch' ? 'fill' : pic.item.fit
-        v.style.opacity = String(pic.item.opacity)
-        v.style.visibility = 'visible'
-        img.style.visibility = 'hidden'
-        if (isPlaying && v.paused) void v.play().catch(() => { /* not ready yet */ })
-        if (!isPlaying && !v.paused) v.pause()
-      } else {
-        if (!v.paused) v.pause()
-        v.style.visibility = 'hidden'
-        if (pic && m?.media_type === 'image') {
-          const src = urlRef.current.url(pic.item.media_id)
-          if (img.dataset.src !== src) { img.dataset.src = src; img.src = src }
-          img.style.objectFit = pic.item.fit === 'stretch' ? 'fill' : pic.item.fit
-          img.style.opacity = String(pic.item.opacity)
-          img.style.visibility = 'visible'
-        } else img.style.visibility = 'hidden'
+    const cur = pic && m?.media_type !== 'image' ? pic.item : null
+    const r = decide(slots.current, activeSlot.current, cur, isPlaying ? nextCut(d, t) : null, t)
+    if (r.load) load(r.load.slot, r.load.item, r.load.sourceS)
+    if (r.swapped) late.current.swaps += 1
+    // A late swap = a cut where the next clip was not ready and the last frame was held
+    // (the first load when playback starts is not a cut).
+    if (r.late && cur && r.visible !== null && !late.current.since) late.current.since = performance.now()
+    if (!r.late && late.current.since) {
+      const ms = performance.now() - late.current.since
+      late.current = { ...late.current, lateSwaps: late.current.lateSwaps + 1, totalMs: late.current.totalMs + ms,
+        maxMs: Math.max(late.current.maxMs, ms), since: 0 }
+    }
+    activeSlot.current = r.active
+    els.forEach((el, i) => {
+      if (!el) return
+      const shown = r.visible === i
+      el.style.visibility = shown ? 'visible' : 'hidden'
+      if (isPlaying && r.preroll === i) {                            // hidden pre-roll into the coming cut
+        const nx = nextCut(d, t)
+        if (el.paused && nx?.item) { el.playbackRate = nx.item.speed; void el.play().catch(() => { /* not ready */ }) }
+        return
       }
+      if (!shown || r.late) { if (!el.paused) el.pause() }          // hidden, or holding its last frame
+    })
+    const v = r.visible !== null ? els[r.visible] : null
+    if (v && cur && !r.late && slots.current[r.visible!].itemId === cur.id) {
+      const want = sourceTime(cur, t)
+      if (!isPlaying || Math.abs(v.currentTime - want) > PICTURE_TOLERANCE_S) {
+        if (v.readyState >= 1) v.currentTime = want
+      }
+      v.playbackRate = cur.speed
+      v.style.objectFit = cur.fit === 'stretch' ? 'fill' : cur.fit
+      const box = frameRef.current
+      v.style.objectPosition = cur.fit === 'cover' && cur.transform?.x && box
+        ? `${objectPositionX(cur.transform.x, v.videoWidth, v.videoHeight, box.clientWidth, box.clientHeight)}% 50%` : '50% 50%'
+      v.style.opacity = String(cur.opacity)
+      if (isPlaying && v.paused) void v.play().catch(() => { /* not ready yet */ })
+      if (!isPlaying && !v.paused) v.pause()
+    }
+    if (img) {
+      if (pic && m?.media_type === 'image') {
+        const src = urlRef.current.url(pic.item.media_id)
+        if (img.dataset.src !== src) { img.dataset.src = src; img.src = src }
+        img.style.objectFit = pic.item.fit === 'stretch' ? 'fill' : pic.item.fit
+        img.style.opacity = String(pic.item.opacity)
+        img.style.visibility = 'visible'
+      } else img.style.visibility = 'hidden'
     }
     // Audio
     const heard = audioAt(d, t)
@@ -151,10 +204,10 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    const v = videoRef.current, p = pool.current
+    const va = videoA.current, vb = videoB.current, p = pool.current
     return () => {
       cancelAnimationFrame(raf)
-      v?.pause()
+      va?.pause(); vb?.pause()
       for (const a of p.values()) a.el.pause()
     }
   }, [playing, end, onTime, onPlaying])
@@ -172,14 +225,21 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
     for (const [id, a] of pool.current) if (!ids.has(id)) { release(a); pool.current.delete(id) }
   }, [doc])
   useEffect(() => {
-    const p = pool.current, v = videoRef.current
-    setAudioProbe(() => ({
-      picture: v ? { src: v.dataset.src ?? null, time: v.currentTime, paused: v.paused, visible: v.style.visibility !== 'hidden' } : null,
+    const p = pool.current, va = videoA.current, vb = videoB.current
+    setAudioProbe(() => {
+      const pics = [va, vb].filter((x): x is HTMLVideoElement => !!x).map((x) => ({ src: x.dataset.src ?? null,
+        time: x.currentTime, paused: x.paused, visible: x.style.visibility === 'visible', muted: x.muted }))
+      const v = pics.find((x) => x.visible) ?? null
+      return {
+      picture: v,
+      pictures: pics,
+      swaps: { ...late.current },
       clips: Object.fromEntries([...p].map(([id, a]) => [id, {
         src: a.el.dataset.src ?? null, time: a.el.currentTime, paused: a.el.paused,
         gain: a.gain ? a.gain.gain.value : a.el.volume, level: level(a.meter),
       }])),
-    }))
+      }
+    })
     return () => {
       setAudioProbe(null)
       for (const a of p.values()) release(a)
@@ -198,8 +258,9 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   const fps = doc.settings.fps
   return (
     <div className="qp">
-      <div className="qp-frame" style={{ aspectRatio: `${doc.settings.width} / ${doc.settings.height}`, background: doc.settings.background }}>
-        <video ref={videoRef} className="qp-media" muted playsInline preload="auto" aria-label="Quick preview of the timeline" />
+      <div className="qp-frame" ref={frameRef} style={{ aspectRatio: `${doc.settings.width} / ${doc.settings.height}`, background: doc.settings.background }}>
+        <video ref={videoA} className="qp-media" muted playsInline preload="auto" aria-label="Quick preview of the timeline" style={{ visibility: 'hidden' }} />
+        <video ref={videoB} className="qp-media" muted playsInline preload="auto" aria-hidden="true" style={{ visibility: 'hidden' }} />
         <img ref={imgRef} className="qp-media" alt="" style={{ visibility: 'hidden' }} />
         {end === 0 && <span className="qp-empty small muted">The timeline is empty.</span>}
       </div>
@@ -213,7 +274,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       </div>
       <p className="small muted qp-note">
         Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo and fades.
-        Transitions, looks, position/crop and captions are not drawn here; they will appear in the rendered preview.
+        Transitions, looks, scale, crop and captions are not drawn here; they will appear in the rendered preview.
       </p>
     </div>
   )

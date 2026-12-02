@@ -1,0 +1,5 @@
+{"name": "transitions before (and around) a removed range that do not meet it stay, and are valid",
+ "media": {"A": ["video", 120]}, "tracks": {"t_v1": [["c_a", "A", 0, 0, 10, null, null], ["c_b", "A", 10, 20, 30, null, 1.0], ["c_c", "A", 20, 40, 50, null, 1.0], ["c_d", "A", 30, 60, 70, null, 1.0]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 33, 36]]}, "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 20, 30], [20, 40, 50], [30, 60, 63], [33, 66, 70]]},
+            "transitions": {"c_b": true, "c_c": true, "c_d": true}, "duration_s": 37}}

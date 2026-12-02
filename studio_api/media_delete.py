@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 # Jobs that only build caches for a file. Deleting the file cancels them
 # instead of being blocked by them (they would otherwise block every delete
 # right after an upload, since uploads queue video.prepare).
-CACHE_JOB_TYPES = ("video.prepare", "video.analyze")      # results are caches: cancelled, never blocking
+CACHE_JOB_TYPES = ("video.prepare", "video.analyze", "video.plan")      # results are caches: cancelled, never blocking
 _ACTIVE_SQL = "('queued'," + ",".join(repr(s) for s in repo.ACTIVE) + ")"
 _CACHE_SQL = "(" + ",".join(repr(t) for t in CACHE_JOB_TYPES) + ")"
 
@@ -189,6 +189,11 @@ def purge_media(conn, owner: int, media_id: str) -> dict:
         conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
         conn.execute(f"DELETE FROM video_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
         conn.execute(f"DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+        # Auto Edit plans that refer to a purged file (in their sequence or their evidence)
+        for mid in ids:
+            conn.execute("DELETE FROM cut_plans WHERE owner_user_id=? AND (plan_json LIKE ? OR sequence_id IN"
+                         " (SELECT sequence_id FROM sequence_media WHERE media_id=? AND owner_user_id=?))",
+                         (owner, f"%{mid}%", mid, owner))
     _stop(running)
     freed, pending = _delete_files(_paths(owner, list(rows) + list(derivs)))
     return {"deleted": len(ids), "freed_bytes": freed, "pending_files": pending}
@@ -245,6 +250,7 @@ def purge_project(conn, owner: int, project_id: str) -> dict:
         conn.execute("DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN"
                      " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
                      (owner, project_id, owner))
+        conn.execute("DELETE FROM cut_plans WHERE project_id=? AND owner_user_id=?", (project_id, owner))
     _stop(running)
     # Freed space is measured on disk (originals, versions, exports, derived
     # files and anything else in the folder), not taken from the database.

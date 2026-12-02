@@ -337,9 +337,11 @@ def main() -> int:
             # ── B. Zoom to Fit on long sequences ───────────────────────────
             def fit_check(sid, n_clips, label):
                 page.goto(f"{BASE}/studio/video?project={proj['id']}&seq={sid}")
-                page.wait_for_function(f"() => document.querySelectorAll('.tl-clip').length === {n_clips}", timeout=30000)
+                # M5 virtualisation: before fitting, only the clips near the view are drawn.
+                page.wait_for_function("() => document.querySelectorAll('.tl-clip').length > 0", timeout=30000)
                 rev0 = revision(sid)
                 page.get_by_role("button", name="Zoom to fit").click()
+                page.wait_for_function(f"() => document.querySelectorAll('.tl-clip').length === {n_clips}", timeout=30000)
                 page.wait_for_timeout(500)
                 geo = page.evaluate("""() => {
                   const sc = document.querySelector('.tl-scroll').getBoundingClientRect()

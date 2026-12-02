@@ -99,49 +99,62 @@ def _prune_autosaves(conn, owner: int, sid: str, keep_revision: int, now: str) -
 
 def create(conn, owner: int, project_id: str, name: str, doc: dict, duration_us: int,
            reason: str = "create") -> str:
-    sid, now, text = uuid.uuid4().hex, utcnow(), canonical_json(doc)
     with transaction(conn):
-        if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
-                            (project_id, owner)).fetchone():
-            raise NotFound(project_id)
-        _check_media_in_tx(conn, owner, project_id, doc)
-        conn.execute("INSERT INTO sequences(id, owner_user_id, project_id, name, timeline_json, revision,"
-                     " schema_version, duration_us, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?,?,?)",
-                     (sid, owner, project_id, name, text, SCHEMA_VERSION, duration_us, now, now))
-        _insert_revision(conn, owner, sid, 1, text, reason, None, now)
-        _sync_media(conn, owner, sid, doc)
-        conn.execute("UPDATE projects SET updated_at=? WHERE id=? AND owner_user_id=?", (now, project_id, owner))
+        return create_in_tx(conn, owner, project_id, name, doc, duration_us, reason)
+
+
+def create_in_tx(conn, owner: int, project_id: str, name: str, doc: dict, duration_us: int,
+                 reason: str = "create") -> str:
+    """create() for a caller that already holds a BEGIN IMMEDIATE transaction."""
+    sid, now, text = uuid.uuid4().hex, utcnow(), canonical_json(doc)
+    if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                        (project_id, owner)).fetchone():
+        raise NotFound(project_id)
+    _check_media_in_tx(conn, owner, project_id, doc)
+    conn.execute("INSERT INTO sequences(id, owner_user_id, project_id, name, timeline_json, revision,"
+                 " schema_version, duration_us, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?,?,?)",
+                 (sid, owner, project_id, name, text, SCHEMA_VERSION, duration_us, now, now))
+    _insert_revision(conn, owner, sid, 1, text, reason, None, now)
+    _sync_media(conn, owner, sid, doc)
+    conn.execute("UPDATE projects SET updated_at=? WHERE id=? AND owner_user_id=?", (now, project_id, owner))
     return sid
 
 
 def save(conn, owner: int, sid: str, base_revision: int, doc: dict, duration_us: int,
          reason: str = "autosave", label: Optional[str] = None) -> int:
     """Store a validated document as the next revision. Raises Conflict/NotFound."""
+    with transaction(conn):
+        return save_in_tx(conn, owner, sid, base_revision, doc, duration_us, reason, label)
+
+
+def save_in_tx(conn, owner: int, sid: str, base_revision: int, doc: dict, duration_us: int,
+               reason: str = "autosave", label: Optional[str] = None) -> int:
+    """save() for a caller that already holds a BEGIN IMMEDIATE transaction
+    (Auto Edit apply: the revision and the plan's status change together)."""
     if reason not in REASONS:
         raise ValueError(reason)
     text, now = canonical_json(doc), utcnow()
-    with transaction(conn):
-        row = get(conn, owner, sid)
-        if row is None:
-            raise NotFound(sid)
-        if row["revision"] != base_revision:
-            raise Conflict(row)
-        if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
-                            (row["project_id"], owner)).fetchone():
-            raise NotFound(sid)
-        used = [r["media_id"] for r in conn.execute(
-            "SELECT media_id FROM sequence_media WHERE sequence_id=? AND owner_user_id=?", (sid, owner))]
-        _check_media_in_tx(conn, owner, row["project_id"], doc, used)
-        new_rev = row["revision"] + 1
-        conn.execute("UPDATE sequences SET timeline_json=?, revision=?, duration_us=?, schema_version=?,"
-                     " updated_at=? WHERE id=? AND owner_user_id=? AND revision=?",
-                     (text, new_rev, duration_us, SCHEMA_VERSION, now, sid, owner, base_revision))
-        _insert_revision(conn, owner, sid, new_rev, text, reason, label, now)
-        _sync_media(conn, owner, sid, doc)
-        if reason == "autosave":
-            _prune_autosaves(conn, owner, sid, new_rev, now)
-        conn.execute("UPDATE projects SET updated_at=? WHERE id=? AND owner_user_id=?",
-                     (now, row["project_id"], owner))
+    row = get(conn, owner, sid)
+    if row is None:
+        raise NotFound(sid)
+    if row["revision"] != base_revision:
+        raise Conflict(row)
+    if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                        (row["project_id"], owner)).fetchone():
+        raise NotFound(sid)
+    used = [r["media_id"] for r in conn.execute(
+        "SELECT media_id FROM sequence_media WHERE sequence_id=? AND owner_user_id=?", (sid, owner))]
+    _check_media_in_tx(conn, owner, row["project_id"], doc, used)
+    new_rev = row["revision"] + 1
+    conn.execute("UPDATE sequences SET timeline_json=?, revision=?, duration_us=?, schema_version=?,"
+                 " updated_at=? WHERE id=? AND owner_user_id=? AND revision=?",
+                 (text, new_rev, duration_us, SCHEMA_VERSION, now, sid, owner, base_revision))
+    _insert_revision(conn, owner, sid, new_rev, text, reason, label, now)
+    _sync_media(conn, owner, sid, doc)
+    if reason == "autosave":
+        _prune_autosaves(conn, owner, sid, new_rev, now)
+    conn.execute("UPDATE projects SET updated_at=? WHERE id=? AND owner_user_id=?",
+                 (now, row["project_id"], owner))
     return new_rev
 
 
@@ -176,6 +189,7 @@ def remove(conn, owner: int, sid: str) -> bool:
                            " AND deleted_at IS NULL", (utcnow(), sid, owner))
         if cur.rowcount:
             conn.execute("DELETE FROM sequence_media WHERE sequence_id=? AND owner_user_id=?", (sid, owner))
+            conn.execute("DELETE FROM cut_plans WHERE sequence_id=? AND owner_user_id=?", (sid, owner))
         return cur.rowcount == 1
 
 

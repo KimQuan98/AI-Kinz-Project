@@ -187,3 +187,70 @@ export interface AnalysisState {
   analyzer_version?: number
   speech_detection?: { installed: boolean; engine: string | null }
 }
+
+// ── M5: Auto Edit (CutPlan v1, PHASE3_M5_PLAN.md §2) ─────────────────────
+
+export type PlanGoal = 'remove_silences' | 'dead_air' | 'scene_markers' | 'short_form'
+
+export interface PlanEvidence { media_id: string; track: string; source_range_s: [number, number]; measure: string }
+
+export interface PlanOp {
+  id: string
+  op: 'remove_range' | 'keep_only_ranges' | 'split_at' | 'add_marker' | 'set_gain' | 'add_transition'
+  reason: string
+  evidence: PlanEvidence[]
+  enabled: boolean
+  start_us?: number
+  end_us?: number
+  at_us?: number
+  label?: string
+  ranges?: [number, number][]
+  score?: number
+  notes?: string[]
+  framing?: { item: string; x: number; basis: 'face' | 'centred_no_face' | 'centred_no_model' | 'centred_still' }[]
+}
+
+export interface CutPlan {
+  version: 1
+  goal: PlanGoal
+  sequence_id: string
+  base_revision: number
+  params: Record<string, number | string | boolean>
+  ripple_tracks: string[]
+  ops: PlanOp[]
+}
+
+export interface PlanRecord {
+  id: string
+  sequence_id: string
+  base_revision: number
+  goal: PlanGoal
+  params: Record<string, number | string | boolean>
+  status: 'proposed' | 'applied' | 'discarded' | 'stale'
+  applied_revision: number | null
+  plan: CutPlan
+  report: Record<string, unknown>
+  created_at: string
+}
+
+export interface PlanJob { id: string; status: string; progress: number; step: string | null; error: string | null; goal?: PlanGoal }
+
+export interface ApplyReport {
+  removed: [number, number][]
+  removed_us: number
+  markers_moved: { marker: string; reason: string }[]
+  splits_dropped: { op: string; at_us: number; reason: string }[]
+  cues_deleted: { cue: string; reason: string }[]
+  cues_trimmed: { cue: string; from: [number, number]; to: [number, number] }[]
+  transitions_dropped: { item: string; reason: string }[]
+  ops_dropped: { op: string; reason: string }[]
+  rippled_end_before: number
+  rippled_end_after: number
+  sequence_end_before: number
+  sequence_end_after: number
+  audio_only_tail_us: number
+  duration_before_us?: number
+  duration_after_us?: number
+}
+
+export interface PlanPreview { timeline: Timeline; duration_us: number; report: ApplyReport; revision: number }

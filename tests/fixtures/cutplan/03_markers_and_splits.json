@@ -1,0 +1,13 @@
+{"name": "markers and splits before, inside, on the edge of and after a cut (base coordinates)",
+ "media": {"A": ["video", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, "l_1"]], "t_a1": [["c_a", "A", 0, 0, 60, "l_1"]]},
+ "markers": [["m_1", 5, "a"], ["m_2", 22, "b"], ["m_3", 50, "c"]],
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"],
+          "ops": [["remove_range", 20, 30], ["split_at", 10], ["split_at", 25], ["split_at", 30], ["split_at", 40],
+                  ["add_marker", 25, "S1"], ["add_marker", 45, "S2"]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 10, 20], [20, 30, 40], [30, 40, 60]],
+                       "t_a1": [[0, 0, 10], [10, 10, 20], [20, 30, 40], [30, 40, 60]]},
+            "linked": [["t_v1", 0, "t_a1", 0], ["t_v1", 1, "t_a1", 1], ["t_v1", 2, "t_a1", 2], ["t_v1", 3, "t_a1", 3]],
+            "markers": [[5, "a"], [20, "b"], [20, "S1"], [35, "S2"], [40, "c"]],
+            "duration_s": 50, "report_counts": {"splits_dropped": 2, "markers_moved": 1}}}

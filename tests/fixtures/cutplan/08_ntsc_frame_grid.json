@@ -1,0 +1,8 @@
+{"name": "29.97 fps: cut edges snap to the frame grid with timebase (halves up), 10 s → frame 300, 20 s → frame 599",
+ "fps": [30000, 1001],
+ "media": {"A": ["video", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, null]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 10, 20]]},
+ "enabled": "all",
+ "expect": {"tracks_us": {"t_v1": [[0, 0, 10010000], [10010000, 19986634, 60000000]]},
+            "report": {"removed": [[10010000, 19986634]], "removed_us": 9976634}}}

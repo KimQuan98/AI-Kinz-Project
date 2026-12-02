@@ -225,7 +225,7 @@ def main() -> int:
             page.get_by_role("button", name="Go to start").click()
             page.get_by_role("button", name="Play", exact=True).click()
             page.wait_for_timeout(1800)
-            qp = page.evaluate("() => { const v = document.querySelector('.qp video'); return {src: v.currentSrc || v.src,"
+            qp = page.evaluate("() => { const v = [...document.querySelectorAll('.qp video')].find((e) => e.style.visibility !== 'hidden') || document.querySelector('.qp video'); return {src: v.currentSrc || v.src,"
                                " t: v.currentTime, paused: v.paused} }")
             tc = page.locator(".qp-bar .tl-timecode").inner_text()
             page.get_by_role("button", name="Pause", exact=True).click()
@@ -237,7 +237,7 @@ def main() -> int:
             target_s = (b["start_us"] + SEC) / SEC
             page.mouse.click(ruler["x"] + target_s * pps, ruler["y"] + 10)
             page.wait_for_timeout(700)
-            qp2 = page.evaluate("() => { const v = document.querySelector('.qp video'); return {src: v.currentSrc || v.src, t: v.currentTime} }")
+            qp2 = page.evaluate("() => { const v = [...document.querySelectorAll('.qp video')].find((e) => e.style.visibility !== 'hidden') || document.querySelector('.qp video'); return {src: v.currentSrc || v.src, t: v.currentTime} }")
             results["quick_preview_seek"] = qp2
             media = page.request.get(f"{BASE}/api/v2/projects/{proj['id']}").json()["media"]
             broll_id = next(m["id"] for m in media if m["filename"] == "broll.mp4")

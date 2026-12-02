@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M3 accepted; the roadmap additions after M3 approved (2026-12-02, §10); M4 in review. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M4 accepted; the roadmap additions after M3 approved (2026-12-02, §10); M5 implemented to `PHASE3_M5_PLAN.md` (rev 3, approved) and in review. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -335,6 +335,8 @@ Both are sent only to the room `user:<owner_id>`.
   "master": { "gain_db": 0, "loudness_target": "-14", "limiter": true }
 }
 ```
+
+**`transform.x` (defined in M5):** a horizontal offset in units of the **output width**, positive to the right (the schema allows −2 to 2). M5 uses it for static face-centred 9:16 framing of cover-fit clips, and Quick preview shows it with `object-position`. The M7 compiler must use the same meaning. The other transform fields keep their schema ranges and are defined with the M7 compiler.
 
 ### 3.3 Validation rules (`timeline.py`, run on every save, again on every render)
 

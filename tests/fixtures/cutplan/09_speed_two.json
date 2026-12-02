@@ -1,0 +1,6 @@
+{"name": "speed 2: a 10 s cut on the timeline removes 20 s of source; pieces never overlap",
+ "media": {"A": ["video", 200]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 120, null, null, 2.0]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 20, 30]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 40], [20, 60, 120]]}, "duration_s": 50}}

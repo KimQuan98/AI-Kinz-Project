@@ -1,0 +1,5 @@
+{"name": "a kept range that ends inside a transition drops it",
+ "keep": [[5, 30.2]], "media": {"A": ["video", 120]}, "tracks": {"t_v1": [["c_a", "A", 0, 0, 10, null, null], ["c_b", "A", 10, 20, 30, null, 1.0], ["c_c", "A", 20, 40, 50, null, 1.0], ["c_d", "A", 30, 60, 70, null, 1.0]]},
+ "expect": {"tracks": {"t_v1": [[0, 5, 10], [5, 20, 30], [15, 40, 50], [25, 60, 60.2]]},
+            "transitions": {"c_b": true, "c_c": true, "c_d": false},
+            "dropped": {"c_d": "the clip range starts or ends inside the transition"}, "duration_s": 25.2}}

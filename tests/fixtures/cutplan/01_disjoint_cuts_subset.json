@@ -1,0 +1,13 @@
+{"name": "several disjoint cuts; only o_1 and o_3 enabled; music untouched keeps the duration",
+ "media": {"A": ["video", 120], "M": ["audio", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, "l_1"]], "t_a1": [["c_a", "A", 0, 0, 60, "l_1"]],
+            "t_a2": [["c_m", "M", 0, 0, 60, null]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"],
+          "ops": [["remove_range", 10, 15], ["remove_range", 20, 30], ["remove_range", 40, 42]]},
+ "enabled": ["o_1", "o_3"],
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 15, 40], [35, 42, 60]],
+                       "t_a1": [[0, 0, 10], [10, 15, 40], [35, 42, 60]],
+                       "t_a2": [[0, 0, 60]]},
+            "linked": [["t_v1", 0, "t_a1", 0], ["t_v1", 1, "t_a1", 1], ["t_v1", 2, "t_a1", 2]],
+            "duration_s": 60, "report": {"removed_us": 7000000, "rippled_end_after": 53000000,
+                                         "audio_only_tail_us": 7000000}}}

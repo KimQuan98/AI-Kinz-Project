@@ -1,0 +1,9 @@
+{"name": "add_transition on a clip too short for it is dropped and reported (R3: validated and applied, not emitted)",
+ "media": {"A": ["video", 120]},
+ "tracks": {"t_v1": [["c_x", "A", 0, 0, 10, null, null], ["c_y", "A", 10, 20, 20.4, null, null],
+                     ["c_z", "A", 10.4, 30, 40, null, null]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["add_transition", "c_y", "fade", 1.0],
+                                                            ["add_transition", "c_z", "fade", 0.2]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 10], [10, 20, 20.4], [10.4, 30, 40]]},
+            "transitions": {"c_y": false, "c_z": true}, "report_counts": {"ops_dropped": 1}, "duration_s": 20.4}}

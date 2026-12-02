@@ -1,0 +1,9 @@
+{"name": "the same with the music track listed (Also cut music): music cut identically, duration 50 s",
+ "media": {"A": ["video", 120], "M": ["audio", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, "l_1"]], "t_a1": [["c_a", "A", 0, 0, 60, "l_1"]],
+            "t_a2": [["c_m", "M", 0, 0, 60, null]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_a2", "t_c1"], "ops": [["remove_range", 20, 30]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 20], [20, 30, 60]], "t_a1": [[0, 0, 20], [20, 30, 60]],
+                       "t_a2": [[0, 0, 20], [20, 30, 60]]},
+            "duration_s": 50, "report": {"audio_only_tail_us": 0}}}

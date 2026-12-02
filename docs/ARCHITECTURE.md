@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (Phase 3 in progress: M1–M4 built)
+# AI Kinz: Architecture (Phase 3 in progress: M1–M5 built)
 
 ```
  Browser
@@ -86,6 +86,7 @@ sequence_revisions   every saved revision, immutable (database triggers), pinned
 sequence_media       media used by the current revision (composite FKs to sequence and media)
 media_derivatives    proxies / filmstrips / waveforms — caches, not user media   (video.prepare, M2)
 video_analyses       analysis result per media item and analyser version (cache)  (video.analyze, M4)
+cut_plans            Auto Edit plans: CutPlan JSON, report, status proposed/applied/discarded/stale (video.plan, M5)
 transcripts, renders                                                              (filled from M6/M7)
 ```
 
@@ -109,26 +110,18 @@ Frame maths (`video/timebase.py` and `features/video/time.ts`) is integer-only a
 
 **Analysis (M4):** `video.analyze` is a light-lane, data-only job (`studio_api/video/analyze.py`). `analysis.py` runs two FFmpeg passes through the job's tracked processes: the picture pass on the preview copy (scdet, blackdetect, freezedetect, cropdetect, plus 10 fps grey frames streamed to OpenCV phase correlation for shake and to confirm cuts), and the sound pass on the original (silencedetect, ebur128, native-rate samples streamed for clipping, 16 kHz PCM for 50 ms RMS windows and optional Silero VAD in `vad.py`). Raw frames and samples stream through `procs.run_ffmpeg_stream`, so long files need no large temporary files (only the 16 kHz PCM, ≈ 2 MB per minute, and the filter log). The PCM is memory-mapped and processed 60 s at a time (RMS windows and Silero VAD), and the picture log is parsed line by line, so memory stays flat with length (measured: +21 MB private from 16 min to 4 h). The result and the job's completion are written in one transaction after re-checking cancel and purge; `GET /media/<mid>/video-analysis` reads the row for the current `ANALYZER_VERSION`. The browser (`useAnalysis`, `AnalysisPanel`, `analysisMarks`) shows findings and draws ranged ones on the clips, mapping source time through each clip's in point and speed.
 
-## Image Studio data flow
-
-```
-original (never rewritten)
-  │  POST /media/<id>/analyze   analysis.py   → measured findings (cached in image_analyses)
-  │  POST /media/<id>/plan      planner.py    → EditPlan, re-checked by plan.validate_plan()
-  │  user edits the plan in the browser
-  │  POST /media/<id>/preview   pipeline.py   → JPEG ≤1280 px, not stored
-  └─ POST /media/<id>/edits     image.edit job → engine.py operations at full size
-         → tmp/<job>/result.* → is_valid_output → os.replace → media row + versions row
-```
-
-Each operation is declared once in `image/operations.py`: parameters, ranges and a real availability check. That declaration drives the validator, the planner, the UI controls and the Model Center messages.
-
-## Process ownership
-
-FFmpeg processes started by `processors._run` are registered under the operation running on that thread (`processors.operation(key)`):
-
-- `legacy-job:<id>` for old-UI batch jobs
-- `legacy-export:<owner>` for the old editor's timeline export and merge (Phase 3 M1; before, these ran outside the registry and could not be stopped)
-- `studio-job:<id>` for Studio jobs
-
-Stop, remove and cancel kill only the caller's own operation.
+**Auto Edit (M5, `PHASE3_M5_PLAN.md`):**
+- **Plans (`cutplan.py`, pure):** a CutPlan is a closed, allow-listed JSON document (`validate_plan`). `apply_plan` is the ONE applier, used by both preview and apply. All op times are in the base revision's coordinates; enabled removals form one sorted, disjoint list on the frame grid (`timebase`, halves round up), and one mapping `m(t)` places everything that survives.
+  - `ripple_tracks` (plan level) is the only list of tracks that are cut. Music is excluded by default, so it keeps its times, and the sequence keeps its length with an audio-only tail.
+  - Caption cues and markers are remapped. Transitions survive only if still valid.
+  - `apply_keep_only` builds a short-form sequence from all tracks, starting at 0.
+- **Planners (`planner.py`, pure):** rules over the analysis `planning` series. Times where any covering dialogue or effects clip has sound are never cut; gaps with no clip are neutral, and unmeasured times are never cut. Dead air uses the top visible picture. Short-form scoring is a deterministic, min–max normalised weighted sum.
+- **Job (`plan_job.py`):** `video.plan` is a light-lane, data-only job with no media inputs. It takes a sequence revision and is deduplicated by a `plan_key` over parameters, versions and models. It re-checks owner, project, media and revision at start and in `on_commit`; if the revision moved, the plan is stored as `stale`.
+  - A non-default silence threshold runs one extra tracked `silencedetect` pass.
+  - 9:16 framing samples YuNet (`faces.py`) inside each clip's own source range.
+- **Applying** is one `BEGIN IMMEDIATE` transaction: `save_in_tx` writes reason `plan`, then a conditional `UPDATE … WHERE status='proposed'`. New short-form sequences use `create_in_tx`.
+- **Browser:**
+  - `useAutoEdit` and `AutoEditPanel` (asks `plan-preflight` first, then plans).
+  - Plan shading on the timeline (`planOverlay.ts`); "Show result" is read-only.
+  - Horizontal virtualisation (`virtual.ts`: only clips, cues, ticks and filmstrip tiles in the visible window plus one viewport each side).
+  - Quick preview with two picture elements (`twoPlayer.ts`: idle element pre-loaded and pre-rolled before the next cut, exactly one visible).

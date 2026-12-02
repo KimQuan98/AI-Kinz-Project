@@ -198,3 +198,52 @@
 .tl-clip .clip-mark.sev-minor { background: var(--warning); }
 .tl-clip .clip-mark.sev-info { background: var(--ink-2); }
 .tl-clip .clip-mark.point { height: 100%; top: 0; width: 2px; opacity: 0.6; }
+
+/* ── M5: Auto Edit panel, plan shading on the timeline ────────────────── */
+.auto-edit { display: flex; flex-direction: column; gap: 10px; }
+.auto-edit p { margin: 0; }
+.ae-goals { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ae-goals legend { padding: 0; margin-bottom: 4px; }
+.ae-goal { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  cursor: pointer; background: var(--card); }
+.ae-goal.on { border-color: var(--primary); }
+.ae-goal > span { display: grid; gap: 2px; font-size: 12.5px; }
+.ae-params { display: grid; gap: 6px; }
+.ae-field { display: grid; grid-template-columns: 1fr 92px auto; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.ae-field select { grid-column: 2 / span 2; font: inherit; font-size: 12.5px; padding: 3px 6px; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); min-width: 0; }
+.ae-field input { font: inherit; font-size: 12.5px; padding: 3px 6px; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); width: 100%; }
+.ae-check { font-size: 12.5px; color: var(--ink-2); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ae-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ae-plan { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ae-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ae-plan-head .meta-title { margin: 0; }
+.ae-status { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); }
+.ae-status.proposed { color: var(--primary); border-color: var(--primary); }
+.ae-status.applied { color: var(--success); border-color: var(--success); }
+.ae-status.stale { color: var(--warning); border-color: var(--warning); }
+.ae-toggles { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ae-ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
+.ae-op { border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--card); }
+.ae-op.off { border-left-color: var(--line-strong); opacity: 0.7; }
+.ae-op-head { display: flex; align-items: center; gap: 6px; }
+.ae-op-kind { display: inline-flex; color: var(--ink-3); }
+.ae-score { font-size: 11.5px; color: var(--ink-2); margin-left: auto; font-variant-numeric: tabular-nums; }
+.ae-ev { overflow-wrap: anywhere; }
+.ae-preview { display: grid; gap: 3px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 6px 8px; }
+.ae-applied { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ae-created { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.ae-banner { border-color: var(--primary); }
+.tl-plan-cut { position: absolute; top: 0; bottom: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.30) 0 6px, rgba(239, 68, 68, 0.14) 6px 12px);
+  border-left: 1px solid var(--error); border-right: 1px solid var(--error); }
+.tl-plan-cut.hl { background: rgba(124, 92, 255, 0.28); border-color: var(--primary); z-index: 4; }
+.tl-plan-note { position: absolute; right: 8px; top: 4px; z-index: 3; color: var(--ink-3); pointer-events: none; }
+.tl-marker, .tl-plan-tick { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: auto; }
+.tl-marker::after, .tl-plan-tick::after { content: ''; position: absolute; top: 2px; left: -4px; width: 8px; height: 8px;
+  transform: rotate(45deg); background: var(--warning); }
+.tl-plan-tick::after { background: var(--primary); }
+.tl-plan-tick.split::after { background: var(--error); }
+.tl-marker { border-left: 1px solid var(--warning); }
+.tl-plan-tick { border-left: 1px dashed var(--primary); }

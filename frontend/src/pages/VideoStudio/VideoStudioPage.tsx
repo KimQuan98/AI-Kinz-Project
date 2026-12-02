@@ -6,6 +6,9 @@ import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWo
 import { Button, Tabs } from '../../components/ui'
 import { ClipInspector } from '../../features/video/ClipInspector'
 import { AnalysisPanel } from '../../features/video/AnalysisPanel'
+import { AutoEditPanel } from '../../features/video/AutoEditPanel'
+import { type PlanShading, planShading } from '../../features/video/planOverlay'
+import { useAutoEdit } from '../../features/video/useAutoEdit'
 import { type ClipMark, marksFromAnalysis } from '../../features/video/analysisMarks'
 import { useAnalysis } from '../../features/video/useAnalysis'
 import { unlockAudio } from '../../features/video/audioEngine'
@@ -84,8 +87,25 @@ export default function VideoStudioPage() {
     return map
   }, [seq.data, ws])
 
-  const doc = seq.doc
   const s = seq.data?.sequence ?? null
+
+  // Auto Edit (M5): plans, the hovered operation, and "Show result" (read-only).
+  const autoEdit = useAutoEdit(seqId, seq.revision, analysis, seq.reload)
+  const [planHover, setPlanHover] = useState<[number, number] | null>(null)
+  const previewing = tab === 'auto' && !!autoEdit.preview
+  const savedDoc = seq.doc
+  const doc = previewing ? autoEdit.preview!.timeline : savedDoc
+  const speechInstalled = Object.values(analysis.byId).some((x) => x?.speech_detection?.installed)
+  const aeCurrent = autoEdit.current, aeEnabled = autoEdit.enabled
+  const planView = useMemo((): { shading: PlanShading; highlight: [number, number] | null } | null => {
+    const p = aeCurrent
+    if (tab !== 'auto' || !savedDoc || !p || previewing || p.status !== 'proposed' || p.base_revision !== seq.revision) return null
+    if (p.goal === 'short_form') {
+      return { shading: { ranges: [], tracks: new Set(savedDoc.tracks.map((t) => t.id)), unaffected: new Set(), ticks: [] },
+        highlight: planHover }
+    }
+    return { shading: planShading(p.plan, aeEnabled, savedDoc), highlight: planHover }
+  }, [tab, savedDoc, aeCurrent, aeEnabled, previewing, seq.revision, planHover])
 
   // Analysis findings drawn on the timeline: cached results of the files the
   // sequence uses (fetched once each; nothing is analysed automatically).
@@ -145,8 +165,9 @@ export default function VideoStudioPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase()
-      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); void saveNow(); return }
+      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); if (!previewing) void saveNow(); return }
       if (typing(e) || !doc) return
+      if (previewing && k !== ' ') return              // the Auto Edit result is read-only
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return }
       if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -160,7 +181,7 @@ export default function VideoStudioPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [saveNow, undo, redo, doc, actions])
+  }, [saveNow, undo, redo, doc, actions, previewing])
 
   // Selection only keeps clips that still exist (after undo, delete, reload).
   const liveSelection = useMemo(() => {
@@ -287,6 +308,12 @@ export default function VideoStudioPage() {
             {(seq.status === 'invalid' || seq.status === 'retrying') && seq.message && (
               <div className="tl-banner err" role="alert"><AlertTriangle size={14} /> {seq.message}</div>
             )}
+            {previewing && (
+              <div className="tl-banner ae-banner" role="status">
+                Showing the Auto Edit result: nothing is applied yet, and it cannot be edited here.
+                <Button size="sm" onClick={autoEdit.hidePreview}>Back to plan</Button>
+              </div>
+            )}
             {notice && (
               <div className={`tl-banner${notice.err ? ' err' : ''}`} role={notice.err ? 'alert' : 'status'}>
                 {notice.err && <AlertTriangle size={14} />} {notice.text}
@@ -295,11 +322,11 @@ export default function VideoStudioPage() {
               </div>
             )}
             <TimelinePanel sequenceId={s.id} name={s.name} doc={doc} media={media} prep={prep.byId}
-              durationUs={Math.max(s.duration_us, sequenceEnd(doc))}
+              durationUs={previewing ? autoEdit.preview!.duration_us : Math.max(s.duration_us, sequenceEnd(doc))}
               status={seq.status} revision={seq.revision} message={seq.message}
               playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
               selection={liveSelection} onSelect={setSelection} onCommit={commit} onSave={() => void seq.saveNow()}
-              marks={marks}
+              marks={marks} plan={planView} readOnly={previewing}
               undo={seq.undo} redo={seq.redo} canUndo={seq.canUndo} canRedo={seq.canRedo} actions={actions} />
             {seq.conflict && (
               <div className="dialog-backdrop">
@@ -397,12 +424,13 @@ export default function VideoStudioPage() {
                   seekHint={clip ? 'Times are in the file; clicking one moves the playhead to it on this clip.' : 'Clicking a time shows it in the Source viewer.'} />
               )
             })()}
-            {tab === 'auto' && (
-              <UnavailableNotice title="Auto Edit is not built yet">
-                It will suggest cuts (silences, dead air, scenes, short clips) that you review on the timeline before
-                anything is applied or rendered.
-              </UnavailableNotice>
-            )}
+            {tab === 'auto' && (savedDoc && s ? (
+              <AutoEditPanel ae={autoEdit} doc={savedDoc} revision={seq.revision} saved={seq.status === 'saved'}
+                media={media} speechInstalled={speechInstalled}
+                onSeek={(us) => { setPlaying(false); setPlayheadUs(us); setView('quick') }}
+                onHover={setPlanHover}
+                onOpenSequence={(id) => { setListKey((k) => k + 1); select(id) }} />
+            ) : <p className="small muted">Open a sequence to plan cuts, markers or short clips from its analysed files.</p>)}
             {tab === 'captions' && (
               <UnavailableNotice title="Captions are not built yet">
                 Speech-to-text needs the optional faster-whisper engine, which is not installed. Importing and editing

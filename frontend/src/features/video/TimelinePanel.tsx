@@ -13,6 +13,8 @@ import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
 import { type ClipMark, markGeometry } from './analysisMarks'
+import { type PlanShading, shadeGeometry } from './planOverlay'
+import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 
 const HEIGHT_KEY = 'aikinz.video.timelineHeight'
 const SNAP_KEY = 'aikinz.video.snap'
@@ -114,6 +116,10 @@ export function TimelinePanel(props: {
   actions: TimelineActions
   /** Analysis findings per media id, drawn on the clips (M4). */
   marks?: Record<string, ClipMark[]>
+  /** An Auto Edit plan shown on the timeline (M5): removals shaded on the tracks it cuts. */
+  plan?: { shading: PlanShading; highlight?: [number, number] | null } | null
+  /** Showing a plan's result: nothing can be edited until the user goes back. */
+  readOnly?: boolean
 }) {
   const { sequenceId, doc, media, prep, playheadUs, selection, onSelect, onCommit, onPlayhead, actions } = props
   const fps = doc.settings.fps
@@ -129,6 +135,27 @@ export function TimelinePanel(props: {
   const drag = useRef<Drag | null>(null)
   const ppsRef = useRef(pps)
   useEffect(() => { ppsRef.current = pps })
+  const readOnly = !!props.readOnly
+  // The visible part of the timeline (virtualisation, M5): updated on scroll and resize.
+  const [viewport, setViewport] = useState({ left: 0, w: 1600 })
+  const vpFrame = useRef(0)
+  const measureViewport = useCallback(() => {
+    if (vpFrame.current) return
+    vpFrame.current = requestAnimationFrame(() => {
+      vpFrame.current = 0
+      const el = scrollRef.current
+      const w = el ? el.clientWidth - (cornerRef.current?.offsetWidth ?? 176) : 0
+      if (el) setViewport((v) => (v.left === el.scrollLeft && v.w === w ? v : { left: el.scrollLeft, w }))
+    })
+  }, [])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => measureViewport())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [measureViewport])
+  useLayoutEffect(() => { measureViewport() })
 
   // ── per-sequence view (zoom + scroll), restored after the first layout ──
   const [viewSid, setViewSid] = useState(sequenceId)
@@ -176,6 +203,11 @@ export function TimelinePanel(props: {
     } else g.until = now + 300
     const { tUs } = gesture.current!
     const next = zoomAt(ppsRef.current, (tUs / 1e6) * ppsRef.current - x, x, factor)
+    // At a zoom limit the scale does not change, so React does not re-render
+    // and a pending scroll would linger until the next unrelated render (now
+    // every scroll, with virtualisation) and snap the view back. Nothing
+    // changes at the limit, so nothing is scheduled.
+    if (next.pps === ppsRef.current && !pendingScroll.current) return
     ppsRef.current = next.pps
     pendingScroll.current = { left: next.scroll, top: el.scrollTop }
     setPps(next.pps)
@@ -210,8 +242,10 @@ export function TimelinePanel(props: {
   const zoomFit = () => {
     const el = scrollRef.current
     if (!el) return
+    const fit = fitPps(sequenceEnd(doc), el.clientWidth - headW())
+    if (fit === ppsRef.current && !pendingScroll.current) { el.scrollLeft = 0; return }   // no re-render: scroll now
     pendingScroll.current = { left: 0, top: el.scrollTop }
-    setPps(fitPps(sequenceEnd(doc), el.clientWidth - headW()))
+    setPps(fit)
   }
 
   // Follow the playhead while playing.
@@ -248,7 +282,7 @@ export function TimelinePanel(props: {
       return
     }
     if (!selection.includes(it.id)) { ids = [it.id]; onSelect(ids) }
-    if (track.locked) return
+    if (track.locked || readOnly) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { mode, id: it.id, ids: mode === 'move' ? [it.id, ...ids.filter((x) => x !== it.id)] : [it.id],
       x0: e.clientX, y0: e.clientY, base: doc, moved: false, result: null }
@@ -294,8 +328,12 @@ export function TimelinePanel(props: {
   const visibleS = Math.max(60, Math.max(props.durationUs, sequenceEnd(shown)) / 1e6 + 20)
   const width = Math.ceil(visibleS * pps)
   const step = tickStep(pps)
-  const ticks: number[] = []
-  for (let s = 0; s <= visibleS; s += step) ticks.push(s)
+  const win = visibleWindow(Math.max(0, viewport.left), Math.max(1, viewport.w), pps)
+  const ticks = visibleTicks(step, win, visibleS)
+  const dragging = !!dragView?.doc
+  const inView = (items: Item[]) => (dragging ? items.filter((i) => itemEnd(i) > win.t0 && i.start_us < win.t1) : visibleItems(items, win))
+  const shade = props.plan?.shading
+  const shadeSpans = shade ? shadeGeometry(shade.ranges.filter(([a, b]) => b > win.t0 && a < win.t1), pps) : []
   const linkedSel = withLinked(doc, selection)
   const empty = doc.tracks.every((t) => (t.kind === 'caption' ? t.cues.length === 0 : t.items.length === 0))
   const hasSel = selection.length > 0
@@ -315,12 +353,12 @@ export function TimelinePanel(props: {
           <span className="small muted">{doc.settings.width} × {doc.settings.height} · {fpsLabel(fps)} · {timecode(props.durationUs, fps)}</span>
         </div>
         <div className="tl-tools" role="toolbar" aria-label="Timeline tools">
-          <Button size="sm" icon aria-label="Undo" title="Undo (Ctrl+Z). Undo history is kept for this session only; saved versions are in History." disabled={!props.canUndo} onClick={props.undo}><Undo2 size={14} /></Button>
-          <Button size="sm" icon aria-label="Redo" title="Redo (Ctrl+Shift+Z). Undo history is kept for this session only." disabled={!props.canRedo} onClick={props.redo}><Redo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Undo" title="Undo (Ctrl+Z). Undo history is kept for this session only; saved versions are in History." disabled={!props.canUndo || readOnly} onClick={props.undo}><Undo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Redo" title="Redo (Ctrl+Shift+Z). Undo history is kept for this session only." disabled={!props.canRedo || readOnly} onClick={props.redo}><Redo2 size={14} /></Button>
           <span className="tl-sep" />
-          <Button size="sm" icon aria-label="Split at playhead" title="Split at the playhead (S)" onClick={actions.split}><Scissors size={14} /></Button>
-          <Button size="sm" icon aria-label="Delete clip" title="Delete, leave the gap (Delete)" disabled={!hasSel} onClick={actions.lift}><Trash2 size={14} /></Button>
-          <Button size="sm" aria-label="Ripple delete" title="Delete and close the gap (Shift+Delete)" disabled={!hasSel} onClick={actions.ripple}>Ripple</Button>
+          <Button size="sm" icon aria-label="Split at playhead" title="Split at the playhead (S)" disabled={readOnly} onClick={actions.split}><Scissors size={14} /></Button>
+          <Button size="sm" icon aria-label="Delete clip" title="Delete, leave the gap (Delete)" disabled={!hasSel || readOnly} onClick={actions.lift}><Trash2 size={14} /></Button>
+          <Button size="sm" aria-label="Ripple delete" title="Delete and close the gap (Shift+Delete)" disabled={!hasSel || readOnly} onClick={actions.ripple}>Ripple</Button>
           {selLinked
             ? <Button size="sm" icon aria-label="Unlink" title="Unlink picture and sound" onClick={actions.unlink}><Unlink2 size={14} /></Button>
             : <Button size="sm" icon aria-label="Link" title="Link one video and one audio clip of the same file" disabled={selection.length !== 2} onClick={actions.link}><Link2 size={14} /></Button>}
@@ -334,17 +372,17 @@ export function TimelinePanel(props: {
           <Button size="sm" icon aria-label="Zoom to fit" title="Zoom to fit the whole sequence" onClick={zoomFit}><Maximize2 size={14} /></Button>
           <span className="tl-timecode" aria-label="Playhead position">{timecode(playheadUs, fps)}</span>
           <SaveIndicator status={props.status} revision={props.revision} message={props.message} />
-          <Button size="sm" onClick={props.onSave} disabled={props.status === 'saving' || props.status === 'conflict'} title="Save now and keep this point in the history (Ctrl+S)">
+          <Button size="sm" onClick={props.onSave} disabled={readOnly || props.status === 'saving' || props.status === 'conflict'} title="Save now and keep this point in the history (Ctrl+S)">
             <Save size={14} /> Save
           </Button>
         </div>
       </header>
       {dragView?.error && <div className="tl-drag-error" role="status">{dragView.error}</div>}
-      <div className="tl-scroll" ref={scrollRef} onScroll={persistView}>
+      <div className="tl-scroll" ref={scrollRef} onScroll={() => { persistView(); measureViewport() }}>
         <div className="tl-grid" style={{ width: `calc(${width}px + var(--tl-head-w))`, ['--tl-track-h' as string]: `${TRACK_H}px` }}>
           <div className="tl-corner" ref={cornerRef}>
-            <button type="button" className="tl-add" onClick={() => actions.addTrack('video')} title="Add a video track">+ Video</button>
-            <button type="button" className="tl-add" onClick={() => actions.addTrack('audio')} title="Add an audio track">+ Audio</button>
+            <button type="button" className="tl-add" disabled={readOnly} onClick={() => actions.addTrack('video')} title="Add a video track">+ Video</button>
+            <button type="button" className="tl-add" disabled={readOnly} onClick={() => actions.addTrack('audio')} title="Add an audio track">+ Audio</button>
           </div>
           <div className="tl-ruler" style={{ width }} role="slider" tabIndex={0} aria-label="Playhead"
             aria-valuemin={0} aria-valuemax={Math.round(visibleS)} aria-valuenow={Math.round(playheadUs / 1e6)}
@@ -362,6 +400,12 @@ export function TimelinePanel(props: {
             {ticks.map((s) => (
               <span key={s} className="tl-tick" style={{ left: s * pps }}>{rulerLabel(s, step)}</span>
             ))}
+            {shown.markers.filter((m) => m.at_us >= win.t0 && m.at_us < win.t1).map((m) => (
+              <span key={m.id} className="tl-marker" style={{ left: usToPx(m.at_us) }} title={m.label || 'Marker'} aria-label={`Marker ${m.label}`} />
+            ))}
+            {shade?.ticks.filter((k) => k.at >= win.t0 && k.at < win.t1).map((k) => (
+              <span key={k.id} className={`tl-plan-tick ${k.kind}`} style={{ left: usToPx(k.at) }} title={`${k.kind === 'marker' ? 'New marker' : 'Split'}: ${k.label}`} />
+            ))}
           </div>
           {shown.tracks.map((t) => {
             const kindCount = shown.tracks.filter((x) => x.kind === t.kind).length
@@ -370,7 +414,7 @@ export function TimelinePanel(props: {
               <div className="tl-row" key={t.id}>
                 <div className={`tl-track-head ${t.kind}`}>
                   <span className="tl-track-name" title={t.name}>{trackIcon(t)} {t.name}</span>
-                  <span className="tl-track-btns">
+                  <span className="tl-track-btns" inert={readOnly || undefined}>
                     {t.kind === 'audio' ? (
                       <>
                         <button type="button" className="tl-tbtn" aria-pressed={t.muted} aria-label={`Mute ${t.name}`}
@@ -400,7 +444,7 @@ export function TimelinePanel(props: {
                   style={{ width }} data-track={t.id}
                   onPointerDown={(e) => { if (e.button === 0) { onSelect([]); onPlayhead(timeAt(e.clientX, e.currentTarget)) } }}
                   onDragOver={(e) => {
-                    if (t.kind === 'caption' || !e.dataTransfer.types.includes('application/x-aikinz-media')) return
+                    if (readOnly || t.kind === 'caption' || !e.dataTransfer.types.includes('application/x-aikinz-media')) return
                     e.preventDefault(); e.dataTransfer.dropEffect = 'copy'
                     setDropAt({ track: t.id, us: timeAt(e.clientX, e.currentTarget) })
                   }}
@@ -408,17 +452,27 @@ export function TimelinePanel(props: {
                   onDrop={(e) => {
                     const id = e.dataTransfer.getData('application/x-aikinz-media')
                     setDropAt(null)
-                    if (!id || t.kind === 'caption') return
+                    if (!id || t.kind === 'caption' || readOnly) return
                     e.preventDefault()
                     actions.dropMedia(id, t.id, timeAt(e.clientX, e.currentTarget))
                   }}>
                   {dropAt?.track === t.id && <span className="tl-drop" style={{ left: usToPx(dropAt.us) }} />}
+                  {shade?.tracks.has(t.id) && shadeSpans.map((g, i) => (
+                    <span key={`cut${i}`} className="tl-plan-cut" style={{ left: g.left, width: g.width }} aria-hidden="true" />
+                  ))}
+                  {props.plan?.highlight && shade?.tracks.has(t.id) && (
+                    <span className="tl-plan-cut hl" style={{ left: usToPx(props.plan.highlight[0]),
+                      width: Math.max(2, usToPx(props.plan.highlight[1] - props.plan.highlight[0])) }} aria-hidden="true" />
+                  )}
+                  {shade?.unaffected.has(t.id) && shade.ranges.length > 0 && (
+                    <span className="tl-plan-note small">Not affected by this plan</span>
+                  )}
                   {t.kind === 'caption'
-                    ? t.cues.map((c) => (
+                    ? visibleCues(t.cues, win).map((c) => (
                       <span key={c.id} className="tl-cue" style={{ left: usToPx(c.start_us), width: Math.max(4, usToPx(c.end_us - c.start_us)) }}
                         title={c.text}>{c.text}</span>
                     ))
-                    : (t.items as Item[]).map((it) => {
+                    : inView(t.items as Item[]).map((it) => {
                       const m = media.get(it.media_id)
                       const len = itemLen(it)
                       const w = Math.max(4, usToPx(len))
@@ -433,7 +487,8 @@ export function TimelinePanel(props: {
                           onPointerDown={(e) => onClipDown(e, it, t)} onPointerMove={onClipMove} onPointerUp={onClipUp}
                           onPointerCancel={onClipUp}>
                           {t.kind === 'video' && st?.derivatives.filmstrip && (
-                            <ClipFilmstrip info={st.derivatives.filmstrip} inUs={it.in_us} speed={it.speed} width={w} height={TRACK_H - 12} pps={pps} />
+                            <ClipFilmstrip info={st.derivatives.filmstrip} inUs={it.in_us} speed={it.speed} width={w} height={TRACK_H - 12} pps={pps}
+                              visibleFrom={(win.t0 / 1e6) * pps - usToPx(it.start_us)} visibleTo={(win.t1 / 1e6) * pps - usToPx(it.start_us)} />
                           )}
                           {t.kind === 'audio' && st?.derivatives.waveform && (
                             <ClipWaveform info={st.derivatives.waveform} inUs={it.in_us} outUs={it.out_us} width={w} height={TRACK_H - 12} />

@@ -97,6 +97,21 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
 - Both FFmpeg passes take the stored path as an argument (no shell) and fixed filter graphs; no user text reaches FFmpeg. Streamed processes are registered under their job, so only that job's cancel or deadline stops them.
 - The Silero VAD model is in the Model Center allow-list: HTTPS from GitHub only, a pinned revision (v5.1.2), size and SHA-256 checked before use, downloaded only by a user click. A file with a wrong hash is ignored.
 
+**Auto Edit (M5):**
+
+- **Plans are data.** Every plan passes `cutplan.validate_plan`:
+  - closed schema and allow-listed ops
+  - typed, range-checked integers; overlapping removals rejected
+  - `reason`, `label` and `measure` are plain text with control characters rejected, and are never used as paths, commands or filter syntax
+  - evidence media must be in the sequence, owned, in its project and not purged
+  - locked tracks and links split across cut/uncut tracks are refused
+  - at most 2,000 ops and 1 MB
+  - A future language-model planner could only produce this JSON.
+- **Routes:** every plan route is owner-checked (another user's plan, sequence or job answers 404) and needs CSRF and same Origin to change anything.
+- **The plan job** re-checks owner, project, live/unpurged media and the base revision at start and again under the write lock before storing; a moved revision stores `stale`, while cancel, sequence delete or purge stores nothing. Its extra `silencedetect` pass takes the stored path as an argument with a fixed graph (the threshold is a validated integer).
+- **Apply** needs `confirm: true`, a non-empty, known, duplicate-free op list and `base_revision` equal to both the plan's and the stored revision. It re-checks media inside the same transaction that saves the revision and moves the plan `proposed → applied` with a conditional update, so concurrent apply/apply or apply/discard can never both succeed (tested on two threads).
+- **Files and cleanup:** media files are never written (a SHA-256 is checked in the tests). A permanent delete or sequence delete removes the related plans; `video.plan` is a cache job, so a purge cancels it.
+
 **Still to come**, as each milestone lands (plan §9):
 
 - FFmpeg graphs built only from allow-listed nodes

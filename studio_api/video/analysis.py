@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-ANALYZER_VERSION = 4   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window; 4: exact 2 s shake windows, "too short"
+ANALYZER_VERSION = 5   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window; 4: exact 2 s shake windows, "too short"; 5: planning series for Auto Edit (M5)
 
 # ── thresholds ─────────────────────────────────────────────────────────────
 SCENE_SCORE = 10.0            # scdet score (0–100) that makes a frame a cut candidate
@@ -450,6 +450,37 @@ def open_pcm(path: Path) -> np.ndarray:
     if Path(path).stat().st_size < 2:
         return np.zeros(0, dtype="<i2")
     return np.memmap(path, dtype="<i2", mode="r")
+
+
+def level_per_second(db: np.ndarray) -> List[int]:
+    """Per-second level (dBFS, whole dB, floored at −90) from the 50 ms
+    windows: the power mean of each second's windows (M5 short-form scoring)."""
+    k = int(round(1 / RMS_WINDOW_S))
+    n = len(db) // k + (1 if len(db) % k else 0)
+    out = []
+    for i in range(n):
+        seg = db[i * k:(i + 1) * k]
+        p = float(np.mean(np.power(10.0, seg / 10.0))) if len(seg) else 0.0
+        out.append(int(round(max(-90.0, 10 * math.log10(p)))) if p > 0 else -90)
+    return out
+
+
+def planning_data(m: dict) -> dict:
+    """Uncapped, compact measurements for Auto Edit planning (M5): findings
+    keep at most MAX_RANGES ranges for display, planning needs all of them.
+    Times in seconds (3 decimals)."""
+    def rr(rs):
+        return [[round(a, 3), round(b, 3)] for a, b in rs]
+    out: dict = {"duration_s": m["duration_s"]}
+    pic, snd = m.get("picture"), m.get("sound")
+    if pic:
+        out["picture"] = {"black": rr(pic["black"]), "frozen": rr(pic["frozen"]),
+                          "cuts": [[round(t, 3), round(sc, 1)] for t, sc in pic["scenes"]]}
+    if snd:
+        out["sound"] = {"silences": rr(snd["silence"]), "silence_db": SILENCE_DB, "silence_min_s": SILENCE_MIN_S,
+                        "active": rr(snd["levels_stats"]["active_ranges"]),
+                        "active_engine": snd["speech_engine"], "level_1s": snd["level_1s"]}
+    return out
 
 
 def ranges_to_mask(ranges: Sequence[Range], n: int, step: float) -> np.ndarray:
@@ -913,6 +944,7 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
             "levels_stats": stats,
             "levels": level_jumps(db, stats["active_ranges"]),
             "speech_engine": engine,
+            "level_1s": level_per_second(db),
         }
         mm = getattr(pcm, "_mmap", None)
         del pcm
@@ -931,6 +963,7 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
     return {
         "analyzer_version": ANALYZER_VERSION,
         "duration_s": dur,
+        "planning": planning_data(measures),
         "speech_engine": measures.get("sound", {}).get("speech_engine"),
         "ran_on": {"picture": measures.get("picture", {}).get("ran_on"),
                    "sound": "original" if a else None},

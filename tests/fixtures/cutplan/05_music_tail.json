@@ -1,0 +1,10 @@
+{"name": "60 s edit, 60 s music, one 10 s cut: music unchanged, duration stays 60 s, 10 s audio-only tail",
+ "media": {"A": ["video", 120], "M": ["audio", 120]},
+ "tracks": {"t_v1": [["c_v", "A", 0, 0, 60, "l_1"]], "t_a1": [["c_a", "A", 0, 0, 60, "l_1"]],
+            "t_a2": [["c_m", "M", 0, 0, 60, null]]},
+ "plan": {"ripple_tracks": ["t_v1", "t_a1", "t_c1"], "ops": [["remove_range", 20, 30]]},
+ "enabled": "all",
+ "expect": {"tracks": {"t_v1": [[0, 0, 20], [20, 30, 60]], "t_a1": [[0, 0, 20], [20, 30, 60]],
+                       "t_a2": [[0, 0, 60]]},
+            "duration_s": 60, "report": {"rippled_end_before": 60000000, "rippled_end_after": 50000000,
+                                         "sequence_end_after": 60000000, "audio_only_tail_us": 10000000}}}

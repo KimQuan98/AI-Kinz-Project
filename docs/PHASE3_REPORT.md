@@ -16,8 +16,8 @@ A living report: each milestone adds its section with the results that were actu
 | M1 | Architecture and workflow foundation | **Done**; accepted in review, subject to the permanent-delete fixes (done, `097ece5`) |
 | M2 | Video upload and preview | **Done**; accepted in review (`2033e56`) |
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
-| M4 | Video analysis | **Done** (section below); waiting for review |
-| M5 | AI-assisted editing | Not started |
+| M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
+| M5 | AI-assisted editing | **Done** (section below); waiting for independent review. M6 is not started and stays blocked until M5 is accepted. |
 | M6 | Captions and audio editing | Not started |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
@@ -47,7 +47,12 @@ A living report: each milestone adds its section with the results that were actu
 | Caption editing, transitions, effects, transform and crop editing | **Not implemented** (captions M6; transitions, effects, transform/crop M7, approved after M3); the timeline shows existing captions and keeps transitions valid |
 | Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). |
 | Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
-| Auto Edit, captions, audio tools, rendering, export | **Not implemented** (M5–M7). Each tab says so. |
+| Auto Edit (M5): remove silences, trim dead air at the start and end, scene markers, short-form clip suggestions; every suggestion reviewable, toggled one by one, previewed read-only and applied only after confirmation as one pinned revision with Undo | **Implemented** (M5). Plans come from measurements and stated rules (signal analysis, Silero VAD when installed, YuNet faces for framing), not from understanding what is said or shown; short-form ranking is a heuristic and the UI says so. |
+| CutPlan v1: closed schema, validator, one server-side applier (frame-exact, base-coordinate mapping, markers, captions, transitions, music tail) | **Implemented** (M5). `add_transition` and `set_gain` are validated and applied but no planner emits them (R3). |
+| Short-form 9:16 framing | **Partial** (M5): one static, face-centred horizontal offset per clip (YuNet, optional download); no tracking, no keyframes. Without the model the picture is centred and the plan says so. |
+| Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
+| Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
+| Captions, audio tools, rendering, export | **Not implemented** (M6–M7). Each tab says so. |
 | Speech-to-text | **Unavailable** until faster-whisper and a model are installed (D1, M6) |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
@@ -430,10 +435,10 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | Insert-and-push and overwrite edit modes | Outside Phase 3 | — (Phase 4 editing depth) | Today a drop never overwrites; it goes after existing clips |
 | Track renaming and reordering (TrackInspector) | Approved addition | **M6** | Fits the audio mixer and track headers work; `setTrackProps` already accepts a name |
 | Persistent undo history across reloads | Outside Phase 3 | — | Plan §3.4: undo is per session; restore from revisions after a reload. The editor now says so. |
-| Timeline virtualisation (draw only the clips in view) | **M3 plan, not delivered** → Approved addition | **M5**, with an **M8 release gate** | M5 silence removal can create hundreds of clips from one long recording, so it is needed before M5 ships. The closeout drew 721 clips without errors, but frame times were not measured. |
-| Performance targets on long sequences and many clips | Approved addition + **M8 release gate** | M5 build, M8 accept | Suggested gate: a 4-hour sequence with 2,000 clips scrolls and zooms at interactive frame rates in Edge (budget measured, not assumed) |
-| Gap-free Quick preview at cuts (two players swapped, §4.6) | **M3 plan, not delivered** → Approved addition | **M5** | M5 reviews many-cut plans in Quick preview; today a cut to a different file can pause briefly |
-| Filmstrip tiles capped at 80 per clip | Approved addition | M5 (with virtualisation) | Long clips show blank lanes past the cap |
+| Timeline virtualisation (draw only the clips in view) | **Delivered in M5** (was: M3 plan, not delivered → Approved addition) | **M5** (done), with an **M8 release gate** | M5 silence removal can create hundreds of clips from one long recording, so it is needed before M5 ships. The closeout drew 721 clips without errors, but frame times were not measured. |
+| Performance targets on long sequences and many clips | Approved addition + **M8 release gate**; measured before/after in M5 (see M5) | M5 build (done), M8 accept | Suggested gate: a 4-hour sequence with 2,000 clips scrolls and zooms at interactive frame rates in Edge (budget measured, not assumed) |
+| Gap-free Quick preview at cuts (two players swapped, §4.6) | **Delivered in M5** (was: M3 plan, not delivered → Approved addition) | **M5** (done) | M5 reviews many-cut plans in Quick preview; today a cut to a different file can pause briefly |
+| Filmstrip tiles capped at 80 per clip | **Delivered in M5**: the cap now applies to the visible slice, so the whole clip is tiled as you scroll | M5 (done) | Long clips show blank lanes past the cap |
 | Old editor `remove_silence` correction and regression test | Planned follow-up + **M8 release gate** | before M4 code that shares it, at the latest M8 | Recorded since M2 |
 | `ws` advisories | Done | closeout | Pinned to 8.23.0, 0 vulnerabilities. M8 re-runs `npm audit` and `pip-audit` as a gate. |
 
@@ -694,3 +699,199 @@ Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysi
 - **Noise during continuous speech:** the noise floor needs one pause of ≥ 1 s. Speech with no such pause (as in the synthetic fixture) gets "noise not measured" rather than a guess, so heavy noise under non-stop talking is not flagged with Silero. Without Silero, level-based gaps can still qualify (the `hiss_continuous` clip).
 - **Shake bleed:** the 1 s moving average spreads the offset left by a strong motion up to ~0.5 s into the neighbouring window, which can read as minor shake there.
 - **Memory** was verified up to 4.05 h: peak private 1.16 GB (1.10 GB of it present before analysis), peak working set 0.7 GB, plus ≤ 101 MB per FFmpeg process. Longer recordings are refused at upload.
+
+---
+
+## M5: AI-assisted editing
+
+Built to `docs/PHASE3_M5_PLAN.md` revision 3 (approved). M5 begins after the formal acceptance of M4 at `dfa0baf`.
+
+### What was built
+
+**CutPlan v1** (`studio_api/video/cutplan.py`, pure functions):
+- **Schema.** Closed and allow-listed: `version`, `goal`, `sequence_id`, `base_revision`, `params`, `ripple_tracks` and `ops`. The ops are `remove_range`, `keep_only_ranges`, `add_marker`, `add_transition` and `set_gain`.
+- **Limits.** Up to 2,000 ops and 1 MiB of JSON. Reasons, labels and evidence have length caps; IDs have patterns. Any string (including shell or path text) is stored and shown as inert text only.
+- **Validator.**
+  - It refuses a plan for another sequence or revision, an op outside the sequence, overlapping removals, a locked track (refused, never narrowed) and unknown keys.
+  - It also refuses enabled IDs that are not in the plan.
+  - `keep_only_ranges` is refused on the source sequence.
+- **One applier** (R5). Preview and Apply call the same server function, which works in base coordinates. Each time maps as `m(t) = t − (removed length before t)`; a time inside a removed range maps to the cut point. Adjacent removals merge, so toggling any subset gives the same result as a plan of only that subset (tested).
+- **What the applier does:**
+  - Clips are frame-exact: the existing `timebase` helpers are used, and the audio tracks use the sample grid.
+  - Markers inside a cut move to the cut point.
+  - Captions are deleted if inside a cut and trimmed if they cross one; spanning cues are shortened as one, and cues under 0.2 s are deleted.
+  - Fades are clamped to the new clip edges. Still images keep in-point 0. `set_gain` reaches every piece of a split clip.
+- **Transitions.** An existing `transition_in` survives only if all of these hold:
+  - its boundary survives;
+  - no cut passes through its overlap;
+  - it still fits the validator's rules.
+  New joins are hard cuts.
+- **Ripple tracks.** Only the plan's `ripple_tracks` ripple. Music is excluded by default, so unlisted music keeps playing after the picture ends. The report then says "picture and dialogue end at X; the sequence stays Y because the music runs on" (an audio-only tail), never "shorter".
+
+**Planners** (`studio_api/video/planner.py`, pure over the stored M4 measurements):
+- **Remove silences.**
+  - A time is cut only if at least one relevant clip covers it and every covering clip is quiet there.
+  - Gaps are neutral. Muted clips still count, which is the conservative choice.
+  - Dialogue sound on another track blocks the cut and is reported ("1 pause kept: 'Dialogue 2' has sound there").
+  - Silence comes from `silencedetect`: −30 dB by default, adjustable. A non-default threshold runs one extra tracked `silencedetect` pass. With Silero, it comes from pauses between speech.
+  - The minimum pause applies before padding; "keep each side" padding is then removed from each cut.
+- **Trim dead air** at the start and end: black or frozen picture together with silence. The picture is the top visible clip, and under a translucent upper clip the clips below must be dead too.
+- **Scene markers** at the confirmed M4 cuts, mapped through each clip's in-point and speed.
+- **Short-form suggestions**, 15–60 s:
+  - Score: 0.5 speech + 0.3 loudness + 0.2 scene changes, each min–max normalised. A measure that is constant or missing on any clip is left out. A window that is more than 50% dead air scores 0.
+  - Speech is the union across the clips that are heard; loudness is a power sum with gains. Clip mute, track mute and effective solo are respected.
+  - Selection is greedy and deterministic, and edges snap to pauses within ±2 s.
+  - The UI calls the ranking heuristic.
+- **Preflight** (`relevant_media`) says which files each goal needs analysed and returns the goal-specific 422 codes:
+  - `no_measurable_audio`: only when there are no usable non-music audio clips. An empty dialogue track never hides another track with measurable sound (tested).
+  - `no_video_to_analyse`: for dead air and scene markers with no video clip.
+  - Images are never sent to the M4 analysis.
+- **Analysis** (R4): `ANALYZER_VERSION` 5 adds a per-second level series (`level_1s`) and a `planning` block with uncapped range lists. Older cached results are analysed again.
+
+**Short-form extraction and framing:**
+- `keep_only_ranges` creates new sequences; the source sequence is never changed (tested).
+- With "9:16", each new sequence is 1080×1920 and each clip is cover-fit with one static horizontal offset (`transform.x`, a fraction of the output width, positive = right; now stated in `PHASE3_PLAN.md` §3.2).
+- The offset centres the face that YuNet finds in at least 30% of the sampled frames at confidence ≥ 0.6. Otherwise the clip is centred, and the plan says why.
+- The same file used twice with different ranges gets two offsets.
+
+**Job, storage and API:**
+- `video.plan` is a light-lane, data-only job. It takes no file inputs and needs no new queue.
+- `plan_key` is a SHA-256 over:
+  - the sequence and revision, goal and params;
+  - the analyser, planner and plan versions;
+  - the measurement mode and the model hashes.
+  An identical request returns the existing plan (200); otherwise the response is 202.
+- The job re-checks the revision at the start and again at commit. If the sequence moved meanwhile, the plan is stored as `stale` and cannot be applied.
+- Cancel, purge or delete during planning stores nothing.
+- Migration `0005_cut_plans.sql` adds a `cut_plans` table (FK to `sequences`, status CHECK).
+- **Endpoints**, all owner-only (another user gets 404), with CSRF and Origin required on writes:
+  - `POST /sequences/<sid>/plans`
+  - `GET /sequences/<sid>/plan-preflight`
+  - `GET /sequences/<sid>/plans`
+  - `GET /plans/<pid>`
+  - `POST /plans/<pid>/preview`, `/apply` (needs `confirm: true` and the base revision), `/discard`, `/sequences`
+- **Apply** runs in one `BEGIN IMMEDIATE` transaction: it saves a pinned revision with reason `plan`, then `UPDATE … WHERE status='proposed'`. A racing apply and discard cannot both succeed (tested). Undo is a normal revision restore.
+- Media purge deletes the plans that mention the file or whose sequence uses it; project purge and sequence delete remove their plans.
+
+**Auto Edit tab:**
+- Choose a goal and its settings; files that need analysis are analysed automatically first.
+- Then the review: every suggestion with its reason and evidence, toggles, All/None, and running totals.
+- Cuts are shaded on the ripple tracks, and music lanes are marked "not affected".
+- **Show result** gives a read-only preview of the result on the timeline and in Quick preview, with a banner; edits and keys are blocked in it.
+- **Apply** opens a confirmation dialog; after applying, an **Undo** button is shown.
+- Short-form creates new sequences.
+
+**Approved additions from the M3 roadmap:**
+- **Horizontal virtualisation:** only the items within one viewport either side of the view are drawn, found by binary search. Ruler ticks, cues and filmstrip tiles are drawn for the visible slice only; the 80-tile cap now applies per visible slice, so a long clip is tiled to its end.
+- **Gap-free Quick preview:** two muted picture elements, A and B, with one visible at a time.
+  - The idle element loads the next clip 1.5 s ahead, seeked 0.2 s before the cut. It starts (hidden) 0.2 s before the cut so it is already presenting frames when it is swapped in.
+  - A cut within the same file also uses the idle element.
+  - If the idle element is late, the last frame is held.
+  - Sound stays on the Web Audio graph and is not restarted by swaps (tested in Edge).
+
+### Measured before and after (same script, same machine)
+
+`tests/e2e/m5_timeline_perf.py`, run on the same machine before and after the change:
+- **Browser and machine:** Edge 158.0.4370.45 headless at 1600×1000, on a Ryzen 7 7800X3D (16 threads, 31.1 GB).
+- **Sequence:** 4 hours with 2,000 clips (1,000 on V1 + 1,000 linked on A1, the timeline's item limit), seed 5, clips every 14.4 s and 3–11 s long.
+- **Runs:** one warm-up, then the median of 3 runs.
+- **Before:** commit `34da156` with the frontend unchanged. **After:** the final M5 tree, re-measured after the zoom-limit fix below. Files: `m5-perf-before.json`, `m5-perf-after.json`, plus a screenshot of each.
+
+| Measure | Before | After |
+|---|---|---|
+| DOM nodes in the timeline, 60 s in view | 23,744 | **269** |
+| DOM nodes after scrolling 60 × 400 px | 23,744 | **341** |
+| DOM nodes at Zoom to Fit | 19,089 | 19,089 (unchanged; see limitations) |
+| Shift+wheel scroll, frame time p50 / p95 / max | 5.6 / 5.7 / 11.1 ms | 5.6 / 5.7 / 5.8 ms |
+| Ctrl+wheel zoom, frame time p50 / p95 / max | 11.1 / **239.1** / **311.5** ms | 5.6 / **5.7** / **5.7** ms |
+| Quick preview, gap between presented frames at 6 cuts: max / p99 | 66.8 / 39.1 ms (1 element) | 66.7 / 39.0 ms (2 elements) |
+
+The gap-at-cut target (no gap over two frames, except a single late frame) was already met before the change on this machine with local proxies. The first two-player version measured *worse* (max ~100 ms), because `play()` takes a few frames to start. The 0.2 s pre-roll was added after that measurement, and the final figures are above. One 66.7 ms gap (two frames at 30 fps) remains at one cut.
+
+### Tests actually run (M5)
+
+| Suite | Result |
+|---|---|
+| `tests/test_cutplan.py` | **94 passed**. It covers 16 hand-computed fixtures (`tests/fixtures/cutplan/`):<br>• disjoint subset; adjacent removals<br>• markers and splits; captions<br>• music tail; music listed; `keep_only` with music and dialogue<br>• NTSC; speed 2×<br>• six transition cases; `add_transition` too short<br>Plus 62 validator abuse cases, subset = plan-of-subset, base-coordinate mapping, portrait offset, locked tracks, wrong sequence/revision, inert strings, size limits, enabled IDs, fades, still images and split gain. |
+| `tests/test_auto_edit_planner.py` | **26 passed**. Cross-track safety (an empty dialogue track never hides another; silence on one track never cuts speech on another; gaps neutral; unanalysed clips block); Silero on every clip; music default; locked track; min pause before padding; dead air under opaque and translucent upper clips; markers; short-form union / power sum / determinism / mute and solo / missing measures / dead-air windows / snapping. |
+| `tests/test_auto_edit_api.py` | **19 passed** with `AIKINZ_TEST_SILERO` and `AIKINZ_TEST_YUNET` set (**13 passed, 6 skipped** without them). Full flow (plan → preview → apply → undo); stale plan; extra silence pass; both 422 codes (`no_measurable_audio`, `no_video_to_analyse`) and images never reaching M4; owner-only; apply/discard race; purge and delete; purge and cancel during planning; short-form never touches the source; faces left/centre/right, none, same file twice. **R1 reference cut**: the planned ranges are cut from the real file with FFmpeg, and the result is measured again (absolute `silencedetect`, and Silero, which may differ near a cut by ≤ 0.25 s); preflight read = POST answer. |
+| `tests/test_migrations.py` | Updated for migration 5 |
+| **Total `pytest`** | **709 passed** with Silero and YuNet available; **692 passed, 17 skipped** without them (570 and 559 + 11 at M4 acceptance; +139 M5 tests) |
+| vitest | **84 passed** (+12, `m5.test.ts`: window maths, binary search, visible-slice tiles, the A/B scheduler incl. back-to-back short clips with one visible element, object-position, plan shading and totals) |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| Calibration (`ANALYZER_VERSION` 5) | **21/21** energy (`--no-vad`) and **21/21** Silero |
+| Real clip (`Testing123.mp4`, numbers only) | Same verdicts as at M4: noise major, true peak minor (+0.9 dBTP), shake not measured reliably (median frame match 0.69), no scene cuts |
+| `tests/e2e/phase3_m5_flow.py` (real Edge, server and worker, port 5066) | **22/22**, 0 console errors (`e2e-m5-results.json`; screenshots `31-auto-edit-plan.png` … `36-short-form-sequence.png`) |
+| `tests/e2e/m5_timeline_perf.py` | Before/after table above |
+| Earlier browser tests (final tree) | `phase3_m4_flow` 14/14, `phase3_m3_flow` **24/24** (twice, after the fix below), `phase3_m3_closeout` 22/22 (twice), `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app): **all pass, 0 console errors** |
+
+The M5 browser test checks:
+- files are analysed automatically before planning;
+- each suggestion shows its reason and evidence;
+- the pause blocked by a second dialogue track is reported;
+- cuts are shaded on the ripple tracks only, and the music lane is shown as not affected;
+- the toggles update the totals;
+- the music tail is explained, not called shorter;
+- the result view is read-only;
+- exactly one picture element is visible at a time, and both are muted;
+- sound is not restarted by swaps (1 swap, 0 late);
+- Apply needs confirmation and creates one pinned `plan` revision;
+- the music and the duration are kept;
+- Undo restores the original;
+- "Also cut music" shortens the sequence;
+- dead air is trimmed at the start;
+- scene markers appear on the ruler;
+- the short-form wording calls the ranking heuristic;
+- short-form creates new 1080×1920 cover sequences and leaves the source unchanged;
+- another user gets 404.
+
+**Found and fixed while testing:**
+- **Transition survival checks.** They ran in the wrong order, and the piece builder dropped transitions early. Now:
+  - the "preceding clip removed" check runs first, then "a cut passes through", then "touches";
+  - frames are compared on the grid.
+- **R1 reference cut.** The first version compared energy, which is relative to the file, so it was invalid. It now uses containment and edge matching on absolute measures.
+- **Console errors.** Asking for a plan before analysis gave a 409 `needs_analysis` and logged 3 console errors. The UI now calls the read-only `plan-preflight` first.
+- **Swap counter.** The late-swap counter counted the initial load as a swap.
+- **Lint.** oxlint found refs read during render and setState in effects; both were restructured.
+- **M3 regression, caused by M5 and found by `phase3_m3_flow`.** Shift+wheel stopped scrolling after zooming to the limit:
+  - At the limit, the zoom left a pending scroll that no render consumed, because the scale did not change.
+  - With virtualisation, every scroll re-renders, so that stale scroll snapped the view back.
+  - Fix: at the limit nothing is scheduled. Zoom to Fit at an unchanged scale scrolls directly.
+  - `phase3_m3_flow` now passes 24/24 twice, with the same drift as at M3: 0, 0.28 and 1 px.
+- **Two M3 browser tests updated for M5 behaviour** (the assertions are unchanged):
+  - `phase3_m3_flow` reads the *visible* one of the two picture elements.
+  - `phase3_m3_closeout` no longer expects all 721 clips in the DOM before Zoom to Fit, since virtualisation draws only the clips near the view. It waits for all of them after fitting, where every clip is still drawn.
+
+### Deviations from the plan (all small, listed for the reviewer)
+
+1. **New read endpoint `GET /sequences/<sid>/plan-preflight`.**
+   - It returns the same answer as `POST …/plans` but is a read, so the UI asks first and gets no error response for "needs analysis". A test checks that both give the same answer.
+2. **The `planning` series in the stored analysis holds uncapped range lists.** The user-facing findings stay capped at 2,000 ranges; the planners need every range.
+3. **The perf sequence has no music clip, and its clips are 14.4 s apart.**
+   - 2,000 is the timeline's item limit, and V1 + A1 use all of it.
+   - 14.4 s spacing gives 4 hours with 1,000 clips per track.
+4. **R1 compares absolute measures.**
+   - It uses `silencedetect` at the same dB level, not relative energy.
+   - With Silero, speech within 0.25 s of a cut may differ, because Silero's state carries across the join.
+5. **Gap at cuts.** The target was already met before the change (see the table), so the two-player design is justified by robustness (seeks and cuts within the same file never re-seek the playing element), not by a measured improvement. The 0.2 s pre-roll was added after measuring.
+
+### Limitations after M5
+
+- **Heuristics, not understanding.** Silence, dead air, scenes and short-form ranking come from signal measurements and stated rules. Min–max normalisation exaggerates small differences in a uniform recording, and the ranking is labelled a heuristic.
+- **Conservative by design.**
+  - Muted clips still block a silence cut.
+  - A gap is never "silent".
+  - Noise or wind keeps the level above −30 dB, so noisy recordings produce few silence cuts unless the threshold is changed (the real clip, at −26 dBFS noise, is such a case).
+  - Without Silero there is no "pauses between speech" mode.
+- **Zoom to Fit still draws every clip** (19,089 nodes for 2,000 clips). Scrolling and zooming at working zoom levels are virtualised; the fit view is not, and needs clustering (M8 performance gate).
+- **One late frame** (66.7 ms) remains at one of 6 cuts. Quick preview still shows one picture at a time; there is no compositing of lower tracks (§11).
+- **Framing is static.** There is one horizontal offset per clip, with no tracking, keyframes or vertical offset. YuNet is an optional download; without it, clips are centred.
+- **Not in M5**, and still labelled "not implemented":
+  - transcript sentence boundaries (M6)
+  - transition and effect editing UI (M7)
+  - rendering and the real-render check (M7)
+  - motion-tracked reframing (§11)
+  - language-model planning
+  - generative video
+- The R1 check uses an FFmpeg reference cut; the real render path is M7.
+- **M6 has not been started.** It stays blocked until M5 is independently reviewed and accepted.
