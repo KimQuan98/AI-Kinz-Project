@@ -544,7 +544,7 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | No black, frozen, cuts or letterbox | 0 scene candidates (max score 5.0); bars 0% | One continuous handheld shot, full frame | **Correct** |
 | Silence | None ≥ 0.5 s below −30 dB | The wave noise never drops that low | **Correct** |
 | Sound activity (energy) | Sound in 50%: the noise swells | The swells are not speech. The finding says it is energy-based, not speech detection. | **Correct and honest** |
-| Speech (Silero VAD) | Speech in 7%: about 1.4–2.5 s, 11.9–13.1 s, 14.1–14.6 s, 42.3–42.7 s | Not verified by ear. The rest of the clip is wave noise with no obvious speech. | **Plausible; waiting for the user to confirm** |
+| Speech (Silero VAD) | Speech in 7%: about 1.4–2.5 s, 11.9–13.1 s, 14.1–14.6 s, 42.3–42.7 s | The user listened and confirmed people speak in these ranges (no missed speech reported). The rest of the clip is wave noise. | **Correct (confirmed by the user)** |
 | Camera shake, **before the fix** | **Major**, 3.66% RMS; 2 s windows from 0.34% to 6.51% | At 32–34 s ("6.5%") the diver drifts smoothly as the camera follows, with no visible jitter of ~10 px per frame. At 2–4 s (steady shot of a standing group) 0.34% matches the slight handheld wobble you can see. The frame-match response was weak exactly where the values were inflated (median 0.44–0.76, against 0.83–0.85 in steady windows and ≥ 0.96 in every calibration window): phase correlation followed the moving water. | **False positive** |
 | Camera shake, **after the fix** | "Camera shake not measured reliably" (info): only 19% of windows trusted, median match 0.69 | The footage cannot be judged automatically, and the picture finding now says shake "could not be checked" | **Correct, and honest** |
 
@@ -576,7 +576,7 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | vitest | **72 passed** (+2: `analysisMarks.test.ts`) |
 | `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
 | `tests/calibrate_video_analysis.py` | 19/19 (energy) and 19/19 (Silero VAD) |
-| Real clip (`Testing123.mp4`) | Every finding checked against the clip. The shake false positive was found and fixed; speech moments are waiting for the user's confirmation. |
+| Real clip (`Testing123.mp4`) | Every finding checked against the clip. The shake false positive was found and fixed; the user confirmed the Silero speech ranges by ear. |
 | `tests/e2e/phase3_m4_flow.py` (real Edge, server and worker) | **14/14**, run twice, 0 console errors |
 | Regression: `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m1_flow` 14/14, `phase3_m2_flow` 13/13, `phase2_image_flow`, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` | Pass |
 
