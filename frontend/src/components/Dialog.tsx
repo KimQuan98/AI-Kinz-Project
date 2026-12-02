@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from './ui'
 
-function DialogFrame({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function DialogFrame({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   // Latest onClose without re-running the focus effect on every render
   // (an inline onClose would otherwise steal focus back to the first field).

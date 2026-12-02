@@ -1,10 +1,10 @@
-import { FolderPlus, Trash2 } from 'lucide-react'
+import { FolderPlus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '../hooks/useAsync'
 import { api } from '../services/api'
 import type { Media, MediaType, Project, ProjectKind } from '../types/api'
-import { ConfirmDialog } from './Dialog'
+import { DeleteMediaDialog, DeleteProjectDialog, RemovedFiles } from './DeleteDialogs'
 import { NewProjectDialog } from './projects'
 import { EmptyState, ErrorState, LoadingRows } from './states'
 import { Button } from './ui'
@@ -50,6 +50,9 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [showNew, setShowNew] = useState(false)
   const [removing, setRemoving] = useState<Media | null>(null)
+  const [deletingProject, setDeletingProject] = useState(false)
+  const [removedKey, setRemovedKey] = useState(0)
+  const [note, setNote] = useState<string | null>(null)
 
   const usable = useMemo(
     () => (projects.data?.projects ?? []).filter((p) => p.kind === kind || p.kind === 'mixed'),
@@ -76,11 +79,11 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
         continue
       }
       const base: UploadState = { name: f.name, index: i + 1, count: files.length, loaded: 0, total: f.size,
-        checking: false, startedAt: performance.now() }
+        checking: false, startedAt: performance.now(), updatedAt: performance.now() }
       setUploading(base)
       try {
         const { media: m } = await api.uploadMedia(projectId, f,
-          (p) => setUploading({ ...base, loaded: p.loaded, total: p.total || f.size, checking: p.done }), ctl.signal)
+          (p) => setUploading({ ...base, loaded: p.loaded, total: p.total || f.size, checking: p.done, updatedAt: performance.now() }), ctl.signal)
         detail.setData((d) => d && { ...d, media: [...d.media, m] })
         setSelectedId(m.id)
       } catch (e) {
@@ -112,8 +115,18 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
               {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <Button icon aria-label="New project" title="New project" onClick={() => setShowNew(true)}><FolderPlus size={16} /></Button>
+            {project && (
+              <Button icon aria-label={`Delete project ${project.name}`} title="Delete this project"
+                onClick={() => setDeletingProject(true)}><Trash2 size={16} /></Button>
+            )}
           </div>
         </div>
+        {note && (
+          <div className="rail-note" role="status">
+            <span>{note}</span>
+            <button type="button" className="tl-tbtn" aria-label="Dismiss" onClick={() => setNote(null)}><X size={13} /></button>
+          </div>
+        )}
 
         {projects.loading || (projectId && detail.loading) ? <LoadingRows rows={3} height={70} />
           : projects.error ? <ErrorState message={projects.error} onRetry={projects.reload} />
@@ -151,9 +164,14 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
                 </div>
               )}
               {selected && (
-                <Button size="sm" variant="ghost" onClick={() => setRemoving(selected)}>
-                  <Trash2 size={14} /> Remove selected from project
+                <Button size="sm" variant="ghost" onClick={() => setRemoving(selected)}
+                  title="Remove from the project or delete the file permanently">
+                  <Trash2 size={14} /> Delete selected…
                 </Button>
+              )}
+              {projectId && (
+                <RemovedFiles projectId={projectId} refreshKey={removedKey} onNote={setNote}
+                  onRestored={(m) => { detail.setData((d) => d && { ...d, media: [...d.media, m] }); setSelectedId(m.id); projects.reload() }} />
               )}
             </>
           )}
@@ -173,13 +191,25 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
           onCreated={(p) => { projects.reload(); setParams({ project: p.id }) }} />
       )}
       {removing && (
-        <ConfirmDialog title="Remove from project?" confirmLabel="Remove" danger
-          message={<>“{removing.filename}” will be removed from this project. The file itself is kept on disk.</>}
-          onClose={() => setRemoving(null)}
-          onConfirm={async () => {
-            await api.removeMedia(removing.id)
-            detail.setData((d) => d && { ...d, media: d.media.filter((x) => x.id !== removing.id) })
-            setSelectedId(null)
+        <DeleteMediaDialog media={removing} onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            const id = removing.id
+            detail.setData((d) => d && { ...d, media: d.media.filter((x) => x.id !== id) })
+            setSelectedId(null); setRemovedKey((k) => k + 1); projects.reload()
+            setNote(`Removed “${removing.filename}”. Its file is kept; restore it from “Removed files”.`)
+          }}
+          onPurged={(msg) => {
+            // its versions went too: reload the whole project
+            setSelectedId(null); detail.reload(); projects.reload(); setNote(msg)
+          }} />
+      )}
+      {deletingProject && project && (
+        <DeleteProjectDialog project={{ ...project, media_count: w.projectMedia.length }}
+          onClose={() => setDeletingProject(false)}
+          onDeleted={(msg) => {
+            const gone = project.id
+            projects.setData((d) => d && { projects: d.projects.filter((x) => x.id !== gone) })
+            setSelectedId(null); setNote(msg); setParams({}, { replace: true })
           }} />
       )}
     </div>

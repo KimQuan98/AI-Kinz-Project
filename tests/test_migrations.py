@@ -38,8 +38,8 @@ def _media(c, owner, pid, rel=None):
 
 def test_fresh_migration_and_pragmas(tmp_path):
     c = db.connect(tmp_path / "s.db")
-    assert db.migrate(c) == [1, 2, 3]
-    assert db.schema_version(c) == 3
+    assert db.migrate(c) == [1, 2, 3, 4]
+    assert db.schema_version(c) == 4
     assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert c.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
@@ -55,7 +55,7 @@ def test_fresh_migration_and_pragmas(tmp_path):
 
 def test_migration_twice_is_safe(conn):
     assert db.migrate(conn) == []
-    assert db.schema_version(conn) == 3
+    assert db.schema_version(conn) == 4
 
 
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
@@ -138,7 +138,7 @@ def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
     pid = _project(c, 3)
     mid = _media(c, 3, pid)
     monkeypatch.undo()
-    assert db.migrate(c) == [2, 3]
+    assert db.migrate(c) == [2, 3, 4]
     assert c.execute("SELECT id FROM media_assets WHERE id=?", (mid,)).fetchone()
     c.execute("INSERT INTO image_analyses(id, owner_user_id, media_id, analyzer_version, result_json,"
               " created_at) VALUES (?,?,?,?,?,?)", (_id(), 3, mid, 1, "{}", db.utcnow()))

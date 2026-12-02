@@ -27,6 +27,8 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
     conn = connect()
     try:
         migrate(conn)
+        from .media_delete import sweep_purged
+        sweep_purged(conn)
     finally:
         conn.close()
 

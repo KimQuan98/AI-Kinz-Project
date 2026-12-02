@@ -1,7 +1,7 @@
 import { FolderOpen, Plus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ConfirmDialog } from '../../components/Dialog'
+import { DeleteProjectDialog } from '../../components/DeleteDialogs'
 import { NewProjectDialog, ProjectCard, RenameProjectDialog } from '../../components/projects'
 import { EmptyState, ErrorState, LoadingGrid } from '../../components/states'
 import { Button, PageHeading, Tabs } from '../../components/ui'
@@ -73,13 +73,8 @@ export default function ProjectsPage() {
           onRenamed={(np) => list.setData((d) => d && { projects: d.projects.map((x) => (x.id === np.id ? { ...x, ...np } : x)) })} />
       )}
       {deleting && (
-        <ConfirmDialog title="Delete project?" danger confirmLabel="Delete project"
-          message={<>“{deleting.name}” will be removed from your project list. The original files stay on this computer.</>}
-          onClose={() => setDeleting(null)}
-          onConfirm={async () => {
-            await api.deleteProject(deleting.id)
-            list.setData((d) => d && { projects: d.projects.filter((x) => x.id !== deleting.id) })
-          }} />
+        <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)}
+          onDeleted={() => list.setData((d) => d && { projects: d.projects.filter((x) => x.id !== deleting.id) })} />
       )}
     </div>
   )

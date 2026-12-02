@@ -7,8 +7,10 @@ scoped by the session's owner id (never a browser-supplied owner).
   GET    /api/v2/projects?q=&kind=            POST /api/v2/projects
   GET    /api/v2/projects/<id>                PATCH / DELETE /api/v2/projects/<id>
   POST   /api/v2/projects/<id>/media          (multipart "file")
+  GET    /api/v2/projects/<id>/removed        (removed, restorable originals)
   GET    /api/v2/media/<id>                   GET /api/v2/media/<id>/file
-  DELETE /api/v2/media/<id>
+  DELETE /api/v2/media/<id>[?permanent=1]     GET /api/v2/media/<id>/usage
+  POST   /api/v2/media/<id>/restore
   GET    /api/v2/jobs?status=&project_id=     GET /api/v2/jobs/<id>
   POST   /api/v2/jobs/<id>/cancel             POST /api/v2/jobs/<id>/retry
   GET    /api/v2/settings                     PUT /api/v2/settings
@@ -89,6 +91,16 @@ def _media_row(mid: str, owner: int):
         return None
     return db().execute("SELECT * FROM media_assets WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
                         (mid, owner)).fetchone()
+
+
+def _removed_media_row(mid: str, owner: int):
+    """A removed (soft-deleted) item that still has its file, in a live project."""
+    if not _valid_id(mid):
+        return None
+    return db().execute("SELECT m.* FROM media_assets m JOIN projects p ON p.id=m.project_id"
+                        " AND p.owner_user_id=m.owner_user_id AND p.deleted_at IS NULL"
+                        " WHERE m.id=? AND m.owner_user_id=? AND m.deleted_at IS NOT NULL"
+                        " AND m.purged_at IS NULL", (mid, owner)).fetchone()
 
 
 def _media_dict(r) -> dict:
@@ -201,7 +213,8 @@ def rename_project(pid):
 
 @bp.delete("/projects/<pid>")
 def delete_project(pid):
-    """Soft delete: the record is hidden; original files stay on disk."""
+    """Soft delete: the record is hidden; original files stay on disk.
+    With ?permanent=1 every file in the project is deleted (media_delete)."""
     owner = current_owner_id()
     if not _project_row(pid, owner):
         return err("Project not found.", 404)
@@ -210,6 +223,9 @@ def delete_project(pid):
                           (pid, owner)).fetchone()[0]
     if active:
         return err("This project has running jobs. Cancel them first.", 409)
+    if request.args.get("permanent") == "1":
+        from . import media_delete
+        return jsonify({"ok": True, **media_delete.purge_project(db(), owner, pid)})
     with transaction(db()):
         db().execute("UPDATE projects SET deleted_at=?, updated_at=? WHERE id=? AND owner_user_id=?",
                      (utcnow(), utcnow(), pid, owner))
@@ -284,10 +300,44 @@ def media_file(mid):
                      as_attachment=request.args.get("download") == "1")
 
 
+@bp.get("/projects/<pid>/removed")
+def removed_media(pid):
+    """Items removed from the project whose files are still on disk."""
+    owner = current_owner_id()
+    if not _project_row(pid, owner):
+        return err("Project not found.", 404)
+    rows = db().execute("SELECT * FROM media_assets WHERE project_id=? AND owner_user_id=? AND role='original'"
+                        " AND deleted_at IS NOT NULL AND purged_at IS NULL ORDER BY deleted_at DESC",
+                        (pid, owner)).fetchall()
+    return jsonify({"media": [{**_media_dict(r), "removed_at": r["deleted_at"]} for r in rows]})
+
+
+@bp.get("/media/<mid>/usage")
+def media_usage(mid):
+    """What "Delete permanently" would remove and whether anything blocks it."""
+    owner = current_owner_id()
+    if not (_media_row(mid, owner) or _removed_media_row(mid, owner)):
+        return err("Media not found.", 404)
+    from . import media_delete
+    return jsonify(media_delete.usage(db(), owner, mid))
+
+
 @bp.delete("/media/<mid>")
 def delete_media(mid):
-    """Removes the item from the project. The file stays on disk (non-destructive)."""
+    """Removes the item from the project; the file stays on disk and can be
+    restored. With ?permanent=1 the item, its versions and their files are
+    deleted for good (refused while a sequence or a running job uses them)."""
     owner = current_owner_id()
+    if request.args.get("permanent") == "1":
+        if not (_media_row(mid, owner) or _removed_media_row(mid, owner)):
+            return err("Media not found.", 404)
+        from . import media_delete
+        try:
+            return jsonify({"ok": True, **media_delete.purge_media(db(), owner, mid)})
+        except media_delete.Blocked as exc:
+            return jsonify({"ok": False, "error": str(exc), "usage": exc.usage}), 409
+        except LookupError:
+            return err("Media not found.", 404)
     m = _media_row(mid, owner)
     if not m:
         return err("Media not found.", 404)
@@ -297,6 +347,24 @@ def delete_media(mid):
         db().execute("UPDATE projects SET cover_media_id=NULL WHERE cover_media_id=? AND owner_user_id=?",
                      (mid, owner))
     return jsonify({"ok": True})
+
+
+@bp.post("/media/<mid>/restore")
+def restore_media(mid):
+    owner = current_owner_id()
+    m = _removed_media_row(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    try:
+        path = storage.resolve_media(m["storage_relpath"], owner, m["project_id"])
+    except (PermissionError, ValueError):
+        return err("Media not found.", 404)
+    if not path.is_file():
+        return err("The file is no longer on disk, so it cannot be restored.", 410)
+    with transaction(db()):
+        db().execute("UPDATE media_assets SET deleted_at=NULL WHERE id=? AND owner_user_id=? AND purged_at IS NULL",
+                     (mid, owner))
+    return jsonify({"media": _media_dict(_media_row(mid, owner))})
 
 
 # ── jobs ───────────────────────────────────────────────────────────────────

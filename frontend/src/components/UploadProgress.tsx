@@ -10,6 +10,7 @@ export interface UploadState {
   total: number
   checking: boolean        // every byte sent; the server is validating the file
   startedAt: number        // performance.now() when this file started
+  updatedAt: number        // performance.now() at the latest progress event
 }
 
 function eta(seconds: number): string {
@@ -25,7 +26,7 @@ function eta(seconds: number): string {
  */
 export function UploadProgress({ state, onCancel }: { state: UploadState; onCancel: () => void }) {
   const pct = state.total > 0 ? (state.loaded / state.total) * 100 : 0
-  const elapsed = (performance.now() - state.startedAt) / 1000
+  const elapsed = (state.updatedAt - state.startedAt) / 1000
   const rate = elapsed > 0.5 ? state.loaded / elapsed : 0
   const left = rate > 0 ? (state.total - state.loaded) / rate : NaN
   return (

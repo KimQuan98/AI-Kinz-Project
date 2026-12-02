@@ -2,7 +2,8 @@
 // not in components. Session cookies carry auth; state-changing requests
 // carry the CSRF token in a header.
 import type {
-  Activity, CapabilityReport, EditPlan, ExportOptions, ImageAnalysis, Job, Me, Media, ModelStatus, Operation, Project, ProjectKind, Settings,
+  Activity, CapabilityReport, EditPlan, ExportOptions, ImageAnalysis, Job, Me, Media, MediaUsage, ModelStatus, Operation, Project, ProjectKind,
+  RemovedMedia, Settings,
   VersionsResponse,
 } from '../types/api'
 import type { RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline } from '../types/video'
@@ -188,6 +189,8 @@ export const api = {
   renameProject: (id: string, name: string) =>
     request<{ project: Project }>('PATCH', `/api/v2/projects/${id}`, { name }),
   deleteProject: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/projects/${id}`),
+  purgeProject: (id: string) =>
+    request<{ ok: true; freed_bytes: number; pending_files: number }>('DELETE', `/api/v2/projects/${id}?permanent=1`),
 
   uploadMedia: (projectId: string, file: File, onProgress?: (p: UploadProgress) => void, signal?: AbortSignal) => {
     const fd = new FormData()
@@ -195,6 +198,11 @@ export const api = {
     return uploadWithProgress<{ media: Media }>(`/api/v2/projects/${projectId}/media`, fd, onProgress, signal)
   },
   removeMedia: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/media/${id}`),
+  mediaUsage: (id: string) => request<MediaUsage>('GET', `/api/v2/media/${id}/usage`),
+  purgeMedia: (id: string) =>
+    request<{ ok: true; deleted: number; freed_bytes: number; pending_files: number }>('DELETE', `/api/v2/media/${id}?permanent=1`),
+  removedMedia: (projectId: string) => request<{ media: RemovedMedia[] }>('GET', `/api/v2/projects/${projectId}/removed`),
+  restoreMedia: (id: string) => request<{ media: Media }>('POST', `/api/v2/media/${id}/restore`),
 
   jobs: (status = '') => request<{ jobs: Job[] }>('GET', `/api/v2/jobs${status ? `?status=${status}` : ''}`),
   cancelJob: (id: string) => request<{ ok: true; status: string }>('POST', `/api/v2/jobs/${id}/cancel`),

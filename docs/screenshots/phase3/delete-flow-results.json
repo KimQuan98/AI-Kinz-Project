@@ -1,0 +1,15 @@
+{
+  "console_errors": [],
+  "checks": {
+    "two_files_on_disk": true,
+    "remove_keeps_file": true,
+    "restore_works": true,
+    "sequence_saved": true,
+    "used_file_is_protected": true,
+    "purge_removes_file": true,
+    "image_studio_delete": true,
+    "project_purge_removes_folder": true
+  },
+  "purge_note": "Deleted \u201cinterview.mp4\u201d \u00b7 310.4 KB freed.",
+  "server_log_tail": "27.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /studio/assets/DeleteDialogs-HH4nefgH.js HTTP/1.1\" 304 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/projects/138695961ba94eaf88a2d10234175746 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/media/c8aa7cbc37c7487b82dc678159b0537f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/media/c8aa7cbc37c7487b82dc678159b0537f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/projects/138695961ba94eaf88a2d10234175746/sequences HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/projects/138695961ba94eaf88a2d10234175746/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/sequences/e675d1333b794472ac55eea275f3a3b2 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [02/Dec/2026 08:37:37] \"GET /api/v2/sequences/e675d1333b794472ac55eea275f3a3b2/revisions HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:38] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:38] \"DELETE /api/v2/projects/138695961ba94eaf88a2d10234175746?permanent=1 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 08:37:38] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [02/Dec/2026 08:37:38] \"GET /api/v2/projects HTTP/1.1\" 200 -\n"
+}

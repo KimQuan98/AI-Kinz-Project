@@ -97,8 +97,6 @@
 .exports { display: grid; gap: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .export-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-2); padding: 4px 2px; border-radius: 6px; text-decoration: none; }
 .export-row:hover { background: var(--card); color: var(--ink); }
-.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); cursor: pointer; }
-.check-row input { margin-top: 3px; accent-color: var(--primary); }
 
 /* generative */
 .gen-card { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }

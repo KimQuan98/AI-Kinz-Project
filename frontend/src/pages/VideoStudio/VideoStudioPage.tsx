@@ -120,9 +120,10 @@ export default function VideoStudioPage() {
         if (!seqId) {
           return (
             <section className="tl-panel tl-placeholder" style={{ minHeight: MIN_TIMELINE_H }} aria-label="Timeline">
-              <EmptyState icon={<Film size={20} />} title="Choose or create a sequence">
-                A sequence is one edit: its tracks, clips, captions and audio settings are saved as you work and
-                restored when you come back.
+              <EmptyState icon={<Film size={20} />} title="No sequence open">
+                A sequence is one edit of this project's clips. Create one with “New” under Sequences to open its
+                timeline. In this build the timeline saves track settings and history; putting clips on it,
+                trimming and exporting are not available yet.
               </EmptyState>
             </section>
           )

@@ -328,3 +328,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .upload-progress-line { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Delete / removed files */
+.delete-choices { display: grid; gap: 10px; }
+.delete-choice { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; justify-items: start; }
+.delete-choice.danger { border-color: var(--error-soft); }
+.delete-blocked { color: var(--warning); }
+.delete-confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.check-row input { margin-top: 3px; accent-color: var(--primary); }
+.removed-files { display: grid; gap: 6px; }
+.removed-toggle { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 4px 0; color: var(--ink-2); cursor: pointer; text-align: left; }
+.removed-toggle:hover { color: var(--ink); }
+.removed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.removed-list li { display: grid; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.removed-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.removed-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.rail-note { font-size: 12px; color: var(--ink-2); background: var(--card); border-radius: 10px; padding: 8px 10px; display: flex; gap: 8px; justify-content: space-between; align-items: flex-start; }

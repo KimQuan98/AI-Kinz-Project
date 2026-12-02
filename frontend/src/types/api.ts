@@ -39,6 +39,19 @@ export interface Media {
   url: string
 }
 
+/** What "Delete permanently" would remove, and what blocks it. */
+export interface MediaUsage {
+  items: number
+  versions: number
+  size_bytes: number
+  sequences: { id: string; name: string }[]
+  active_jobs: number
+}
+
+export interface RemovedMedia extends Media {
+  removed_at: string
+}
+
 export interface Job {
   id: string
   project_id: string | null
