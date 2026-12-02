@@ -179,7 +179,8 @@ export interface VideoAnalysis {
   analysed_at?: string
 }
 
-export interface AnalysisJob { id: string; status: string; progress: number; step: string | null; error: string | null }
+export interface AnalysisJob { id: string; status: string; progress: number; step: string | null; error: string | null
+  cancel_requested?: boolean }
 
 export interface AnalysisState {
   analysis: VideoAnalysis | null

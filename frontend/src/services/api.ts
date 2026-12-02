@@ -259,6 +259,9 @@ export const api = {
   videoAnalysis: (id: string) => request<AnalysisState>('GET', `/api/v2/media/${id}/video-analysis`),
   videoAnalyze: (id: string, force = false) =>
     request<AnalysisState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/video-analyze${force ? '?force=1' : ''}`),
+  /** Clear the cached analysis (cancels a waiting/running one); never the file. */
+  clearVideoAnalysis: (id: string) =>
+    request<AnalysisState & { cleared: number; cancelled_jobs: { id: string; status: string }[] }>('DELETE', `/api/v2/media/${id}/video-analysis`),
   mediaMetadata: (id: string) => request<MediaMetadata>('GET', `/api/v2/media/${id}/metadata`),
 
   // Auto Edit (M5): plans are made by the video.plan job and applied as a new revision

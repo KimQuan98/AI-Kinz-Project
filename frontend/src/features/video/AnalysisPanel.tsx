@@ -1,6 +1,9 @@
-import { AlertTriangle, CheckCircle2, Info, Loader2, RefreshCw, ScanSearch } from 'lucide-react'
+import { AlertTriangle, Ban, CheckCircle2, Info, Loader2, RefreshCw, ScanSearch, Square, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ConfirmDialog } from '../../components/Dialog'
 import { Button } from '../../components/ui'
 import type { AnalysisFinding, AnalysisState, FindingSeverity } from '../../types/video'
+import { analysisPhase } from './analysisControls'
 
 const SEV_LABEL: Record<FindingSeverity, string> = { major: 'Major', minor: 'Minor', info: 'Info', good: 'OK' }
 
@@ -53,45 +56,76 @@ function FindingRow({ f, onSeek }: { f: AnalysisFinding; onSeek: (s: number) => 
  * heuristic confidence. Everything here is signal measurement plus rules,
  * except speech detection with Silero VAD when it is installed.
  */
-export function AnalysisPanel({ name, mediaType, state, error, onAnalyze, onSeek, seekHint }: {
+export function AnalysisPanel({ name, mediaType, state, error, onAnalyze, onCancel, onClear, onSeek, seekHint }: {
   name: string
   mediaType: string
   state: AnalysisState | undefined
   error: string | undefined
   onAnalyze: (force: boolean) => void
+  onCancel: () => void
+  onClear: () => Promise<void>
   onSeek: (seconds: number) => void
   seekHint: string
 }) {
+  const [confirmClear, setConfirmClear] = useState(false)
   if (mediaType !== 'video' && mediaType !== 'audio') {
     return <p className="small muted">Analysis works on video and audio files. Select one in the media bin or on the timeline.</p>
   }
   const a = state?.analysis ?? null
   const job = state?.job ?? null
-  const running = !!job && (job.status === 'queued' || job.status === 'running' || job.status === 'claimed')
-  const failed = !!job && ['failed', 'interrupted'].includes(job.status) && !running
+  const phase = analysisPhase(state)
+  const active = phase === 'active' || phase === 'cancelling'
   const speech = state?.speech_detection
   return (
     <div className="analysis-panel">
       <div className="analysis-head">
         <h4 className="meta-title"><ScanSearch size={15} /> {name}</h4>
-        {!running && (
+        {!active && (
           <Button size="sm" variant={a ? undefined : 'primary'} onClick={() => onAnalyze(!!a)} disabled={!state}>
             {a ? <><RefreshCw size={13} /> Analyse again</> : <><ScanSearch size={13} /> Analyse</>}
           </Button>
         )}
       </div>
-      {running && (
-        <div className="prep-inline" role="status">
-          <Loader2 size={13} className="spin" /> {job.step ?? 'Waiting to start'} · {Math.round(job.progress)}%
+      {active && job && (
+        <div className="analysis-running" role="status">
+          <span className="prep-inline">
+            <Loader2 size={13} className="spin" />
+            {phase === 'cancelling' ? 'Cancelling…' : `${job.status === 'queued' ? 'Waiting to start' : job.step ?? 'Analysing'} · ${Math.round(job.progress)}%`}
+          </span>
+          <Button size="sm" variant="danger" onClick={onCancel} disabled={phase === 'cancelling'}>
+            <Square size={12} /> {phase === 'cancelling' ? 'Cancelling…' : 'Cancel analysis'}
+          </Button>
         </div>
       )}
-      {failed && <p className="form-error" role="alert"><AlertTriangle size={13} /> Analysis {job.status}{job.error ? `: ${job.error}` : ''}.</p>}
+      {phase === 'cancelled' && (
+        <p className="analysis-cancelled" role="status">
+          <Ban size={13} /> Analysis cancelled. Nothing new was saved{a ? '; the earlier result below is unchanged' : ''}.
+          {' '}Choose {a ? 'Analyse again' : 'Analyse'} to run it again.
+        </p>
+      )}
+      {(phase === 'failed' || phase === 'interrupted') && job && (
+        <p className="form-error" role="alert"><AlertTriangle size={13} /> Analysis {job.status}{job.error ? `: ${job.error}` : ''}.</p>
+      )}
       {error && <p className="form-error" role="alert"><AlertTriangle size={13} /> {error}</p>}
-      {!a && !running && state && (
+      {!a && !active && state && (
         <p className="small muted">
           Measures scenes, black and frozen picture, letterboxing, camera shake, silences, loudness, noise, clipping
           and {speech?.installed ? 'speech (Silero VAD)' : 'sound vs. quiet (energy-based; install Silero VAD in the Model Center for speech detection)'}.
         </p>
+      )}
+      {a && !active && (
+        <div className="analysis-clear">
+          <Button size="sm" onClick={() => setConfirmClear(true)}><Trash2 size={13} /> Clear analysis</Button>
+        </div>
+      )}
+      {confirmClear && (
+        <ConfirmDialog title={`Clear the analysis of “${name}”?`} confirmLabel="Clear analysis" danger
+          onConfirm={onClear} onClose={() => setConfirmClear(false)}
+          message={<>
+            <p>This removes the saved analysis results for this file: the findings here and its marks on the timeline.</p>
+            <p>The original video is not touched, and neither are its preview copy, your sequences or Auto Edit plans.
+              You can run Analyse again at any time to measure it again.</p>
+          </>} />
       )}
       {a && (
         <>

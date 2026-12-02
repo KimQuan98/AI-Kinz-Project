@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from '../../services/api'
 import { onJobUpdate } from '../../services/socket'
 import type { AnalysisState, PlanGoal, PlanJob, PlanPreview, PlanRecord } from '../../types/video'
+import { type AnalysisWait, isActiveJob, stoppedMessage, waitOutcome } from './analysisControls'
 import { TAB_ID } from './useSequence'
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
@@ -15,14 +16,14 @@ export interface Applied { revision: number; previous: number; label: string }
  * and the plan is requested again when they are done.
  */
 export function useAutoEdit(sequenceId: string | null, revision: number,
-  analysis: { byId: Record<string, AnalysisState>; analyze: (mid: string, force?: boolean) => Promise<void> },
-  onChanged: () => void) {
+  analysis: { byId: Record<string, AnalysisState>; analyze: (mid: string, force?: boolean) => Promise<string | null> },
+  onChanged: () => void, nameOf: (mid: string) => string = () => 'a file') {
   const [plans, setPlans] = useState<PlanRecord[]>([])
   const [job, setJob] = useState<PlanJob | null>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [enabled, setEnabled] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<PlanPreview | null>(null)
-  const [waiting, setWaiting] = useState<{ goal: PlanGoal; params: Record<string, unknown>; media: string[] } | null>(null)
+  const [waiting, setWaiting] = useState<({ goal: PlanGoal; params: Record<string, unknown> } & AnalysisWait) | null>(null)
   const [error, setError] = useState<{ text: string; code?: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [applied, setApplied] = useState<Applied | null>(null)
@@ -66,19 +67,26 @@ export function useAutoEdit(sequenceId: string | null, revision: number,
     return () => window.clearTimeout(t)
   }, [reload])
 
+  // Start (or join) the analysis of each file and remember which job is
+  // awaited, so an older cancelled job of the same file does not count.
+  const startAnalyses = useCallback(async (media: string[]): Promise<AnalysisWait> => {
+    const jobs: Record<string, string | null> = {}
+    for (const m of media) {
+      const job = analysis.byId[m]?.job
+      jobs[m] = job && isActiveJob(job) ? job.id : await analysis.analyze(m)
+    }
+    return { media, jobs }
+  }, [analysis])
+
   const makePlan = useCallback(async (goal: PlanGoal, params: Record<string, unknown>) => {
     if (!sequenceId) return
-    setError(null); setBusy(true); setCreated([])
+    setError(null); setBusy(true); setCreated([]); setWaiting(null)
     try {
       // Ask first which files need an analysis (a read, no error response), then plan.
       const pre = await api.planPreflight(sequenceId, goal, params)
       if (pre.code) { setError({ text: pre.error ?? 'Nothing can be measured for this goal.', code: pre.code }); setWaiting(null); return }
       if (pre.needs_analysis.length) {
-        setWaiting({ goal, params, media: pre.needs_analysis })
-        for (const m of pre.needs_analysis) {
-          const st = analysis.byId[m]
-          if (!st?.job || TERMINAL.has(st.job.status)) void analysis.analyze(m)
-        }
+        setWaiting({ goal, params, ...(await startAnalyses(pre.needs_analysis)) })
         return
       }
       const r = await api.createPlan(sequenceId, goal, params, revision)
@@ -92,24 +100,21 @@ export function useAutoEdit(sequenceId: string | null, revision: number,
       setWaiting(null)
     } catch (e) {
       if (e instanceof ApiError && e.body.code === 'needs_analysis') {
-        const media = (e.body.media as string[]) ?? []
-        setWaiting({ goal, params, media })
-        for (const m of media) {
-          const st = analysis.byId[m]
-          if (!st?.job || TERMINAL.has(st.job.status)) void analysis.analyze(m)
-        }
+        setWaiting({ goal, params, ...(await startAnalyses((e.body.media as string[]) ?? [])) })
       } else if (e instanceof ApiError) {
         setError({ text: e.message, code: e.body.code as string | undefined })
       } else setError({ text: e instanceof Error ? e.message : String(e) })
     } finally {
       setBusy(false)
     }
-  }, [sequenceId, revision, analysis, reload, select])
+  }, [sequenceId, revision, reload, select, startAnalyses])
 
-  // Once the needed analyses are done, ask for the plan again.
-  const waitStates = waiting ? waiting.media.map((m) => analysis.byId[m]) : []
-  const waitFailed = !!waiting && waitStates.some((x) => x?.job && x.job.status === 'failed')
-  const waitReady = !!waiting && !waitFailed && waitStates.every((x) => x?.analysis && (!x.job || TERMINAL.has(x.job.status)))
+  // Once the needed analyses are done, ask for the plan again. If one of
+  // them is cancelled, interrupted or fails, stop waiting: no plan is
+  // requested without the measurements, and Plan can be chosen again.
+  const outcome = waitOutcome(waiting, analysis.byId)
+  const stopped = outcome?.kind === 'stopped' ? outcome : null
+  const waitReady = outcome?.kind === 'ready'
   useEffect(() => {
     if (!waitReady || !waiting) return
     const t = window.setTimeout(() => void makePlan(waiting.goal, waiting.params), 0)
@@ -190,8 +195,8 @@ export function useAutoEdit(sequenceId: string | null, revision: number,
     } finally { setBusy(false) }
   }, [current])
 
-  const shownError = error ?? (waitFailed ? { text: 'An analysis failed; see the Analyze tab.' } : null)
-  return { plans, job, current, enabled, preview, waiting: waitFailed ? null : waiting, error: shownError, busy, applied, created,
+  const shownError = error ?? (stopped ? { text: stoppedMessage(stopped, nameOf(stopped.media)), code: `analysis_${stopped.status}` } : null)
+  return { plans, job, current, enabled, preview, waiting: stopped ? null : waiting, error: shownError, busy, applied, created,
     makePlan, select, toggle, setAll, showResult, hidePreview: () => setPreview(null), apply, undo, discard,
     createSequences, dismissApplied: () => setApplied(null) }
 }

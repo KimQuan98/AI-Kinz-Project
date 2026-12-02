@@ -132,7 +132,10 @@ def main() -> int:
             chk["ran_on_preview_copy"] = "measured on the preview copy" in panel
             page.screenshot(path=str(OUT / "27-analysis-panel.png"))
 
-            # 2. Findings on the timeline clip.
+            # 2. Findings on the timeline clip. Since the M5 UX corrections the marks are hidden
+            #    until "Show analysis marks" is chosen (remembered per sequence, so also after reload).
+            assert page.locator(".tl-clip .clip-mark").count() == 0
+            page.get_by_role("button", name="Show analysis marks").click()
             page.wait_for_function("() => document.querySelectorAll('.tl-clip .clip-mark.sev-major').length >= 2")
             marks = page.evaluate("""() => [...document.querySelectorAll('.tl-clip[data-clip=c_v] .clip-mark.sev-major')]
                 .map((m) => ({ left: parseFloat(m.style.left), width: parseFloat(m.style.width) }))""")

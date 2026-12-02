@@ -10,6 +10,7 @@ video.analyze — the analysis job (plan §6, §2.5): a light-lane, data-only jo
     re-checking under the write lock that the job was not cancelled and the
     file was not permanently deleted
   * results are a cache: a new ANALYZER_VERSION simply analyses again
+  * clear() removes a file's cached results and cancels its analysis (M5 UX)
 """
 from __future__ import annotations
 
@@ -131,4 +132,26 @@ def job_status(conn, owner: int, media_id: str) -> Optional[dict]:
     if not j:
         return None
     return {"id": j["id"], "status": j["status"], "progress": j["progress"], "step": j["current_step"],
-            "error": j["error_summary"]}
+            "error": j["error_summary"], "cancel_requested": bool(j["cancel_requested"])}
+
+
+def clear(conn, owner: int, media_id: str) -> dict:
+    """Remove the cached analysis of one file (every analyser version) and
+    cancel any analysis of it that is waiting or running, in ONE write
+    transaction. A running job re-checks its cancel flag under the same write
+    lock before it stores a result (runner._commit_data), so whichever comes
+    first, a cleared result can never be written back: if the job commits
+    first, this deletes its row; if this commits first, the job finds the flag
+    and stores nothing. Never touches the file, its derivatives, sequences,
+    revisions or Auto Edit plans."""
+    with transaction(conn):
+        jobs = conn.execute(
+            f"SELECT DISTINCT j.id FROM jobs j JOIN job_inputs i ON i.job_id=j.id AND i.owner_user_id=j.owner_user_id"
+            f" WHERE j.owner_user_id=? AND j.type=? AND i.media_id=?"
+            f" AND j.status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})",
+            (owner, TYPE, media_id)).fetchall()
+        cancelled = [{"id": j["id"], "status": repo.cancel_in_tx(conn, j["id"], owner, "because the analysis was cleared")}
+                     for j in jobs]
+        n = conn.execute("DELETE FROM video_analyses WHERE media_id=? AND owner_user_id=?",
+                         (media_id, owner)).rowcount
+    return {"cleared": n, "cancelled_jobs": cancelled}

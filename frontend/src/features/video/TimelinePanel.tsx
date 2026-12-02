@@ -1,6 +1,6 @@
 import {
   AlertTriangle, Captions, Check, CloudOff, Eye, EyeOff, Headphones, Link2, Loader2, Lock, LockOpen, Magnet, Maximize2, Minus,
-  Music, Plus, Redo2, Save, Scissors, Trash2, Undo2, Unlink2, Video, Volume2, VolumeX,
+  Music, Plus, Redo2, Save, ScanSearch, Scissors, Trash2, Undo2, Unlink2, Video, Volume2, VolumeX,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Button } from '../../components/ui'
@@ -13,6 +13,7 @@ import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
 import { type ClipMark, markGeometry } from './analysisMarks'
+import { changedItemIds, loadMarksVisible, saveMarksVisible } from './analysisControls'
 import { type PlanShading, shadeGeometry } from './planOverlay'
 import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 
@@ -126,6 +127,8 @@ export function TimelinePanel(props: {
   const [height, setHeight] = useState(storedHeight)
   const [pps, setPps] = useState(() => loadView(sequenceId)?.pps ?? 40)
   const [snap, setSnap] = useState(storedSnap)
+  // M4 analysis marks: hidden unless the user shows them (per sequence, this browser only).
+  const [marksOn, setMarksOn] = useState(() => loadMarksVisible(sequenceId))
   const [dragView, setDragView] = useState<{ doc: Timeline | null; error: string | null; snapAt: number | null } | null>(null)
   const [dropAt, setDropAt] = useState<{ track: string; us: number } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -162,6 +165,7 @@ export function TimelinePanel(props: {
   if (viewSid !== sequenceId) {
     setViewSid(sequenceId)
     setPps(loadView(sequenceId)?.pps ?? 40)
+    setMarksOn(loadMarksVisible(sequenceId))
   }
   useLayoutEffect(() => {                       // restore this sequence's scroll position
     const el = scrollRef.current
@@ -331,6 +335,8 @@ export function TimelinePanel(props: {
   const win = visibleWindow(Math.max(0, viewport.left), Math.max(1, viewport.w), pps)
   const ticks = visibleTicks(step, win, visibleS)
   const dragging = !!dragView?.doc
+  // Clips changed by the drag preview never carry analysis marks while the drag lasts.
+  const dragChanged = dragging ? changedItemIds(doc, dragView!.doc) : null
   const inView = (items: Item[]) => (dragging ? items.filter((i) => itemEnd(i) > win.t0 && i.start_us < win.t1) : visibleItems(items, win))
   const shade = props.plan?.shading
   const shadeSpans = shade ? shadeGeometry(shade.ranges.filter(([a, b]) => b > win.t0 && a < win.t1), pps) : []
@@ -366,6 +372,11 @@ export function TimelinePanel(props: {
             onClick={() => { const v = !snap; setSnap(v); try { window.localStorage.setItem(SNAP_KEY, v ? '1' : '0') } catch { /* ignore */ } }}>
             <Magnet size={14} />
           </button>
+          <Button size="sm" aria-pressed={marksOn} className={marksOn ? 'tl-marks-on' : undefined}
+            title="Analysis findings (black, frozen, shake, silence, scene cuts…) drawn on the clips. A view setting: nothing is saved in the sequence."
+            onClick={() => { const v = !marksOn; setMarksOn(v); saveMarksVisible(sequenceId, v) }}>
+            <ScanSearch size={14} /> {marksOn ? 'Hide analysis marks' : 'Show analysis marks'}
+          </Button>
           <span className="tl-sep" />
           <Button size="sm" icon aria-label="Zoom out" title="Zoom out (Ctrl+wheel)" onClick={() => zoomButton(1 / 1.5)}><Minus size={14} /></Button>
           <Button size="sm" icon aria-label="Zoom in" title="Zoom in (Ctrl+wheel)" onClick={() => zoomButton(1.5)}><Plus size={14} /></Button>
@@ -493,7 +504,7 @@ export function TimelinePanel(props: {
                           {t.kind === 'audio' && st?.derivatives.waveform && (
                             <ClipWaveform info={st.derivatives.waveform} inUs={it.in_us} outUs={it.out_us} width={w} height={TRACK_H - 12} />
                           )}
-                          {(props.marks?.[it.media_id] ?? []).map((mk, i) => {
+                          {marksOn && !dragChanged?.has(it.id) && (props.marks?.[it.media_id] ?? []).map((mk, i) => {
                             if (mk.on !== 'both' && mk.on !== t.kind) return null
                             const g = markGeometry(mk, it, pps, w)
                             return g && <span key={i} className={`clip-mark sev-${mk.severity}${mk.point ? ' point' : ''}`}

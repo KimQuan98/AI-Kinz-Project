@@ -18,6 +18,7 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/media/<mid>/metadata            (fps, VFR, HDR, rotation, audio)
   POST /api/v2/media/<mid>/video-analyze       (queue analysis; cached result unless ?force=1)
   GET  /api/v2/media/<mid>/video-analysis      (cached analysis or null, latest job, speech engine)
+  DELETE /api/v2/media/<mid>/video-analysis   (clear the cached analysis; cancels a waiting/running one)
   POST /api/v2/sequences/<sid>/plans           (Auto Edit plan job; 409 needs_analysis / conflict,
                                                 422 no_measurable_audio / no_video_to_analyse)
   GET  /api/v2/sequences/<sid>/plan-preflight  (the same preflight as a read)
@@ -413,6 +414,22 @@ def video_analysis(mid):
     return jsonify({"analysis": analyze.cached(db(), owner, mid), "job": analyze.job_status(db(), owner, mid),
                     "analyzer_version": an.ANALYZER_VERSION,
                     "speech_detection": {"installed": vad.available(), "engine": vad.ENGINE if vad.available() else None}})
+
+
+@bp.delete("/media/<mid>/video-analysis")
+def video_analysis_clear(mid):
+    """Clear the cached analysis of one of the caller's video/audio files and
+    cancel its waiting or running analysis (one transaction; see
+    analyze.clear). The file, its preview copy, filmstrip, waveform,
+    sequences, revisions and Auto Edit plans are never touched. Another
+    user's or a purged item is 404; CSRF and Origin are required."""
+    from .video import analyze
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    out = analyze.clear(db(), owner, mid)
+    return jsonify({"analysis": None, "job": analyze.job_status(db(), owner, mid), **out})
 
 
 @bp.get("/media/<mid>/metadata")

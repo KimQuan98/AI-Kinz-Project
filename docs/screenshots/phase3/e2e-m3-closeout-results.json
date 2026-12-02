@@ -31,25 +31,25 @@
     "autoplay_denials_before_play": 0,
     "playing_1": {
       "state": "running",
-      "level": 0.11032319348734283,
+      "level": 0.11032080708503184,
       "picture": {
-        "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-        "time": 2.982456,
+        "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+        "time": 2.979544,
         "paused": false,
         "visible": true,
         "muted": true
       },
       "pictures": [
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
           "time": 1.8,
           "paused": true,
           "visible": false,
           "muted": true
         },
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-          "time": 2.982456,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+          "time": 2.979544,
           "paused": false,
           "visible": true,
           "muted": true
@@ -64,49 +64,49 @@
       },
       "clips": {
         "c_a1": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
           "time": 3.001361,
           "paused": false,
           "gain": 1,
           "level": 0.06257074590898924
         },
         "c_a2": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
           "time": 6.001361,
           "paused": false,
           "gain": 1,
           "level": 0.08827365208816418
         },
         "c_a3": {
-          "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
+          "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
           "time": 1.001361,
           "paused": false,
-          "gain": 0.2512499988079071,
-          "level": 0.021667927249993293
+          "gain": 0.25119999051094055,
+          "level": 0.02163991344931838
         }
       }
     },
     "playing_2": {
       "state": "running",
-      "level": 0.11361850814770622,
+      "level": 0.1136169281117234,
       "picture": {
-        "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-        "time": 3.581832,
+        "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+        "time": 3.575435,
         "paused": false,
         "visible": true,
         "muted": true
       },
       "pictures": [
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
           "time": 1.8,
           "paused": true,
           "visible": false,
           "muted": true
         },
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-          "time": 3.581832,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+          "time": 3.575435,
           "paused": false,
           "visible": true,
           "muted": true
@@ -121,106 +121,106 @@
       },
       "clips": {
         "c_a1": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
           "time": 3.602177,
           "paused": false,
           "gain": 1,
           "level": 0.06264128507363668
         },
         "c_a2": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
           "time": 6.602177,
           "paused": false,
           "gain": 1,
           "level": 0.08827366349761118
         },
         "c_a3": {
-          "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
+          "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
           "time": 1.602177,
           "paused": false,
-          "gain": 0.4014500081539154,
-          "level": 0.03492911925542837
+          "gain": 0.3999750018119812,
+          "level": 0.03492383839354486
         }
       }
     },
     "track_mute": {
       "muted": {
-        "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
+        "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
         "time": 6.622494,
         "paused": true,
         "gain": 1,
         "level": 0
       },
       "unmuted": {
-        "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-        "time": 7.666985,
+        "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+        "time": 7.651316,
         "paused": false,
         "gain": 1,
-        "level": 0.08858176248414919
+        "level": 0.08850453689800349
       }
     },
     "solo": {
       "soloed": {
         "c_a1": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
-          "time": 4.679216,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
+          "time": 4.673197,
           "paused": true,
           "gain": 1,
           "level": 0
         },
         "c_a2": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-          "time": 7.683617,
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+          "time": 7.671634,
           "paused": true,
           "gain": 1,
           "level": 0
         },
         "c_a3": {
-          "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
-          "time": 3.094059,
+          "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
+          "time": 3.093841,
           "paused": false,
-          "gain": 0.7727749943733215,
-          "level": 0.06810641977540287
+          "gain": 0.7727000117301941,
+          "level": 0.06810015602547803
         }
       }
     },
     "fade": {
       "early": {
-        "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
+        "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
         "time": 1.001361,
         "paused": false,
-        "gain": 0.2512499988079071,
-        "level": 0.021667927249993293
+        "gain": 0.25119999051094055,
+        "level": 0.02163991344931838
       },
       "late": {
-        "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
-        "time": 4.812336,
+        "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
+        "time": 4.783311,
         "paused": false,
         "gain": 1,
-        "level": 0.08807578678541299
+        "level": 0.08846430570300345
       }
     },
     "after_seek_7s": {
       "state": "running",
-      "level": 0.14007905316059796,
+      "level": 0.1427678498065544,
       "picture": {
-        "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-        "time": 9.460044,
+        "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+        "time": 9.452231,
         "paused": false,
         "visible": true,
         "muted": true
       },
       "pictures": [
         {
-          "src": "/api/v2/media/15e1856938e547edba33a4744866b06c/derivatives/proxy?v=1de4df77f668",
+          "src": "/api/v2/media/fcf198557142429b94fbaa804c11ed79/derivatives/proxy?v=d34b79e0bb97",
           "time": 0,
           "paused": true,
           "visible": false,
           "muted": true
         },
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-          "time": 9.460044,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+          "time": 9.452231,
           "paused": false,
           "visible": true,
           "muted": true
@@ -235,49 +235,49 @@
       },
       "clips": {
         "c_a1": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
-          "time": 9.509355,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
+          "time": 9.493924,
           "paused": false,
           "gain": 1,
-          "level": 0.06272265570683737
+          "level": 0.06265455657346222
         },
         "c_a2": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-          "time": 12.520988,
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+          "time": 12.499729,
           "paused": false,
           "gain": 1,
-          "level": 0.0882388561730211
+          "level": 0.08822685419190113
         },
         "c_a3": {
-          "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
-          "time": 7.521008,
+          "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
+          "time": 7.499729,
           "paused": false,
           "gain": 1,
-          "level": 0.08867668515157262
+          "level": 0.0886865281182515
         }
       }
     },
     "after_cut": {
       "state": "running",
-      "level": 0.0926809711195546,
+      "level": 0.1484607233114932,
       "picture": {
-        "src": "/api/v2/media/15e1856938e547edba33a4744866b06c/derivatives/proxy?v=1de4df77f668",
-        "time": 1.164,
+        "src": "/api/v2/media/fcf198557142429b94fbaa804c11ed79/derivatives/proxy?v=d34b79e0bb97",
+        "time": 1.1726,
         "paused": false,
         "visible": true,
         "muted": true
       },
       "pictures": [
         {
-          "src": "/api/v2/media/15e1856938e547edba33a4744866b06c/derivatives/proxy?v=1de4df77f668",
-          "time": 1.164,
+          "src": "/api/v2/media/fcf198557142429b94fbaa804c11ed79/derivatives/proxy?v=d34b79e0bb97",
+          "time": 1.1726,
           "paused": false,
           "visible": true,
           "muted": true
         },
         {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-          "time": 9.946489,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+          "time": 9.949735,
           "paused": true,
           "visible": false,
           "muted": true
@@ -292,32 +292,32 @@
       },
       "clips": {
         "c_a1": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
-          "time": 9.988648,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
+          "time": 9.993153,
           "paused": true,
           "gain": 1,
           "level": 0
         },
         "c_a2": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-          "time": 14.001619,
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+          "time": 14.000319,
           "paused": false,
           "gain": 1,
-          "level": 0.08838082215389872
+          "level": 0.08851594109110832
         },
         "c_a3": {
-          "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
-          "time": 9.001619,
+          "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
+          "time": 9.000319,
           "paused": false,
           "gain": 1,
-          "level": 0.08799914201888578
+          "level": 0.0886875677788652
         },
         "c_a4": {
-          "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-          "time": 1.997126,
+          "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+          "time": 2.000053,
           "paused": false,
           "gain": 1,
-          "level": 0.08850244383901891
+          "level": 0.08819257355420172
         }
       }
     },
@@ -325,25 +325,25 @@
       "before": "suspended",
       "after": {
         "state": "running",
-        "level": 0.11146884429583713,
+        "level": 0.11090803860582016,
         "picture": {
-          "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-          "time": 3.162286,
+          "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+          "time": 3.172478,
           "paused": false,
           "visible": true,
           "muted": true
         },
         "pictures": [
           {
-            "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
-            "time": 1.8,
+            "src": null,
+            "time": 0,
             "paused": true,
             "visible": false,
             "muted": true
           },
           {
-            "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/file",
-            "time": 3.162286,
+            "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/file",
+            "time": 3.172478,
             "paused": false,
             "visible": true,
             "muted": true
@@ -358,25 +358,25 @@
         },
         "clips": {
           "c_a1": {
-            "src": "/api/v2/media/cbf071d5a86a40b592a6f500026e5197/derivatives/proxy?v=74482f0458d3",
-            "time": 3.213243,
+            "src": "/api/v2/media/601aa33fac484cd086be372d1a7131e9/derivatives/proxy?v=45c775381a45",
+            "time": 3.222275,
             "paused": false,
             "gain": 1,
-            "level": 0.061716252679320426
+            "level": 0.06172877869868934
           },
           "c_a2": {
-            "src": "/api/v2/media/766893ddd5d545878518a58676820612/file",
-            "time": 6.213243,
+            "src": "/api/v2/media/0e2ccb0ebcb045a59b4e6515b4772707/file",
+            "time": 6.2223,
             "paused": false,
             "gain": 1,
-            "level": 0.0881952078789875
+            "level": 0.08816029709372314
           },
           "c_a3": {
-            "src": "/api/v2/media/b8a75413dcd5400ea19d7cfd8a28d8a6/file",
-            "time": 1.213243,
+            "src": "/api/v2/media/e19f553f475e4635b788f3e2ef94d83b/file",
+            "time": 1.22232,
             "paused": false,
-            "gain": 0.30172500014305115,
-            "level": 0.026048850472101894
+            "gain": 0.30329999327659607,
+            "level": 0.026522765453015906
           }
         }
       }

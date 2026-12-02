@@ -17,7 +17,7 @@ A living report: each milestone adds its section with the results that were actu
 | M2 | Video upload and preview | **Done**; accepted in review (`2033e56`) |
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
-| M5 | AI-assisted editing | **Done** (section below); waiting for independent review. M6 is not started and stays blocked until M5 is accepted. |
+| M5 | AI-assisted editing | **Done** (section below), including the M5 UX corrections; waiting for independent review. M6 is not started and stays blocked until M5 is accepted. |
 | M6 | Captions and audio editing | Not started |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
@@ -45,7 +45,7 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
 | Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
 | Caption editing, transitions, effects, transform and crop editing | **Not implemented** (captions M6; transitions, effects, transform/crop M7, approved after M3); the timeline shows existing captions and keeps transitions valid |
-| Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). |
+| Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). Since the M5 UX corrections: **Cancel analysis** in the Analyze tab, **Clear analysis** (removes the cached result only), and timeline marks behind a **Show analysis marks** toggle (hidden by default, per sequence), never drawn on a clip being dragged or trimmed. |
 | Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
 | Auto Edit (M5): remove silences, trim dead air at the start and end, scene markers, short-form clip suggestions; every suggestion reviewable, toggled one by one, previewed read-only and applied only after confirmation as one pinned revision with Undo | **Implemented** (M5). Plans come from measurements and stated rules (signal analysis, Silero VAD when installed, YuNet faces for framing), not from understanding what is said or shown; short-form ranking is a heuristic and the UI says so. |
 | CutPlan v1: closed schema, validator, one server-side applier (frame-exact, base-coordinate mapping, markers, captions, transitions, music tail) | **Implemented** (M5). `add_transition` and `set_gain` are validated and applied but no planner emits them (R3). |
@@ -895,3 +895,67 @@ The M5 browser test checks:
   - generative video
 - The R1 check uses an FFmpeg reference cut; the real render path is M7.
 - **M6 has not been started.** It stays blocked until M5 is independently reviewed and accepted.
+
+### M5 UX corrections (review of `c41b8a5`)
+
+User testing after the closeout found that an analysis could not be cancelled or removed from the editor, that analysis marks were always drawn, and that they travelled with a clip while it was dragged. The review asked for six corrections before M5 is reviewed again.
+
+1. **Cancel analysis** (Analyze tab).
+   - While the job is `queued`, `validating`, `scheduled` or `processing`, the tab shows its progress and a **Cancel analysis** button. It uses the existing owner-only `POST /api/v2/jobs/<id>/cancel`.
+   - After the request is accepted, the button and status read **Cancelling…** until the job ends.
+   - A cancelled job then shows "Analysis cancelled. Nothing new was saved", and **Analyse** is offered again.
+   - The tab's running check used `running`/`claimed`, which are not backend statuses; it now uses the real ones (`analysisControls.ts`).
+   - A cancelled re-analysis keeps the earlier completed result. The server never deleted it; the tab no longer hides it while a new analysis runs.
+2. **Clear analysis.**
+   - After a completed analysis, **Clear analysis** asks for confirmation, which says that only the saved results are removed (not the original video, its preview copy, sequences or Auto Edit plans) and that **Analyse again** regenerates them.
+   - It calls the new `DELETE /api/v2/media/<mid>/video-analysis`:
+     - owner-only (another user gets 404), video/audio only, with CSRF and Origin required (the global checks);
+     - in one `BEGIN IMMEDIATE` transaction, it cancels every waiting or running analysis of the file and deletes its cached rows (every analyser version).
+   - **Race with the job's final commit:** the job's commit re-checks the cancel flag inside its own write transaction (`runner._commit_data`), so the two are serialised:
+     - clear first: the job finds the flag and stores nothing;
+     - commit first: the clear, which waits for the lock, deletes the row.
+   - Either way, the result stays cleared. The findings and the marks on every clip of that file disappear at once and stay cleared after a reload.
+3. **Show / Hide analysis marks.**
+   - A timeline toolbar button, **hidden by default**, remembered per sequence in this browser (`aikinz.video.marks.<sequence>`). It is never saved in the document and creates no revision.
+   - It affects only the M4 marks, which keep their colours and source-time mapping. It does not touch Auto Edit shading, markers, filmstrips or waveforms; the Analyze tab always lists every finding.
+4. **Marks while dragging.**
+   - While a move or trim preview is shown, clips whose position or trim differ from the saved document (`changedItemIds`, which includes linked partners) are drawn without marks.
+   - After release, normal visibility returns: marks come back only if they are shown.
+   - Analysis data and clip timing are unchanged.
+5. **Auto Edit waiting for analysis.**
+   - Auto Edit remembers the job id of each analysis it starts or joins. If one of those jobs is cancelled, interrupted or fails, it stops waiting and says, for example, "The analysis of “long2.mp4” was cancelled. No plan was made. Choose Plan to try again."
+   - An older cancelled job of the same file does not count.
+   - It never requests a plan without the measurements; the server's `needs_analysis` check is unchanged.
+   - The Analyze tab and Auto Edit share one analysis state per file, so both show the same job.
+
+**Tests:**
+- `tests/test_analysis_controls.py`: 9 new tests.
+  - Cancel a queued analysis; cancel a processing one while keeping the earlier result.
+  - Clear: persistent, and nothing else touched (file bytes, proxy, filmstrip and waveform rows and responses, sequence revision and revisions, plans, no new job); clearing a file that has nothing cached; Analyse regenerates.
+  - Clear cancels a waiting analysis.
+  - Owner-only, CSRF, Origin, images and bad IDs.
+  - Clear during the analysis (nothing written back); clear while the commit holds the write lock (it waits, then removes the row); clear after completion.
+  - A cancelled required analysis gives 409 `needs_analysis` and no plan, and planning works after a new analysis.
+- `analysisControls.test.ts`: 8 new vitest tests.
+  - The real statuses, where `running`/`claimed` are not active; the panel phases.
+  - Marks hidden by default and remembered per sequence, with a storage fallback.
+  - Changed clips in move, trim and track-change previews.
+  - Auto Edit wait: waiting, ready, stopped (cancelled, interrupted, failed), an old job ignored, the message.
+- `tests/e2e/phase3_m5_ux_flow.py` (Edge, real server and worker, port 5068): **21/21, 0 console errors** (`e2e-m5-ux-results.json`). The six requested flows are covered, plus the per-sequence memory, plan shading unchanged by the toggle, and another user's clear refused. Screenshots `37-analysis-cancelled.png` … `41-auto-edit-analysis-cancelled.png`.
+- `phase3_m4_flow` was updated for hidden-by-default marks: it now checks that none are drawn before **Show analysis marks**, and that they are still shown after a reload.
+
+**Deviations:**
+- **Clear removes every analyser version's rows** for the file, not only the current version's. Older versions are never shown (they are cache misses), and leaving them would make "clear" incomplete.
+- **Marks are hidden on every clip changed by the drag preview,** not only the clip under the pointer. Linked partners and multi-selection move together, so they are all part of "the dragged clip's visual preview".
+- **Analysed scene cuts are still drawn as full-height lines** when marks are shown. Turning them into short ticks was suggested in user testing but is not part of these corrections; with marks hidden by default, they can no longer be mistaken for Auto Edit markers unless they are switched on.
+
+**Regression after the corrections** (final tree):
+
+| Suite | Result |
+|---|---|
+| `pytest` | **718 passed** with Silero and YuNet; **701 passed, 17 skipped** without them (709 / 692 + 17 at `c41b8a5`, plus the 9 new tests) |
+| vitest | **92 passed** (84 + 8) |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| Browser (Edge) | `phase3_m5_ux_flow` 21/21, `phase3_m5_flow` 22/22, `phase3_m4_flow` 14/14, `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app): **all pass, 0 console errors** |
+
+The analysis code is unchanged (`ANALYZER_VERSION` 5), so the calibration and real-clip results above still apply. The timeline perf figures are unaffected: marks are drawn only when shown, which is fewer elements, not more.

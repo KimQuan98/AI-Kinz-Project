@@ -1,0 +1,42 @@
+{
+  "console_errors": [],
+  "checks": {
+    "cancel_button_shown_with_progress": true,
+    "cancelling_state_shown": true,
+    "cancelled_while_processing_nothing_stored": true,
+    "cancelled_status_and_analyse_offered": true,
+    "analyse_again_completes": true,
+    "marks_hidden_by_default": true,
+    "show_toggle_draws_marks": true,
+    "hide_toggle_keeps_findings": true,
+    "setting_remembered_per_sequence_without_revision": true,
+    "no_marks_while_dragging": true,
+    "marks_return_after_release_when_shown": true,
+    "no_marks_while_trimming": true,
+    "hidden_marks_stay_hidden_after_drop": true,
+    "plan_shading_unaffected_by_marks": true,
+    "clear_confirmation_explains": true,
+    "clear_removes_findings_and_marks": true,
+    "cleared_after_reload": true,
+    "clear_keeps_file_preview_and_plans": true,
+    "auto_edit_reports_cancellation_not_stuck": true,
+    "auto_edit_retry_plans_after_new_analysis": true,
+    "other_user_cannot_clear": true
+  },
+  "cancelling_text": "Cancelling\u2026 Cancelling\u2026",
+  "drag": {
+    "during": {
+      "c_v": 0,
+      "c_a": 0
+    },
+    "moved_start_us": 2500000
+  },
+  "plan_shading": {
+    "marks_hidden": 3,
+    "marks_shown": 3
+  },
+  "clear_dialog": "Clear the analysis of \u201cdead_air.mp4\u201d?\n\nThis removes the saved analysis results for this file: the findings here and its marks on the timeline.\n\nThe original video is not touched, and neither are its preview copy, your sequences or Auto Edit plans. You can run Analyse again at any time to measure it again.\n\nCancel\nClear analysis",
+  "auto_edit_after_cancel": "Suggestions come from measurements (silence, picture and loudness) and stated rules, not from understanding what is said or shown. Nothing changes until you apply it, and every change can be undone.\n\nGoal\nRemove silences\nCut pauses that are quiet on every dialogue and effects track.\nTrim dead air at the start and end\nBlack or frozen picture with silence at the very start or end.\nMark scene changes\nMarkers at the scene cuts measured in the picture.\nSuggest short clips\n15\u201360 s parts ranked by speech, loudness and scene changes, as new sequences.\nFind\nSilence (level below a threshold)\nPauses betw",
+  "passed": 21,
+  "total": 21
+}

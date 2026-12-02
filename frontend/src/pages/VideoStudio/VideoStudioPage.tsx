@@ -90,7 +90,7 @@ export default function VideoStudioPage() {
   const s = seq.data?.sequence ?? null
 
   // Auto Edit (M5): plans, the hovered operation, and "Show result" (read-only).
-  const autoEdit = useAutoEdit(seqId, seq.revision, analysis, seq.reload)
+  const autoEdit = useAutoEdit(seqId, seq.revision, analysis, seq.reload, (mid) => media.get(mid)?.filename ?? 'a file')
   const [planHover, setPlanHover] = useState<[number, number] | null>(null)
   const previewing = tab === 'auto' && !!autoEdit.preview
   const savedDoc = seq.doc
@@ -420,7 +420,8 @@ export default function VideoStudioPage() {
               }
               return (
                 <AnalysisPanel name={info.filename ?? 'File'} mediaType={info.media_type} state={analysis.byId[mid]}
-                  error={analysis.errors[mid]} onAnalyze={(force) => void analysis.analyze(mid, force)} onSeek={onSeek}
+                  error={analysis.errors[mid]} onAnalyze={(force) => void analysis.analyze(mid, force)}
+                  onCancel={() => void analysis.cancel(mid)} onClear={() => analysis.clear(mid)} onSeek={onSeek}
                   seekHint={clip ? 'Times are in the file; clicking one moves the playhead to it on this clip.' : 'Clicking a time shows it in the Source viewer.'} />
               )
             })()}
