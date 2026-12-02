@@ -43,7 +43,12 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
     video_jobs.register()
     sockets.init(socketio)
 
-    from .jobs.repository import QueueFull
+    from .jobs.repository import InputUnavailable, QueueFull
+
+    @app.errorhandler(InputUnavailable)
+    def _input_unavailable(exc):
+        from flask import jsonify
+        return jsonify({"ok": False, "error": str(exc)}), 409
 
     @app.errorhandler(QueueFull)
     def _queue_full(exc):

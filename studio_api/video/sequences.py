@@ -13,7 +13,10 @@ Sequence persistence (PHASE3_PLAN.md §3.4 and amendment A5).
     database triggers in migration 0003 enforce it.
 
 Callers validate the document first (timeline.validate_timeline) with a
-media lookup restricted to the owner and the sequence's project.
+media lookup restricted to the owner and the sequence's project. That check
+can go stale, so create() and save() repeat the media and project checks
+inside their own transaction (`_check_media_in_tx`): a removed or permanently
+deleted item can never be (re)introduced into a sequence through a race.
 """
 from __future__ import annotations
 
@@ -39,6 +42,24 @@ class Conflict(Exception):
 
 class NotFound(Exception):
     pass
+
+
+class MediaUnavailable(Exception):
+    """A referenced item was removed or deleted after validation (HTTP 422)."""
+
+
+def _check_media_in_tx(conn, owner: int, project_id: str, doc: dict, already_used=()) -> None:
+    """Same rule as video_api.media_lookup, re-read under the write lock:
+    every item exists, is the owner's, is in the sequence's project, is not
+    permanently deleted, and is live unless this sequence already uses it."""
+    used = set(already_used)
+    for mid in media_refs(doc):
+        m = conn.execute("SELECT project_id, deleted_at, purged_at FROM media_assets WHERE id=? AND owner_user_id=?",
+                         (mid, owner)).fetchone()
+        if not m or m["project_id"] != project_id or m["purged_at"] is not None:
+            raise MediaUnavailable("A clip refers to a file that was deleted.")
+        if m["deleted_at"] is not None and mid not in used:
+            raise MediaUnavailable("A clip refers to a file that was removed from the project.")
 
 
 def get(conn, owner: int, sid: str):
@@ -80,6 +101,10 @@ def create(conn, owner: int, project_id: str, name: str, doc: dict, duration_us:
            reason: str = "create") -> str:
     sid, now, text = uuid.uuid4().hex, utcnow(), canonical_json(doc)
     with transaction(conn):
+        if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                            (project_id, owner)).fetchone():
+            raise NotFound(project_id)
+        _check_media_in_tx(conn, owner, project_id, doc)
         conn.execute("INSERT INTO sequences(id, owner_user_id, project_id, name, timeline_json, revision,"
                      " schema_version, duration_us, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?,?,?)",
                      (sid, owner, project_id, name, text, SCHEMA_VERSION, duration_us, now, now))
@@ -101,6 +126,12 @@ def save(conn, owner: int, sid: str, base_revision: int, doc: dict, duration_us:
             raise NotFound(sid)
         if row["revision"] != base_revision:
             raise Conflict(row)
+        if not conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                            (row["project_id"], owner)).fetchone():
+            raise NotFound(sid)
+        used = [r["media_id"] for r in conn.execute(
+            "SELECT media_id FROM sequence_media WHERE sequence_id=? AND owner_user_id=?", (sid, owner))]
+        _check_media_in_tx(conn, owner, row["project_id"], doc, used)
         new_rev = row["revision"] + 1
         conn.execute("UPDATE sequences SET timeline_json=?, revision=?, duration_us=?, schema_version=?,"
                      " updated_at=? WHERE id=? AND owner_user_id=? AND revision=?",

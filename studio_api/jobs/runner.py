@@ -174,17 +174,26 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def media_facts(path: Path) -> dict:
+    """Validate a file and compute what its media row stores. Slow for big
+    files (probe + SHA-256), so callers can do it before taking the DB lock."""
+    return {"info": validate_file(path, ("image", "video", "audio", "subtitle")),
+            "size": Path(path).stat().st_size, "sha256": _sha256(path)}
+
+
 def insert_media_row(conn, owner_id: int, project_id: Optional[str], role: str,
                      path: Path, original_filename: Optional[str] = None,
-                     parent_media_id: Optional[str] = None) -> str:
-    info = validate_file(path, ("image", "video", "audio", "subtitle"))
+                     parent_media_id: Optional[str] = None, facts: Optional[dict] = None) -> str:
+    """`facts` (from media_facts) must describe the same bytes now at `path`."""
+    facts = facts or media_facts(path)
+    info = facts["info"]
     media_id = uuid.uuid4().hex
     conn.execute(
         "INSERT INTO media_assets(id, owner_user_id, project_id, role, media_type, original_filename,"
         " storage_relpath, mime, size_bytes, sha256, width, height, duration_s, probe_json,"
         " parent_media_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (media_id, owner_id, project_id, role, info.media_type, original_filename,
-         storage.relpath_for(path), info.mime, path.stat().st_size, _sha256(path),
+         storage.relpath_for(path), info.mime, facts["size"], facts["sha256"],
          info.width, info.height, info.duration_s, json.dumps(info.details, default=str),
          parent_media_id, utcnow()))
     return media_id

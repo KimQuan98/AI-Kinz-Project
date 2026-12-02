@@ -218,14 +218,19 @@ def delete_project(pid):
     owner = current_owner_id()
     if not _project_row(pid, owner):
         return err("Project not found.", 404)
+    if request.args.get("permanent") == "1":
+        from . import media_delete
+        try:                       # the active-job check happens inside its transaction
+            return jsonify({"ok": True, **media_delete.purge_project(db(), owner, pid)})
+        except media_delete.Blocked as exc:
+            return err(str(exc), 409)
+        except LookupError:
+            return err("Project not found.", 404)
     active = db().execute(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND owner_user_id=?"
                           f" AND status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})",
                           (pid, owner)).fetchone()[0]
     if active:
         return err("This project has running jobs. Cancel them first.", 409)
-    if request.args.get("permanent") == "1":
-        from . import media_delete
-        return jsonify({"ok": True, **media_delete.purge_project(db(), owner, pid)})
     with transaction(db()):
         db().execute("UPDATE projects SET deleted_at=?, updated_at=? WHERE id=? AND owner_user_id=?",
                      (utcnow(), utcnow(), pid, owner))
@@ -248,28 +253,42 @@ def upload_media(pid):
     if kind_for_ext(ext) not in ("image", "video", "audio"):
         return err(f"Unsupported file type '{ext or '(none)'}'.")
 
-    # Save to scratch inside the data dir, validate, then atomically move in.
+    # Save to scratch inside the data dir and validate it there (slow for big
+    # files, so outside the DB lock). Then, in ONE transaction: re-check that
+    # the project still exists (a concurrent permanent delete), move the file
+    # in and insert its row. If anything fails after the move, the moved file
+    # is removed so no orphan is left in the project folder.
+    from .jobs.runner import insert_media_row, media_facts
     scratch = storage.tmp_root() / f"upload_{secrets.token_hex(8)}{ext}"
-    f.save(str(scratch))
+    dest = None
     try:
-        from .jobs.runner import insert_media_row
-        dest = storage.unique_path(storage.project_subdir(owner, pid, "originals"),
-                                   Path(display_name).stem, ext)
-        storage.ensure_within(dest, storage.project_dir(owner, pid))
-        os.replace(scratch, dest)
+        f.save(str(scratch))
+        try:
+            facts = media_facts(scratch)
+        except MediaValidationError as exc:
+            return err(str(exc), 422)
         try:
             with transaction(db()):
-                mid = insert_media_row(db(), owner, pid, "original", dest, display_name)
-                if not p["cover_media_id"] and kind_for_ext(ext) == "image":
+                live = db().execute("SELECT cover_media_id FROM projects WHERE id=? AND owner_user_id=?"
+                                    " AND deleted_at IS NULL", (pid, owner)).fetchone()
+                if not live:
+                    raise LookupError
+                dest = storage.unique_path(storage.project_subdir(owner, pid, "originals"),
+                                           Path(display_name).stem, ext)
+                storage.ensure_within(dest, storage.project_dir(owner, pid))
+                os.replace(scratch, dest)
+                mid = insert_media_row(db(), owner, pid, "original", dest, display_name, facts=facts)
+                if not live["cover_media_id"] and kind_for_ext(ext) == "image":
                     db().execute("UPDATE projects SET cover_media_id=? WHERE id=? AND owner_user_id=?",
                                  (mid, pid, owner))
                 db().execute("UPDATE projects SET updated_at=? WHERE id=? AND owner_user_id=?",
                              (utcnow(), pid, owner))
-        except MediaValidationError:
-            dest.unlink(missing_ok=True)
+        except LookupError:
+            return err("This project was deleted while the file was uploading.", 409)
+        except BaseException:
+            if dest is not None:
+                dest.unlink(missing_ok=True)
             raise
-    except MediaValidationError as exc:
-        return err(str(exc), 422)
     finally:
         scratch.unlink(missing_ok=True)
     return jsonify({"media": _media_dict(_media_row(mid, owner))}), 201

@@ -36,7 +36,31 @@ class QueueFull(RuntimeError):
     """An owner already has the maximum number of waiting jobs (HTTP 429)."""
 
 
+class InputUnavailable(RuntimeError):
+    """The project or an input was removed, deleted permanently or belongs to
+    another project by the time the job is written (HTTP 409)."""
+
+
 MAX_QUEUED_PER_OWNER = 50
+
+
+def _check_inputs_in_tx(conn, owner_id: int, project_id: Optional[str], media_ids: list) -> None:
+    """Re-checked inside the job's own transaction, so a check made earlier
+    by the API cannot go stale (a concurrent remove or permanent delete)."""
+    if project_id is not None:
+        p = conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                         (project_id, owner_id)).fetchone()
+        if not p:
+            raise InputUnavailable("This project was deleted.")
+    for mid in media_ids:
+        m = conn.execute("SELECT project_id, deleted_at, purged_at FROM media_assets WHERE id=? AND owner_user_id=?",
+                         (mid, owner_id)).fetchone()
+        if not m or m["purged_at"] is not None:
+            raise InputUnavailable("A file this job needs was deleted.")
+        if m["deleted_at"] is not None:
+            raise InputUnavailable("A file this job needs was removed from the project.")
+        if project_id is not None and m["project_id"] != project_id:
+            raise InputUnavailable("A file this job needs belongs to another project.")
 
 
 def add_event(conn, job_id: str, status=None, progress=None, step=None, message=None):
@@ -50,7 +74,9 @@ def create_job(conn, owner_id: int, job_type: str, config: dict,
                retry_safe: bool = True, retry_of: Optional[str] = None, attempt: int = 1) -> str:
     job_id = uuid.uuid4().hex
     now = utcnow()
+    input_media_ids = list(input_media_ids)
     with transaction(conn):
+        _check_inputs_in_tx(conn, owner_id, project_id, input_media_ids)
         waiting = conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_user_id=? AND status='queued'",
                                (owner_id,)).fetchone()[0]
         if waiting >= MAX_QUEUED_PER_OWNER:

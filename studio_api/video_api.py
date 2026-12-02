@@ -30,6 +30,17 @@ from .video.timeline import LIMITS, MediaFacts, TimelineError, new_timeline, val
 bp = Blueprint("studio_video", __name__, url_prefix="/api/v2")
 
 SEQUENCE_PROJECT_KINDS = ("video", "mixed")
+
+
+@bp.errorhandler(seqs.MediaUnavailable)
+def _media_unavailable(exc):
+    # Found inside the save transaction (a concurrent remove / permanent delete).
+    return jsonify({"error": str(exc), "path": None}), 422
+
+
+@bp.errorhandler(seqs.NotFound)
+def _sequence_gone(_exc):
+    return err("Sequence or project not found.", 404)
 CLIENT_REASONS = ("autosave", "manual", "keep_mine")
 _TAB = re.compile(r"^[a-z0-9]{6,32}$")
 

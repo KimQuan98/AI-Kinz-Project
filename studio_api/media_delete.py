@@ -51,11 +51,14 @@ def family(conn, owner: int, media_id: str) -> list:
 
 
 def _derivative_rows(conn, owner: int, ids: list) -> list:
+    """Derivative rows with the project of the media they belong to, so their
+    paths are contained to that project's folder (not just the owner's)."""
     if not ids:
         return []
     q = ",".join("?" * len(ids))
-    return conn.execute(f"SELECT * FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})",
-                        [owner, *ids]).fetchall()
+    return conn.execute(f"SELECT d.storage_relpath, d.size_bytes, m.project_id FROM media_derivatives d"
+                        f" JOIN media_assets m ON m.id=d.media_id AND m.owner_user_id=d.owner_user_id"
+                        f" WHERE d.owner_user_id=? AND d.media_id IN ({q})", [owner, *ids]).fetchall()
 
 
 def usage(conn, owner: int, media_id: str) -> dict:
@@ -90,24 +93,49 @@ def _blocked_message(u: dict) -> str | None:
     return None
 
 
-def _unlink(path: Path) -> bool:
+def _unlink(path: Path) -> int | None:
+    """Delete a file. Returns the bytes actually freed, or None if it is
+    locked right now (retried at start-up)."""
     try:
-        path.unlink(missing_ok=True)
-        return True
+        size = path.stat().st_size
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        size = 0
+    try:
+        path.unlink()
+        return size
+    except FileNotFoundError:
+        return 0
     except OSError as exc:
         log.warning("could not delete %s now (%s); will retry at start-up", path.name, exc)
-        return False
+        return None
 
 
-def _paths(owner: int, rows: list, derivs: list) -> list:
+def _paths(owner: int, rows: list) -> list:
+    """Stored paths resolved inside the row's own project folder. A row without
+    a project, or a path that escapes it, is skipped (never deleted)."""
     out = []
-    for r in list(rows) + list(derivs):
+    for r in rows:
+        if not r["project_id"]:
+            log.warning("skipping a stored file that has no project")
+            continue
         try:
-            project = r["project_id"] if "project_id" in r.keys() else None
-            out.append(storage.resolve_media(r["storage_relpath"], owner, project))
+            out.append(storage.resolve_media(r["storage_relpath"], owner, r["project_id"]))
         except (PermissionError, ValueError):
-            log.warning("skipping a stored path outside the owner's directory")
+            log.warning("skipping a stored path outside its project directory")
     return out
+
+
+def _delete_files(paths: list) -> tuple[int, int]:
+    freed = pending = 0
+    for p in paths:
+        n = _unlink(p)
+        if n is None:
+            pending += 1
+        else:
+            freed += n
+    return freed, pending
 
 
 def purge_media(conn, owner: int, media_id: str) -> dict:
@@ -132,17 +160,40 @@ def purge_media(conn, owner: int, media_id: str) -> dict:
         conn.execute(f"UPDATE projects SET cover_media_id=NULL WHERE owner_user_id=? AND cover_media_id IN ({q})",
                      [owner, *ids])
         conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
-    pending = sum(0 if _unlink(p) else 1 for p in _paths(owner, rows, derivs))
-    return {"deleted": len(ids), "freed_bytes": u["size_bytes"], "pending_files": pending}
+    freed, pending = _delete_files(_paths(owner, list(rows) + list(derivs)))
+    return {"deleted": len(ids), "freed_bytes": freed, "pending_files": pending}
+
+
+def _dir_bytes(d: Path) -> int:
+    total = 0
+    for f in d.rglob("*"):
+        try:
+            if f.is_file():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
 
 
 def purge_project(conn, owner: int, project_id: str) -> dict:
-    """Permanently delete a project and every file in it. The caller has
-    already checked ownership and that no job is queued or running."""
-    pdir = storage.project_dir(owner, project_id)
+    """Permanently delete a project and every file in its folder.
+
+    The active-job check is made inside the same BEGIN IMMEDIATE transaction
+    that marks the project, so a job queued concurrently either commits first
+    (and blocks the purge) or sees the project deleted (create_job refuses).
+    Raises LookupError or Blocked."""
+    pdir = storage.ensure_within(storage.project_dir(owner, project_id), storage.owner_dir(owner))
     with transaction(conn):
-        size = conn.execute("SELECT COALESCE(SUM(size_bytes),0) FROM media_assets WHERE project_id=?"
-                            " AND owner_user_id=? AND purged_at IS NULL", (project_id, owner)).fetchone()[0]
+        p = conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+                         (project_id, owner)).fetchone()
+        if not p:
+            raise LookupError("Project not found.")
+        active = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND owner_user_id=?"
+                              f" AND status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})",
+                              (project_id, owner)).fetchone()[0]
+        if active:
+            raise Blocked("This project has jobs waiting or running. Cancel them first.",
+                          {"active_jobs": active})
         now = utcnow()
         conn.execute("UPDATE projects SET deleted_at=COALESCE(deleted_at, ?), purged_at=?, cover_media_id=NULL"
                      " WHERE id=? AND owner_user_id=?", (now, now, project_id, owner))
@@ -157,9 +208,14 @@ def purge_project(conn, owner: int, project_id: str) -> dict:
         conn.execute("DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN"
                      " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
                      (owner, project_id, owner))
-    storage.ensure_within(pdir, storage.owner_dir(owner))
+    # Freed space is measured on disk (originals, versions, exports, derived
+    # files and anything else in the folder), not taken from the database.
+    if not pdir.exists():
+        return {"freed_bytes": 0, "pending_files": 0}
+    before = _dir_bytes(pdir)
     shutil.rmtree(pdir, ignore_errors=True)
-    return {"freed_bytes": size, "pending_files": sum(1 for p in pdir.rglob("*") if p.is_file()) if pdir.exists() else 0}
+    left = [f for f in pdir.rglob("*") if f.is_file()] if pdir.exists() else []
+    return {"freed_bytes": before - (_dir_bytes(pdir) if left else 0), "pending_files": len(left)}
 
 
 def sweep_purged(conn) -> int:
@@ -167,11 +223,13 @@ def sweep_purged(conn) -> int:
     n = 0
     for r in conn.execute("SELECT owner_user_id, project_id, storage_relpath FROM media_assets"
                           " WHERE purged_at IS NOT NULL").fetchall():
+        if not r["project_id"]:
+            continue
         try:
             p = storage.resolve_media(r["storage_relpath"], r["owner_user_id"], r["project_id"])
         except (PermissionError, ValueError):
             continue
-        if p.exists() and _unlink(p):
+        if p.exists() and _unlink(p) is not None:
             n += 1
     for r in conn.execute("SELECT id, owner_user_id FROM projects WHERE purged_at IS NOT NULL").fetchall():
         try:

@@ -129,7 +129,12 @@ def test_job_refuses_inputs_from_another_project_at_run_time(make_user, tmp_path
     w = Worker()
     try:
         cfg = {"plan": _bg_plan(elsewhere), "label": "x", "source_media_id": subject, "parent_version_id": None}
-        jid = repo.create_job(w.conn, u.id, "image.edit", cfg, [subject, elsewhere], p1)
+        with pytest.raises(repo.InputUnavailable):      # refused when the job is written...
+            repo.create_job(w.conn, u.id, "image.edit", cfg, [subject, elsewhere], p1)
+        jid = repo.create_job(w.conn, u.id, "image.edit", cfg, [subject], p1)
+        w.conn.execute("INSERT INTO job_inputs(job_id, position, media_id, owner_user_id) VALUES (?,?,?,?)",
+                       (jid, 1, elsewhere, u.id))         # ...and at run time if a row is forged
+        w.conn.commit()
         while (row := repo.claim_next(w.conn)) is not None:
             w.run_one(row)
         job = w.conn.execute("SELECT status, error_summary, output_media_id FROM jobs WHERE id=?", (jid,)).fetchone()
