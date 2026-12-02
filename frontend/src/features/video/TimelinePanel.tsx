@@ -14,6 +14,7 @@ import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
 import { type ClipMark, markGeometry } from './analysisMarks'
 import { loadMarksVisible, saveMarksVisible } from './analysisControls'
+import { CLICK_SLOP_PX, nearPlayhead, trackPress } from './playheadDrag'
 import { type PlanShading, shadeGeometry } from './planOverlay'
 import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 
@@ -276,6 +277,13 @@ export function TimelinePanel(props: {
   const onClipDown = (e: PointerEvent<HTMLSpanElement>, it: Item, track: Track) => {
     if (e.button !== 0) return
     e.stopPropagation()
+    if (trackPress(true, e.altKey) === 'scrub') {         // Alt: move the playhead, never the clip or the selection
+      e.preventDefault()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      clipScrub.current = true
+      onPlayhead(scrubTime(e.clientX))
+      return
+    }
     const rect = e.currentTarget.getBoundingClientRect()
     const off = e.clientX - rect.left
     const mode: Drag['mode'] = off < EDGE_PX ? 'start' : off > rect.width - EDGE_PX ? 'end' : 'move'
@@ -292,6 +300,7 @@ export function TimelinePanel(props: {
       x0: e.clientX, y0: e.clientY, base: doc, moved: false, result: null }
   }
   const onClipMove = (e: PointerEvent<HTMLSpanElement>) => {
+    if (clipScrub.current) { onPlayhead(scrubTime(e.clientX)); return }
     const d = drag.current
     if (!d) return
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0
@@ -318,6 +327,7 @@ export function TimelinePanel(props: {
     setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt }))
   }
   const onClipUp = () => {
+    if (clipScrub.current) { clipScrub.current = false; return }
     const d = drag.current
     drag.current = null
     setDragView(null)
@@ -325,10 +335,26 @@ export function TimelinePanel(props: {
     else if (d && !d.moved && selection.length > 1) onSelect([d.id])
   }
 
-  // ── ruler and empty lanes: scrub the playhead ──
+  // ── ruler, empty lanes and Alt over clips: scrub the playhead (a view action: no edit, no revision) ──
   const scrubbing = useRef(false)
   const rulerRef = useRef<HTMLDivElement>(null)
+  const clipScrub = useRef(false)
+  const laneScrub = useRef<{ x0: number; moved: boolean } | null>(null)
   const timeAt = (clientX: number, el: HTMLElement) => Math.max(0, ((clientX - el.getBoundingClientRect().left) / pps) * 1e6)
+  const scrubTime = (clientX: number) => (rulerRef.current ? timeAt(clientX, rulerRef.current) : 0)
+  const endLaneScrub = () => {
+    const s = laneScrub.current
+    laneScrub.current = null
+    if (s && !s.moved) onSelect([])                        // a plain click on an empty lane still clears the selection
+  }
+  // Alt held: clips show the scrub cursor (Alt-drag moves the playhead over a clip).
+  const [altHeld, setAltHeld] = useState(false)
+  useEffect(() => {
+    const on = (e: globalThis.KeyboardEvent) => { if (e.key === 'Alt') setAltHeld(e.type === 'keydown') }
+    const off = () => setAltHeld(false)
+    window.addEventListener('keydown', on); window.addEventListener('keyup', on); window.addEventListener('blur', off)
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); window.removeEventListener('blur', off) }
+  }, [])
   const shown = dragView?.doc ?? doc
   const visibleS = Math.max(60, Math.max(props.durationUs, sequenceEnd(shown)) / 1e6 + 20)
   const width = Math.ceil(visibleS * pps)
@@ -345,7 +371,7 @@ export function TimelinePanel(props: {
   const selLinked = selection.some((id) => doc.tracks.some((t) => t.kind !== 'caption' && (t.items as Item[]).some((i) => i.id === id && i.link)))
 
   return (
-    <section className="tl-panel" style={{ height }} aria-label="Timeline">
+    <section className={`tl-panel${altHeld ? ' alt-scrub' : ''}`} style={{ height }} aria-label="Timeline">
       <div className="tl-resize" role="separator" aria-orientation="horizontal" aria-label="Resize timeline"
         aria-valuenow={height} aria-valuemin={MIN_TIMELINE_H} tabIndex={0}
         onPointerDown={(e) => { resize.current = { y: e.clientY, h: height }; e.currentTarget.setPointerCapture(e.pointerId) }}
@@ -452,7 +478,25 @@ export function TimelinePanel(props: {
                 </div>
                 <div className={`tl-lane ${t.kind}${(t.kind !== 'audio' && t.hidden) || (t.kind === 'audio' && t.muted) ? ' off' : ''}${t.locked ? ' locked' : ''}`}
                   style={{ width }} data-track={t.id}
-                  onPointerDown={(e) => { if (e.button === 0) { onSelect([]); onPlayhead(timeAt(e.clientX, e.currentTarget)) } }}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    laneScrub.current = { x0: e.clientX, moved: false }
+                    onPlayhead(timeAt(e.clientX, e.currentTarget))
+                  }}
+                  onPointerMove={(e) => {
+                    const s = laneScrub.current
+                    if (s) {
+                      if (Math.abs(e.clientX - s.x0) >= CLICK_SLOP_PX) s.moved = true
+                      onPlayhead(timeAt(e.clientX, e.currentTarget))
+                    } else {                                // hint: the line can be grabbed here
+                      const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+                      e.currentTarget.style.cursor = nearPlayhead(x, usToPx(playheadUs)) ? 'ew-resize' : ''
+                    }
+                  }}
+                  onPointerUp={endLaneScrub}
+                  onPointerCancel={() => { laneScrub.current = null }}
+                  onLostPointerCapture={() => { laneScrub.current = null }}
                   onDragOver={(e) => {
                     if (readOnly || t.kind === 'caption' || !e.dataTransfer.types.includes('application/x-aikinz-media')) return
                     e.preventDefault(); e.dataTransfer.dropEffect = 'copy'

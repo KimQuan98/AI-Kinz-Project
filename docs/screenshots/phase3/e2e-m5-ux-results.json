@@ -20,9 +20,15 @@
     "hidden_marks_stay_hidden_during_and_after_drag": true,
     "playhead_unchanged": true,
     "playhead_not_drawn_over_track_names": true,
-    "playhead_draggable_by_knob": true,
-    "playhead_line_over_tracks_lets_clips_be_grabbed": true,
-    "playhead_drag_creates_no_revision": true,
+    "playhead_knob_drag": true,
+    "playhead_line_drag_over_empty_track": true,
+    "playhead_timecode_updates_while_dragging": true,
+    "playhead_alt_drag_over_clip": true,
+    "playhead_drag_after_horizontal_scroll": true,
+    "playhead_drag_is_a_view_action": true,
+    "clip_drag_without_alt_moves_the_clip": true,
+    "trim_edge_under_the_playhead": true,
+    "drop_from_bin_at_the_playhead": true,
     "plan_shading_unaffected_by_marks": true,
     "clear_confirmation_explains": true,
     "clear_removes_findings_and_marks": true,
@@ -456,19 +462,40 @@
     "pixels": 1056
   },
   "playhead_drag": {
-    "after_knob": [
-      "calc(var(--tl-head-w) + 200px)",
-      "0:00:05:00"
+    "knob": 5.0,
+    "empty_track": 8.0,
+    "samples": [
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0
     ],
-    "after_knob_again": [
-      "calc(var(--tl-head-w) + 320px)",
-      "0:00:08:00"
-    ],
-    "line_x": 608,
-    "lane_x": 408,
-    "under_line_over_track": "c_v",
-    "grip_h": 26,
-    "ruler_h": 26
+    "alt_over_clip": 10.0,
+    "alt_under": "c_v",
+    "scrolled": 11.0,
+    "under_line_at_alt_drag": "c_v"
+  },
+  "drop_at_playhead": {
+    "playhead_us": 2000000.0,
+    "dropped": [
+      {
+        "effects": [],
+        "fade_in_us": 0,
+        "fade_out_us": 0,
+        "gain_db": 0.0,
+        "id": "c_nsxq6071",
+        "in_us": 0,
+        "link": null,
+        "media_id": "2bf5ed7795924d08b2bd03aed0e3bebc",
+        "muted": false,
+        "out_us": 20000000,
+        "speed": 1.0,
+        "start_us": 2000000,
+        "transition_in": null
+      }
+    ]
   },
   "plan_shading": {
     "marks_hidden": 12,
@@ -476,6 +503,6 @@
   },
   "clear_dialog": "Clear the analysis of \u201cdead_air.mp4\u201d?\n\nThis removes the saved analysis results for this file: the findings here and its marks on the timeline.\n\nThe original video is not touched, and neither are its preview copy, your sequences or Auto Edit plans. You can run Analyse again at any time to measure it again.\n\nCancel\nClear analysis",
   "auto_edit_after_cancel": "Suggestions come from measurements (silence, picture and loudness) and stated rules, not from understanding what is said or shown. Nothing changes until you apply it, and every change can be undone.\n\nGoal\nRemove silences\nCut pauses that are quiet on every dialogue and effects track.\nTrim dead air at the start and end\nBlack or frozen picture with silence at the very start or end.\nMark scene changes\nMarkers at the scene cuts measured in the picture.\nSuggest short clips\n15\u201360 s parts ranked by speech, loudness and scene changes, as new sequences.\nFind\nSilence (level below a threshold)\nPauses betw",
-  "passed": 30,
-  "total": 30
+  "passed": 36,
+  "total": 36
 }

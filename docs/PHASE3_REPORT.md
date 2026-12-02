@@ -34,7 +34,7 @@ A living report: each milestone adds its section with the results that were actu
 | Permanent-delete safety fixes (review A–F) | **Implemented.** (A) project purge checks queued/running jobs inside its own BEGIN IMMEDIATE transaction; (B) upload validates and hashes the file in scratch outside the lock, then in one transaction re-checks the project, moves the file in and inserts the row, and removes the moved file if anything fails; (C) `create_job` re-checks inside its transaction that the project is live and every input is the owner's, live (not removed or purged) and in the job's project (409); (D) sequence create/save re-check project and media inside the save transaction, so a removed or purged item can never be (re)introduced (422; an item the sequence already uses may still be soft-removed, as before); (E) derivative files are resolved inside the project of the media they belong to, never just the owner's folder; (F) freed space is the bytes actually removed from disk (project purge measures the folder). `tests/test_delete_races.py` (13): each race injects the concurrent delete from a second connection after the API's early check. Limitation: a derivative file that was locked during a purge loses its row; the M2 orphaned-derivative sweep removes such files. |
 | Revision conflicts between tabs (409, dialog: load theirs, keep mine, save mine as a copy) | **Implemented** (M1) |
 | Revision history and restore | **Implemented** (M1) |
-| Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3). Since the M5 overlay adjustment the playhead has a draggable knob in the ruler and is never drawn over the track names. |
+| Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3). Since the M5 overlay adjustment the playhead is never drawn over the track names and can be dragged by its knob in the ruler, by its line over any empty track, and with Alt over a clip (clip moves and trims keep priority without Alt). |
 | Timeline editing: drag from the bin, move (also to another track), trim, split, delete and ripple delete, link/unlink, snapping, add/remove tracks, clip controls (speed, volume, mute, fades, opacity, fit), track volume, undo/redo | **Implemented** (M3) |
 | Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks, position/crop and captions are not drawn there (rendered preview, M7), and the viewer says so. |
 | Rendered preview | **Not implemented** (M7). The tab says so. |
@@ -1027,3 +1027,69 @@ The reviewer clarified item 4 of the UX corrections. Analysis marks moving with 
 | vitest | **93 passed** |
 | `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
 | Browser (Edge), on the final build | `phase3_m5_ux_flow` **30/30**, `phase3_m5_flow` 22/22, `phase3_m4_flow` 14/14, `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app): **all pass, 0 console errors** |
+
+### M5 final interaction: dragging the playhead line (review of `ea4f9e9`)
+
+The reviewer asked for the whole visible playhead line to be draggable through the track area, not only the knob in the ruler. Clip editing keeps priority, Alt requests the playhead over a clip, and drops from the media bin must keep working at the playhead.
+
+**Design: no element over the tracks.** The earlier attempt laid a grab strip along the line, and that strip swallowed media dropped from the bin. This time nothing new is placed over the tracks. The red line stays `pointer-events: none`, so every press reaches the element really under it, and the existing handlers decide what happens (`playheadDrag.ts`, `trackPress`).
+
+| Press | Result |
+|---|---|
+| The knob in the ruler, or anywhere in the ruler | Moves the playhead (unchanged) |
+| An empty track lane, including on the line | Moves the playhead to the pointer and follows it until release (pointer capture on the lane) |
+| A clip, without Alt | Moves the clip, or trims at its edges, exactly as before |
+| A clip, with **Alt** held | Moves the playhead instead (pointer capture on the clip; no selection change, no edit) |
+| A file dragged from the media bin | Handled by the lane's native drag-and-drop, as before; no element above the lane can intercept it |
+
+**Details:**
+- **Selection:** a plain click on an empty lane still clears the selection, but now on release and only if the pointer moved less than 3 px. A playhead drag therefore never changes the selection.
+- **Pointer capture:** it ends on pointer up, pointer cancel and lost capture.
+- **Cursor hints:** on an empty lane, the cursor becomes ↔ within ±6 px of the line. While Alt is held, clips show ↔ (`.tl-panel.alt-scrub`).
+- **Scope:** the track-name column stays above everything (z-index 6), so presses there never reach the lanes. The toolbar and the column are outside the track area.
+- **A view action:** the time comes from the same `timeAt` as the ruler, so it follows scrolling and zoom. Only the playhead and the timecode change: there is no document change, no revision, no autosave and no change to selection, Auto Edit shading or analysis marks.
+
+**Tests:**
+- **vitest:** 95 passed, with 2 new tests in `playheadDrag.test.ts`:
+  - press priority: clip without Alt → clip; clip with Alt → playhead; empty lane → playhead;
+  - the ±6 px grab zone and the 3 px click slop.
+- **`tests/e2e/phase3_m5_ux_flow.py`: 36/36, 0 console errors.** The reviewer's ten points:
+
+| # | Check | Measured |
+|---|---|---|
+| 1 | Knob drag in the ruler | 200 px → **5.0 s** |
+| 2 | The line over the empty Music track | +120 px → **8.0 s** |
+| 3 | Alt + drag on the line where it crosses the dead-air clip (the element under the pointer is that clip) | → **10.0 s**; the clip's track items unchanged |
+| 4 | The same clip without Alt, pressed on the line | the clip moved ≥ 0.9 s; the playhead stayed at 11.0 s |
+| 5 | Trim the clip's end edge with the playhead exactly on it | `out_us` reduced ≥ 0.9 s; start unchanged |
+| 6 | Drop a file from the bin exactly at the playhead line (2.0 s, empty Music track) | new clip at **2.000 s** |
+| 7 | Drag the line after scrolling 200 px | +40 px → **11.0 s** |
+| 8 | Timecode during a drag (sampled 6 times while the pointer was down) | 5.5, 6.0, 6.5, 7.0, 7.5, 8.0 s: every sample new and increasing |
+| 9 | Points 1–3 and 7 together | same document, same revision, same selection after the autosave delay |
+| 10 | Earlier browser tests | below |
+
+- **Screenshots** (Edge, 2×, taken while the pointer was down):
+  - `44-playhead-drag-empty-track.png`: dragging the line over the empty Music track;
+  - `45-playhead-alt-drag-over-clip.png`: Alt-dragging the line over the dead-air clip, which stays in place;
+  - `46-clip-drag-normal.png`: a normal clip drag from the same spot, where the clip moves and the playhead does not.
+  - The superseded `43-playhead-dragged.png` was removed.
+
+**Limitations:**
+- **Alt on Windows:** in a normal (headed) Edge window, pressing and releasing Alt **alone** can move focus to the browser's menu. This is browser behaviour and was not tested headless. Holding Alt while dragging is unaffected.
+- **Empty-lane drag is reserved for the playhead.** The M6 box (marquee) selection, an approved addition, will need a modifier or must start from another gesture.
+
+**Regression** (final tree, Edge):
+
+| Suite | Result |
+|---|---|
+| `pytest` | **718 passed** with Silero and YuNet; **701 passed, 17 skipped** without them (no backend change) |
+| vitest | **95 passed** |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| Browser | `phase3_m5_ux_flow` **36/36**, `phase3_m5_flow` 22/22, `phase3_m4_flow` 14/14, `phase3_m3_closeout` 22/22, `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app); 0 console errors |
+| `phase3_m3_flow` | **23/24 once, then 24/24 twice.** See the note below. |
+
+**`phase3_m3_flow`, flaky check:**
+- In the full batch, `zoom_stops_at_limit` failed once: drift at the zoom limit was 2 px (fast spin 0.72 px), against the 1.5 px allowed. Two immediate re-runs passed with the usual 0.28 / 1 px.
+- No zoom code changed in this commit.
+- A fast wheel spin counts as one pointer-anchored gesture only if its notches arrive within 300 ms of each other. On a loaded machine the spin can split into two gestures. The second one re-reads the browser's integer `scrollLeft`, which adds up to ~1 px of rounding.
+- This is a pre-existing timing sensitivity of the M3 gesture window. It is noted here, not hidden; the M8 performance gate is the place to make the gesture timing-independent.

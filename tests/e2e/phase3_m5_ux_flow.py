@@ -18,11 +18,13 @@ Phase 3 / M5 UX corrections in a real browser with the real worker (not part of 
   6. Auto Edit starts the analysis it needs → that analysis is cancelled from
      the Analyze tab → Auto Edit reports it, makes no plan, and Plan works again
   + scrolled sideways, the playhead is not drawn over the track-name column
-  + the playhead can be dragged by its knob in the ruler (no revision); over the tracks its line lets the
-    pointer through to the clip below (drops, moves and trims under the playhead keep working)
+  + the playhead: dragged by its knob, by its line over an empty track (also after scrolling; the
+    timecode updates while dragging), and with Alt over a clip; a view action (no edit, no revision);
+    without Alt the clip moves, an edge under the playhead trims, and a file dropped from the bin at
+    the playhead is added there
   + another user cannot clear the analysis (404); 0 console errors
 
-Writes screenshots 37–43 (39 and 39b: a drag with marks under the label; 42: playhead behind the track names; 43: playhead dragged) + e2e-m5-ux-results.json to docs/screenshots/phase3/.
+Writes screenshots 37–43 (39 and 39b: a drag with marks under the label; 42: playhead behind the track names; 44–46: playhead over an empty track, Alt over a clip, a normal clip drag) + e2e-m5-ux-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m5_ux_flow.py
 """
 import json
@@ -157,6 +159,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_m5ux_"))
     dead = videolib.build("dead_air", tmp)
     scenes = videolib.build("scenes", tmp)          # cuts at 5/10/15 s: full-height scene-cut marks
+    tone = videolib.build("tone_wav", tmp)          # an audio file to drop from the bin at the playhead
     longs = []
     for k, f in enumerate((300, 520)):         # two different 10-minute files: analysis runs for several seconds
         p = tmp / f"long{k + 1}.mp4"
@@ -184,8 +187,8 @@ def main() -> int:
                                     data={"name": "Analyse controls", "kind": "video"}).json()["project"]["id"]
             page.goto(f"{BASE}/studio/video?project={pid}")
             page.wait_for_selector(".dropzone")
-            page.set_input_files("input[type=file]", [str(dead), str(scenes), *map(str, longs)])
-            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 4", timeout=60000)
+            page.set_input_files("input[type=file]", [str(dead), str(scenes), str(tone), *map(str, longs)])
+            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 5", timeout=60000)
             page.wait_for_function("() => !document.querySelector('.prep-badge')", timeout=300000)
             media = {m["filename"]: m["id"] for m in page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]}
             D, SC, L1, L2 = media["dead_air.mp4"], media["scenes.mp4"], media["long1.mp4"], media["long2.mp4"]
@@ -341,36 +344,112 @@ def main() -> int:
             chk["playhead_not_drawn_over_track_names"] = under_head and red == 0
             page.evaluate("() => { document.querySelector('.tl-scroll').scrollLeft = 0 }")
             page.wait_for_timeout(300)
-            # The playhead can be dragged: by its knob in the ruler, and by its line where it crosses a clip
+            # ── Playhead: knob, the line over empty tracks, Alt over a clip; clip edits keep priority ──
             page.wait_for_timeout(2500)
-            rev_ph = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["sequence"]["revision"]
-            lane = page.locator(".tl-lane[data-track=t_v1]").bounding_box()
+
+            def seq_now():
+                return page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()
+
+            def items_of(d, tid):
+                return {i["id"]: i for i in next(t for t in d["timeline"]["tracks"] if t["id"] == tid)["items"]}
+
+            def tc_s():
+                h, m, sec, f = (int(v) for v in page.evaluate(PLAYHEAD)[1].split(":"))
+                return h * 3600 + m * 60 + sec + f / 30
+
+            def ph_x():
+                return page.locator(".tl-playhead").bounding_box()["x"] + 1
+
+            def selected():
+                return sorted(page.evaluate("() => [...document.querySelectorAll('.tl-clip.selected')].map((c) => c.dataset.clip)"))
+
+            def mid(tid):
+                b = page.locator(f".tl-lane[data-track={tid}]").bounding_box()
+                return b["y"] + b["height"] / 2
+
+            seq0 = seq_now()
+            sel0 = selected()
+            ph = {}
+            # (1) the knob in the ruler: 200 px at 40 px/s = 5 s
             knob = page.locator(".tl-playhead-knob").bounding_box()
-            kx, ky = knob["x"] + knob["width"] / 2, knob["y"] + knob["height"] / 2
-            drag(page, kx, ky, 200, steps=8)                 # 200 px at 40 px/s = 5 s
-            ph_knob = page.evaluate(PLAYHEAD)
-            line_x = page.locator(".tl-playhead").bounding_box()["x"] + 1
-            sel_before = page.locator(".tl-clip.selected").count()
-            v_before = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["timeline"]
-            knob = page.locator(".tl-playhead-knob").bounding_box()
-            drag(page, knob["x"] + knob["width"] / 2, knob["y"] + knob["height"] / 2, 120, steps=6)   # knob again: 5 s → 8 s
-            ph_knob2 = page.evaluate(PLAYHEAD)
-            # Only the knob is grabbable: over the tracks the line lets the pointer through to the clip below
-            # (so drops from the bin, moves and edge trims under the playhead keep working).
-            hit = page.evaluate("""([x, y]) => { const e = document.elementFromPoint(x, y)
-              return e ? (e.closest('.tl-clip')?.dataset.clip ?? e.className) : null }""",
-                                [line_x + 120, lane["y"] + lane["height"] / 2])      # on the line, over the dead-air clip
-            grip_h = page.locator(".tl-playhead-grip").bounding_box()["height"]
-            ruler_h = page.locator(".tl-ruler").bounding_box()["height"]
+            drag(page, knob["x"] + knob["width"] / 2, knob["y"] + knob["height"] / 2, 200, steps=8)
+            ph["knob"] = tc_s()
+            # (2)+(8) the line over the empty Music track, timecode sampled while the pointer is down
+            x, y = ph_x(), mid("t_a2")
+            samples = []
+            page.mouse.move(x, y); page.mouse.down()
+            for k in range(1, 7):
+                page.mouse.move(x + 20 * k, y)
+                page.wait_for_timeout(40)
+                samples.append(tc_s())
+                if k == 3:
+                    page.locator(".tl-panel").screenshot(path=str(OUT / "44-playhead-drag-empty-track.png"))
+            page.mouse.up()
+            ph["empty_track"] = tc_s()
+            ph["samples"] = samples
+            # (3) Alt + drag on the line where it crosses the dead-air clip: the playhead moves, the clip does not
+            v_before = items_of(seq_now(), "t_v1")
+            x, y = ph_x(), mid("t_v1")
+            under = page.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('.tl-clip')?.dataset.clip ?? null", [x, y])
+            page.keyboard.down("Alt")
+            drag(page, x, y, 80, steps=4,
+                 hold=lambda: page.locator(".tl-panel").screenshot(path=str(OUT / "45-playhead-alt-drag-over-clip.png")))
+            page.keyboard.up("Alt")
+            ph["alt_over_clip"] = tc_s()
+            ph["alt_under"] = under
+            # (7) after scrolling 200 px: the line over the empty track still drags (40 px = 1 s)
+            page.evaluate("() => { document.querySelector('.tl-scroll').scrollLeft = 200 }")
+            page.wait_for_timeout(300)
+            x, y = ph_x(), mid("t_a2")
+            drag(page, x, y, 40, steps=4)
+            ph["scrolled"] = tc_s()
+            page.evaluate("() => { document.querySelector('.tl-scroll').scrollLeft = 0 }")
+            page.wait_for_timeout(300)
+            # (9) none of that edited anything: same document, same revision, same selection, no autosave
             page.wait_for_timeout(2500)
-            after_doc = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}")
-            results["playhead_drag"] = {"after_knob": ph_knob, "after_knob_again": ph_knob2, "line_x": line_x, "lane_x": lane["x"],
-                                        "under_line_over_track": hit, "grip_h": grip_h, "ruler_h": ruler_h}
-            chk["playhead_draggable_by_knob"] = ph_knob[1].startswith("0:00:05") and ph_knob2[1].startswith("0:00:08")
-            chk["playhead_line_over_tracks_lets_clips_be_grabbed"] = (hit == "c_v" and abs(grip_h - ruler_h) <= 1
-                and after_doc.json()["timeline"] == v_before and page.locator(".tl-clip.selected").count() == sel_before)
-            chk["playhead_drag_creates_no_revision"] = after_doc.json()["sequence"]["revision"] == rev_ph
-            page.locator(".tl-panel").screenshot(path=str(OUT / "43-playhead-dragged.png"))
+            seq1 = seq_now()
+            results["playhead_drag"] = {**ph, "under_line_at_alt_drag": under}
+            chk["playhead_knob_drag"] = abs(ph["knob"] - 5.0) < 0.04
+            chk["playhead_line_drag_over_empty_track"] = abs(ph["empty_track"] - 8.0) < 0.04
+            chk["playhead_timecode_updates_while_dragging"] = (len(set(samples)) == len(samples)
+                and all(b > a for a, b in zip(samples, samples[1:])))
+            chk["playhead_alt_drag_over_clip"] = (under == "c_v" and abs(ph["alt_over_clip"] - 10.0) < 0.04
+                and items_of(seq1, "t_v1") == v_before)
+            chk["playhead_drag_after_horizontal_scroll"] = abs(ph["scrolled"] - 11.0) < 0.04
+            chk["playhead_drag_is_a_view_action"] = (seq1["sequence"]["revision"] == seq0["sequence"]["revision"]
+                and seq1["timeline"] == seq0["timeline"] and selected() == sel0)
+            # (4) the same clip WITHOUT Alt, pressed on the line: the clip moves as usual, the playhead does not
+            c0 = items_of(seq_now(), "t_v1")["c_v"]
+            x, y = ph_x(), mid("t_v1")
+            drag(page, x, y, 40, steps=4,
+                 hold=lambda: page.locator(".tl-panel").screenshot(path=str(OUT / "46-clip-drag-normal.png")))
+            page.wait_for_timeout(2500)
+            c1 = items_of(seq_now(), "t_v1")["c_v"]
+            chk["clip_drag_without_alt_moves_the_clip"] = (c1["start_us"] - c0["start_us"] >= 0.9 * S
+                and abs(tc_s() - 11.0) < 0.04)
+            # (5) trim the clip's end edge with the playhead exactly on it
+            box = page.locator(".tl-clip[data-clip=c_v]").bounding_box()
+            edge_x = box["x"] + box["width"] - 1
+            ruler = page.locator(".tl-ruler").bounding_box()
+            page.mouse.click(edge_x, ruler["y"] + ruler["height"] / 2)
+            page.wait_for_timeout(200)
+            on_edge = abs(ph_x() - edge_x) <= 2
+            drag(page, edge_x - 1, mid("t_v1"), -40, steps=4)
+            page.wait_for_timeout(2500)
+            c2 = items_of(seq_now(), "t_v1")["c_v"]
+            chk["trim_edge_under_the_playhead"] = on_edge and c1["out_us"] - c2["out_us"] >= 0.9 * S and c2["start_us"] == c1["start_us"]
+            # (6) drop a file from the media bin exactly at the playhead line (empty Music track, playhead at 2 s)
+            page.mouse.click(ruler["x"] + 80, ruler["y"] + ruler["height"] / 2)
+            page.wait_for_timeout(200)
+            ph_us = tc_s() * S
+            lane = page.locator(".tl-lane[data-track=t_a2]").bounding_box()
+            page.get_by_role("button", name="Select tone_wav.wav").drag_to(page.locator(".tl-lane[data-track=t_a2]"),
+                target_position={"x": ph_x() - lane["x"], "y": lane["height"] / 2})
+            page.wait_for_function("() => document.querySelectorAll('.tl-lane[data-track=t_a2] .tl-clip').length === 1", timeout=10000)
+            page.wait_for_timeout(2500)
+            dropped = list(items_of(seq_now(), "t_a2").values())
+            results["drop_at_playhead"] = {"playhead_us": ph_us, "dropped": dropped}
+            chk["drop_from_bin_at_the_playhead"] = len(dropped) == 1 and abs(dropped[0]["start_us"] - ph_us) <= 34_000
             # Auto Edit plan shading is the same with the marks hidden or shown
             page.get_by_role("tab", name="Auto Edit").click()
             page.wait_for_selector(".auto-edit")
