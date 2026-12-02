@@ -1,8 +1,11 @@
 # Phase 3 / M5: AI-assisted editing — implementation plan and test strategy
 
-Status: **for review, nothing implemented.** Builds on M4 (accepted at `dfa0baf`). Follows `PHASE3_PLAN.md` §7 and the M5 row in §10, including the additions approved after M3.
+Status: **revision 2, for review; nothing implemented.**
+- Revision 1 (`11a4135`) was approved in direction. R1, R3, R4, R5 and R6 were accepted with clarifications, and R2 as static reframing only.
+- This revision answers review items 1–9; the change log is at the end.
+- It builds on M4 (accepted at `dfa0baf`) and follows `PHASE3_PLAN.md` §7 and the M5 row in §10, including the additions approved after M3.
 
-"AI-assisted" means rules over **measured** M4 findings. Every operation states its reason and the measurement behind it. The scoring is heuristic, not content understanding. There is no language model and no generative video.
+"AI-assisted" means rules over **measured** M4 findings (and, where stated, an extra measurement pass with the same FFmpeg filter). Every operation states its reason and the measurement behind it. The scoring is heuristic, not content understanding. There is no language model and no generative video.
 
 ---
 
@@ -10,104 +13,202 @@ Status: **for review, nothing implemented.** Builds on M4 (accepted at `dfa0baf`
 
 | Existing piece | Where | How M5 uses it |
 |---|---|---|
-| Timeline schema v1 with `markers`, audio track `role` (`dialogue` / `music` / `effects` / `other`), `link` ids | `studio_api/video/timeline.py` | A plan's result is a normal timeline and passes `validate_timeline` unchanged. No schema change is needed. |
-| Revisions with pinned reason `plan` ("Auto Edit applied" in the history), restore endpoint, 409 conflict, `_check_media_in_tx` | `sequences.py`, `video_api.py` | Applying = one save with reason `plan`. Undo = the existing restore of the previous revision. |
-| M4 analysis per media (silence, speech/sound, black, frozen, dead air, scenes) in source seconds | `video_analyses` | The planners' input. |
-| Light lane, data-only jobs, `on_commit` with re-checks under the write lock | `jobs/runner.py`, `video/analyze.py` | The pattern for the new `video.plan` job. |
-| TS edit commands, Quick Preview, filmstrip (80-tile cap), clip marks | `frontend/src/features/video/` | Review UI, preview of the result, virtualisation. |
+| Timeline schema v1: `markers`, audio track `role` (`dialogue` / `music` / `effects` / `other`), `link` ids, caption cues of 0.2–20 s | `studio_api/video/timeline.py` | Every plan result is a normal timeline and passes `validate_timeline` unchanged. No schema change. |
+| Frame maths: `frame_of` (halves round **up**), `time_of` (ceil), `item_length_us` (Python `round`, the existing length rule) | `studio_api/video/timebase.py`, mirrored in `commands.ts` | The applier uses these helpers only (§2.4). |
+| Revisions with pinned reason `plan` ("Auto Edit applied"), restore, 409, `_check_media_in_tx` | `sequences.py`, `video_api.py` | Apply = one save with reason `plan`. Undo = restore of the previous revision. |
+| M4 analysis per media, in source seconds: silences (−30 dB, ≥ 0.5 s), speech or sound ranges, black, frozen, dead air, scene cuts | `video_analyses` | The planners' input. |
+| Light lane, data-only jobs, `on_commit` with re-checks under the write lock, tracked FFmpeg | `jobs/runner.py`, `video/analyze.py` | The pattern for `video.plan`. |
+| TS edit commands, Quick Preview (applies clip `fit`; transforms not drawn), filmstrip (80-tile cap), clip marks | `frontend/src/features/video/` | Review UI, result preview, virtualisation. |
 | Auto Edit tab, currently "Auto Edit is not built yet" | `VideoStudioPage.tsx` | Becomes live. |
-| YuNet face model (Model Center, pinned) | `models.py` | Optional face-centred 9:16 reframing (decision R2). |
+| YuNet face model (Model Center, pinned) | `models.py` | Static portrait framing (§3.4). |
 
 ---
 
 ## 2. CutPlan (`studio_api/video/cutplan.py`, pure)
 
-### 2.1 Schema v1 (closed and allow-listed, like Phase 2's `EditPlan`)
+### 2.1 Schema v1 (closed and allow-listed)
 
 ```json
 {"version": 1, "goal": "remove_silences", "sequence_id": "<32 hex>", "base_revision": 41,
- "params": {"min_silence_s": 1.0, "padding_s": 0.2, "source": "silence"},
+ "params": {"source": "silence", "threshold_db": -30, "min_pause_s": 1.0, "padding_s": 0.2},
+ "ripple_tracks": ["t_v1", "t_a1", "t_c1"],
  "ops": [
   {"id": "o_1", "op": "remove_range", "start_us": 12000000, "end_us": 13450000,
-   "tracks": ["t_v1", "t_a1"], "reason": "1.45 s silence below −30 dB (M4: 11.80–13.65 s in interview.mp4, padded 0.2 s)",
-   "evidence": {"finding": "silence", "media_id": "<32 hex>", "source_range_s": [11.8, 13.65]}, "enabled": true},
-  {"id": "o_2", "op": "add_marker", "at_us": 61000000, "label": "Scene change (score 24.9)", "enabled": true}
+   "reason": "Pause of 1.85 s below −30 dB on every dialogue track; 0.2 s kept each side",
+   "evidence": [{"media_id": "<32 hex>", "track": "t_a1", "source_range_s": [11.8, 13.65], "measure": "silencedetect −30 dB"}],
+   "enabled": true},
+  {"id": "o_2", "op": "add_marker", "at_us": 61000000, "label": "Scene change (score 24.9)",
+   "evidence": [{"media_id": "<32 hex>", "track": "t_v1", "source_range_s": [61.0, 61.0], "measure": "scdet 24.9, confirmed"}],
+   "enabled": true}
  ]}
 ```
 
 | Op | Fields | Effect |
 |---|---|---|
-| `remove_range` | `start_us`, `end_us`, `tracks` | Removes the sequence range on the listed tracks and ripples later material left on exactly those tracks (§2.3). |
-| `keep_only_ranges` | `ranges` (sorted, non-overlapping), `tracks` | Keeps only these ranges and closes the gaps. Used by short-form suggestions on a **new** sequence. |
-| `split_at` | `at_us`, `tracks` | Splits clips at a point (scene cuts, optional). |
-| `add_marker` | `at_us`, `label` | Adds a timeline marker. |
-| `set_gain` | `item`, `gain_db` (−60…+24) | Sets one clip's gain. |
-| `add_transition` | `item`, `type` (the schema's transition list), `duration_us` | Sets one clip's `transition_in`. |
+| `remove_range` | `start_us`, `end_us` | Removes the range on the plan's **`ripple_tracks`** and closes the gap on those tracks (§2.3, §2.4). |
+| `keep_only_ranges` | `ranges` | Used only to build a **new** sequence: keeps these ranges on **every** track and concatenates them (§2.5). Not allowed together with other ops. |
+| `split_at` | `at_us` | Splits clips on the `ripple_tracks` at that point. |
+| `add_marker` | `at_us`, `label` | Adds a sequence marker. |
+| `set_gain` | `item`, `gain_db` (−60…+24) | Sets a clip's gain (on every piece if cuts split it). |
+| `add_transition` | `item`, `type`, `duration_us` | Sets a clip's `transition_in` (on its first piece). |
+
+**One track list, at plan level.** `ripple_tracks` is the **sole authority** for which tracks a plan cuts, splits or shifts. There is no per-op track list and no separate music flag.
+- The default list, which the planner builds and the panel shows, contains every video track, every audio track whose role is not `music`, and every caption track.
+- **"Also cut music"** in the panel adds the music tracks' ids to this list. A test checks that the default plan never lists a music track.
 
 **Validator rules:**
-- Closed objects: unknown fields and ops are rejected.
-- `version` must be 1. Ids are unique and match `^o_[0-9a-z]{1,24}$`.
-- Integers are µs inside `0…sequence duration`, with `start < end`. Each op that cuts has a minimum length of 1 frame.
-- `reason` and `label` are plain text with length limits; control characters are rejected. They are never interpreted.
-- At most 2,000 ops. Total plan JSON ≤ 1 MB.
-- Track and item ids must exist in the **base revision**. `evidence.media_id` must be media in that sequence, owned by the caller, in its project and not purged.
-- Strings are never paths, commands or filter syntax. A future language-model planner could only produce this JSON, which goes through the same validator (§7 of the plan).
+- **Structure:**
+  - closed objects; unknown fields or ops rejected
+  - `version` = 1; op ids unique and matching `^o_[0-9a-z]{1,24}$`; `enabled` is a boolean
+- **Times:**
+  - integer µs inside `0 … base duration`; `start < end`; every cut range ≥ 1 frame
+  - `remove_range` ranges must not **overlap** each other (adjacent ranges are allowed and merged, §2.4)
+  - `keep_only_ranges.ranges`: sorted, non-overlapping, each 1 frame–4 h
+- **`ripple_tracks`:**
+  - existing track ids of the base revision, no duplicates
+  - must contain at least one **video or audio** track; a list of only caption tracks is invalid
+  - must not include a **locked** track: such a plan is refused with "track X is locked", never silently narrowed
+  - **links:** if an item on a listed track is linked to an item on an unlisted track, the plan is rejected ("would put picture and sound out of sync")
+- **Item ids** (`set_gain`, `add_transition`) must exist in the base revision.
+- **`evidence`** is a list of 1–64 entries. Each `media_id` must be in the sequence, owned by the caller, in its project and not purged; each `track` must exist.
+- **Text:** `reason`, `label` and `measure` are plain text (≤ 300 / 80 / 120 characters), with control characters rejected. They are never interpreted as paths, commands or filters.
+- **Size limits:** at most 2,000 ops; plan JSON ≤ 1 MB.
+- **Future LLM planner:** it could only produce this JSON, through the same validator.
 
-**Scope note:** planners in M5 emit `remove_range`, `keep_only_ranges`, `split_at` and `add_marker`. `set_gain` and `add_transition` are validated and applied (tested) but **no M5 goal emits them**. Manual transition editing remains M7 (decision R3).
+**Ops emitted in M5:** the planners emit `remove_range`, `keep_only_ranges`, `split_at` and `add_marker`. `set_gain` and `add_transition` are validated, applied and tested but not emitted (R3). Transition editing stays M7.
 
-### 2.2 One applier, on the server
+### 2.2 One applier, on the server (R5)
 
-`apply_plan(timeline, plan, enabled_ids) → (new timeline, summary)` is a pure Python function. Its result goes through `validate_timeline`.
-- The browser does **not** reimplement it. The review UI asks the server for the result: `POST /plans/<id>/preview` with the enabled op ids returns the resulting document without saving it.
-- This avoids a second implementation that could drift (M3 kept TS commands and checked them against Python fixtures; here a single implementation is simpler and safer).
-- Results are frame-exact: every cut position is snapped to the sequence frame grid with the same half-even rule as `timebase.py` and `commands.ts`.
+`apply_plan(base_timeline, plan, enabled_ids) → (timeline, report)` is pure. Its result passes `validate_timeline`.
+- `POST …/preview` and `POST …/apply` call **the same function** with the same arguments.
+- The server rejects unknown or duplicate ids in `enabled` (422) and an empty `enabled` set (422, "nothing to apply").
+- The `report` lists what was done and what was dropped, and why (for example "split at 0:42.0 dropped: inside a removed range").
 
-### 2.3 Which tracks ripple (approved addition)
+### 2.3 Which tracks ripple, and what happens to markers and captions
 
-`remove_range` lists its tracks explicitly. The planner's default, shown in the review panel and stored in the op:
-- **Ripple:** all video tracks, all audio tracks with role `dialogue`, `effects` or `other`, and caption tracks (their cues).
-- **Music** (`role: music`) is **not** rippled unless the user ticks "Also cut music". The music then keeps playing continuously under the shortened edit.
-- **Markers** after the range move left with the rippled tracks.
-- **Linked pairs** must be cut together: a link spanning a rippled and a non-rippled track is rejected ("would put picture and sound out of sync").
-- **Locked tracks** are never changed. If a locked track would need to ripple for sync, that op is refused with the reason "track is locked" rather than silently skipped.
+- **On every `ripple_tracks` track,** material inside a removed range goes and later material moves left by the removed length.
+- **Tracks not listed** (music by default) are untouched: their clips keep their times, and the music plays on under the shorter edit.
+- **Markers** are sequence-level and follow the ripple mapping (§2.4):
+  - a marker after a removed range moves left
+  - a marker **inside** a removed range (start ≤ at < end) moves to the cut point and keeps its label; the report says so
+  - after mapping, markers at the same time are kept; the timeline allows that
+- **Caption cues** on listed caption tracks are **remapped by the applier** (caption tracks take part through `ripple_tracks`, the one representation):
+  - a cue entirely inside a removed range is deleted
+  - a cue crossing one edge is trimmed to its remaining part
+  - a cue spanning a whole removed range stays one cue, shortened by the removed length; it is not split, so the text stays one caption
+  - a cue left shorter than the timeline minimum (0.2 s) is deleted
+  - every deletion and trim is listed in the report
+  - cues still follow the validator's rules: sorted, no overlap, 0.2–20 s
+  - caption tracks the user removes from `ripple_tracks` are untouched
+- **Partly covered clips** are split at the range edges. The pieces keep source continuity (`in_us` and `out_us` adjusted through `speed`).
+- **Linked pairs** stay linked: each surviving piece pair gets a fresh shared link id. The link rule in §2.1 guarantees that both members are on listed tracks.
 
-The validator enforces the link and lock rules for hand-written plans too.
+### 2.4 Simultaneous operations: one mapping in base coordinates
+
+All op times are in the **base revision's** coordinates. Earlier cuts never move later ops.
+1. **Merge:** collect the enabled `remove_range` ops and snap each edge to the frame grid with `timebase.frame_of` / `time_of`. That is round-half-**up**, the existing convention; no second rule is introduced. Merge adjacent ranges; overlapping ones were already rejected by the validator. The result is a sorted, disjoint list R.
+2. **Mapping** `m(t)` = t − (total length of R before t), for t outside R. For t inside a range [a, b), `m(t)` = `m(a)`, the cut point.
+3. **Clip pieces:** each clip on a listed track is cut against R in one pass. Each surviving piece gets `start = m(piece start)`, with `in_us`, `out_us` and lengths through `timebase.item_length_us`, the existing length rule.
+4. **`split_at`:** mapped through `m`. A split inside R, or exactly on a range edge, is dropped and reported, because the cut already makes a boundary there.
+5. **`add_marker` and existing markers:** mapped through `m` (inside R → the cut point).
+6. **`set_gain` and `add_transition`:** applied to the referenced item's surviving pieces. Gain goes on all pieces; the transition goes on the first piece, and is clamped by the timeline's transition rules or dropped and reported. If the item was removed entirely, the op is dropped and reported.
+7. **Order:** toggling ops only changes R and the set of markers and splits. The result does not depend on op order.
+
+### 2.5 `keep_only_ranges`: short-form extraction into a new sequence
+
+- **Input and output:** the input is a copy of the source timeline. The output is a **new** sequence; the source sequence and its revision are never written, and a test asserts it.
+- **Tracks:** every track takes part, including music and captions. `ripple_tracks` is ignored for this op, and the validator rejects plans that mix this op with others.
+- **Mapping:** the kept ranges K = [k₁, k₂, …] (frame-snapped) are concatenated. `n(t)` = (length of the kept ranges before t's range) + (t − start of t's range).
+  - Clips are trimmed to K and placed at `n(…)`, with `in_us` advanced by the trimmed amount × speed. So the new sequence starts at 0 with the audio and picture that were at k₁ in the source: no original-time offset.
+  - Links get fresh ids per piece pair. Cues are mapped with the §2.3 rules, and so are markers inside K; markers outside K are dropped.
+  - Track settings (name, role, gain, mute, duck, style) are copied.
+- **Duration and empty tracks:** the duration is the sum of the kept lengths. Tracks that end up empty are kept (with their settings), so the structure matches the source and the user can add to them; the panel notes "Music track is empty in this clip".
+- **Evidence:** a suggestion spanning several clips or files carries one evidence entry **per source range**, with media id, track, source range and its measures (§3.3).
 
 ---
 
-## 3. Goals (planners, `studio_api/video/planner.py`, pure over findings)
+## 3. Goals (planners, `studio_api/video/planner.py`, pure over measurements)
 
-All findings are in **source** seconds. Each clip maps them to sequence time through its `in_us`, `out_us` and `speed`; only the part inside the clip counts. Pieces of one source range under several clips become separate ops.
+Findings are in **source** seconds. They are mapped to sequence time through each clip's `in_us`, `out_us` and `speed`; only the part inside the clip counts.
 
-1. **Remove silences.**
-   - **Sources:**
-     - `silence`: M4 `silencedetect`, −30 dB, ≥ 0.5 s
-     - `pauses`: gaps between Silero speech ranges, offered only when Silero is installed. It is labelled "pauses between speech", never "silence".
-   - **Parameters (user-adjustable):**
-     - minimum length: default 1.0 s, 0.3–10 s
-     - padding kept on each side: default 0.2 s, 0–1 s
-   - Ranges shorter than the minimum after padding are skipped, and the panel counts them ("7 shorter pauses kept").
-   - Each op's reason gives the length, the level threshold and the source range.
-2. **Remove dead air at the start and end.**
-   - Leading and trailing sequence ranges where the picture is black or frozen **and** the sound is silent. This is M4's dead-air rule, measured per clip and mapped.
-   - Edge silences also count when there is no picture. Each edge becomes one `remove_range`.
-3. **Scene markers:** M4's confirmed cuts → `add_marker` (label with the score), and optionally `split_at` (off by default).
-4. **Short-form clip suggestions** (heuristic scoring, labelled as such).
-   - **Windows:** 15–60 s windows, user-adjustable, default 30 s, on a 1 s grid along the sequence.
-   - **Score:** a weighted sum of per-window measures, each normalised to 0–1 within the sequence:
+### 3.1 Remove silences
 
-     | Measure | Weight | Notes |
-     |---|---|---|
-     | Speech density | 0.5 | Silero speech share, or the energy sound share, labelled as such |
-     | Loudness energy | 0.3 | Mean short-term level relative to the sequence median |
-     | Scene-change rate | 0.2 | |
+**Parameters** (all stored in `params`; ranges enforced by the validator):
 
-     Windows that are mostly dead air score zero.
-   - The panel shows the breakdown, for example "speech 82% · level +3 dB · 2 scene changes".
-   - **Boundaries:** M6 adds sentence boundaries once a transcript exists. Until then, window edges snap to the nearest pause between speech (or silence) within ±2 s, and that is stated.
-   - **Output:** the top N (default 3) non-overlapping windows. Each can be created as a **new sequence** (`keep_only_ranges` applied to a copy of the source timeline). The source sequence is never modified, and a test checks that its revision is unchanged.
-   - **New sequence name:** "<source> – clip 1 (0:42–1:20)". Aspect: "keep", or "9:16" (decision R2).
-   - **Analysis addition:** the loudness measure needs a per-second level series, so M5 adds one to the stored analysis result: rounded dB per second, about 15 KB per hour. This raises `ANALYZER_VERSION` to 5, so files are analysed again on first use (decision R4).
+| Parameter | Default | Range | Meaning |
+|---|---|---|---|
+| `source` | `silence` | `silence` / `pauses` | `silence` = FFmpeg `silencedetect` (M4's filter). `pauses` = gaps between Silero speech ranges. It is offered only when Silero is installed and labelled **"pauses between speech"**, never "silence". |
+| `threshold_db` | −30 | −60 … −20 dB, 1 dB steps | The `silencedetect` noise level. Not used (greyed out) for `pauses`. |
+| `min_pause_s` | 1.0 | **0.5** … 10 s | The minimum length of a **detected** pause, **before** padding. 0.5 s is M4's detection minimum, so no smaller value is offered. |
+| `padding_s` | 0.2 | 0 … 1 s, and < `min_pause_s` / 2 | Kept at each side of a pause. **Removed amount** = pause − 2 × padding. |
+
+**Detection pass:**
+- **No new pass** when `source = silence`, `threshold_db = −30` and `min_pause_s ≥ 0.5`: M4's stored silences are used, keeping those ≥ `min_pause_s`.
+- **Any other threshold:** the `video.plan` job runs **one extra `silencedetect` pass** per media item over the original audio, as a tracked, cancellable FFmpeg process in the job. It uses the same parsing (`analysis.parse_silence`) with `d = 0.5` and the chosen threshold. Its results belong to the plan (keyed by the parameters, §4.1) and are not written into the M4 analysis.
+- **`pauses`:** the gaps between M4's stored Silero speech ranges, keeping those ≥ `min_pause_s`.
+- **Emitting:** an op is emitted only if the removed amount after padding is ≥ 2 frames. The panel counts the pauses kept because they were too short.
+
+**Safety rule: a cut must be quiet on every affected audio track** (review item 3). Candidates are built at **sequence level**, never from one source alone:
+1. For each listed non-music audio track, compute where it is quiet: gaps with no clip, plus each clip's quiet source ranges mapped to sequence time. Quiet means its media's silences, or pauses for `pauses`, under the same parameters.
+   - A clip whose media has **no current analysis** counts as **not quiet**; the API asks for analysis first (§4.1).
+   - Muted clips and tracks still count. They are in the edit and would lose material, so they must be quiet too. This is conservative and stated.
+2. The candidate quiet ranges are the **intersection** across those tracks. Audio on an unlisted track (music by default) does not block a cut, because it is not cut.
+3. `min_pause_s` and padding then apply to each intersected range.
+4. Ranges blocked or shortened by another track are reported, for example "3 pauses kept: Dialogue 2 has sound there".
+5. When "Also cut music" is on, music tracks are cut but not required to be quiet. This is the user's explicit choice, and the panel says so.
+
+**Picture is not checked** for silence removal: a jump cut over visible content is the purpose of this goal. Dead air (§3.2) is different.
+
+**Regression fixture:**
+- track A1 (dialogue) has a silence at 8.0–11.5 s, and track A2 (dialogue) has speech at 9.0–10.0 s
+- the plan must contain only 8.0–9.0 and 10.0–11.5, before min-length and padding
+- the A2 speech at 9.0–10.0 must remain in the result
+- a second fixture: the same with A2 muted (still blocks)
+
+### 3.2 Remove dead air at the start and end
+
+- **The top visible picture is used, not a lower clip.** At each time, the deciding picture is the clip Quick Preview shows: the top non-hidden video track with a clip there (`pictureAt`). A **lower** clip's black or frozen finding never counts while an upper visible clip covers it.
+- **Opacity:** if the top clip's opacity is < 1, the clips below must also be dead for the time to count. This is conservative, because Quick Preview does not composite.
+- **Dead time** = (top picture black or frozen, or no picture at all) **and** every listed non-music audio track quiet (the §3.1 intersection with M4's `silence` at −30 dB).
+- Only the **leading** run from 0 and the **trailing** run to the end become cuts (one `remove_range` each, ≥ 2 frames). Dead air in the middle is reported as a finding, not cut by this goal.
+- **Fixture:** V1 has black at 0–3 s, V2 has a visible title at 1–2 s, and the sound is silent at 0–3 s. Only 0–1 s is cut; 1–2 s stays because V2 covers it, and 2–3 s is not leading any more.
+
+### 3.3 Scene markers
+
+M4's confirmed cuts of the **top visible picture** become `add_marker` ops, with labels like "Scene change (score 24.9)". `split_at` at the same points is an option, off by default.
+
+### 3.4 Short-form clip suggestions (heuristic scoring)
+
+- **Parameters:** window length L (15–60 s, default 30 s), number of suggestions N (1–10, default 3) and aspect (`keep` or `9:16`).
+- **Candidates:** windows [s, s+L) for every whole second s with s+L ≤ the sequence duration. A sequence shorter than 15 s gets no suggestions, with the reason given.
+- **Per-window measures** (on the top visible picture and the listed non-music audio):
+  - `speech` = the seconds of Silero speech in the window ÷ L; without Silero, the energy-based sound seconds ÷ L, labelled "sound (energy-based)"
+  - `level` = the mean of the per-second levels in the window (R4: per-second dB from the analysis, floored at −60 dBFS)
+  - `scenes` = confirmed scene cuts in the window per minute
+- **Normalisation:** each measure is min–max normalised across **all** candidate windows of this sequence: `(x − min) / (max − min)`.
+  - If `max − min` < 1e-9 (the measure is constant) or the measure is missing (for example no audio), it is **excluded** and the remaining weights are renormalised. The panel says "loudness was constant here and not used".
+  - If every measure is excluded, there are no suggestions, with the reason given.
+- **Score:** `Σ wᵢ·nᵢ / Σ wᵢ` over the used measures, with w = 0.5 speech, 0.3 level, 0.2 scenes, giving 0–1. A window that is **more than 50% dead air** (§3.2's rule, anywhere in the sequence) scores 0.
+- **Selection:** greedy. Take the highest-scoring window and remove every window overlapping it, then repeat until N are chosen or none remain. Ties go to the earlier window.
+- **Edge snapping** (no transcript until M6):
+  - The start moves to the **end** of the nearest pause and the end to the **start** of the nearest pause, within ±2 s. Pauses come from the same quiet intersection as §3.1, with M4 silence or Silero pauses.
+  - If snapping would make the length < 15 s or > 60 s, or overlap an already-chosen window, that edge keeps its unsnapped value.
+  - An edge with no pause within ±2 s keeps its grid value.
+  - The suggestion states which edges were snapped ("start on a pause, end not snapped: no pause within 2 s").
+- **Evidence:** one entry per source range covered (media, track, source range, and that range's speech seconds, mean level and cuts).
+- **Output:** each chosen window can be created as a new sequence (§2.5), named "<source> – clip 1 (0:42–1:20)".
+
+**Static portrait framing (R2; static only).** With aspect `9:16`:
+- **Sequence:** the new sequence's settings are **1080 × 1920** at the source sequence's frame rate and sample rate. Every video item gets `fit: cover` and a static `transform.x`.
+- **Unit definition:** M5 defines `transform.x` as a horizontal offset in units of the **output width** (positive = right). The schema allows −2…2. During implementation this unit will be added to `PHASE3_PLAN.md` §3.2, so the M7 compiler uses the same meaning; this revision changes only this document.
+- **Face centre, per item** (not per media: the same file used twice with different source ranges is measured twice):
+  - YuNet runs on preview-copy frames sampled **within the item's own source in/out range**, one per second, at most 30, evenly spread.
+  - The largest face with confidence ≥ 0.6 in each sampled frame counts, and the median of their centres gives `cx` (0–1 of the source width).
+  - At least 30% of samples must contain a face.
+- **Offset:** with the source scaled to cover 1080 × 1920, the visible part is a horizontal window. The offset is chosen so `cx` sits at the centre, clamped so the frame stays covered (no black edges).
+- **No face or no model:** if YuNet is not installed or no face meets the rule, the item is **centred** (`x = 0`) and the suggestion says "centred (no face found)" or "centred (face model not installed)". It never says "face-tracked".
+- **Static:** one position per item. No tracking, keyframes or motion-following (§11).
+- **Quick Preview:** shows the framing by applying `object-position` from `transform.x`. Scale and rotate stay undrawn until M7, as today.
 
 ---
 
@@ -115,55 +216,79 @@ All findings are in **source** seconds. Each clip maps them to sequence time thr
 
 ### 4.1 `video.plan` job (light lane, data-only)
 
-- **Input:** sequence id, base revision, goal and parameters.
-- **Missing analysis:** the API first checks that every media item in the sequence has a current-version analysis. If any is missing it answers **409 `needs_analysis`** with the list. The UI then queues those analyses (the existing deduplicated M4 endpoint) and re-requests the plan automatically, so there are no nested jobs.
-- **Re-checks:** at job start, and again in `on_commit` under the write lock:
-  - owner
-  - sequence in the same project and not deleted
-  - every referenced media item live, owned, in the project and not purged
-  - the sequence revision still equal to `base_revision`
-- **Commit:** if the revision moved, the plan is stored with status `stale` ("The sequence changed while planning; plan again"). If the job was cancelled or the sequence deleted, nothing is stored.
-- **Migration `0005_cut_plans.sql` (additive):**
+- **Input:** sequence id, base revision, goal, and the **normalised** parameters (defaults filled, numbers rounded to their step, keys sorted).
+- **Missing analysis:** if any media item in the sequence lacks a current-version analysis, the API answers **409 `needs_analysis`** with the list. The UI queues those analyses through the deduplicated M4 endpoint and requests the plan again when they finish, so there are no nested jobs.
+- **Deduplication key** = SHA-256 of the canonical JSON of:
+  - `sequence_id`, `base_revision`, `goal`, the normalised `params`
+  - `ANALYZER_VERSION`, `PLANNER_VERSION`
+  - the measurement mode: `silence` with the threshold, or `pauses` with the Silero model's SHA-256; energy-based or Silero for short-form speech
+  - the YuNet model's SHA-256, or "none", for 9:16
+- **Effect of the key:** an identical key returns the existing **proposed** plan, or the waiting or running job; a different key always makes a new job. Two plans for the same sequence and goal with different settings can therefore never be confused. Queueing is atomic, in one transaction, as for `video.analyze`.
+- **Re-checks:** at job start, and in `on_commit` under the write lock:
+  - the owner
+  - the sequence: not deleted, same project
+  - every referenced media item: live, owned, in the project, not purged
+  - the sequence revision is still `base_revision`
+  - A moved revision stores the plan as **`stale`** ("the sequence changed while planning; plan again"). Cancel, sequence delete or purge stores nothing.
+- **Extra passes:** the extra `silencedetect` passes (§3.1) and YuNet sampling (§3.4) run inside this job, with tracked FFmpeg, its own cancel and the time limit.
 
-  ```
-  cut_plans(id, owner_user_id, project_id, sequence_id, base_revision, goal, params_json, plan_json,
-            status [proposed | applied | discarded | stale], applied_revision, created_at)
-  ```
+**Migration `0005_cut_plans.sql`** (additive):
 
-  Purging a referenced media item or deleting the sequence deletes its plans (`media_delete.py`, as for analyses).
+```
+cut_plans(id, owner_user_id, project_id, sequence_id, base_revision, goal, params_json, plan_key,
+          plan_json, report_json, status [proposed | applied | discarded | stale],
+          applied_revision, created_at, updated_at)
+```
 
-### 4.2 Endpoints (login, CSRF, same Origin, owner and project checks, 404 for anything not the caller's)
+- An index on `(owner_user_id, sequence_id, plan_key)`.
+- Purging a referenced media item, or deleting the sequence or project, deletes the plans (`media_delete.py`, as for analyses).
 
-| Endpoint | What it does |
+### 4.2 Endpoints
+
+All require login, CSRF and same Origin, check owner and project, and return 404 for anything that is not the caller's.
+
+| Endpoint | Behaviour |
 |---|---|
-| `POST /sequences/<sid>/plans` `{goal, params, base_revision}` | 202 with the job, 409 `needs_analysis`, or 409 conflict when `base_revision` is not current |
+| `POST /sequences/<sid>/plans` `{goal, params, base_revision}` | 202 with the job; 200 with an existing proposed plan for the same key; 409 `needs_analysis`; 409 conflict if `base_revision` is not current |
 | `GET /sequences/<sid>/plans` | Latest plans with status, and the running job |
-| `GET /plans/<pid>` | The plan |
-| `POST /plans/<pid>/preview` `{enabled}` | The resulting timeline and a summary (removed duration, op counts). No write. |
-| `POST /plans/<pid>/apply` `{enabled, base_revision, confirm: true}` | One `BEGIN IMMEDIATE` transaction:<br>1. Re-check owner, project and media (`_check_media_in_tx`).<br>2. Require plan status `proposed` and `base_revision == plan.base_revision == stored revision`; otherwise 409.<br>3. Validate the plan and apply the enabled ops.<br>4. Run `validate_timeline` on the result.<br>5. Save with reason `plan`, label for example "Remove silences: 12 cuts, −0:38".<br>6. Mark the plan `applied`.<br>A second apply is refused. |
-| `POST /plans/<pid>/discard` | Marks the plan `discarded` |
-| `POST /plans/<pid>/sequences` `{suggestions:[…], aspect}` | Creates new sequences for chosen short-form suggestions (reason `create`). The source sequence is untouched. |
+| `GET /plans/<pid>` | The plan and its report |
+| `POST /plans/<pid>/preview` `{enabled}` | The resulting timeline and report. No write. Same function as apply (§2.2). |
+| `POST /plans/<pid>/apply` `{enabled, base_revision, confirm: true}` | See below |
+| `POST /plans/<pid>/discard` | `UPDATE … WHERE status='proposed'`. 409 if it was already applied, discarded or stale. |
+| `POST /plans/<pid>/sequences` `{suggestions, aspect}` | Creates the new sequences (reason `create`) in one transaction. The source sequence is untouched. |
 
-Original media files are never opened for writing. Plans and new revisions are database rows only.
+**Apply** runs in one `BEGIN IMMEDIATE` transaction:
+1. Re-check the owner, project and media (`_check_media_in_tx`).
+2. `enabled` must be non-empty, known and without duplicates.
+3. `base_revision` must equal both the plan's and the stored revision; otherwise 409.
+4. Validate the plan, apply it and run `validate_timeline` on the result.
+5. Save with reason `plan` and a label such as "Remove silences: 12 cuts, −0:38".
+6. `UPDATE cut_plans SET status='applied' … WHERE id=? AND status='proposed'` must change exactly one row, or everything rolls back with 409.
+
+So a concurrent apply/apply or apply/discard pair can never both succeed; a test runs them on two threads.
+
+Original media files are never opened for writing.
 
 ---
 
 ## 5. Review and approval UI (Auto Edit tab)
 
-1. Pick a goal and its parameters, then press **Plan**. Analyses are queued first if needed, with progress from the owner-only job events.
+1. Pick a goal and set its parameters, with ranges and greyed-out fields as in §3.1. Then press **Plan**; analyses are queued first if needed.
 2. **The plan on the timeline:**
-   - Each removed range is shaded across the tracks it ripples, with music shown as unaffected.
-   - Markers and splits appear as ticks.
-   - Hovering or selecting an op highlights its range.
+   - Removed ranges are shaded on the `ripple_tracks`. Music tracks are shown "not affected" unless "Also cut music" is on.
+   - Markers and splits appear as ticks. Hovering an op highlights it.
 3. **Op list:**
-   - each op with its toggle, its reason, the measured evidence and a time chip that seeks
-   - "All / none"
-   - running totals ("12 of 14 cuts, removes 0:38")
-4. **Show result:** the timeline and Quick Preview switch, read-only, to the server-computed preview. Quick Preview plays the edited result, gap-free at cuts (§6.2). **Back to plan** returns.
-5. **Apply** needs an explicit click and a confirmation that names what will change. The result is a new revision, shown in the history as "Auto Edit applied".
-   - **Undo** right after applying, or **Restore** from the history, returns to the previous revision.
-6. **Short-form:** a list of suggestions with score breakdowns and time chips. Previewing one plays that window. **Create as new sequence** opens it in the sequence list.
-7. Everything is worded as measured and heuristic. For example: "Suggested by speech density, loudness and scene changes; not by understanding what is said."
+   - Each op shows its toggle, reason, evidence (source file and range) and a time chip.
+   - "All / none", and running totals ("12 of 14 cuts, removes 0:38").
+   - Blocked candidates are listed separately ("kept: Dialogue 2 has sound").
+4. **Show result:**
+   - The server preview (§2.2) is shown read-only on the timeline and plays in Quick Preview, gap-free at cuts (§6.2).
+   - The report lists trimmed or deleted cues, moved markers and dropped splits.
+   - **Back to plan** returns.
+5. **Apply:**
+   - Needs an explicit click, and a confirmation naming the changes.
+   - The result is a new "Auto Edit applied" revision, followed by **Undo** or **Restore** to the previous revision.
+6. **Short-form:** suggestions with score breakdowns, evidence, snapping notes and the framing note for 9:16; each plays its window. **Create as new sequence** produces it.
 
 ---
 
@@ -171,111 +296,219 @@ Original media files are never opened for writing. Plans and new revisions are d
 
 ### 6.1 Horizontal timeline virtualisation
 
-- **Rendering:** only items overlapping the visible time range plus an overscan (one viewport each side) are rendered. The same applies to marks, markers, plan shading and ruler ticks. The scroll extent stays the full sequence length.
-- **Filmstrips:** tiles are computed only for the visible part of each clip, so the existing 80-tile cap now bounds the tiles per **visible** slice.
-  - Today, a clip wider than 80 tiles goes blank after the 80th tile. With virtualisation the visible part is always tiled.
-  - The cap stays as a safety bound.
-- Pure helpers `visibleItems` and `filmstripTiles` with unit tests.
-- **Measurement:** a long many-clip sequence (4 h, 2,000 clips), generated through the API:
-  - scroll and Ctrl+wheel zoom are scripted in Edge
-  - frame times come from `requestAnimationFrame` deltas (p50, p95, max) and the DOM node count
-  - recorded **before** (the M3 code) and **after**
-  - the 4-hour, 2,000-clip performance release gate stays in M8; M5 provides the measurement method and first numbers
+- **Rendering:** only items overlapping the visible range ± one viewport of overscan are rendered. The same goes for marks, markers, plan shading and ruler ticks. The scroll extent is unchanged.
+- **Filmstrips:** tiles are computed only for the visible slice of each clip, so the 80-tile cap bounds the visible tiles. This also fixes today's blank tail past the cap.
+- **Pure helpers** (`visibleItems`, `filmstripTiles`) have unit tests.
+- **Reproducible measurement** (`tests/e2e/m5_timeline_perf.py`):
+  - **Sequence:** generated with a fixed seed through the API.
+    - 4 h, 2,000 clips: 1,000 on V1 and 1,000 linked on A1
+    - clip lengths drawn uniformly from 3–11 s, from 4 media items made by `videolib`, with prepared filmstrips
+    - plus 1 music clip on A2
+  - **Viewport:** Edge headless at 1600 × 1000, device scale factor 1.
+  - **Procedure:**
+    - zoom to fit, then zoom so 60 s spans the view
+    - 3 runs of 60 wheel scroll steps of 400 px at 16 ms spacing
+    - 20 Ctrl+wheel zoom steps with the pointer at x = 800
+    - one warm-up run discarded
+  - **Recorded:**
+    - `requestAnimationFrame` frame-time p50, p95 and max, the median over the 3 runs
+    - DOM node count under `.tl-tracks`
+    - Edge version (`browser.version`), CPU model and thread count, RAM, OS build and commit
+  - The **before** numbers come from the M3/M4 code (current `phase3/video-studio` HEAD), the **after** numbers from M5, using the same script.
+  - The M8 4-hour, 2,000-clip release gate stays in M8.
 
-### 6.2 Gap-free Quick Preview at cuts (two players swapped)
+### 6.2 Gap-free Quick Preview at cuts (two picture players)
 
-- **Mechanism:** two `<video>` elements, A and B. A pure scheduler (`nextCut(doc, t)`, unit-tested) finds the next picture change. About 1.5 s before it, the idle element loads that clip's preview copy and seeks to its in point while paused. At the cut it becomes visible and plays, and the other becomes idle. A seek within the same file uses the idle element too.
-- **Audio:** stays on the existing Web Audio graph, one element per audible clip.
-- **Measurement:** in Edge, `requestVideoFrameCallback` timestamps around each cut give the longest gap between presented frames at cuts, before and after.
-  - target: ≤ 2 frame intervals (≈ 67 ms at 30 fps)
-  - the measured numbers are reported as they are, even if headless decoding differs
+- **Mechanism:** two `<video>` elements, A and B; **exactly one is visible and playing at a time**.
+  - A pure scheduler (`nextCut(doc, t)` → the next picture change: clip boundary, or a jump within the same media) is unit-tested.
+  - About 1.5 s before a cut, the idle element loads that clip's preview copy and seeks to the mapped source time while paused. At the cut, the visible element pauses and hides, and the idle one shows and plays.
+- **Same media on both sides of a cut** uses the idle element too, so the active element is never re-seeked mid-play.
+- **Seeking** resets both: the visible element seeks, and the idle one is re-scheduled for the next cut.
+- **Not ready at the cut** (`readyState` < 2 or still seeking): the visible element keeps the last frame until the idle one reports `seeked` and can play, then swaps. This is counted as a "late swap" with its delay.
+- **Audio is unchanged:** it stays on the one Web Audio graph, one element per audible clip, independent of the picture elements. The video elements are always muted, so a swap cannot duplicate or interrupt sound.
+
+**Tests:**
+- **vitest:** the scheduler for cuts between different media, cuts within the same media, seeks before and after a pending pre-load, back-to-back short clips under 1.5 s, and the not-ready path. An invariant is checked: at most one element is visible.
+- **Browser (Edge):**
+  - `requestVideoFrameCallback` timestamps around each cut give the longest gap between presented frames, before (single player) and after.
+  - Target: ≤ 2 frame intervals where measurable. Late swaps and every result are reported as measured.
+  - At every sampled moment, only one picture element is visible and playing.
+  - Over a cut, an audio-element continuity check: `currentTime` advances without restarting, and there is exactly one audio element per audible clip. The `window.__aikinzAudio` meters show no level doubling.
 
 ---
 
 ## 7. Test strategy
 
-**Python (pytest):**
-- **CutPlan validator abuse, ≥ 60 cases:**
-  - structure: unknown op or field, wrong types, bool-as-int, NaN/∞ and huge integers, version ≠ 1, duplicate op ids
-  - ranges and limits: `start ≥ end`, sub-frame ranges, ranges past the sequence end or negative, too many ops or oversized JSON, unsorted or overlapping `keep_only_ranges`, out-of-range gain, unknown transition type, transition longer than the clip
-  - references: unknown or caption-only tracks for cuts, unknown item ids, `evidence.media_id` belonging to another user / another project / purged / not in the sequence
-  - track rules: music in `tracks` without the flag, links split across rippled and non-rippled tracks, locked tracks
-  - text: reason or label with control characters or over the limit; path, shell and filter-like strings that stay inert text
-- **Applier fixtures** (`tests/fixtures/cutplan/*.json`: timeline + plan + enabled ids → expected timeline), checking:
-  - exact µs on the frame grid at 30 and 29.97 fps
-  - a range inside one clip (split and close up)
-  - ranges across clip boundaries and several tracks
-  - linked pairs stay linked with new link ids per piece
-  - music untouched (or cut when asked)
-  - markers and caption cues shifted
-  - speed ≠ 1
-  - disabled ops ignored
-  - every result passes `validate_timeline`
+### 7.1 pytest
+
+- **CutPlan validator abuse (≥ 60 cases):**
+  - structure: unknown op or field, wrong types, bool-as-int, NaN/∞, huge integers, version ≠ 1, duplicate op ids
+  - ranges: `start ≥ end`, sub-frame ranges, ranges past the end or negative, overlapping `remove_range`s (rejected) and adjacent ones (accepted)
+  - `keep_only_ranges`: unsorted, overlapping, or mixed with other ops
+  - parameters out of range: threshold, `min_pause_s` < 0.5, padding ≥ `min_pause_s` / 2, L, N, gain
+  - transitions: unknown type, or longer than the clip
+  - `ripple_tracks`: empty, caption-only, unknown, duplicate or locked; a link split across listed and unlisted tracks
+  - evidence: missing; `media_id` belonging to another user, another project, a purged item or an item not in the sequence; more than 64 entries
+  - text: reason or label with control characters or over the limit; path, shell and filter-like strings that stay inert
+  - limits: too many ops, oversized JSON
+- **Applier fixtures** (`tests/fixtures/cutplan/*.json`: base timeline + plan + enabled ids → expected timeline and report). Frame snapping uses `timebase` (halves **up**) at 30 and 30000/1001 fps. Cases:
+  - **Single cuts:**
+    - one cut inside one clip
+    - a cut across clip boundaries
+  - **Several cuts:**
+    - several disjoint cuts with a subset toggled (the result equals applying just that subset)
+    - adjacent cuts merged
+  - **Tracks:**
+    - music untouched by default; music cut when its id is listed
+    - linked pairs keep fresh shared link ids
+    - speed ≠ 1
+    - an empty track
+  - **Markers, splits and cues:**
+    - markers before, inside and after a cut
+    - `split_at` before, inside, on an edge of and after a cut
+    - caption cues: inside (deleted), crossing (trimmed), spanning (shortened), and left under 0.2 s (deleted)
+  - **Ops on items:**
+    - `set_gain` on a split item
+    - `add_transition` on a removed item (dropped)
+  - Every result passes `validate_timeline`.
+- **Safety fixtures:**
+  - the two-dialogue-track silence (§3.1), plus the muted variant
+  - a clip without analysis (blocks)
+  - dead air under an upper visible clip (§3.2), plus the opacity variant
+- **Short-form fixtures:**
+  - **Extraction:**
+    - dialogue on A1 and continuous music on A2 from 0 s; the window at 42–72 s becomes a new sequence whose V1, A1 and A2 items start at 0 with `in_us` = 42 s (source), and the music's first audio is the source's audio at 42 s
+    - linked pairs stay in sync
+    - cues and markers are remapped
+    - empty tracks are kept
+    - the source revision and document are unchanged
+  - **Scoring:**
+    - constant measures excluded with renormalised weights
+    - no measures → no suggestions
+    - a window > 50% dead air scores 0
+    - greedy selection without overlaps
+  - **Snapping:**
+    - snapped edges
+    - snapping refused when it would break 15–60 s or overlap a chosen window
+    - no pause within ±2 s
+  - **Evidence:** a suggestion spanning two media items carries per-source evidence.
+- **Portrait framing:** generated clips with a face (the scikit-image astronaut photo) at the left, centre and right of a 1920×1080 frame give the expected clamped `transform.x`. There are also these cases:
+  - a no-face clip (`testsrc2`) → centred, with the note
+  - YuNet missing → centred, with the note
+  - one media item with the face on the left for 0–10 s and on the right for 10–20 s, used twice with different source ranges → two different offsets
 - **Planners on M4's generated clips:**
-  - `long_silence`: exactly the 8–11.5 s pause, minus padding, removed; shorter pauses kept
-  - `dead_air` at the start and end
-  - `scenes`: markers at 5, 10 and 15 s
-  - short-form windows on a 3-minute synthetic edit with known dense and empty parts: the dense part ranks first and dead air scores zero
-  - mapping through in points and speed on multi-clip sequences
-- **"Removes exactly the detected ranges", checked on the output** (decision R1):
-  - apply the silence plan
-  - make a **test-only reference cut** of the applied timeline with FFmpeg (trim and concat of the kept source ranges; not the M7 renderer)
-  - re-analyse it with the M4 analyser: no silence ≥ the minimum remains, the duration equals the timeline duration within 1 frame, and the kept speech is intact (the Silero speech share rises)
-- **Job:** light lane; re-checks at start and on commit (revision moved → `stale`; purge or sequence delete → nothing stored); cancel; dedup per sequence and goal.
+  - `long_silence`: the 8–11.5 s pause minus padding is removed; shorter pauses are kept
+  - a changed threshold triggers the extra pass and changes the result (e.g. −45 dB keeps a quiet, noisy pause)
+  - `dead_air` at the start and end; `scenes` markers at 5, 10 and 15 s
+- **R1 reference cut** (test-only; it validates **source-range cut semantics**, not the M7 production renderer):
+  - Apply the silence plan to a sequence of the speech fixture with inserted pauses.
+  - Build the reference output with FFmpeg trim and concat of the kept source ranges.
+  - Re-analyse it with M4 (silence, and Silero when available). The checks:
+    - its duration equals the timeline duration within 1 frame
+    - no silence ≥ `min_pause_s` remains apart from the kept padding
+    - **every original speech interval** (from the original analysis, mapped through `m`) has a matching interval in the reference output, with start and end within ±60 ms (VAD resolution 32 ms plus a frame), and none is split or lost
+  - The real-render check remains in M7.
+- **Job:**
+  - light lane; deduplication by key (same parameters → same plan; one changed parameter → a new job and plan)
+  - re-checks at start and commit (moved revision → `stale`; purge or sequence delete → nothing stored); cancel kills only its own extra FFmpeg pass
 - **API and security:**
-  - another user gets 404 on every plan route and the plan job
-  - anonymous is refused; CSRF and Origin are required
-  - plans from another project, a stale `base_revision` (409), a double apply, or apply without `confirm` are refused
-  - the source sequence revision is unchanged after creating suggestions
-  - the apply revision is pinned with reason `plan`; undo and restore return the exact previous document
-  - original media files are byte-identical before and after (hash check)
+  - another user gets 404 on every plan route and on the plan job and its cancel
+  - anonymous requests are refused; CSRF and Origin are required
+  - plans across projects are refused; a stale `base_revision` gets 409
+  - an empty, unknown or duplicate `enabled` gets 422; a missing `confirm` is refused; a double apply gets 409
+  - apply and discard racing on two threads: exactly one succeeds
+  - the source sequence is unchanged after creating suggestions
+  - the apply revision is pinned with reason `plan`, and undo/restore return the exact previous document
+  - **media files are byte-identical** (SHA-256) before and after planning, preview, apply and suggestion creation
 
-**Frontend (vitest):** `visibleItems` and `filmstripTiles` (window math, overscan, the cap on the visible slice), `nextCut` and the A/B scheduling, plan-shading geometry (ranges → px per track, music excluded), and the op toggles' running totals.
+### 7.2 vitest
 
-**Browser (Edge, `tests/e2e/phase3_m5_flow.py`, port 5066, real worker):**
-1. Upload a clip with silences and dead air, then analyse.
-2. Remove silences: shaded ranges and reasons appear; switch one op off.
-3. Show result: Quick Preview plays the shorter edit; measured duration and audio meters are recorded.
-4. Apply: a new "Auto Edit applied" revision; then Undo and Restore.
+`visibleItems` and `filmstripTiles`; `nextCut` and the A/B scheduler with its invariants (§6.2); plan-shading geometry (ranges → px on `ripple_tracks`, music excluded unless listed); op toggles' running totals; the `object-position` mapping from `transform.x`.
+
+### 7.3 Browser (Edge, `tests/e2e/phase3_m5_flow.py`, port 5066, real worker)
+
+1. Upload a clip with pauses and dead air, plus a second dialogue clip, then analyse.
+2. **Remove silences:**
+   - the panel shows shading, reasons and evidence, and lists a candidate blocked by the second track
+   - change the threshold (the extra pass runs, and the result differs)
+   - switch one op off
+3. **Show result:** Quick Preview plays the shorter edit; the measured length and audio meters are recorded.
+4. **Apply:** a new "Auto Edit applied" revision, then Undo and Restore.
 5. Dead-air trim and scene markers.
-6. Short-form: two suggestions become new sequences, and the source revision is unchanged.
+6. **Short-form:** two suggestions become new sequences, one of them 9:16 with a face; the source revision is unchanged.
 7. Another user gets 404. 0 console errors. Screenshots.
 
-**Measurements** (`tests/e2e/m5_timeline_perf.py`): virtualisation frame times and gap-at-cut, before and after.
+Plus `m5_timeline_perf.py` (§6.1) and the gap-at-cut measurement (§6.2), before and after.
 
-**Regression:** full pytest (with and without Silero), vitest, tsc, oxlint, build, both 21-clip calibrations (re-run because of R4), and every earlier browser test (M1–M4, M3 closeout, Phase 1/2, upload, delete).
+### 7.4 Regression
+
+Full pytest (with and without Silero), vitest, tsc, oxlint, build, both 21-clip calibrations (re-run because of R4), and every earlier browser test: M1–M4, M3 closeout, Phase 1/2, upload and delete.
 
 ---
 
-## 8. Decisions for review
+## 8. Decisions (status after review)
 
-| # | Question | Recommendation |
+| # | Decision | Status |
 |---|---|---|
-| **R1** | §10 says the silence plan is "checked by re-analysing the render", but the renderer is M7. | A **test-only reference cut** (FFmpeg trim and concat of the kept ranges) is re-analysed in M5. It is labelled as a test helper, not a product renderer. The check on the real render becomes part of M7's render tests. |
-| **R2** | §7 allows 9:16 suggestions "with face-centred reframing". | Implement a **static** face-centred position per clip. YuNet runs on sampled preview-copy frames and gives the median face centre, stored as the clip's `fit: cover` plus `transform.x`. Quick Preview shows it, since it already applies `fit` and can apply the x offset via `object-position`. There is no tracking (that is §11, not in Phase 3). Without the YuNet model it stays centred and says so. Alternative: defer 9:16 to M7 with the transform controls. |
-| **R3** | `set_gain` and `add_transition` are in the op list, but no M5 goal needs them. | Validate, apply and test them, but don't emit them. Manual transition editing stays M7. |
-| **R4** | Short-form loudness needs a per-second level series. | Add it to the analysis result (about 15 KB per hour) and raise `ANALYZER_VERSION` to 5, so files are analysed again on first use. |
-| **R5** | Where the plan is applied. | One server-side Python applier. The client previews through `/preview` with no second implementation. |
-| **R6** | Silence source. | M4 `silencedetect` by default. "Pauses between speech" from Silero is offered only when it is installed. |
+| R1 | A test-only FFmpeg reference cut validates cut semantics; speech intervals are compared one by one. The real render check is in M7. | Accepted, with clarifications (§7.1) |
+| R2 | Static per-item face-centred 9:16 framing; no tracking | Accepted as static only (§3.4) |
+| R3 | `set_gain` and `add_transition` validated and applied but not emitted | Accepted |
+| R4 | Per-second level series in the analysis; `ANALYZER_VERSION` 5 | Accepted |
+| R5 | A single server-side applier; preview and apply use the same function | Accepted (§2.2) |
+| R6 | `silencedetect` by default; Silero "pauses between speech" optional | Accepted; threshold and minimum defined (§3.1) |
 
 ## 9. Not in M5
 
 These stay labelled "not implemented":
-- transcript-based boundaries (M6)
+- transcript sentence boundaries (M6)
 - transition and effect editing UI (M7)
-- rendering (M7)
+- rendering, and the real-render check (M7)
 - motion-tracked reframing, keyframes and speed ramps (§11)
 - generative video and AI B-roll (§11)
-- language-model planning (§7: future, and only through this validator)
+- language-model planning (§7: future, only through this validator)
+- compositing of lower tracks in Quick Preview (§11)
 
 ## 10. Order of work
 
-1. CutPlan validator, applier, fixtures and abuse tests.
-2. Planners, the analysis per-second series (R4) and the reference-cut check (R1).
-3. Migration 0005, the `video.plan` job and the API, with security tests.
-4. The Auto Edit UI: plan shading, op toggles, server preview, apply, undo/restore.
-5. Short-form suggestions → new sequences (+ R2).
-6. Virtualisation with before/after measurement.
-7. Two-player gap-free preview with before/after measurement.
+1. CutPlan validator, applier (`timebase` helpers), fixtures and abuse tests.
+2. Planners (safety rule, dead air, markers, short-form), the R4 analysis series, the extra silence pass, and the R1 reference-cut check.
+3. Migration 0005, the `video.plan` job (key, re-checks), the API and security and race tests.
+4. Auto Edit UI: shading, toggles, server preview, apply, undo/restore.
+5. Short-form → new sequences, with static portrait framing.
+6. Virtualisation, with before/after measurement.
+7. Two-player gap-free preview, with before/after measurement.
 8. Browser E2E, full regression, report.
 9. One closeout commit.
+
+---
+
+## Change log (revision 2, answering the plan review)
+
+1. **Rounding:** cut positions use `timebase.frame_of` / `time_of` (halves round **up**, the existing rule) and item lengths use `item_length_us`. The half-even claim was wrong and is removed.
+2. **Silence settings:**
+   - `threshold_db` added: −30 by default, −60…−20.
+   - A changed threshold runs one extra `silencedetect` pass in the plan job; M4's stored silences are used only at −30 dB.
+   - `min_pause_s` starts at 0.5 (M4's detection minimum) and applies **before** padding; removed amount = pause − 2 × padding.
+   - Silero gaps are named "pauses between speech".
+3. **Safety rule:**
+   - Cuts come from the **intersection** of quiet across all listed non-music audio tracks. A clip without analysis blocks; muted material still counts.
+   - Dead air uses the **top visible** picture.
+   - Fixtures added: the two-dialogue-track case and the upper-video-track case.
+4. **One track list:**
+   - `ripple_tracks` at plan level is the sole authority; music is excluded by default and "Also cut music" adds its ids.
+   - Caption tracks take part through that list; a caption-only list is invalid.
+   - Markers inside a cut move to the cut point.
+   - Cue rules: deleted, trimmed, or shortened as one; deleted if under 0.2 s.
+5. **Simultaneous operations:**
+   - All ops are in base coordinates, with one mapping `m`; adjacent ranges are merged, overlapping ones rejected.
+   - Mapping rules are defined for `split_at`, markers, gain and transitions.
+   - Preview and apply share one function; empty, unknown or duplicate enabled ids are rejected.
+6. **Short-form extraction:** all tracks including music, mapped to start at 0; links, cues and markers handled; empty tracks kept; per-source-range evidence; the music + dialogue fixture.
+7. **Job and apply:** the deduplication key covers parameters, versions and measurement modes; an empty apply is rejected; apply and discard use a conditional status update, so concurrent requests cannot both succeed.
+8. **Scoring and framing:**
+   - Scoring: min–max normalisation with constant or missing measures excluded, an explicit formula, greedy non-overlap, and snapping fallbacks.
+   - Framing: 1080 × 1920; per-item median face centre within the item's own range; a centred fallback with a note; the `transform.x` unit defined; test cases listed.
+9. **Tests:**
+   - R1 compares speech intervals one by one and is stated to validate cut semantics only.
+   - Two-player tests cover one active picture, no duplicated or interrupted audio, same-media cuts, seeking and not-ready.
+   - The virtualisation measurement is fully specified for reproducibility.
