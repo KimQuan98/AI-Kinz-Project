@@ -54,8 +54,6 @@
 .save-state.err { color: var(--error); background: var(--error-soft); }
 .save-state.muted { color: var(--ink-3); background: var(--panel); }
 .save-state .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .tl-scroll { overflow: auto; position: relative; min-height: 0; }
 .tl-grid { position: relative; display: grid; grid-template-columns: 176px max-content;

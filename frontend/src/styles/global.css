@@ -320,3 +320,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .assist .tabs { gap: 0; }
 .assist .tab { padding: 8px 7px; font-size: 12.5px; }
 .version-chip { white-space: nowrap; }
+
+/* upload progress (Image + Video Studio rail) */
+.upload-progress { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--panel); }
+.upload-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.upload-progress-head strong { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-progress-line { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

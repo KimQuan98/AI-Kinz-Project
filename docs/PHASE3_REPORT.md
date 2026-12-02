@@ -29,6 +29,7 @@ A living report: each milestone adds its section with the results that were actu
 | Sequences: create, list, open, rename, duplicate, delete | **Implemented** (M1) |
 | Timeline schema v1: strict validation and normalisation, exact frame maths | **Implemented** (M1) |
 | Saving: autosave (1.5 s), manual save (Ctrl+S, button), saved/unsaved indicator | **Implemented** (M1). The last save when a tab closes is best-effort by design. |
+| Upload progress (both studios): real bytes sent, %, speed, time left, then a "Checking the file…" step; Cancel | **Implemented** (after M1, user request). Checked in Edge with the upload throttled to 4 MB/s: `tests/e2e/upload_progress_check.py`, 6/6 checks (a 30 MB file, cancelled part-way leaves nothing on the server). The checking step has no percentage because the server does not report one. |
 | Revision conflicts between tabs (409, dialog: load theirs, keep mine, save mine as a copy) | **Implemented** (M1) |
 | Revision history and restore | **Implemented** (M1) |
 | Timeline panel: ruler, playhead, tracks, clips, captions, zoom, resizing, track mute/solo/lock/hide | **Implemented** for display and track toggles (M1) |

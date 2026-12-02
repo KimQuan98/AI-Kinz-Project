@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingRows } from './states'
 import { Button } from './ui'
 import { formatDuration } from '../lib/format'
 import { UploadDropzone } from './UploadDropzone'
+import { UploadProgress, type UploadState } from './UploadProgress'
 
 export interface WorkspaceRender {
   project: Project | null
@@ -44,7 +45,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   const projects = useAsync(() => api.projects(), [])
   const detail = useAsync(async () => (projectId ? api.project(projectId) : null), [projectId])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [uploading, setUploading] = useState<string | null>(null)
+  const [uploading, setUploading] = useState<UploadState | null>(null)
+  const uploadAbort = useRef<AbortController | null>(null)
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [showNew, setShowNew] = useState(false)
   const [removing, setRemoving] = useState<Media | null>(null)
@@ -66,16 +68,26 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   async function upload(files: File[]) {
     if (!projectId) return
     setUploadErrors([])
+    const ctl = new AbortController()
+    uploadAbort.current = ctl
     for (const [i, f] of files.entries()) {
-      setUploading(`Uploading ${i + 1} of ${files.length}: ${f.name}`)
+      if (ctl.signal.aborted) {
+        setUploadErrors((errs) => [...errs, `${f.name}: not uploaded (cancelled)`])
+        continue
+      }
+      const base: UploadState = { name: f.name, index: i + 1, count: files.length, loaded: 0, total: f.size,
+        checking: false, startedAt: performance.now() }
+      setUploading(base)
       try {
-        const { media: m } = await api.uploadMedia(projectId, f)
+        const { media: m } = await api.uploadMedia(projectId, f,
+          (p) => setUploading({ ...base, loaded: p.loaded, total: p.total || f.size, checking: p.done }), ctl.signal)
         detail.setData((d) => d && { ...d, media: [...d.media, m] })
         setSelectedId(m.id)
       } catch (e) {
         setUploadErrors((errs) => [...errs, `${f.name}: ${e instanceof Error ? e.message : String(e)}`])
       }
     }
+    uploadAbort.current = null
     setUploading(null)
     projects.reload()
   }
@@ -114,7 +126,9 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
           : (
             <>
               {renderRailTop?.(w)}
-              <UploadDropzone accept={accept} formats={formats} onFiles={upload} disabled={!!uploading} busyLabel={uploading} />
+              <UploadDropzone accept={accept} formats={formats} onFiles={upload} disabled={!!uploading}
+                busyLabel={uploading ? (uploading.count > 1 ? `Uploading ${uploading.index} of ${uploading.count}…` : 'Uploading…') : null} />
+              {uploading && <UploadProgress state={uploading} onCancel={() => uploadAbort.current?.abort()} />}
               {uploadErrors.length > 0 && (
                 <div className="form-error" role="alert">{uploadErrors.map((e) => <div key={e}>{e}</div>)}</div>
               )}

@@ -63,6 +63,62 @@ async function request<T>(method: Method, url: string, body?: unknown, retried =
   return data as T
 }
 
+export interface UploadProgress {
+  loaded: number          // bytes sent so far
+  total: number           // bytes in the file (multipart body)
+  done: boolean           // every byte sent; the server is now checking the file
+}
+
+/**
+ * Upload with real progress. `fetch` cannot report upload progress, so this
+ * uses XMLHttpRequest. Pass an AbortSignal to cancel; the promise then
+ * rejects with ApiError(0, 'Upload cancelled').
+ */
+function uploadWithProgress<T>(url: string, form: FormData, onProgress?: (p: UploadProgress) => void,
+  signal?: AbortSignal, retried = false): Promise<T> {
+  return (async () => {
+    const token = csrfToken ?? (await fetchCsrf())
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', url)
+      xhr.withCredentials = true
+      xhr.setRequestHeader('X-CSRFToken', token)
+      xhr.responseType = 'text'
+      let total = 0
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return
+        total = e.total
+        onProgress?.({ loaded: e.loaded, total: e.total, done: false })
+      }
+      // Every byte is sent: the server now checks (decodes) the file before answering.
+      xhr.upload.onload = () => onProgress?.({ loaded: total, total, done: true })
+      xhr.onerror = () => reject(new ApiError(0, 'Cannot reach the local AI Kinz server. Is it running?'))
+      xhr.onabort = () => reject(new ApiError(0, 'Upload cancelled'))
+      xhr.onload = () => {
+        let data: Record<string, unknown> = {}
+        try { data = JSON.parse(xhr.responseText || '{}') as Record<string, unknown> } catch { /* not JSON */ }
+        if (xhr.status === 401) { redirectToLogin(); reject(new ApiError(401, 'Login required')); return }
+        const msg = typeof data.error === 'string' ? data.error : ''
+        if (xhr.status === 400 && !retried && /CSRF/i.test(msg)) {
+          csrfToken = null
+          uploadWithProgress<T>(url, form, onProgress, signal, true).then(resolve, reject)
+          return
+        }
+        if (xhr.status === 413) { reject(new ApiError(413, 'This file is larger than the upload limit.')); return }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new ApiError(xhr.status, msg || `Upload failed (${xhr.status})`, data)); return
+        }
+        resolve(data as T)
+      }
+      if (signal) {
+        if (signal.aborted) { reject(new ApiError(0, 'Upload cancelled')); return }
+        signal.addEventListener('abort', () => xhr.abort(), { once: true })
+      }
+      xhr.send(form)
+    })
+  })()
+}
+
 export interface SaveTimelineBody {
   base_revision: number
   timeline: Timeline
@@ -133,10 +189,10 @@ export const api = {
     request<{ project: Project }>('PATCH', `/api/v2/projects/${id}`, { name }),
   deleteProject: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/projects/${id}`),
 
-  uploadMedia: (projectId: string, file: File) => {
+  uploadMedia: (projectId: string, file: File, onProgress?: (p: UploadProgress) => void, signal?: AbortSignal) => {
     const fd = new FormData()
     fd.append('file', file)
-    return request<{ media: Media }>('POST', `/api/v2/projects/${projectId}/media`, fd)
+    return uploadWithProgress<{ media: Media }>(`/api/v2/projects/${projectId}/media`, fd, onProgress, signal)
   },
   removeMedia: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/media/${id}`),
 
