@@ -107,4 +107,9 @@ describe('clip layers (video-studio.css)', () => {
       expect(head).toBeGreaterThan(z(sel))
     expect(z('.tl-corner')).toBeGreaterThan(head)
   })
+
+  it('the Analyze tab button never shrinks below its text (a long file name wraps instead)', () => {
+    expect(rule('.analysis-head > .btn')).toMatch(/flex:\s*none/)
+    expect(rule('.analysis-head .meta-title')).toMatch(/min-width:\s*0/)
+  })
 })

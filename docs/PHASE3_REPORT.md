@@ -1093,3 +1093,20 @@ The reviewer asked for the whole visible playhead line to be draggable through t
 - No zoom code changed in this commit.
 - A fast wheel spin counts as one pointer-anchored gesture only if its notches arrive within 300 ms of each other. On a loaded machine the spin can split into two gestures. The second one re-reads the browser's integer `scrollLeft`, which adds up to ~1 px of rounding.
 - This is a pre-existing timing sensitivity of the M3 gesture window. It is noted here, not hidden; the M8 performance gate is the place to make the gesture timing-independent.
+
+### Analyze tab button fix (user testing of `ca8945f`)
+
+With a long file name (for example `Screen_Recording_2026-01-10_125423.mp4`), the **Analyse again** button's text did not fit inside the button.
+
+**Cause:** the button never wraps its text, but as a flex item it could still shrink. The long title squeezed it below its content width (measured: 89 px wide for 91 px of content), so the text overflowed and the refresh icon was pushed out of view.
+
+**Fix:**
+- `.analysis-head > .btn { flex: none; }`: the button keeps its natural width (126 px), and the title, which already had `min-width: 0` and `overflow-wrap: anywhere`, wraps instead.
+- One CSS rule; no other layout changed.
+
+**Tests:**
+- **vitest 96**, with a new check that this rule exists.
+- **`phase3_m5_ux_flow` 37/37**, with a new check that sets a long name and asserts the button's `scrollWidth ≤ clientWidth`.
+  - Negative control: without the rule, the check fails at 91 > 89 px.
+  - Screenshot: `47-analyse-again-long-name.png`.
+- `phase3_m4_flow` 14/14 and `phase3_m5_flow` 22/22 (the tests that use the Analyze panel), both with 0 console errors.

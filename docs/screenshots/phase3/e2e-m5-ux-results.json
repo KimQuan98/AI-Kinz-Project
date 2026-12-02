@@ -6,6 +6,7 @@
     "cancelled_while_processing_nothing_stored": true,
     "cancelled_status_and_analyse_offered": true,
     "analyse_again_completes": true,
+    "analyse_again_text_fits_with_a_long_name": true,
     "marks_hidden_by_default": true,
     "show_toggle_draws_marks": true,
     "hide_toggle_keeps_findings": true,
@@ -39,6 +40,10 @@
     "other_user_cannot_clear": true
   },
   "cancelling_text": "Cancelling\u2026 Cancelling\u2026",
+  "analyse_again_button": {
+    "scroll": 126,
+    "client": 126
+  },
   "drag_move": {
     "shift_px": 100,
     "before": {
@@ -485,10 +490,10 @@
         "fade_in_us": 0,
         "fade_out_us": 0,
         "gain_db": 0.0,
-        "id": "c_nsxq6071",
+        "id": "c_ky5nb12k",
         "in_us": 0,
         "link": null,
-        "media_id": "2bf5ed7795924d08b2bd03aed0e3bebc",
+        "media_id": "ddf92579ab7647258e822c3752b190fb",
         "muted": false,
         "out_us": 20000000,
         "speed": 1.0,
@@ -503,6 +508,6 @@
   },
   "clear_dialog": "Clear the analysis of \u201cdead_air.mp4\u201d?\n\nThis removes the saved analysis results for this file: the findings here and its marks on the timeline.\n\nThe original video is not touched, and neither are its preview copy, your sequences or Auto Edit plans. You can run Analyse again at any time to measure it again.\n\nCancel\nClear analysis",
   "auto_edit_after_cancel": "Suggestions come from measurements (silence, picture and loudness) and stated rules, not from understanding what is said or shown. Nothing changes until you apply it, and every change can be undone.\n\nGoal\nRemove silences\nCut pauses that are quiet on every dialogue and effects track.\nTrim dead air at the start and end\nBlack or frozen picture with silence at the very start or end.\nMark scene changes\nMarkers at the scene cuts measured in the picture.\nSuggest short clips\n15\u201360 s parts ranked by speech, loudness and scene changes, as new sequences.\nFind\nSilence (level below a threshold)\nPauses betw",
-  "passed": 36,
-  "total": 36
+  "passed": 37,
+  "total": 37
 }

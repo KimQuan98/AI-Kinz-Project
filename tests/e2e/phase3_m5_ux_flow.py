@@ -24,7 +24,7 @@ Phase 3 / M5 UX corrections in a real browser with the real worker (not part of 
     the playhead is added there
   + another user cannot clear the analysis (404); 0 console errors
 
-Writes screenshots 37–43 (39 and 39b: a drag with marks under the label; 42: playhead behind the track names; 44–46: playhead over an empty track, Alt over a clip, a normal clip drag) + e2e-m5-ux-results.json to docs/screenshots/phase3/.
+Writes screenshots 37–43 (39 and 39b: a drag with marks under the label; 42: playhead behind the track names; 44–46: playhead over an empty track, Alt over a clip, a normal clip drag; 47: Analyse again with a long name) + e2e-m5-ux-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m5_ux_flow.py
 """
 import json
@@ -233,6 +233,14 @@ def main() -> int:
             page.get_by_role("button", name="Analyse", exact=True).click()
             page.wait_for_selector(".analysis-summary", timeout=120000)
             page.wait_for_timeout(300)
+            # A long file name (like a screen recording's) must not squeeze the Analyse again button
+            fit = page.evaluate("""() => {
+              document.querySelector('.analysis-head .meta-title').lastChild.textContent = ' Screen_Recording_2026-01-10_125423.mp4'
+              const b = [...document.querySelectorAll('.analysis-head > .btn')].find((x) => x.textContent.includes('Analyse again'))
+              return b ? { scroll: b.scrollWidth, client: b.clientWidth } : null }""")
+            results["analyse_again_button"] = fit
+            chk["analyse_again_text_fits_with_a_long_name"] = bool(fit) and fit["scroll"] <= fit["client"] + 1
+            page.locator(".analysis-head").screenshot(path=str(OUT / "47-analyse-again-long-name.png"))
             chk["marks_hidden_by_default"] = (page.evaluate(MARKS) == 0
                 and page.get_by_role("button", name="Show analysis marks").count() == 1)
             rev0 = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["sequence"]["revision"]
