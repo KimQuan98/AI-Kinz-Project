@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../co
 import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
 import { ClipInspector } from '../../features/video/ClipInspector'
+import { unlockAudio } from '../../features/video/audioEngine'
 import {
   type EditResult, type MediaInfo, addClip, addTrack, appendClip, liftDelete, linkClips, removeTrack, rippleDelete,
   sequenceEnd, setTrackProps, splitAt, unlinkClips,
@@ -19,6 +20,7 @@ import { usePrepareStatuses } from '../../features/video/usePrepare'
 import { TAB_ID, useSequence } from '../../features/video/useSequence'
 import { api } from '../../services/api'
 import type { Media } from '../../types/api'
+import type { Timeline } from '../../types/video'
 import '../../styles/video-studio.css'
 
 type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio'
@@ -52,7 +54,7 @@ export default function VideoStudioPage() {
   const [selection, setSelection] = useState<string[]>([])
   // Quick preview plays a sequence; with none open, the viewer shows the source file.
   const view: View = viewChoice === 'quick' && !seqId ? 'source' : viewChoice
-  const [notice, setNotice] = useState<{ text: string; err: boolean } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; err: boolean; action?: { label: string; run: () => void } } | null>(null)
 
   // Switching sequences starts at 0 with nothing selected.
   const [lastSeq, setLastSeq] = useState(seqId)
@@ -87,6 +89,18 @@ export default function VideoStudioPage() {
     setNotice(r.note ? { text: r.note, err: false } : null)
   }, [edit])
 
+  // Adding a video with sound when every audio track is locked is refused;
+  // the picture alone is only added when the user explicitly chooses it.
+  const addMedia = useCallback((d: Timeline, m: MediaInfo, at: number | 'end', opts: { videoTrack?: string; audioTrack?: string } = {}) => {
+    const run = (videoOnly: boolean) => (at === 'end' ? appendClip(d, m, media, { videoOnly }) : addClip(d, m, at, media, { ...opts, videoOnly }))
+    const r = run(false)
+    if (!r.ok && r.code === 'no_audio_track') {
+      setNotice({ text: r.error, err: true, action: { label: 'Add the picture only', run: () => commit(run(true)) } })
+      return
+    }
+    commit(r)
+  }, [media, commit])
+
   const actions = useMemo(() => ({
     split: () => doc && commit(splitAt(doc, playheadUs, selection, media)),
     lift: () => doc && selection.length && commit(liftDelete(doc, selection, media)),
@@ -101,9 +115,9 @@ export default function VideoStudioPage() {
       const m = media.get(mediaId)
       if (!doc || !m) return
       const t = doc.tracks.find((x) => x.id === trackId)
-      commit(addClip(doc, m, timeUs, media, t?.kind === 'video' ? { videoTrack: t.id } : t?.kind === 'audio' ? { audioTrack: t.id } : {}))
+      addMedia(doc, m, timeUs, t?.kind === 'video' ? { videoTrack: t.id } : t?.kind === 'audio' ? { audioTrack: t.id } : {})
     },
-  }), [doc, playheadUs, selection, media, commit, edit])
+  }), [doc, playheadUs, selection, media, commit, edit, addMedia])
 
   // Keyboard: Ctrl+S save, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo/redo, Space
   // play, S split, Delete lift, Shift+Delete ripple, Escape deselect.
@@ -116,7 +130,10 @@ export default function VideoStudioPage() {
       if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
       if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return }
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (k === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); setView('quick'); setPlaying((p) => !p) }
+      if (k === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') {
+        // Resume audio inside the keydown itself (browser autoplay rules).
+        e.preventDefault(); unlockAudio(); setView('quick'); setPlaying((p) => !p)
+      }
       else if (k === 's') { e.preventDefault(); actions.split() }
       else if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (e.shiftKey) actions.ripple(); else actions.lift() }
       else if (k === 'escape') setSelection([])
@@ -153,7 +170,7 @@ export default function VideoStudioPage() {
     if (!doc) return
     const info = media.get(m.id)
     if (!info) return
-    commit(where === 'end' ? appendClip(doc, info, media) : addClip(doc, info, playheadUs, media))
+    addMedia(doc, info, where === 'end' ? 'end' : playheadUs)
     setView('quick')
   }
 
@@ -252,6 +269,7 @@ export default function VideoStudioPage() {
             {notice && (
               <div className={`tl-banner${notice.err ? ' err' : ''}`} role={notice.err ? 'alert' : 'status'}>
                 {notice.err && <AlertTriangle size={14} />} {notice.text}
+                {notice.action && <Button size="sm" onClick={notice.action.run}>{notice.action.label}</Button>}
                 <button type="button" className="tl-tbtn" aria-label="Dismiss" onClick={() => setNotice(null)}><X size={13} /></button>
               </div>
             )}

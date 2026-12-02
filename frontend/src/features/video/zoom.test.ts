@@ -64,6 +64,28 @@ describe('wheel and fit', () => {
   it('zoom to fit shows the whole sequence (at least 10 s), within the limits', () => {
     expect(fitPps(60e6, 1200)).toBeCloseTo((1200 * 0.95) / 60)
     expect(fitPps(1e6, 1200)).toBeCloseTo((1200 * 0.95) / 10)
-    expect(fitPps(4 * 3600e6, 800)).toBe(MIN_PPS)
+  })
+  it('zoom to fit a 16:13 recording and a 4-hour sequence: the last frame is on screen', () => {
+    for (const [durUs, width] of [[(16 * 60 + 13) * 1e6, 1000], [4 * 3600e6, 1000], [4 * 3600e6, 400], [4 * 3600e6, 2400]] as const) {
+      const pps = fitPps(durUs, width)
+      expect(pps).toBeGreaterThan(MIN_PPS)                       // not held up by the floor
+      const endX = xOf(durUs, pps, 0)
+      expect(endX).toBeLessThanOrEqual(width)
+      expect(endX).toBeGreaterThan(width * 0.9)                  // and it is not zoomed out further than needed
+    }
+    expect(fitPps((16 * 60 + 13) * 1e6, 1000)).toBeCloseTo(950 / 973, 6)   // ≈ 0.98 px/s
+  })
+  it('the wheel keeps working after fitting a long sequence', () => {
+    const fit = fitPps(4 * 3600e6, 1000)
+    const tUs = 2 * 3600e6                                         // 2:00:00 under the pointer
+    const x = xOf(tUs, fit, 0)
+    let pps = fit, scroll = 0
+    for (let i = 0; i < 10; i++) ({ pps, scroll } = zoomAt(pps, scroll, x, wheelFactor(-100)))
+    expect(pps).toBeCloseTo(fit * 1.15 ** 10, 6)
+    expect(xOf(tUs, pps, scroll)).toBeCloseTo(x, 6)                // still anchored
+    for (let i = 0; i < 10; i++) ({ pps, scroll } = zoomAt(pps, scroll, x, wheelFactor(100)))
+    expect(pps).toBeCloseTo(fit, 6)                                // and back out again
+    for (let i = 0; i < 200; i++) ({ pps, scroll } = zoomAt(pps, scroll, x, wheelFactor(100)))
+    expect(pps).toBe(MIN_PPS)
   })
 })

@@ -8,7 +8,11 @@
 // The only exception is the left edge: scroll cannot go below 0, so zooming
 // out near the start keeps 0:00 at the left edge instead.
 
-export const MIN_PPS = 5
+// 0.02 px/s fits the 4-hour sequence limit into ~290 px, so Zoom to Fit can
+// always show the whole sequence (a 16-minute recording in 1,000 px needs
+// ~0.98 px/s). Every zoom path is multiplicative, so the wheel and the +/−
+// buttons keep working the same way from any scale.
+export const MIN_PPS = 0.02
 export const MAX_PPS = 400
 export const WHEEL_STEP = 1.15          // one wheel notch (≈100 px of deltaY) zooms 15 %
 

@@ -312,8 +312,8 @@ export function TimelinePanel(props: {
           <span className="small muted">{doc.settings.width} × {doc.settings.height} · {fpsLabel(fps)} · {timecode(props.durationUs, fps)}</span>
         </div>
         <div className="tl-tools" role="toolbar" aria-label="Timeline tools">
-          <Button size="sm" icon aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!props.canUndo} onClick={props.undo}><Undo2 size={14} /></Button>
-          <Button size="sm" icon aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!props.canRedo} onClick={props.redo}><Redo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Undo" title="Undo (Ctrl+Z). Undo history is kept for this session only; saved versions are in History." disabled={!props.canUndo} onClick={props.undo}><Undo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Redo" title="Redo (Ctrl+Shift+Z). Undo history is kept for this session only." disabled={!props.canRedo} onClick={props.redo}><Redo2 size={14} /></Button>
           <span className="tl-sep" />
           <Button size="sm" icon aria-label="Split at playhead" title="Split at the playhead (S)" onClick={actions.split}><Scissors size={14} /></Button>
           <Button size="sm" icon aria-label="Delete clip" title="Delete, leave the gap (Delete)" disabled={!hasSel} onClick={actions.lift}><Trash2 size={14} /></Button>

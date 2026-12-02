@@ -140,6 +140,12 @@ def main() -> int:
             page.get_by_role("button", name="Yes, delete").click()
             page.wait_for_selector(".rail-note >> text=freed")
             results["purge_note"] = page.locator(".rail-note").inner_text()
+            # the note can appear just before the media list refreshes
+            try:
+                page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 1", timeout=5000)
+            except Exception:
+                pass
+            results["after_purge"] = {"originals": originals(), "thumbs": page.locator(".rail-list .thumb").count()}
             chk["purge_removes_file"] = (originals() == ["b-roll"] and page.locator(".rail-list .thumb").count() == 1)
             page.screenshot(path=str(OUT / "13-deleted-permanently.png"))
 

@@ -818,6 +818,8 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | **M7** Rendering and export | §4: compiler, segments, cache, audio pass, mux, all formats, output checks, progress, cancel, recovery, render history, saved into the project. | Compiler unit tests. Renders checked by measurement: frame-exact cuts using frame-number test patterns, transition placement, track stacking, audio sync (beep and flash), loudness within ±1 LU, caption burn-in present. Cancel during a render doesn't touch another user's FFmpeg. Restart mid-render → retry reuses segments. |
 | **M8** Integration | Browser E2E of the whole flow: upload → arrange → captions → audio → render → reload → re-render. Security sweep over every new route. Image Studio, old UI and desktop regression. `PHASE3_REPORT.md`, screenshots, ARCHITECTURE and SECURITY. | The acceptance list in the brief, one row each, with the test that proves it. |
 
+**Scope changes proposed after M3 (pending review).** The M3 closeout classifies every M3 limitation as planned, proposed for a milestone, or outside Phase 3, and lists the proposed M8 release gates: `PHASE3_REPORT.md`, "M3 limitations: where each one goes". Until they are approved, the rows above are the approved scope. Two M3 items from §2.3 and §4.6 were not delivered and are proposed for M5 there: horizontal virtualisation and the two-player gap-free cut. The planned keyboard keys (J/K/L, ←/→ anywhere, +/−) are proposed for M6.
+
 ---
 
 ## 11. Not in Phase 3 (shown as "Not implemented" wherever they could appear)
@@ -832,6 +834,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 - caption translation
 - GPU encoding: NVENC, QSV and AMF are in the FFmpeg build but untested here
 - collaborative editing by several people on one sequence (single-user multi-tab conflicts *are* handled)
+- added after M3 (see the report's roadmap table): sync lock; insert-and-push and overwrite edit modes; undo history that survives a reload (revisions are the recovery); compositing of lower tracks in Quick preview (the Rendered preview shows them)
 
 ---
 

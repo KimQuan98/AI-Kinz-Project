@@ -3,12 +3,19 @@ import { useEffect, useRef } from 'react'
 import { Button } from '../../components/ui'
 import type { PrepareStatus, Timeline } from '../../types/video'
 import { type MediaInfo, sequenceEnd } from './commands'
+import { audioGraph, level, newMeter, setAudioProbe, unlockAudio } from './audioEngine'
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
 import { timecode } from './time'
 
 const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts more than this while playing
 const AUDIO_TOLERANCE_S = 0.15
 const REPORT_MS = 40                    // how often the playhead is reported while playing
+
+function release(a: { el: HTMLAudioElement; nodes: AudioNode[] }) {
+  a.el.pause()
+  a.el.removeAttribute('src')
+  for (const n of a.nodes) n.disconnect()
+}
 
 type Url = (mediaId: string) => string
 
@@ -19,6 +26,10 @@ type Url = (mediaId: string) => string
  * volume, mute/solo and fades. One clock drives everything; media elements
  * are re-seeked when they drift. Transitions, looks, transforms and captions
  * are not drawn here — the rendered preview (M7) shows the exact result.
+ *
+ * Audio goes through one Web Audio graph (audioEngine). The Play button
+ * resumes it and starts the clips under the playhead inside the click itself,
+ * so browser autoplay rules never leave the preview silent.
  */
 export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, onPlaying }: {
   doc: Timeline
@@ -31,8 +42,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
-  const ctx = useRef<AudioContext | null>(null)
-  const pool = useRef(new Map<string, { el: HTMLAudioElement; gain: GainNode | null }>())
+  const pool = useRef(new Map<string, { el: HTMLAudioElement; nodes: AudioNode[]; gain: GainNode | null; meter: AnalyserNode | null }>())
   const clock = useRef({ t0: playheadUs, n0: 0 })
   const latest = useRef({ doc, playheadUs, playing })
   useEffect(() => { latest.current = { doc, playheadUs, playing } })
@@ -87,15 +97,18 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       if (!a) {
         const el = new Audio()
         el.preload = 'auto'
-        // Web Audio carries the gain (clip + track dB can exceed 100 %). The
-        // context starts suspended and is resumed by the Play click.
-        if (!ctx.current) { try { ctx.current = new AudioContext() } catch { ctx.current = null } }
-        let gain: GainNode | null = null
-        if (ctx.current) {
-          gain = ctx.current.createGain()
-          ctx.current.createMediaElementSource(el).connect(gain).connect(ctx.current.destination)
+        // Web Audio carries the gain (clip + track dB can exceed 100 %).
+        const g = audioGraph()
+        let gain: GainNode | null = null, meter: AnalyserNode | null = null
+        const nodes: AudioNode[] = []
+        if (g) {
+          const srcNode = g.ctx.createMediaElementSource(el)
+          gain = g.ctx.createGain()
+          meter = newMeter(g.ctx)
+          srcNode.connect(gain).connect(meter).connect(g.out)
+          nodes.push(srcNode, gain, meter)
         }
-        a = { el, gain }
+        a = { el, nodes, gain, meter }
         pool.current.set(item.id, a)
       }
       if (a.el.dataset.src !== src) { a.el.dataset.src = src; a.el.src = src }
@@ -122,10 +135,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   // Playing: one clock (performance.now) drives the playhead and the media.
   useEffect(() => {
     if (!playing) return
-    if (!ctx.current) {
-      try { ctx.current = new AudioContext() } catch { ctx.current = null }
-    }
-    void ctx.current?.resume()
+    unlockAudio()            // already done by the gesture; harmless if repeated
     const startT = latest.current.playheadUs >= end ? 0 : latest.current.playheadUs
     clock.current = { t0: startT, n0: performance.now() }
     let raf = 0, lastReport = 0
@@ -159,16 +169,31 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   // Forget audio elements of clips that no longer exist.
   useEffect(() => {
     const ids = new Set(doc.tracks.flatMap((t) => (t.kind === 'audio' ? t.items.map((i) => i.id) : [])))
-    for (const [id, a] of pool.current) if (!ids.has(id)) { a.el.pause(); a.el.removeAttribute('src'); pool.current.delete(id) }
+    for (const [id, a] of pool.current) if (!ids.has(id)) { release(a); pool.current.delete(id) }
   }, [doc])
   useEffect(() => {
-    const p = pool.current, c = ctx
+    const p = pool.current, v = videoRef.current
+    setAudioProbe(() => ({
+      picture: v ? { src: v.dataset.src ?? null, time: v.currentTime, paused: v.paused, visible: v.style.visibility !== 'hidden' } : null,
+      clips: Object.fromEntries([...p].map(([id, a]) => [id, {
+        src: a.el.dataset.src ?? null, time: a.el.currentTime, paused: a.el.paused,
+        gain: a.gain ? a.gain.gain.value : a.el.volume, level: level(a.meter),
+      }])),
+    }))
     return () => {
-      for (const a of p.values()) { a.el.pause(); a.el.removeAttribute('src') }
+      setAudioProbe(null)
+      for (const a of p.values()) release(a)
       p.clear()
-      void c.current?.close()
     }
   }, [])
+
+  // Starting playback from the Play button: unlock audio and start the media
+  // under the playhead synchronously, inside the click (autoplay rules).
+  const start = () => {
+    unlockAudio()
+    syncRef.current(latest.current.playheadUs >= end ? 0 : latest.current.playheadUs, true)
+    onPlaying(true)
+  }
 
   const fps = doc.settings.fps
   return (
@@ -181,7 +206,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       <div className="qp-bar">
         <Button size="sm" icon aria-label="Go to start" title="Go to start (Home)" onClick={() => onTime(0)}><SkipBack size={14} /></Button>
         <Button size="sm" variant="primary" icon aria-label={playing ? 'Pause' : 'Play'} title="Play / pause (Space)"
-          disabled={end === 0} onClick={() => onPlaying(!playing)}>
+          disabled={end === 0} onClick={() => (playing ? onPlaying(false) : start())}>
           {playing ? <Pause size={15} /> : <Play size={15} />}
         </Button>
         <span className="tl-timecode">{timecode(playheadUs, fps)} / {timecode(end, fps)}</span>

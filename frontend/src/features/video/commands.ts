@@ -10,7 +10,8 @@
 //     grid (audio), exactly as the server does
 //   * linked clips (same `link`) share one media item, one clip per track kind,
 //     and move / trim / split / delete together
-//   * locked tracks are never changed
+//   * locked tracks are never changed: a command that would touch any clip
+//     on a locked track (including a linked partner) is refused as a whole
 import type { AudioItem, AudioTrack, Fps, Timeline, Track, VideoItem, VideoTrack } from '../../types/video'
 import { frameOf, timeOf } from './time'
 
@@ -26,7 +27,8 @@ export interface MediaInfo {
   filename?: string | null
 }
 
-export type EditResult = { ok: true; doc: Timeline; select?: string[]; note?: string } | { ok: false; error: string }
+export type EditResult = { ok: true; doc: Timeline; select?: string[]; note?: string }
+  | { ok: false; error: string; code?: 'no_audio_track' }
 
 export const STILL_DEFAULT_US = 5_000_000
 export const MAX_DURATION_US = 4 * 3600 * 1_000_000
@@ -205,6 +207,15 @@ function lockedTrackOf(doc: Timeline, ids: Set<string>): string | null {
   return null
 }
 
+/** Refuse when any of `ids` sits on a locked track. The message says so when
+ *  the locked clip is only affected because it is linked to `direct`. */
+function refuseLocked(doc: Timeline, ids: Set<string>, direct: Iterable<string>): EditResult | null {
+  const name = lockedTrackOf(doc, ids)
+  if (!name) return null
+  if (lockedTrackOf(doc, new Set(direct)) != null) return { ok: false, error: `“${name}” is locked.` }
+  return { ok: false, error: `“${name}” is locked, and a linked clip is on it. Unlock the track or unlink the clips first.` }
+}
+
 // ── commands ───────────────────────────────────────────────────────────────
 
 function defaultTrack<K extends 'video' | 'audio'>(doc: Timeline, kind: K, prefer?: string): EditTrack | undefined {
@@ -221,17 +232,23 @@ function defaultTrack<K extends 'video' | 'audio'>(doc: Timeline, kind: K, prefe
  * — nothing is ever overwritten.
  */
 export function addClip(doc0: Timeline, m: MediaInfo, startUs: number, media: Map<string, MediaInfo>,
-  opts: { videoTrack?: string; audioTrack?: string } = {}): EditResult {
+  opts: { videoTrack?: string; audioTrack?: string; videoOnly?: boolean } = {}): EditResult {
   const doc = clone(doc0)
   const fps = doc.settings.fps
   const len0 = m.media_type === 'image' ? STILL_DEFAULT_US : (m.duration_us ?? 0)
   if (len0 <= 0) return { ok: false, error: 'This file has no length.' }
   const wantVideo = m.media_type === 'image' || (m.media_type === 'video' && m.has_video)
-  const wantAudio = m.has_audio && m.media_type !== 'image'
+  const wantAudio = m.has_audio && m.media_type !== 'image' && !(opts.videoOnly && wantVideo)
   const vt = wantVideo ? defaultTrack(doc, 'video', opts.videoTrack) : undefined
   const at = wantAudio ? defaultTrack(doc, 'audio', opts.audioTrack) : undefined
   if (wantVideo && !vt) return { ok: false, error: 'There is no unlocked video track.' }
-  if (wantAudio && !at && !wantVideo) return { ok: false, error: 'There is no unlocked audio track.' }
+  if (wantAudio && !at) {
+    // Never drop a file's sound silently: the picture alone is only added
+    // when the user explicitly asks for it (opts.videoOnly).
+    if (!wantVideo) return { ok: false, error: 'There is no unlocked audio track.' }
+    return { ok: false, code: 'no_audio_track',
+      error: 'This video has sound, but every audio track is locked. Unlock an audio track, or add the picture only.' }
+  }
   const out = m.media_type === 'image' ? STILL_DEFAULT_US : len0
   const len = itemLen({ in_us: 0, out_us: out, speed: 1 })
   const targets = [vt, at].filter(Boolean) as EditTrack[]
@@ -266,9 +283,9 @@ export function addClip(doc0: Timeline, m: MediaInfo, startUs: number, media: Ma
 }
 
 /** Append after the last clip of the sequence. */
-export function appendClip(doc: Timeline, m: MediaInfo, media: Map<string, MediaInfo>): EditResult {
+export function appendClip(doc: Timeline, m: MediaInfo, media: Map<string, MediaInfo>, opts: { videoOnly?: boolean } = {}): EditResult {
   const end = editTracks(doc).reduce((mx, t) => Math.max(mx, ...(t.items as Item[]).map(itemEnd)), 0)
-  return addClip(doc, m, end, media)
+  return addClip(doc, m, end, media, opts)
 }
 
 /**
@@ -280,8 +297,8 @@ export function appendClip(doc: Timeline, m: MediaInfo, media: Map<string, Media
 export function moveClips(doc0: Timeline, ids: string[], deltaUs: number, media: Map<string, MediaInfo>, trackShift = 0): EditResult {
   const doc = clone(doc0)
   const moving = withLinked(doc, ids)
-  const locked = lockedTrackOf(doc, moving)
-  if (locked) return { ok: false, error: `“${locked}” is locked.` }
+  const refused = refuseLocked(doc, moving, ids)
+  if (refused) return refused
   const fps = doc.settings.fps
   const minStart = Math.min(...[...moving].map((id) => findItem(doc, id)!.item.start_us))
   const delta = Math.max(-minStart, toFrame(minStart + deltaUs, fps) - minStart)   // nothing before 0
@@ -319,8 +336,8 @@ export function moveClips(doc0: Timeline, ids: string[], deltaUs: number, media:
 export function trimClip(doc0: Timeline, id: string, edge: 'start' | 'end', edgeUs: number, media: Map<string, MediaInfo>): EditResult {
   const doc = clone(doc0)
   const group = withLinked(doc, [id])
-  const locked = lockedTrackOf(doc, group)
-  if (locked) return { ok: false, error: `“${locked}” is locked.` }
+  const refused = refuseLocked(doc, group, [id])
+  if (refused) return refused
   const main = findItem(doc, id)
   if (!main) return { ok: false, error: 'Clip not found.' }
   const fps = doc.settings.fps
@@ -378,25 +395,37 @@ function clampFades(a: AudioItem) {
 /**
  * Split clips at `atUs` (frame-snapped): the given clips (with linked ones),
  * or every clip under the playhead on unlocked tracks when `ids` is empty.
- * Right halves of a linked pair stay linked to each other.
+ * Right halves of a linked pair stay linked to each other. Refused as a whole
+ * when a clip that must be cut with them (a linked partner under the cut) is
+ * on a locked track.
  */
 export function splitAt(doc0: Timeline, atUs: number, ids: string[], media: Map<string, MediaInfo>): EditResult {
   const doc = clone(doc0)
   const fps = doc.settings.fps
   const at = toFrame(atUs, fps)
   const taken = allIds(doc)
-  const chosen = ids.length ? withLinked(doc, ids) : null
+  const cuts = (t: EditTrack, it: Item) => {
+    const g = grid(t, doc)
+    const [s, e] = itemFrames(it, g)
+    const cut = frameOf(at, g)
+    return cut > s && cut < e
+  }
+  const picked: string[] = []
+  for (const t of editTracks(doc)) for (const it of t.items as Item[]) {
+    if (cuts(t, it) && (ids.length ? ids.includes(it.id) : !t.locked)) picked.push(it.id)
+  }
+  // Linked partners under the cut are split too, so they must be unlocked.
+  const linked = withLinked(doc, ids.length ? ids : picked)
+  const chosen = new Set<string>()
+  for (const t of editTracks(doc)) for (const it of t.items as Item[]) if (linked.has(it.id) && cuts(t, it)) chosen.add(it.id)
+  const refused = refuseLocked(doc, chosen, ids.length ? ids : picked)
+  if (refused) return refused
   const newLinks = new Map<string, string>()
   const created: string[] = []
   for (const t of editTracks(doc)) {
-    if (t.locked) continue
     const add: Item[] = []
     for (const it of t.items as Item[]) {
-      if (chosen && !chosen.has(it.id)) continue
-      const g = grid(t, doc)
-      const [s, e] = itemFrames(it, g)
-      const cut = frameOf(at, g)
-      if (cut <= s || cut >= e) continue
+      if (!chosen.has(it.id)) continue
       const m = media.get(it.media_id)
       const offset = at - it.start_us
       const right = structuredClone(it) as Item
@@ -427,6 +456,11 @@ export function splitAt(doc0: Timeline, atUs: number, ids: string[], media: Map<
     sortItems(t)
   }
   if (!created.length) return { ok: false, error: 'There is no clip under the playhead to split.' }
+  // A right half whose partner was not cut (the partner ends before the cut)
+  // has nothing to stay linked to.
+  const members = new Map<string, number>()
+  for (const t of editTracks(doc)) for (const i of t.items as Item[]) if (i.link) members.set(i.link, (members.get(i.link) ?? 0) + 1)
+  for (const t of editTracks(doc)) for (const i of t.items as Item[]) if (i.link && members.get(i.link) === 1 && created.includes(i.id)) i.link = null
   return finish(doc, media, created)
 }
 
@@ -434,8 +468,8 @@ export function splitAt(doc0: Timeline, atUs: number, ids: string[], media: Map<
 export function liftDelete(doc0: Timeline, ids: string[], media: Map<string, MediaInfo>): EditResult {
   const doc = clone(doc0)
   const gone = withLinked(doc, ids)
-  const locked = lockedTrackOf(doc, gone)
-  if (locked) return { ok: false, error: `“${locked}” is locked.` }
+  const refused = refuseLocked(doc, gone, ids)
+  if (refused) return refused
   for (const t of editTracks(doc)) (t as { items: Item[] }).items = (t.items as Item[]).filter((i) => !gone.has(i.id))
   return finish(doc, media, [])
 }
@@ -448,8 +482,8 @@ export function liftDelete(doc0: Timeline, ids: string[], media: Map<string, Med
 export function rippleDelete(doc0: Timeline, ids: string[], media: Map<string, MediaInfo>): EditResult {
   const doc = clone(doc0)
   const gone = withLinked(doc, ids)
-  const locked = lockedTrackOf(doc, gone)
-  if (locked) return { ok: false, error: `“${locked}” is locked.` }
+  const refused = refuseLocked(doc, gone, ids)
+  if (refused) return refused
   for (const t of editTracks(doc)) {
     const removed = (t.items as Item[]).filter((i) => gone.has(i.id)).map((i) => [i.start_us, itemEnd(i)] as const)
     if (!removed.length) continue
@@ -471,6 +505,10 @@ export function linkClips(doc0: Timeline, ids: string[], media: Map<string, Medi
   const v = found.filter((f) => f.track.kind === 'video'), a = found.filter((f) => f.track.kind === 'audio')
   if (found.length !== 2 || v.length !== 1 || a.length !== 1) return { ok: false, error: 'Select one video clip and one audio clip to link.' }
   if (v[0]!.item.media_id !== a[0]!.item.media_id) return { ok: false, error: 'Only clips from the same file can be linked.' }
+  const refused = refuseLocked(doc, new Set(ids), ids)
+  if (refused) return refused
+  if (v[0]!.item.link && v[0]!.item.link === a[0]!.item.link) return { ok: false, error: 'These clips are already linked.' }
+  if (v[0]!.item.link || a[0]!.item.link) return { ok: false, error: 'One of these clips is already linked to another clip. Unlink it first.' }
   const link = newId('l', allIds(doc))
   v[0]!.item.link = link; a[0]!.item.link = link
   return finish(doc, media, ids)
@@ -479,8 +517,10 @@ export function linkClips(doc0: Timeline, ids: string[], media: Map<string, Medi
 export function unlinkClips(doc0: Timeline, ids: string[], media: Map<string, MediaInfo>): EditResult {
   const doc = clone(doc0)
   const group = withLinked(doc, ids)
+  const refused = refuseLocked(doc, group, ids)
+  if (refused) return refused
   let n = 0
-  for (const id of group) { const f = findItem(doc, id)!; if (f.item.link) { f.item.link = null; n += 1 } }
+  for (const id of group) { const f = findItem(doc, id); if (f?.item.link) { f.item.link = null; n += 1 } }
   if (!n) return { ok: false, error: 'These clips are not linked.' }
   return finish(doc, media, ids)
 }
@@ -494,8 +534,10 @@ export function setClipProps(doc0: Timeline, id: string, patch: ClipPatch, media
   const doc = clone(doc0)
   const main = findItem(doc, id)
   if (!main) return { ok: false, error: 'Clip not found.' }
-  if (main.track.locked) return { ok: false, error: `“${main.track.name}” is locked.` }
+  // A speed change applies to linked clips too, so all of them must be unlocked.
   const group = patch.speed != null ? withLinked(doc, [id]) : new Set([id])
+  const refused = refuseLocked(doc, group, [id])
+  if (refused) return refused
   for (const gid of group) {
     const { item } = findItem(doc, gid)!
     if (patch.speed != null) {
@@ -549,6 +591,7 @@ export function addTrack(doc0: Timeline, kind: 'video' | 'audio'): EditResult {
 export function removeTrack(doc0: Timeline, trackId: string): EditResult {
   const t = doc0.tracks.find((x) => x.id === trackId)
   if (!t || t.kind === 'caption') return { ok: false, error: 'Track not found.' }
+  if (t.locked) return { ok: false, error: `“${t.name}” is locked.` }
   if (t.items.length) return { ok: false, error: 'Only an empty track can be removed.' }
   if (doc0.tracks.filter((x) => x.kind === t.kind).length < 2) return { ok: false, error: `A sequence keeps at least one ${t.kind} track.` }
   const doc = clone(doc0)

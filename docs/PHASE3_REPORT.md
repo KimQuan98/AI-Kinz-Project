@@ -15,7 +15,7 @@ A living report: each milestone adds its section with the results that were actu
 |---|---|---|
 | M1 | Architecture and workflow foundation | **Done**; accepted in review, subject to the permanent-delete fixes (done, `097ece5`) |
 | M2 | Video upload and preview | **Done**; accepted in review (`2033e56`) |
-| M3 | Persistent multi-track timeline (editing) | **Done** (section below) |
+| M3 | Persistent multi-track timeline (editing) | **Done** (`8dcc178`); the review's four closeout items are fixed and tested in the M3 closeout commit (section below); waiting for acceptance |
 | M4 | Video analysis | Not started |
 | M5 | AI-assisted editing | Not started |
 | M6 | Captions and audio editing | Not started |
@@ -36,13 +36,14 @@ A living report: each milestone adds its section with the results that were actu
 | Revision history and restore | **Implemented** (M1) |
 | Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3) |
 | Timeline editing: drag from the bin, move (also to another track), trim, split, delete and ripple delete, link/unlink, snapping, add/remove tracks, clip controls (speed, volume, mute, fades, opacity, fit), track volume, undo/redo | **Implemented** (M3) |
-| Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Transitions, looks, position/crop and captions are not drawn there (rendered preview, M7), and the viewer says so. |
+| Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks, position/crop and captions are not drawn there (rendered preview, M7), and the viewer says so. |
 | Rendered preview | **Not implemented** (M7). The tab says so. |
 | Preview copies (540p proxies), filmstrips, waveforms, made automatically after upload | **Implemented** (M2) |
 | Player on the preview copy, with Range seeking; original one click away | **Implemented** (M2). Renders will use originals (M7). |
 | Metadata panel: duration, size, container, resolution with rotation, frame rate with measured VFR, codec and bit depth, HDR, audio | **Implemented** (M2) |
 | "Used in N sequences" warning when removing a file | **Implemented** (M2) |
-| Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3) |
+| Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
+| Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
 | Caption editing, transitions and effects editing | **Not implemented** (M4–M7); the timeline shows existing captions and keeps transitions valid |
 | Video analysis, Auto Edit, captions, audio tools, rendering, export | **Not implemented** (M4–M7). Each tab says so. |
 | Speech-to-text | **Unavailable** until faster-whisper and a model are installed (D1, M6) |
@@ -246,7 +247,7 @@ Screenshots: `15-preparing.png`, `16-preview-copy-player.png`, `17-metadata.png`
   - `linkClips` (one video + one audio clip of the same file) / `unlinkClips`.
   - `setClipProps`: speed 0.25–4 (linked clips too, so picture and sound stay together; not for stills), clip volume −60…+24 dB, mute, fade in/out, opacity, fit. `setTrackProps` (hide, lock, mute, solo, track volume). `addTrack` / `removeTrack` (empty tracks only, never the last of a kind, within the 8 + 8 limit).
   - Snapping to 0, the playhead, markers, caption cues and every clip edge, within 8 px.
-  - Locked tracks are never changed.
+  - Locked tracks are never changed. (Closeout: this now holds for every command, including speed changes, link and unlink, splits and track removal that would touch a linked partner on a locked track; the whole edit is refused.)
   - Transitions that no longer sit on a cut after a move or trim are dropped, with a notice. Transitions cannot be added yet.
   - `check()`: the server's clip and transition rules in TypeScript (overlaps on the frame grid for video and the sample grid for audio, bounds, link groups, transition lengths, caption overlaps, limits), used before an edit is accepted.
   - **Parity with Python:** clip length uses round-half-even, as Python's `round()` does. `Math.round` would differ by 1 µs at exact halves (for example 1,000,001 µs at 2× speed).
@@ -262,7 +263,7 @@ Screenshots: `15-preparing.png`, `16-preview-copy-player.png`, `17-metadata.png`
 - **Zoom and scrolling (review request):**
   - Ctrl (or ⌘) + wheel zooms the time scale around the pointer; plain wheel scrolls the tracks; Shift + wheel scrolls along the timeline; the + / − buttons zoom around the playhead (or the middle of the view); Zoom to Fit shows the whole sequence (at least 10 s).
   - Pointer anchoring: the time under the pointer is read once at the start of a wheel gesture and every step of the gesture puts it back under the same x, so rounding cannot accumulate (`zoom.ts`). The one exception: with 0:00 at the left edge, zooming out keeps 0:00 there (scroll cannot go below 0).
-  - Scale 5–400 px per second. Only the timeline's horizontal scale changes; the viewer is never zoomed.
+  - Scale 0.02–400 px per second (5–400 at `8dcc178`; lowered in the closeout so Zoom to Fit can show long recordings). Only the timeline's horizontal scale changes; the viewer is never zoomed.
   - Zoom and scroll position are saved per sequence in this browser (`aikinz.video.view.<sequence>`) and restored on reload. They are view preferences, never part of the sequence, so they never create a revision.
 - **Clip inspector** (Inspector tab when a clip is selected): file, track, start, length, source in/out, linked state; speed; for audio, clip volume, mute, fades and track volume; for video, opacity and fit; Unlink and Delete. Number fields commit on Enter or blur, sliders on release, so each change is one undo step.
 - **Quick preview** (`QuickPreview.tsx`, rules in `playback.ts`): plays the timeline itself from the preview copies (the original if a file is not prepared yet), driven by one clock with media re-seeked when they drift (picture 0.3 s, sound 0.15 s):
@@ -303,4 +304,141 @@ Screenshots: `20-timeline-edit.png`, `21-clip-inspector.png`, `22-quick-preview.
 - Undo history lives in the tab's memory and is lost on reload; saved revisions stay in the history panel.
 - The timeline is not virtualised; filmstrip tiles are capped at 80 per clip. Very long edits with many clips have not been performance-tested.
 - Transitions and captions can be shown but not created or edited (M4–M7).
-- `npm audit` reports 3 high-severity advisories in `ws`, through `socket.io-client` (present before M3; vitest added none). The browser bundle uses the native WebSocket, not `ws`.
+- ~~`npm audit` reports 3 high-severity advisories in `ws`~~: resolved in the closeout (see below).
+
+### M3 closeout (review of `8dcc178`)
+
+The review accepted the M3 architecture and asked for four fixes or verifications before M3 is marked accepted. All four are done.
+
+**1. Zoom to Fit for long sequences.**
+- `MIN_PPS` is now 0.02 px/s (was 5). A 16 min 13 s recording in a 1,000 px view fits at ≈ 0.98 px/s; the 4-hour limit fits in about 290 px. The maximum is still 400 px/s.
+- Every zoom path multiplies the scale, so the wheel and the + / − buttons behave the same from any scale. The ruler gained 15-minute, 1-hour and 2-hour steps.
+- Tests:
+  - unit: 16:13 and 4 hours at 400, 1,000 and 2,400 px, where the last frame is on screen and the fit is not smaller than needed; and 10 wheel notches in and out after fitting 4 hours, which stays anchored, comes back to the fitted scale and stops at the minimum
+  - Edge, `phase3_m3_closeout.py`, with the real DOM positions of the first and last clips:
+    - 16:13: first clip at the left edge of the time area, last clip ending at 1,540 of a 1,600 px window; three Ctrl+wheel notches give ×1.521 (expected ×1.521) with 0.08 px anchor drift
+    - 4 hours, 721 clips: the ruler shows 4:00:00; 0.55 px drift
+    - no revision either way
+
+**2. Locked tracks protected in every linked operation.**
+- `setClipProps` (a speed change applies to linked clips), `unlinkClips`, `linkClips`, `splitAt` (a linked partner under the cut) and `removeTrack` now refuse the whole edit if any affected clip or track is locked. The message says when it is a linked partner that is locked.
+- Audit of the other commands:
+  - `moveClips`, `trimClip`, `liftDelete` and `rippleDelete` already checked the whole linked group; they now share one helper.
+  - Moving onto a locked track is refused.
+  - `addClip` never targets a locked track.
+  - Track settings (mute, solo, hide, lock, volume) stay available on locked tracks, because lock protects clips, not mixing.
+- `linkClips` also refuses a clip that is already linked to another clip, which would otherwise leave its old partner holding a one-clip link.
+- After a split whose partner was not cut, the new right half is unlinked rather than given a link of its own.
+- Tests (vitest): for each command, the edit is refused and the input document is byte-for-byte unchanged:
+  - speed on a locked partner; unlink from either side; link with either clip locked; already-linked link
+  - move, track shift, trim from both edges, split (selected, and at the playhead), lift and ripple, each with a locked partner
+  - every clip command on a clip whose own track is locked
+  - moving onto a locked track; removing a locked track
+
+**3. A video's sound is never dropped silently.**
+- If a video with sound is added while every audio track is locked, `addClip` refuses (`code: 'no_audio_track'`) and explains why.
+- The notice offers an explicit **Add the picture only** button. Only that choice calls `addClip(..., { videoOnly: true })`.
+- Tests: all audio tracks locked (refused, at the playhead and at the end, input unchanged); picture only on request; a video without sound and an audio file are unaffected; with one audio track unlocked, the linked pair goes there.
+
+**4. Quick preview audio, verified in Edge.**
+
+*Code changes:*
+- All preview audio goes through one Web Audio graph (`audioEngine.ts`): clip source → clip gain → clip meter → master gain → master meter → speakers.
+- The Play button creates or resumes the `AudioContext` and starts the clips under the playhead **inside the click handler**. The Space key resumes it inside the keydown.
+- The meters are read only by the tests, through `window.__aikinzAudio()`.
+
+*Browser test* (`tests/e2e/phase3_m3_closeout.py`, real Edge, server and worker): **22/22, run twice, 0 console errors.**
+- The audio part opens the sequence in a new browser context, so the page has had no user gesture.
+- Sequence: talk.mp4 starting at its 2 s point (linked picture and sound), a 660 Hz tone starting at 5 s, and a 440 Hz tone with a 4 s fade-in, followed by a cut at 8 s to b-roll and another tone.
+- Measured:
+
+| Check | Result |
+|---|---|
+| Before the first gesture | AudioContext `suspended` |
+| Right after the Play click | `running` |
+| Three clips playing together | each clip's meter and the master meter well above the threshold |
+| Non-zero in-points | the clips start at 2 s and 5 s of their files and advance between samples |
+| Sync | every clip, and the picture, within 0.2–0.3 s of the shared clock |
+| Fade-in | the gain follows time/4; at about 1 s the level is below 0.6 × the level after the fade |
+| Track mute, solo, clip mute (Inspector) | the affected clips go silent, the others keep playing, and they come back in sync |
+| Seek while playing (to 7 s) | sound and picture re-seek and stay in sync |
+| Cut at 8 s | the picture switches to the b-roll proxy at the right time; the dialogue track switches to the next clip; the first clip stops |
+| Seek back to 0.5 s | the first clips resume in sync |
+| Pause | every clip stops |
+| Space as the first gesture in a fresh page | the context runs and the sound is measured |
+
+- **Honest notes:**
+  - Edge (and Chrome) driven by Playwright do not enforce the autoplay policy on Web Audio: the AudioContext reports `running` with no gesture, even with `--autoplay-policy=user-gesture-required`, headless or not. The audio pages therefore load an init script (`STRICT_AUTOPLAY`) that is stricter than the browser:
+    - a context created outside a gesture starts suspended
+    - `resume()` works only inside a trusted input event's task
+    - unmuted media cannot play before the first gesture
+  - Under that policy, a variant that resumes only from the effect, as `8dcc178` did, **also passes**: React runs that effect inside the same click task. The original design was therefore not shown to be broken. The change makes the gesture path explicit and independent of React's scheduling.
+  - The test proves measured output inside Web Audio. It does not prove that a physical speaker produced sound.
+
+**Also in the closeout:**
+- **`ws` advisory resolved.**
+  - `npm audit` listed one advisory three times: GHSA-37g9-w4hg-h9qr, memory exhaustion through unbounded automatic pong responses in `ws` < 8.23.0. It was reported against `ws`, `engine.io-client` and `socket.io-client`.
+  - Investigation: `ws` is only a Node dependency of `engine.io-client`. Its `browser` field swaps in the native-WebSocket transport, and the built assets contain no `ws` code, so the shipped app was not exposed.
+  - Fix: an npm `overrides` entry pins `ws` to 8.23.0 (same major version, published 2026-11-12). `npm audit` now finds **0 vulnerabilities**.
+- The Undo and Redo tooltips now say that undo history is kept for this session only and that saved versions are in History (as plan §3.4 requires).
+- **Test-harness flake:** `delete_flow_check.py` failed once, on `purge_removes_file`, right after the UI changes. I didn't capture which half of that check failed. It passed on the next three runs. The check now waits for the media list to refresh, and it records what it saw.
+
+#### Tests actually run (closeout)
+
+| Suite | Result |
+|---|---|
+| vitest (`npm test`) | **70 passed** (56 before): commands 63, zoom 10 (+2 long-sequence tests), playback 4 |
+| `pytest tests` | **490 passed** (unchanged; the command fixtures still validate unchanged on the server) |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| `npm audit` | 0 vulnerabilities |
+| `tests/e2e/phase3_m3_closeout.py` | **22/22**, run twice, 0 console errors |
+| `phase3_m3_flow.py` | 24/24 |
+| `phase3_m1_flow.py` 14/14, `phase3_m2_flow.py` 13/13, `phase2_image_flow.py`, `upload_progress_check.py` 6/6, `delete_flow_check.py` 8/8 (after the flake above), `capture_screens.py` | Pass |
+
+Screenshots: `25-quick-preview-audio.png`, `26-zoom-fit-16min.png`, `26-zoom-fit-4h.png`.
+
+### M3 limitations: where each one goes (roadmap)
+
+What the columns mean:
+- **Planned**: inside an approved milestone's scope.
+- **Proposed**: not in any approved milestone yet; I recommend adding it where shown. It needs your approval.
+- **Outside Phase 3**: no implementation commitment in Phase 3.
+
+Rendering (M7) does **not** deliver any editing control by itself. It draws what the timeline already holds. Controls that put transitions, effects or transforms into the timeline are separate items below.
+
+Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are marked as such, not quietly dropped.
+
+| Limitation | Class | Milestone | Notes |
+|---|---|---|---|
+| Multi-layer compositing (lower tracks under a transparent clip, opacity stacking) in the **rendered** result | Planned | M7 | §4.2 (`overlay` from the bottom track up), checked by "track stacking" render tests |
+| Multi-layer compositing in **Quick preview** | Outside Phase 3 | — | Quick preview is defined as the top visible clip (§4.6). The exact result is the Rendered preview (M7). |
+| Transitions in the rendered result (`xfade`, audio crossfade) | Planned | M7 | §4.2.1 contract and render tests |
+| Transitions added by the AI planner | Planned | M5 | CutPlan op `add_transition` (§7) |
+| **Manual** transition editing (add, change type and length, remove; TransitionInspector) | Proposed | **M7** | Listed in §2.3 but in no milestone row. Belongs with M7, where the Rendered preview can show the result. |
+| Effects in the rendered result (looks, denoise) | Planned | M7 (video looks), M6 (clip audio denoise) | §4.2 step 7, §8 |
+| Effects **controls** (choose a look per clip) | Proposed | **M7** | No milestone row includes it. Same reason as transitions. |
+| Transform, crop and position controls (schema fields exist; the compiler applies them, §4.2 step 6) | Proposed | **M7** | The rendered preview is the only place they can be seen correctly. Quick preview keeps saying it does not draw them. |
+| Caption editing (cue list, drag on the lane, split/merge, styles, SRT/VTT) | Planned | M6 | §8 |
+| Caption preview overlay in Quick preview | Planned | M6 | §4.6 promises an HTML overlay with the same fonts as the export (D3) |
+| Keyboard movement of clips (nudge by frame or second) | Proposed | **M6** | Shares the "nudge" interaction M6 already needs for caption cues (§8) |
+| Box (marquee) selection | Proposed | **M6** | With the keyboard work, before M8 |
+| Keyboard navigation from plan §2.3: J/K/L shuttle, ←/→ frame step anywhere, +/− zoom keys | **M3 plan, not delivered** → Proposed | **M6** | Today ←/→ and Home/End work only on the focused ruler; Space, S, Delete, Ctrl+Z/Y work everywhere |
+| Accessibility pass (every control has an accessible name, visible focus, a keyboard-only edit) | Proposed + **M8 release gate** | M6 build, M8 accept | §2.3 promises accessible names; M8 should prove it with a keyboard-only browser test and an automated a11y scan |
+| Sync lock (ripple moves other tracks too) | Outside Phase 3 | — (Phase 4 editing depth) | M5 must still state which tracks a CutPlan `remove_range` ripples (§7: "across linked tracks") and leave music unchanged unless asked |
+| Insert-and-push and overwrite edit modes | Outside Phase 3 | — (Phase 4 editing depth) | Today a drop never overwrites; it goes after existing clips |
+| Track renaming and reordering (TrackInspector) | Proposed | **M6** | Fits the audio mixer and track headers work; `setTrackProps` already accepts a name |
+| Persistent undo history across reloads | Outside Phase 3 | — | Plan §3.4: undo is per session; restore from revisions after a reload. The editor now says so. |
+| Timeline virtualisation (draw only the clips in view) | **M3 plan, not delivered** → Proposed | **M5**, with an **M8 release gate** | M5 silence removal can create hundreds of clips from one long recording, so it is needed before M5 ships. The closeout drew 721 clips without errors, but frame times were not measured. |
+| Performance targets on long sequences and many clips | Proposed + **M8 release gate** | M5 build, M8 accept | Suggested gate: a 4-hour sequence with 2,000 clips scrolls and zooms at interactive frame rates in Edge (budget measured, not assumed) |
+| Gap-free Quick preview at cuts (two players swapped, §4.6) | **M3 plan, not delivered** → Proposed | **M5** | M5 reviews many-cut plans in Quick preview; today a cut to a different file can pause briefly |
+| Filmstrip tiles capped at 80 per clip | Proposed | M5 (with virtualisation) | Long clips show blank lanes past the cap |
+| Old editor `remove_silence` correction and regression test | Planned follow-up + **M8 release gate** | before M4 code that shares it, at the latest M8 | Recorded since M2 |
+| `ws` advisories | Done | closeout | Pinned to 8.23.0, 0 vulnerabilities. M8 re-runs `npm audit` and `pip-audit` as a gate. |
+
+**Proposed M8 release acceptance items from this list:**
+1. a keyboard-only edit in the browser, plus an automated accessibility scan
+2. measured long-sequence performance (4 hours, 2,000 clips)
+3. the Rendered preview shows compositing, transitions, effects and transforms correctly (render tests)
+4. the old `remove_silence` regression test passes
+5. `npm audit` and `pip-audit` are clean, or every remaining advisory is documented
+6. every "Outside Phase 3" row is still shown as not implemented wherever it could appear

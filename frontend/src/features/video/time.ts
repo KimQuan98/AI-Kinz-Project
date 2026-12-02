@@ -43,8 +43,8 @@ export function rulerLabel(seconds: number, step = 1): string {
 
 /** A tick step (s) that keeps ruler labels at least ~80 px apart. */
 export function tickStep(pxPerSecond: number): number {
-  for (const step of [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800]) {
+  for (const step of [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]) {
     if (step * pxPerSecond >= 80) return step
   }
-  return 3600
+  return 7200
 }

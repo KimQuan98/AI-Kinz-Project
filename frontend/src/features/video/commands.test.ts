@@ -197,13 +197,15 @@ describe('split, delete, ripple', () => {
     expect(v[1]!.link).not.toBe(v[0]!.link)
     expect(r.ok && r.select).toHaveLength(2)
   })
-  it('split refuses when nothing is under the playhead and skips locked tracks', () => {
+  it('split refuses when nothing is under the playhead and skips unrelated clips on locked tracks', () => {
     const doc = ok(addClip(fresh(), m(A), 0, MEDIA))
     expect(splitAt(doc, 20_000_000, [], MEDIA)).toMatchObject({ ok: false })
-    const locked = setTrackProps(doc, 't_a1', { locked: true })
+    const unlinked = ok(unlinkClips(doc, [items(doc, 't_v1')[0]!.id], MEDIA))
+    const locked = setTrackProps(unlinked, 't_a1', { locked: true })
     const s = ok(splitAt(locked, 4_000_000, [], MEDIA))
     expect(items(s, 't_v1')).toHaveLength(2)
     expect(items(s, 't_a1')).toHaveLength(1)
+    expect(items(s, 't_v1').every((i) => i.link === null)).toBe(true)
   })
   it('lift delete leaves the gap; ripple delete closes it', () => {
     const doc = ok(appendClip(ok(appendClip(ok(addClip(fresh(), m(B), 0, MEDIA)), m(B), MEDIA)), m(B), MEDIA))
@@ -215,6 +217,115 @@ describe('split, delete, ripple', () => {
     const doc = ok(addClip(fresh(), m(A), 0, MEDIA))
     const after = ok(liftDelete(doc, [items(doc, 't_v1')[0]!.id], MEDIA))
     expect(items(after, 't_a1')).toHaveLength(0)
+  })
+})
+
+describe('locked tracks: an edit touching any locked clip is refused as a whole', () => {
+  // A video with sound on t_v1 + t_a1 (linked), the audio track locked.
+  const lockedPartner = () => setTrackProps(ok(addClip(fresh(), m(A), 0, MEDIA)), 't_a1', { locked: true })
+  const vid = (d: Timeline) => items(d, 't_v1')[0]!.id
+  const aud = (d: Timeline) => items(d, 't_a1')[0]!.id
+  function refused(doc: Timeline, run: (d: Timeline) => EditResult, why = /locked/) {
+    const before = JSON.stringify(doc)
+    const r = run(doc)
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(why) })
+    expect(JSON.stringify(doc)).toBe(before)                     // the input is never touched
+  }
+  it('speed cannot change a linked partner on a locked track', () => {
+    const doc = lockedPartner()
+    refused(doc, (d) => setClipProps(d, vid(d), { speed: 2 }, MEDIA), /locked, and a linked clip is on it/)
+    // Properties that only touch the unlocked clip still work.
+    const op = ok(setClipProps(doc, vid(doc), { opacity: 0.5 }, MEDIA))
+    expect((items(op, 't_v1')[0] as VideoItem).opacity).toBe(0.5)
+    expect(items(op, 't_a1')[0]).toEqual(items(doc, 't_a1')[0])
+  })
+  it('unlink cannot modify a locked partner', () => {
+    const doc = lockedPartner()
+    refused(doc, (d) => unlinkClips(d, [vid(d)], MEDIA))
+    refused(doc, (d) => unlinkClips(d, [aud(d)], MEDIA))
+  })
+  it('link cannot modify a clip on a locked track', () => {
+    const pair = ok(addClip(fresh(), m(A), 0, MEDIA))
+    const un = ok(unlinkClips(pair, [vid(pair)], MEDIA))
+    for (const track of ['t_v1', 't_a1']) {
+      const doc = setTrackProps(un, track, { locked: true })
+      refused(doc, (d) => linkClips(d, [vid(d), aud(d)], MEDIA))
+    }
+  })
+  it('link refuses a clip that is already linked to another clip', () => {
+    const two = ok(addClip(ok(addClip(fresh(), m(A), 0, MEDIA)), m(A), 20_000_000, MEDIA))
+    const [v1, v2] = items(two, 't_v1'), [a1] = items(two, 't_a1')
+    expect(v1!.link).toBe(a1!.link)
+    refused(two, (d) => linkClips(d, [v2!.id, a1!.id], MEDIA), /already linked/)
+    refused(two, (d) => linkClips(d, [v1!.id, a1!.id], MEDIA), /already linked/)
+  })
+  it('move, trim, split, lift and ripple delete refuse a locked partner and change nothing', () => {
+    const doc = lockedPartner()
+    refused(doc, (d) => moveClips(d, [vid(d)], 1_000_000, MEDIA))
+    refused(doc, (d) => moveClips(d, [vid(d)], 0, MEDIA, 1))
+    refused(doc, (d) => trimClip(d, vid(d), 'end', 5_000_000, MEDIA))
+    refused(doc, (d) => trimClip(d, vid(d), 'start', 2_000_000, MEDIA))
+    refused(doc, (d) => splitAt(d, 4_000_000, [vid(d)], MEDIA))
+    refused(doc, (d) => splitAt(d, 4_000_000, [], MEDIA))       // playhead split: the partner is under the cut
+    refused(doc, (d) => liftDelete(d, [vid(d)], MEDIA))
+    refused(doc, (d) => rippleDelete(d, [vid(d)], MEDIA))
+  })
+  it('a clip on a locked track itself is refused by every clip command', () => {
+    const doc = setTrackProps(ok(addClip(fresh(), m(B), 0, MEDIA)), 't_v1', { locked: true })
+    const id = vid(doc)
+    refused(doc, (d) => moveClips(d, [id], 1_000_000, MEDIA))
+    refused(doc, (d) => trimClip(d, id, 'end', 3_000_000, MEDIA))
+    refused(doc, (d) => splitAt(d, 3_000_000, [id], MEDIA))
+    refused(doc, (d) => liftDelete(d, [id], MEDIA))
+    refused(doc, (d) => rippleDelete(d, [id], MEDIA))
+    refused(doc, (d) => setClipProps(d, id, { opacity: 0.2 }, MEDIA))
+    refused(doc, (d) => setClipProps(d, id, { speed: 2 }, MEDIA))
+    expect(splitAt(doc, 3_000_000, [], MEDIA)).toMatchObject({ ok: false })   // nothing unlocked under the playhead
+  })
+  it('moving onto a locked track, and removing a locked track, are refused', () => {
+    const doc0 = ok(addTrack(ok(addClip(fresh(), m(B), 0, MEDIA)), 'video'))
+    const top = doc0.tracks[0]!.id
+    refused(setTrackProps(doc0, top, { locked: true }), (d) => moveClips(d, [vid(d)], 0, MEDIA, -1))
+    refused(setTrackProps(doc0, top, { locked: true }), (d) => removeTrack(d, top))
+  })
+  it('a split whose partner ends before the cut leaves the new right half unlinked', () => {
+    const doc = ok(addClip(fresh(), m(A), 0, MEDIA))
+    const shortAudio = ok(unlinkClips(doc, [vid(doc)], MEDIA))
+    const relinked = ok(linkClips(ok(trimClip(shortAudio, aud(shortAudio), 'end', 3_000_000, MEDIA)), [vid(shortAudio), aud(shortAudio)], MEDIA))
+    const s = ok(splitAt(relinked, 6_000_000, [vid(relinked)], MEDIA))
+    const [left, right] = items(s, 't_v1')
+    expect(left!.link).toBe(items(s, 't_a1')[0]!.link)
+    expect(right!.link).toBeNull()
+  })
+})
+
+describe('adding a video with sound never drops the sound silently', () => {
+  const allAudioLocked = () => setTrackProps(setTrackProps(fresh(), 't_a1', { locked: true }), 't_a2', { locked: true })
+  it('refuses, and explains why, when every audio track is locked', () => {
+    const doc = allAudioLocked()
+    const before = JSON.stringify(doc)
+    const r = addClip(doc, m(A), 0, MEDIA)
+    expect(r).toMatchObject({ ok: false, code: 'no_audio_track', error: expect.stringMatching(/sound.*locked.*picture only/) })
+    expect(appendClip(doc, m(A), MEDIA)).toMatchObject({ ok: false, code: 'no_audio_track' })
+    expect(JSON.stringify(doc)).toBe(before)
+  })
+  it('adds the picture only when the user explicitly asks for it', () => {
+    const doc = ok(addClip(allAudioLocked(), m(A), 0, MEDIA, { videoOnly: true }))
+    expect(items(doc, 't_v1')).toHaveLength(1)
+    expect(items(doc, 't_v1')[0]!.link).toBeNull()
+    expect(items(doc, 't_a1')).toHaveLength(0)
+    expect(check(doc, MEDIA)).toBeNull()
+  })
+  it('a video without sound, and an audio file, are unaffected', () => {
+    expect(ok(addClip(allAudioLocked(), m(B), 0, MEDIA)).tracks.length).toBe(4)
+    expect(addClip(allAudioLocked(), m(C), 0, MEDIA)).toMatchObject({ ok: false, error: 'There is no unlocked audio track.' })
+    // videoOnly never turns an audio file into nothing.
+    expect(addClip(allAudioLocked(), m(C), 0, MEDIA, { videoOnly: true })).toMatchObject({ ok: false })
+  })
+  it('with one audio track unlocked, the linked pair goes there', () => {
+    const doc = ok(addClip(setTrackProps(fresh(), 't_a1', { locked: true }), m(A), 0, MEDIA))
+    expect(items(doc, 't_a2')).toHaveLength(1)
+    expect(items(doc, 't_a2')[0]!.link).toBe(items(doc, 't_v1')[0]!.link)
   })
 })
 
