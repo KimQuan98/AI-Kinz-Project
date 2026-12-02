@@ -604,6 +604,9 @@ Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysi
 - `capture_screens` had a race: the Source player swapped from the original to the preview copy mid-check, which interrupted `play()`. The check now waits for the preview copy.
 - `.gitignore` excludes `*.wav`, so a one-file exception was added for the synthetic speech fixture (no user data).
 
+**Fixed after the report (user's re-analysis with Silero installed):**
+- The "No scene changes" finding showed "Measured 0 scdet score": the value was the number of cuts, labelled as a score. It now shows the highest scene-change score (compared with the 10 threshold). When high-scoring moments were rejected by cut confirmation, the finding says how many were camera or subject motion. `ANALYZER_VERSION` is 2, so results stored by version 1 are analysed again. New unit test; pytest **546 passed** with the model, calibration 19/19 in both modes (`--no-vad` added so the energy-based run stays reproducible when Silero is installed).
+
 ### Missing dependencies and limitations after M4
 
 - **Silero VAD is not installed by default.** Until a user downloads it (Model Center, about 2.3 MB), there is no speech detection: analysis reports energy-based sound vs. quiet and says so. Its pytest cases are skipped unless `AIKINZ_TEST_SILERO` points to the model file.

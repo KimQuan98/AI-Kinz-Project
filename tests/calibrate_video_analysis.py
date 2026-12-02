@@ -7,7 +7,7 @@ prints the measured values next to the thresholds. With --real <file>…, real
 recordings are analysed too. Writes docs/screenshots/phase3/m4-calibration-energy.json (or -vad.json).
 
 Usage:
-  .venv\\Scripts\\python tests\\calibrate_video_analysis.py [--vad <silero.onnx>] [--real a.mp4 b.mov]
+  .venv\\Scripts\\python tests\\calibrate_video_analysis.py [--vad <silero.onnx> | --no-vad] [--real a.mp4 b.mov]
 """
 import argparse
 import json
@@ -67,11 +67,16 @@ def use_vad(model: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vad")
+    ap.add_argument("--no-vad", action="store_true", help="energy-based only, even if Silero is installed")
     ap.add_argument("--real", nargs="*", default=[])
     ap.add_argument("--only", nargs="*")
     a = ap.parse_args()
     if a.vad:
         use_vad(a.vad)
+    elif a.no_vad:
+        from studio_api import models
+        empty = Path(tempfile.mkdtemp(prefix="aikinz_novad_"))
+        models.models_dir = lambda: empty
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_calib_"))
     rows, out = [], {"vad": vad.available(), "clips": {}, "real": {}}
     names = a.only or list(videolib.CLIPS)

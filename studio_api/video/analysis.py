@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-ANALYZER_VERSION = 1
+ANALYZER_VERSION = 2   # 2: scene finding reports the highest score, not the cut count
 
 # ── thresholds ─────────────────────────────────────────────────────────────
 SCENE_SCORE = 10.0            # scdet score (0–100) that makes a frame a cut candidate
@@ -512,8 +512,12 @@ def findings_for(m: dict) -> List[Finding]:
         out.append(Finding(
             "scenes", "scenes", "info",
             f"{len(cuts)} scene change{'s' if len(cuts) != 1 else ''}" if cuts else "No scene changes",
-            "Cuts where the picture changes abruptly (scene-change score). Scene markers can be added in Auto Edit (M5).",
-            [(t, t) for t, _ in cuts], {"value": len(cuts), "threshold": SCENE_SCORE, "unit": "scdet score",
+            "Cuts where the picture changes abruptly (scene-change score). Scene markers can be added in Auto Edit (M5)."
+            + (f" {pic['scene_candidates'] - len(cuts)} high-scoring moment"
+               f"{'s were' if pic['scene_candidates'] - len(cuts) != 1 else ' was'} camera or subject motion, not a cut."
+               if pic.get("scene_candidates", 0) > len(cuts) else ""),
+            [(t, t) for t, _ in cuts], {"value": round(float(pic.get("scene_score_max", 0.0)), 1),
+                                         "threshold": SCENE_SCORE, "unit": "highest scene-change score",
                                          "compare": ">="},
             0.8))
         black = [r for r in pic["black"] if r[1] - r[0] >= BLACK_MIN_S]

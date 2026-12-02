@@ -61,18 +61,18 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.1,
+          "noise_floor_db": -81.4,
           "signal_db": -22.0,
-          "snr_db": 59.1,
+          "snr_db": 59.4,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.9,
-          "level_max_dev_db": 0.7
+          "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.57
+      "seconds": 0.52
     },
     "black": {
       "passed": true,
@@ -137,18 +137,18 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.4,
+          "noise_floor_db": -81.3,
           "signal_db": -22.0,
-          "snr_db": 59.4,
+          "snr_db": 59.3,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
-          "sample_peak_dbfs": -3.1,
+          "sample_peak_dbfs": -3.0,
           "level_median_db": -21.9,
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.53
+      "seconds": 0.49
     },
     "frozen": {
       "passed": true,
@@ -204,18 +204,18 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.1,
+          "noise_floor_db": -81.2,
           "signal_db": -22.0,
-          "snr_db": 59.1,
+          "snr_db": 59.2,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.9,
-          "level_max_dev_db": 0.7
+          "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.56
+      "seconds": 0.51
     },
     "dead_air": {
       "passed": true,
@@ -281,16 +281,16 @@
           "silences": 5,
           "noise_floor_db": -81.4,
           "signal_db": -22.1,
-          "snr_db": 59.3,
+          "snr_db": 59.4,
           "noise_from": "pauses",
-          "active_share": 0.615,
+          "active_share": 0.613,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.8,
           "level_max_dev_db": 0.8
         }
       },
-      "seconds": 0.53
+      "seconds": 0.49
     },
     "long_silence": {
       "passed": true,
@@ -348,16 +348,16 @@
           "silences": 5,
           "noise_floor_db": -81.2,
           "signal_db": -22.1,
-          "snr_db": 59.2,
+          "snr_db": 59.1,
           "noise_from": "pauses",
-          "active_share": 0.613,
+          "active_share": 0.618,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.8,
           "level_max_dev_db": 0.8
         }
       },
-      "seconds": 0.57
+      "seconds": 0.52
     },
     "hiss": {
       "passed": true,
@@ -407,23 +407,23 @@
         "sound": {
           "ran_on": "original",
           "speech_engine": "Silero VAD v5.1.2",
-          "integrated_lufs": -22.5,
+          "integrated_lufs": -22.4,
           "lra_lu": 1.7,
-          "true_peak_dbtp": -2.9,
-          "silence_s": 3.83,
-          "silences": 4,
-          "noise_floor_db": -42.2,
+          "true_peak_dbtp": -3.0,
+          "silence_s": 4.43,
+          "silences": 5,
+          "noise_floor_db": -42.3,
           "signal_db": -21.9,
           "snr_db": 20.3,
           "noise_from": "pauses",
           "active_share": 0.75,
           "clipped_share": 0.0,
-          "sample_peak_dbfs": -3.1,
+          "sample_peak_dbfs": -3.0,
           "level_median_db": -21.8,
           "level_max_dev_db": 0.7
         }
       },
-      "seconds": 0.55
+      "seconds": 0.51
     },
     "noisy": {
       "passed": true,
@@ -474,21 +474,21 @@
           "speech_engine": "Silero VAD v5.1.2",
           "integrated_lufs": -21.6,
           "lra_lu": 1.2,
-          "true_peak_dbtp": -2.4,
+          "true_peak_dbtp": -2.3,
           "silence_s": 0,
           "silences": 0,
           "noise_floor_db": -34.3,
           "signal_db": -21.8,
-          "snr_db": 12.4,
+          "snr_db": 12.5,
           "noise_from": "pauses",
           "active_share": 0.765,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -2.6,
           "level_median_db": -21.8,
-          "level_max_dev_db": 0.5
+          "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.57
+      "seconds": 0.53
     },
     "quiet": {
       "passed": true,
@@ -554,7 +554,7 @@
           "level_max_dev_db": 0.7
         }
       },
-      "seconds": 0.57
+      "seconds": 0.51
     },
     "level_jump": {
       "passed": true,
@@ -610,9 +610,9 @@
           "true_peak_dbtp": -3.2,
           "silence_s": 6.33,
           "silences": 7,
-          "noise_floor_db": -81.3,
+          "noise_floor_db": -81.4,
           "signal_db": -24.6,
-          "snr_db": 56.6,
+          "snr_db": 56.8,
           "noise_from": "pauses",
           "active_share": 0.755,
           "clipped_share": 0.0,
@@ -621,7 +621,7 @@
           "level_max_dev_db": 18.0
         }
       },
-      "seconds": 0.56
+      "seconds": 0.51
     },
     "clipped": {
       "passed": true,
@@ -686,7 +686,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.55
+      "seconds": 0.51
     },
     "letterbox": {
       "passed": true,
@@ -741,9 +741,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.2,
+          "noise_floor_db": -81.0,
           "signal_db": -22.0,
-          "snr_db": 59.2,
+          "snr_db": 59.0,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
@@ -752,7 +752,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.48
+      "seconds": 0.44
     },
     "shaky": {
       "passed": true,
@@ -807,9 +807,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.3,
+          "noise_floor_db": -81.2,
           "signal_db": -22.0,
-          "snr_db": 59.3,
+          "snr_db": 59.2,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
@@ -818,7 +818,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.78
+      "seconds": 0.75
     },
     "gentle_shake": {
       "passed": true,
@@ -882,7 +882,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.58
+      "seconds": 0.54
     },
     "pan": {
       "passed": true,
@@ -935,9 +935,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.3,
+          "noise_floor_db": -81.2,
           "signal_db": -22.0,
-          "snr_db": 59.3,
+          "snr_db": 59.2,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
@@ -946,7 +946,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.55
+      "seconds": 0.51
     },
     "turbulent": {
       "passed": true,
@@ -1002,9 +1002,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.4,
+          "noise_floor_db": -81.0,
           "signal_db": -22.0,
-          "snr_db": 59.4,
+          "snr_db": 59.0,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
@@ -1013,7 +1013,7 @@
           "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.81
+      "seconds": 0.76
     },
     "scenes": {
       "passed": true,
@@ -1090,10 +1090,10 @@
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.9,
-          "level_max_dev_db": 0.7
+          "level_max_dev_db": 0.6
         }
       },
-      "seconds": 0.56
+      "seconds": 0.51
     },
     "speech_wav": {
       "passed": true,
@@ -1117,9 +1117,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 5.15,
           "silences": 6,
-          "noise_floor_db": -81.2,
+          "noise_floor_db": -81.0,
           "signal_db": -22.0,
-          "snr_db": 59.2,
+          "snr_db": 59.0,
           "noise_from": "pauses",
           "active_share": 0.752,
           "clipped_share": 0.0,
@@ -1128,7 +1128,7 @@
           "level_max_dev_db": 0.7
         }
       },
-      "seconds": 0.24
+      "seconds": 0.22
     },
     "tone_wav": {
       "passed": true,
@@ -1161,7 +1161,7 @@
           "level_max_dev_db": 0.0
         }
       },
-      "seconds": 0.24
+      "seconds": 0.21
     },
     "no_audio": {
       "passed": true,
@@ -1205,7 +1205,7 @@
           "shake_unreliable_share": 0.0
         }
       },
-      "seconds": 0.36
+      "seconds": 0.32
     }
   },
   "real": {}

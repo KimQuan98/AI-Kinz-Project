@@ -561,3 +561,23 @@ def test_stream_helper_honours_cancel_of_its_own_job_only():
     stop.set()
     th.join(10)
     assert err == ["cancelled"] and procs.active_count("job-A") == 0
+
+
+def test_scene_finding_reports_highest_score_not_cut_count():
+    """The scenes finding's measured value is the highest scene-change score
+    (compared with the score threshold), not the number of cuts; rejected
+    high-scoring moments are explained."""
+    base = {"duration_s": 20, "has_video": True, "has_audio": False}
+    still = _meter_with(np.zeros(200), [0.97] * 200).result()
+    pic = {"scenes": [], "black": [], "frozen": [], "letterbox": None, "shake": still,
+           "scene_score_max": 14.26, "scene_candidates": 2}
+    f = {x.id: x for x in an.findings_for({**base, "picture": pic})}["scenes"]
+    assert f.metric["value"] == 14.3 and f.metric["unit"] == "highest scene-change score"
+    assert "2 high-scoring moments were camera or subject motion, not a cut" in f.detail
+    calm = {x.id: x for x in an.findings_for({**base, "picture": {**pic, "scene_score_max": 3.0,
+                                                                   "scene_candidates": 0}})}["scenes"]
+    assert calm.metric["value"] == 3.0 and "high-scoring" not in calm.detail
+    cut = {x.id: x for x in an.findings_for({**base, "picture": {**pic, "scenes": [(5.0, 40.0)],
+                                                                  "scene_score_max": 40.0,
+                                                                  "scene_candidates": 1}})}["scenes"]
+    assert cut.title == "1 scene change" and cut.metric["value"] == 40.0
