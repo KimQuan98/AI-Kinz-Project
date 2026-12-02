@@ -65,8 +65,9 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
                on_progress: Optional[Callable[[float], None]] = None,
                is_cancelled: Callable[[], bool] = lambda: False,
                log: Optional[Callable[[str], None]] = None,
-               timeout_s: int = 3600) -> None:
+               timeout_s: int = 3600) -> List[str]:
     """Run FFmpeg for a job with real progress; raises on failure/cancel.
+    Returns the last 40 lines of FFmpeg's log (filters such as vfrdet report there).
     `timeout_s` is a real deadline: a timer kills the process when it passes
     (reading FFmpeg's output would otherwise block until it ends)."""
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args]
@@ -112,6 +113,7 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
                     log(l)
             raise RuntimeError(f"FFmpeg failed (exit {p.returncode}): "
                                + (stderr_tail[-1] if stderr_tail else "no output"))
+        return list(stderr_tail)
     finally:
         watchdog.cancel()
         if p.poll() is None:

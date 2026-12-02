@@ -13,8 +13,8 @@ A living report: each milestone adds its section with the results that were actu
 
 | # | Milestone | State |
 |---|---|---|
-| M1 | Architecture and workflow foundation | **Done** (this section) |
-| M2 | Video upload and preview | Not started |
+| M1 | Architecture and workflow foundation | **Done**; accepted in review, subject to the permanent-delete fixes (done, `097ece5`) |
+| M2 | Video upload and preview | **Done** (section below) |
 | M3 | Persistent multi-track timeline (editing) | Not started |
 | M4 | Video analysis | Not started |
 | M5 | AI-assisted editing | Not started |
@@ -36,9 +36,13 @@ A living report: each milestone adds its section with the results that were actu
 | Revision history and restore | **Implemented** (M1) |
 | Timeline panel: ruler, playhead, tracks, clips, captions, zoom, resizing, track mute/solo/lock/hide | **Implemented** for display and track toggles (M1) |
 | Adding, moving, trimming and splitting clips; undo/redo; snapping | **Not implemented** (M3) |
-| Quick preview of the timeline | **Not implemented** (M3). The viewer plays the selected source file and says so. |
+| Quick preview of the timeline | **Not implemented** (M3). The viewer plays the selected source file (its preview copy) and says so. |
 | Rendered preview | **Not implemented** (M7). The tab says so. |
-| Proxies, filmstrips, waveforms | **Not implemented** (M2). The storage and runner support for them is built. |
+| Preview copies (540p proxies), filmstrips, waveforms, made automatically after upload | **Implemented** (M2) |
+| Player on the preview copy, with Range seeking; original one click away | **Implemented** (M2). Renders will use originals (M7). |
+| Metadata panel: duration, size, container, resolution with rotation, frame rate with measured VFR, codec and bit depth, HDR, audio | **Implemented** (M2) |
+| "Used in N sequences" warning when removing a file | **Implemented** (M2) |
+| Timeline wheel zoom (Ctrl+wheel around the pointer, Shift+wheel horizontal, Zoom to Fit, per-sequence view state) | **Not implemented**; added to the M3 scope after review |
 | Video analysis, Auto Edit, captions, audio tools, rendering, export | **Not implemented** (M4–M7). Each tab says so. |
 | Speech-to-text | **Unavailable** until faster-whisper and a model are installed (D1, M6) |
 | Generative video | Not part of Phase 3, and not shown anywhere |
@@ -162,3 +166,61 @@ The single 409 response the browser logs during the two-tab step is the intended
 - **Fairness is between users**, not between jobs of one user. A single user's jobs still run in creation order.
 - **Pre-existing:** the old login and register pages load Bootstrap from a CDN. That predates Phase 3, and the Studio pages make no outside requests.
 - **The desktop app** was checked by the smoke test only in M1. A fresh PyInstaller build is in M8, as in Phase 2.
+
+---
+
+## M2: Video upload and preview
+
+### What was built
+
+- **Legacy fixes (D6)**, in `processors.py`, used by the old UI too:
+  - `make_proxy`: the scaled size is forced even (`force_divisible_by=2`), output is 8-bit 4:2:0, and a keyframe every 0.5 s (`-force_key_frames expr:gte(t,n_forced*0.5)`). Before, 1920×1080 and 1280×720 sources became 853×480, libx264 refused, and no proxy was made. Shared helpers `proxy_scale_filter` and `PROXY_KEYFRAMES` are used by both the old editor and `video.prepare`.
+  - `detect_silence`: when audio ended in silence, the last 0.1 s of padding was returned as speech. *Found while fixing:* the same happened at the start (a file starting with silence produced a 0.1 s padding-only piece). Both fixed. The old UI's `remove_silence` has its own copy of this logic and was not changed (outside the D6 list).
+- **`video.prepare`** (`studio_api/video/prepare.py`, light lane, derivative output):
+  - one FFmpeg decode with three outputs: proxy (≤ 960×540, no upscaling, even sides, H.264 veryfast CRF 26, AAC stereo, faststart, keyframe every 0.5 s), filmstrip frames (90 px high, one every `ceil(duration/200)` s, at least 1 s, packed into one JPEG sprite) and 8 kHz mono PCM for the waveform (100 peaks per second, 0–255, JSON)
+  - `vfrdet` runs in the same pass; its measured share of changed frame durations is stored with the proxy (VFR when above 2 %)
+  - the proxy's duration must match the source within one frame (+30 ms container tolerance) or the job fails
+  - time limit 15 min + 2 × the file's length; the job uses the light lane's thread budget (4 of 16 here)
+  - audio-only files get a waveform; video without audio gets proxy and filmstrip
+- **Queueing:** every video/audio upload queues `video.prepare` (setting `AIKINZ_AUTO_PREPARE`, on by default). A full queue or a concurrent delete only means "not prepared yet"; the UI offers "Prepare for editing". Asking again while a job is waiting or running returns that job (no duplicates). Rebuild replaces the files; old files are removed after the commit.
+- **Deleting cancels preview jobs** instead of being blocked by them (they are caches): permanent delete, project purge and project soft delete cancel `video.prepare` jobs inside their transaction and stop the processes. Other job types still block, as before. The derivative commit re-checks under the write lock that the job was not cancelled and the file is not purged, so derivatives are never attached to a deleted file.
+- **API** (`video_api.py`; login, owner, CSRF and Origin as everywhere):
+  - `GET /media/<mid>/derivatives` and `GET /projects/<pid>/derivatives` (state: none, preparing, ready, failed, interrupted, cancelled; files; job progress)
+  - `GET /media/<mid>/derivatives/<kind>`: `send_file(conditional=True)`, so Range requests answer 206 / 416; `Cache-Control: private, no-cache`; URLs carry the derivative id for cache busting
+  - `POST /media/<mid>/prepare` (202)
+  - `GET /media/<mid>/metadata` (`video/probe.py`, parsed from `ffmpeg -i` since there is no ffprobe): display size after rotation, rotation, fps and base rate, VFR hint from the header and the measured VFR after preparing, codec, pixel format, bit depth, HDR (PQ / HLG from the transfer characteristic), audio codec, rate, layout, number of audio tracks
+- **Start-up sweep** `sweep_orphan_derivatives`: deletes files in any project's `derived/` folder that no row refers to (crash between move and commit, locked files during a purge or a rebuild). Only `derived/` is touched.
+- **UI:**
+  - media bin: a badge with progress while preparing ("Queued", "24%"), "Not prepared" on failure, then a filmstrip frame as the thumbnail (no more loading the original just to draw a thumbnail)
+  - player: plays the preview copy and says so ("preview copy 960×540"); "Play the original instead"; while preparing, plays the original and shows the step and progress; on failure, the reason and "Try again"
+  - Inspector: the metadata panel, a VFR note, and "Rebuild preview files"
+  - Remove dialog: "Used in N sequences (names). They keep the clip, shown as missing until you restore the file."
+
+### Measured on this machine
+
+| Source | Time | Result |
+|---|---|---|
+| The user's real recording: 16 min 13 s, 2560×1440, 30 fps, 15.5 Mb/s, 1.76 GB | **87 s** (≈ 11× real time, light lane, 4 threads) | Proxy 960×540, 145 MB; 195 filmstrip frames (every 5 s); measured constant frame rate (0 of 29,181 frames changed duration). Measured with the job's exact FFmpeg command; the output was deleted afterwards. |
+| 30 s 2560×1440 test pattern, in the browser test | a few seconds | seeks in the preview copy: 2–47 ms; every proxy response 206 |
+
+### Tests actually run (M2)
+
+| Suite | Tests | Result |
+|---|---|---|
+| `test_video_prepare.py`: legacy `make_proxy` at 1080p, 720p, portrait, 1440p (even sizes, keyframes ≤ 0.5 s apart) and an odd 641×361 source (→ 640×360, not upscaled); trailing and leading silence; metadata for rotation (display 1080×1920, stored 1920×1080), HDR10 10-bit, SDR, audio; `video.prepare` on 1080p, 720p, portrait, 1440p, odd-size and rotated sources (proxy size, duration within one frame, keyframe spacing, filmstrip, waveform, not in the media list); audio-only; VFR measured (random-drop clip → VFR, CFR clip → constant); Range 206 / suffix / open-ended / 416; owner-only, anonymous refused, CSRF; rebuild without duplicates and with old files removed; images not prepared; **cancel mid-run, failed validation and FFmpeg failure leave no files, rows or tmp dir**; delete right after upload cancels the preview job (media and project); purge while preparing never attaches derivatives (with and without the cancel flag); orphan sweep keeps referenced files and originals; time limit; batch status | 29 | Pass |
+| **Total `pytest tests`** | **481** | **Pass** (452 before M2) |
+| `tests/e2e/phase3_m2_flow.py` (real Edge, real server, real worker) | 13 checks | **Pass**, 0 console errors, 0 external requests: preparing badge with progress, filmstrip thumbnails, all three jobs completed, player on the proxy, Range 206 used, original not fetched while the proxy plays, seeks under 1.5 s (measured 2–47 ms), metadata panel, original toggle, portrait proxy 304×540, used-in-sequence warning, derivatives not in the media list |
+| `phase3_m1_flow.py`, `phase2_image_flow.py`, `upload_progress_check.py`, `delete_flow_check.py`, `capture_screens.py` | all | **Pass**. Two test updates: the delete check's selector is narrower because the Remove choice can now show a warning too; `capture_screens` now accepts the 960×540 preview copy as well as the 1280×720 original (it records which played: 960). |
+| Frontend: `tsc -b`, `oxlint` (0 warnings), `vite build` | | Pass |
+
+Screenshots: `15-preparing.png`, `16-preview-copy-player.png`, `17-metadata.png`, `18-portrait-preview.png`, `19-used-in-sequence-warning.png`.
+
+### Known limitations after M2
+
+- **HDR:** the proxy is converted to 8-bit without tone mapping (no zscale in this FFmpeg), so HDR sources look washed out in the preview. The panel says so. Renders will use the original.
+- **VFR** is measured per file during preparing; the editor will place edits on the sequence frame grid (M3). Files are not converted to constant frame rate.
+- Only the **first audio stream** is used for the proxy and waveform; the panel says how many tracks a file has.
+- Preparing runs on the light lane, one job at a time: several long uploads are prepared one after another (a 16-minute 1440p file takes about 1.5 minutes here).
+- Thumbnails for audio files are still the word "Audio"; the waveform is drawn on timeline clips in M3.
+- A preview copy uses disk space (145 MB for the 1.76 GB example). It is deleted with the file, and "Delete permanently" counts it in the space freed.
+- The old UI's `remove_silence` keeps its own copy of the old silence logic (not changed).

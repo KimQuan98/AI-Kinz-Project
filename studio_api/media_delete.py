@@ -31,6 +31,14 @@ from .jobs import repository as repo
 log = logging.getLogger(__name__)
 
 
+# Jobs that only build caches for a file. Deleting the file cancels them
+# instead of being blocked by them (they would otherwise block every delete
+# right after an upload, since uploads queue video.prepare).
+CACHE_JOB_TYPES = ("video.prepare",)
+_ACTIVE_SQL = "('queued'," + ",".join(repr(s) for s in repo.ACTIVE) + ")"
+_CACHE_SQL = "(" + ",".join(repr(t) for t in CACHE_JOB_TYPES) + ")"
+
+
 class Blocked(Exception):
     def __init__(self, message: str, usage: dict):
         super().__init__(message)
@@ -76,11 +84,29 @@ def usage(conn, owner: int, media_id: str) -> dict:
     active = conn.execute(
         f"SELECT COUNT(DISTINCT j.id) FROM jobs j JOIN job_inputs ji"
         f" ON ji.job_id=j.id AND ji.owner_user_id=j.owner_user_id"
-        f" WHERE j.owner_user_id=? AND j.status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})"
+        f" WHERE j.owner_user_id=? AND j.status IN {_ACTIVE_SQL} AND j.type NOT IN {_CACHE_SQL}"
         f" AND ji.media_id IN ({q})", [owner, *ids]).fetchone()[0]
     size = sum(r["size_bytes"] for r in rows) + sum(d["size_bytes"] for d in _derivative_rows(conn, owner, ids))
     return {"items": len(ids), "versions": len(ids) - 1, "size_bytes": size,
             "sequences": [{"id": s["id"], "name": s["name"]} for s in seqs], "active_jobs": active}
+
+
+def _cancel_cache_jobs(conn, owner: int, where: str, args: list) -> list:
+    """Cancel (inside the caller's transaction) cache jobs matching `where`.
+    Returns the ids that were running, whose processes must be stopped."""
+    rows = conn.execute(f"SELECT DISTINCT j.id, j.status FROM jobs j JOIN job_inputs ji"
+                        f" ON ji.job_id=j.id AND ji.owner_user_id=j.owner_user_id"
+                        f" WHERE j.owner_user_id=? AND j.status IN {_ACTIVE_SQL} AND j.type IN {_CACHE_SQL}"
+                        f" AND {where}", [owner, *args]).fetchall()
+    for r in rows:
+        repo.cancel_in_tx(conn, r["id"], owner, "because the file was deleted")
+    return [r["id"] for r in rows if r["status"] != "queued"]
+
+
+def _stop(job_ids: list) -> None:
+    from .jobs import procs
+    for jid in job_ids:
+        procs.kill_job(jid)
 
 
 def _blocked_message(u: dict) -> str | None:
@@ -152,6 +178,7 @@ def purge_media(conn, owner: int, media_id: str) -> dict:
         derivs = _derivative_rows(conn, owner, ids)
         now = utcnow()
         q = ",".join("?" * len(ids))
+        running = _cancel_cache_jobs(conn, owner, f"ji.media_id IN ({q})", ids)
         conn.execute(f"UPDATE media_assets SET deleted_at=COALESCE(deleted_at, ?), purged_at=?"
                      f" WHERE owner_user_id=? AND id IN ({q})", [now, now, owner, *ids])
         conn.execute(f"UPDATE versions SET deleted_at=COALESCE(deleted_at, ?)"
@@ -160,6 +187,7 @@ def purge_media(conn, owner: int, media_id: str) -> dict:
         conn.execute(f"UPDATE projects SET cover_media_id=NULL WHERE owner_user_id=? AND cover_media_id IN ({q})",
                      [owner, *ids])
         conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+    _stop(running)
     freed, pending = _delete_files(_paths(owner, list(rows) + list(derivs)))
     return {"deleted": len(ids), "freed_bytes": freed, "pending_files": pending}
 
@@ -189,11 +217,12 @@ def purge_project(conn, owner: int, project_id: str) -> dict:
         if not p:
             raise LookupError("Project not found.")
         active = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND owner_user_id=?"
-                              f" AND status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})",
+                              f" AND status IN {_ACTIVE_SQL} AND type NOT IN {_CACHE_SQL}",
                               (project_id, owner)).fetchone()[0]
         if active:
             raise Blocked("This project has jobs waiting or running. Cancel them first.",
                           {"active_jobs": active})
+        running = _cancel_cache_jobs(conn, owner, "j.project_id=?", [project_id])
         now = utcnow()
         conn.execute("UPDATE projects SET deleted_at=COALESCE(deleted_at, ?), purged_at=?, cover_media_id=NULL"
                      " WHERE id=? AND owner_user_id=?", (now, now, project_id, owner))
@@ -208,6 +237,7 @@ def purge_project(conn, owner: int, project_id: str) -> dict:
         conn.execute("DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN"
                      " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
                      (owner, project_id, owner))
+    _stop(running)
     # Freed space is measured on disk (originals, versions, exports, derived
     # files and anything else in the folder), not taken from the database.
     if not pdir.exists():

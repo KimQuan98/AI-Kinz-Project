@@ -64,6 +64,13 @@ export function DeleteMediaDialog({ media, removed = false, onRemoved, onPurged,
           <strong>Remove from project</strong>
           <span className="small muted">Hidden from this project. The file stays on this computer and you can restore it
             from “Removed files”.</span>
+          {usage && usage.sequences.length > 0 && (
+            <span className="small delete-blocked" role="note">
+              Used in {usage.sequences.length} sequence{usage.sequences.length > 1 ? 's' : ''}
+              {' '}({usage.sequences.slice(0, 3).map((s) => `“${s.name}”`).join(', ')}{usage.sequences.length > 3 ? ', …' : ''}).
+              {' '}{usage.sequences.length > 1 ? 'They keep' : 'It keeps'} the clip, shown as missing until you restore the file.
+            </span>
+          )}
           <Button onClick={() => run('remove')} disabled={!!busy}>{busy === 'remove' ? 'Removing…' : 'Remove'}</Button>
         </div>}
         <div className="delete-choice danger">

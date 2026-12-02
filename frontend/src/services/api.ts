@@ -6,7 +6,9 @@ import type {
   RemovedMedia, Settings,
   VersionsResponse,
 } from '../types/api'
-import type { RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline } from '../types/video'
+import type {
+  MediaMetadata, PrepareStatus, RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline,
+} from '../types/video'
 
 export class ApiError extends Error {
   readonly status: number
@@ -248,4 +250,10 @@ export const api = {
     request<{ current: number; revisions: RevisionInfo[] }>('GET', `/api/v2/sequences/${id}/revisions`),
   restoreRevision: (id: string, revision: number, baseRevision: number, tab: string) =>
     request<SaveResult>('POST', `/api/v2/sequences/${id}/restore`, { revision, base_revision: baseRevision, tab }),
+
+  projectDerivatives: (projectId: string) =>
+    request<{ media: Record<string, PrepareStatus> }>('GET', `/api/v2/projects/${projectId}/derivatives`),
+  mediaDerivatives: (id: string) => request<PrepareStatus>('GET', `/api/v2/media/${id}/derivatives`),
+  prepareMedia: (id: string) => request<PrepareStatus & { job_id: string }>('POST', `/api/v2/media/${id}/prepare`),
+  mediaMetadata: (id: string) => request<MediaMetadata>('GET', `/api/v2/media/${id}/metadata`),
 }

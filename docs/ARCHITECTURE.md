@@ -84,7 +84,7 @@ Video job types are added in the milestone that implements each one (`studio_api
 sequences            current timeline document (validated JSON) + revision number
 sequence_revisions   every saved revision, immutable (database triggers), pinned ones never pruned
 sequence_media       media used by the current revision (composite FKs to sequence and media)
-media_derivatives    proxies / filmstrips / waveforms — caches, not user media   (filled from M2)
+media_derivatives    proxies / filmstrips / waveforms — caches, not user media   (video.prepare, M2)
 video_analyses, transcripts, renders                                              (filled from M4/M6/M7)
 ```
 

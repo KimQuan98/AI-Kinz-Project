@@ -172,10 +172,13 @@ def main() -> int:
             # video actually plays in the Studio
             page.goto(f"{BASE}/studio/video?project={vid_p['id']}")
             page.wait_for_selector("video[controls]")
+            # Phase 3 M2: the Studio plays the 960x540 preview copy once it is
+            # prepared, and the 1280x720 original until then. Either is correct.
             played = page.evaluate("""async () => { const v = document.querySelector('video[controls]');
                 v.muted = true; await v.play(); await new Promise(r => setTimeout(r, 1200));
-                return v.currentTime > 0.3 && v.videoWidth === 1280; }""")
-            results["checks"]["video_playback"] = played
+                return {t: v.currentTime, w: v.videoWidth}; }""")
+            results["video_width_played"] = played["w"]
+            results["checks"]["video_playback"] = played["t"] > 0.3 and played["w"] in (1280, 960)
 
             # new-project dialog flow through the UI
             page.goto(f"{BASE}/studio/projects")

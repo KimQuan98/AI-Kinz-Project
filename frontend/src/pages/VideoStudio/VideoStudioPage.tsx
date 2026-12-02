@@ -2,13 +2,14 @@ import { AlertTriangle, Clapperboard, Download, Film, Sparkles } from 'lucide-re
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
-import { StudioWorkspace } from '../../components/StudioWorkspace'
+import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
-import { formatBytes, formatDuration } from '../../lib/format'
+import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { RevisionHistory } from '../../features/video/RevisionHistory'
 import { SequenceList } from '../../features/video/SequenceList'
 import { fpsLabel, timecode } from '../../features/video/time'
 import { MIN_TIMELINE_H, TimelinePanel } from '../../features/video/TimelinePanel'
+import { usePrepareStatuses } from '../../features/video/usePrepare'
 import { TAB_ID, useSequence } from '../../features/video/useSequence'
 import { api } from '../../services/api'
 import '../../styles/video-studio.css'
@@ -24,6 +25,8 @@ export default function VideoStudioPage() {
   const [view, setView] = useState<View>('quick')
   const [listKey, setListKey] = useState(0)
   const [copyError, setCopyError] = useState<string | null>(null)
+  const [ws, setWs] = useState<WorkspaceRender | null>(null)
+  const prep = usePrepareStatuses(ws?.project?.id ?? null, ws?.projectMedia ?? [])
 
   const select = (id: string | null) => setParams((p) => {
     const n = new URLSearchParams(p)
@@ -69,6 +72,12 @@ export default function VideoStudioPage() {
       kind="video" mediaTypes={['video', 'audio', 'image']}
       accept=".mp4,.mov,.mkv,.webm,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.jpg,.jpeg,.png,.webp,video/*,audio/*,image/*"
       formats="MP4 · MOV · MKV · WEBM · MP3 · WAV · JPG · PNG"
+      onSelectionChange={setWs}
+      renderThumb={(m) => {
+        const fs = prep.byId[m.id]?.derivatives.filmstrip
+        return fs ? <FilmstripFrame info={fs} /> : null
+      }}
+      renderThumbBadge={(m) => <PrepareBadge status={prep.byId[m.id]} />}
       renderRailTop={({ project }) => project && (
         <SequenceList projectId={project.id} selectedId={seqId} refreshKey={listKey}
           onSelect={select} />
@@ -95,17 +104,12 @@ export default function VideoStudioPage() {
                 mix and captions), rendered on this computer. Only the parts you change will be rendered again.
               </UnavailableNotice>
             ) : selected ? (
-              <div className="viewer-col">
-                <span className="viewer-label">
-                  <Film size={13} /> Source: {selected.filename}
-                </span>
-                {selected.media_type === 'video'
-                  ? <video key={selected.id} src={selected.url} controls preload="metadata" aria-label={selected.filename ?? 'Video'} />
-                  : selected.media_type === 'image'
-                    ? <img src={selected.url} alt={selected.filename ?? 'Image'} />
-                    : <audio key={selected.id} src={selected.url} controls aria-label={selected.filename ?? 'Audio'} />}
-                <span className="small muted">Quick preview of the timeline itself arrives with clip editing.</span>
-              </div>
+              selected.media_type === 'image' ? (
+                <div className="viewer-col">
+                  <span className="viewer-label"><Film size={13} /> {selected.filename}</span>
+                  <img src={selected.url} alt={selected.filename ?? 'Image'} />
+                </div>
+              ) : <SourcePlayer key={selected.id} media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare} />
             ) : (
               <EmptyState icon={<Clapperboard size={22} />} title="Nothing to preview yet">
                 Upload a video, audio file or image on the left to play it here.
@@ -198,14 +202,7 @@ export default function VideoStudioPage() {
                       canRestore={seq.status === 'saved'} onRestored={seq.reload} />
                   </>
                 ) : <p className="small muted">Choose a sequence to see its settings and history.</p>}
-                {selected && (
-                  <dl className="meta-list" aria-label="Selected file">
-                    <dt>File</dt><dd>{selected.filename}</dd>
-                    {selected.duration_s != null && <><dt>Duration</dt><dd>{formatDuration(selected.duration_s)}</dd></>}
-                    {selected.width && <><dt>Resolution</dt><dd>{selected.width} × {selected.height}</dd></>}
-                    <dt>File size</dt><dd>{formatBytes(selected.size_bytes)}</dd>
-                  </dl>
-                )}
+                {selected && <MetadataPanel media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare} />}
               </>
             )}
             {tab === 'analyze' && (

@@ -1,0 +1,44 @@
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "badge_shown_while_preparing": true,
+    "filmstrip_thumbnails": true,
+    "all_prepared": true,
+    "player_uses_proxy": true,
+    "range_206_used": true,
+    "original_not_fetched": true,
+    "seeks_fast": true,
+    "metadata_panel": true,
+    "original_toggle": true,
+    "portrait_proxy": true,
+    "used_in_sequence_warning": true,
+    "derivatives_not_media": true,
+    "prepare_jobs_completed": true
+  },
+  "seek_ms": [
+    24,
+    2,
+    47,
+    9
+  ],
+  "proxy_statuses": [
+    206
+  ],
+  "metadata_text": "Selected file\nFile\ntalk_1440p.mp4\nDuration\n0:30 (30.00 s)\nFile size\n46.3 MB \u00b7 13.0 Mb/s\nContainer\nmov,mp4,m4a,3gp,3g2,mj2\nResolution\n2560 \u00d7 1440\nFrame rate\n30 fps \u00b7 constant\nVideo\nh264 \u00b7 8-bit \u00b7 yuv420p\nHDR\nNo (SDR)\nAudio\naac \u00b7 44.1 kHz \u00b7 mono\nPreview copy\n960 \u00d7 540 \u00b7 2.3 MB\nRebuild preview files",
+  "prepare_jobs": [
+    [
+      "video.prepare",
+      "completed"
+    ],
+    [
+      "video.prepare",
+      "completed"
+    ],
+    [
+      "video.prepare",
+      "completed"
+    ]
+  ],
+  "server_log_tail": "api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/derivatives/proxy?v=feb3d98bcaa7 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/derivatives/proxy?v=feb3d98bcaa7 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/e299cac12f27448f8225647f7e0a220d/derivatives/proxy?v=7c4a61d789b9 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/e299cac12f27448f8225647f7e0a220d/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/projects/63773145fe614a2aadec30c35d00fbea HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"POST /api/v2/projects/63773145fe614a2aadec30c35d00fbea/sequences HTTP/1.1\" 201 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"PUT /api/v2/sequences/31b5f9f9ac91449bb26fcca5598f221a/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/media/2bcd7138c1af4dc2a3cfaad6024e61ed/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 09:15:57] \"GET /api/v2/jobs?project_id=63773145fe614a2aadec30c35d00fbea HTTP/1.1\" 200 -\n"
+}

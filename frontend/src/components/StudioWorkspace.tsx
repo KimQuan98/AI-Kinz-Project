@@ -23,7 +23,7 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
-export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom }: {
+export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom, renderThumb, renderThumbBadge }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
   /** Which media the rail lists (e.g. only originals; versions are shown elsewhere). */
@@ -39,6 +39,10 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   renderRailTop?: (w: WorkspaceRender) => ReactNode
   /** Optional full-width panel under the three zones (Video Studio: timeline). */
   renderBottom?: (w: WorkspaceRender) => ReactNode
+  /** Optional thumbnail picture for a media item (null → the default). */
+  renderThumb?: (m: Media) => ReactNode | null
+  /** Optional badge on a thumbnail (Video Studio: preparing status). */
+  renderThumbBadge?: (m: Media) => ReactNode
 }) {
   const [params, setParams] = useSearchParams()
   const projectId = params.get('project')
@@ -153,9 +157,10 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
                     <div key={m.id} style={{ display: 'grid', gap: 4 }}>
                       <button type="button" className="thumb" aria-pressed={selected?.id === m.id}
                         aria-label={`Select ${m.filename ?? 'media'}`} onClick={() => setSelectedId(m.id)}>
-                        {m.media_type === 'image' ? <img src={m.url} alt="" loading="lazy" />
+                        {renderThumb?.(m) ?? (m.media_type === 'image' ? <img src={m.url} alt="" loading="lazy" />
                           : m.media_type === 'video' ? <video src={`${m.url}#t=0.5`} preload="metadata" muted />
-                          : <span className="small">Audio</span>}
+                          : <span className="small">Audio</span>)}
+                        {renderThumbBadge?.(m)}
                         {m.duration_s != null && <span className="thumb-tag">{formatDuration(m.duration_s)}</span>}
                       </button>
                       <span className="thumb-name" title={m.filename ?? ''}>{m.filename}</span>

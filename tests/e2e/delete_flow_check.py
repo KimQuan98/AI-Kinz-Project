@@ -125,10 +125,10 @@ def main() -> int:
             chk["sequence_saved"] = r.ok
             page.get_by_role("button", name="Select b-roll.mp4").click()
             page.get_by_role("button", name="Delete selected…").click()
-            page.wait_for_selector(".delete-blocked")
+            page.wait_for_selector(".delete-choice.danger .delete-blocked")
             blocked_btn = page.get_by_role("button", name="Delete permanently")
             chk["used_file_is_protected"] = (blocked_btn.is_disabled()
-                                             and "Cut 1" in page.locator(".delete-blocked").inner_text())
+                                             and "Cut 1" in page.locator(".delete-choice.danger .delete-blocked").inner_text())
             page.screenshot(path=str(OUT / "12-delete-blocked.png"))
             page.get_by_role("button", name="Cancel").click()
 

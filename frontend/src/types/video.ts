@@ -113,3 +113,37 @@ export interface RevisionInfo {
 }
 
 export interface SequenceEvent { sequence_id: string; revision: number; tab: string | null }
+
+// ── Derivatives (M2): preview copy, filmstrip, waveform ────────────────────
+
+export type PrepareState = 'none' | 'preparing' | 'ready' | 'failed' | 'interrupted' | 'cancelled'
+
+export interface ProxyInfo { url: string; width: number; height: number; keyframe_s: number; vfr: boolean; vfr_ratio: number | null; duration_s: number; size_bytes: number }
+export interface FilmstripInfo { url: string; tile_w: number; tile_h: number; cols: number; count: number; interval_s: number; size_bytes: number }
+export interface WaveformInfo { url: string; rate: number; count: number; size_bytes: number }
+
+export interface PrepareStatus {
+  state: PrepareState
+  derivatives: { proxy?: ProxyInfo; filmstrip?: FilmstripInfo; waveform?: WaveformInfo }
+  job: { id: string; status: string; progress: number; step: string | null; error: string | null } | null
+}
+
+export interface MediaMetadata {
+  filename: string | null
+  container: string | null
+  demuxer: string | null
+  duration_s: number | null
+  bitrate_kbps: number | null
+  size_bytes: number
+  video: {
+    codec: string | null; pix_fmt: string | null; bit_depth: number | null
+    coded_width: number | null; coded_height: number | null; width: number | null; height: number | null
+    rotation: number; fps: number | null; base_fps: number | null; vfr_hint: boolean
+    color: string | null; hdr: string | null; bitrate_kbps: number | null
+  } | null
+  audio: { codec: string | null; sample_rate: number | null; layout: string | null; channels: number | null; bitrate_kbps: number | null } | null
+  audio_streams: number
+  /** Measured while preparing (null = not measured yet). */
+  vfr: boolean | null
+  vfr_ratio: number | null
+}

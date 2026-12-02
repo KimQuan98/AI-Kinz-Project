@@ -100,6 +100,13 @@ LANE_MAX_RUNTIME_S = {"heavy": _env_int("AIKINZ_HEAVY_MAX_RUNTIME_S", 6 * 3600),
 
 # ── Legacy (old UI) folders — unchanged defaults, overridable for tests ────
 
+def auto_prepare() -> bool:
+    """Queue video.prepare (preview copy, filmstrip, waveform) after every
+    video/audio upload. On by default; AIKINZ_AUTO_PREPARE=0 turns it off
+    (the shared pytest session does, so other suites' queues stay their own)."""
+    return os.environ.get("AIKINZ_AUTO_PREPARE", "1") != "0"
+
+
 def legacy_upload_root() -> Path:
     import tempfile
     return Path(os.environ.get("AIKINZ_UPLOAD_DIR") or (Path(tempfile.gettempdir()) / "aikinz_uploads"))

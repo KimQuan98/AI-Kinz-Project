@@ -11,6 +11,11 @@ state-changing request, and other users' sequences answer 404.
   POST /api/v2/sequences/<sid>/duplicate
   GET  /api/v2/sequences/<sid>/revisions       GET .../revisions/<n>
   POST /api/v2/sequences/<sid>/restore         (restored copy becomes a new revision)
+  GET  /api/v2/media/<mid>/derivatives         (prepare state + derivative files)
+  GET  /api/v2/projects/<pid>/derivatives      (the same for every video/audio item)
+  GET  /api/v2/media/<mid>/derivatives/<kind>  (proxy with Range, filmstrip, waveform)
+  POST /api/v2/media/<mid>/prepare             (queue / rebuild derivatives)
+  GET  /api/v2/media/<mid>/metadata            (fps, VFR, HDR, rotation, audio)
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -20,9 +25,11 @@ from __future__ import annotations
 import json
 import re
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, send_file
 
-from .api import _project_row, _valid_id, db, err
+from . import storage
+from .api import _media_row, _project_row, _removed_media_row, _valid_id, db, err
+from .media_validation import MediaValidationError
 from .security import current_owner_id
 from .video import sequences as seqs
 from .video.timeline import LIMITS, MediaFacts, TimelineError, new_timeline, validate_timeline
@@ -307,3 +314,96 @@ def restore_revision(sid):
     row = seqs.get(db(), owner, sid)
     _emit(row, body.get("tab"))
     return jsonify({"revision": new_rev, "duration_us": duration, "timeline": doc, "warnings": warnings})
+
+
+# ── derivatives (M2) ───────────────────────────────────────────────────────
+
+DERIVATIVE_MIME = {"proxy": "video/mp4", "filmstrip": "image/jpeg", "waveform": "application/json"}
+
+
+def _av_media(mid: str, owner: int):
+    """The caller's video/audio item: live, or removed but still on disk (a
+    sequence may still use it). Purged and other users' items are 404."""
+    m = _media_row(mid, owner) or _removed_media_row(mid, owner)
+    return m if m and m["media_type"] in ("video", "audio") else None
+
+
+@bp.get("/media/<mid>/derivatives")
+def media_derivatives(mid):
+    from .video import prepare
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    return jsonify(prepare.status(db(), owner, m))
+
+
+@bp.get("/media/<mid>/derivatives/<kind>")
+def media_derivative_file(mid, kind):
+    owner = current_owner_id()
+    if kind not in DERIVATIVE_MIME:
+        return err("Unknown derivative.", 404)
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    d = db().execute("SELECT storage_relpath FROM media_derivatives WHERE media_id=? AND owner_user_id=?"
+                     " AND kind=?", (mid, owner, kind)).fetchone()
+    if not d:
+        return err("Not prepared yet.", 404)
+    try:
+        path = storage.resolve_media(d["storage_relpath"], owner, m["project_id"])
+    except (PermissionError, ValueError):
+        return err("Not prepared yet.", 404)
+    if not path.is_file():
+        return err("The file is missing; prepare it again.", 410)
+    # conditional=True: Range requests (206) for seeking in the proxy, ETag.
+    resp = send_file(path, mimetype=DERIVATIVE_MIME[kind], conditional=True, etag=True, max_age=0)
+    resp.headers["Cache-Control"] = "private, no-cache"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@bp.post("/media/<mid>/prepare")
+def prepare_media(mid):
+    from .video import prepare
+    owner = current_owner_id()
+    m = _media_row(mid, owner)           # only live items can be (re)prepared
+    if not m or m["media_type"] not in ("video", "audio"):
+        return err("Media not found.", 404)
+    job_id = prepare.queue(db(), owner, m)
+    return jsonify({"job_id": job_id, **prepare.status(db(), owner, m)}), 202
+
+
+@bp.get("/media/<mid>/metadata")
+def media_metadata(mid):
+    from .video import probe
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    try:
+        path = storage.resolve_media(m["storage_relpath"], owner, m["project_id"])
+        facts = probe.describe(path)
+    except (PermissionError, ValueError, FileNotFoundError):
+        return err("The media file is missing from disk.", 410)
+    except MediaValidationError as exc:
+        return err(str(exc), 422)
+    proxy = db().execute("SELECT params_json FROM media_derivatives WHERE media_id=? AND owner_user_id=?"
+                         " AND kind='proxy'", (mid, owner)).fetchone()
+    p = json.loads(proxy["params_json"]) if proxy else {}
+    facts["vfr"] = p.get("vfr") if proxy else None          # measured; None = not measured yet
+    facts["vfr_ratio"] = p.get("vfr_ratio") if proxy else None
+    facts["filename"] = m["original_filename"]
+    return jsonify(facts)
+
+
+@bp.get("/projects/<pid>/derivatives")
+def project_derivatives(pid):
+    """Prepare state of every live video/audio item in the project (media bin)."""
+    from .video import prepare
+    owner = current_owner_id()
+    if not (_project_row(pid, owner) if _valid_id(pid) else None):
+        return err("Project not found.", 404)
+    rows = db().execute("SELECT * FROM media_assets WHERE project_id=? AND owner_user_id=? AND deleted_at IS NULL"
+                        " AND media_type IN ('video','audio')", (pid, owner)).fetchall()
+    return jsonify({"media": {r["id"]: prepare.status(db(), owner, r) for r in rows}})

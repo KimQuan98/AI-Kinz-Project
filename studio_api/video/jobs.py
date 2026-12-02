@@ -16,9 +16,12 @@ job type exists that cannot really run:
 """
 from __future__ import annotations
 
-REGISTERED: list = []          # names registered so far (M1: none — the runner support is in place)
+REGISTERED: list = []          # names registered so far
 
 
 def register() -> None:
     """Called once by init_studio(). Milestones append their JobType here."""
-    return None
+    from . import prepare
+    prepare.register()
+    if prepare.TYPE not in REGISTERED:
+        REGISTERED.append(prepare.TYPE)

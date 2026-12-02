@@ -29,6 +29,8 @@ os.environ.update({
     "AIKINZ_ALLOWED_HOSTS": "localhost",
     # Tests drive the job worker directly (see test_jobs.py).
     "AIKINZ_DISABLE_WORKER": "1",
+    # Uploads do not queue video.prepare here; tests/test_video_prepare.py turns it on.
+    "AIKINZ_AUTO_PREPARE": "0",
 })
 
 BASE = "http://localhost"

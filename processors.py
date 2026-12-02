@@ -338,6 +338,18 @@ def kill_active_proc() -> None:
     kill_operation(None)
 
 
+# Proxy helpers shared by the old editor (make_proxy) and the Studio's
+# video.prepare job, so both get the same fixed behaviour.
+PROXY_KEYFRAMES = "expr:gte(t,n_forced*0.5)"       # a keyframe every 0.5 s → smooth scrubbing
+
+
+def proxy_scale_filter(max_w: int, max_h: int) -> str:
+    """Fit inside max_w × max_h without upscaling; both sides even (libx264
+    requires it for 4:2:0), 8-bit 4:2:0 so every browser can play it."""
+    return (f"scale='min({max_w},iw)':'min({max_h},ih)':force_original_aspect_ratio=decrease"
+            f":force_divisible_by=2,format=yuv420p")
+
+
 def _run(cmd: list, timeout: int = 600) -> subprocess.CompletedProcess:
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     key = _register_proc(proc)
@@ -916,12 +928,18 @@ class VideoProcessor:
         Generate a low-resolution proxy for smooth browser preview.
         854×480 max, ultrafast encode, +faststart for progressive streaming.
         Typical speed: ~10-30× faster than real-time (a 16-min video → ~1 min).
+
+        Fixed in Phase 3 M2: the scaled size is forced to even numbers (a
+        1920×1080 source used to become 853×480, which libx264 refuses, so
+        no proxy was made for most HD videos), the output is 8-bit 4:2:0 so
+        browsers can play it, and a keyframe every 0.5 s makes scrubbing smooth.
         """
-        vf = f"scale='min({max_width},iw)':'min(480,ih)':force_original_aspect_ratio=decrease"
+        vf = proxy_scale_filter(max_width, 480)
         return _run([
             FFMPEG, "-y", "-i", input_path,
             "-vf", vf,
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+            "-force_key_frames", PROXY_KEYFRAMES,
             "-c:a", "aac", "-b:a", "96k",
             "-movflags", "+faststart",
             "-threads", "0",
@@ -982,15 +1000,18 @@ class VideoProcessor:
         for sil_s, sil_e in silences:
             seg_s = max(0.0, prev - padding)
             seg_e = min(total_dur, sil_s + padding)
-            if seg_e - seg_s > 0.05:          # skip slivers shorter than 50 ms
+            # Only real audio between two silences counts (fixed in Phase 3 M2:
+            # a file *starting* with silence produced a 0.1 s padding-only piece).
+            if sil_s - prev > 0.05 and seg_e - seg_s > 0.05:
                 segments.append({"start": round(seg_s, 3),
                                   "end":   round(seg_e, 3)})
             prev = sil_e
 
-        # Final tail after last silence
-        tail_s = max(0.0, prev - padding)
-        if total_dur - tail_s > 0.05:
-            segments.append({"start": round(tail_s, 3),
+        # Final tail after the last silence — only when real audio follows it.
+        # (Fixed in Phase 3 M2: when the audio ended in silence, the padding
+        # turned the last 0.1 s of that silence into a "speech" segment.)
+        if total_dur - prev > 0.05:
+            segments.append({"start": round(max(0.0, prev - padding), 3),
                               "end":   round(total_dur, 3)})
 
         # If every moment was silence (whole video silent), return empty so caller

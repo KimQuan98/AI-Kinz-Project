@@ -172,20 +172,25 @@ def request_cancel(conn, job_id: str, owner_id: int) -> Optional[str]:
     """Owner-only. Queued jobs are cancelled at once; active ones are flagged.
     Returns the job's status after the request, or None if not found/owned."""
     with transaction(conn):
-        row = conn.execute("SELECT status FROM jobs WHERE id=? AND owner_user_id=?",
-                           (job_id, owner_id)).fetchone()
-        if not row:
-            return None
-        if row["status"] == "queued":
-            conn.execute("UPDATE jobs SET status='cancelled', cancel_requested=1, updated_at=?,"
-                         " finished_at=? WHERE id=?", (utcnow(), utcnow(), job_id))
-            add_event(conn, job_id, "cancelled", None, None, "Cancelled by owner before start")
-            return "cancelled"
-        if row["status"] in ACTIVE:
-            conn.execute("UPDATE jobs SET cancel_requested=1, updated_at=? WHERE id=?",
-                         (utcnow(), job_id))
-            add_event(conn, job_id, None, None, None, "Cancellation requested by owner")
-        return row["status"]
+        return cancel_in_tx(conn, job_id, owner_id)
+
+
+def cancel_in_tx(conn, job_id: str, owner_id: int, reason: str = "by owner") -> Optional[str]:
+    """request_cancel() for a caller that already holds a transaction."""
+    row = conn.execute("SELECT status FROM jobs WHERE id=? AND owner_user_id=?",
+                       (job_id, owner_id)).fetchone()
+    if not row:
+        return None
+    if row["status"] == "queued":
+        conn.execute("UPDATE jobs SET status='cancelled', cancel_requested=1, updated_at=?,"
+                     " finished_at=? WHERE id=?", (utcnow(), utcnow(), job_id))
+        add_event(conn, job_id, "cancelled", None, None, f"Cancelled {reason} before start")
+        return "cancelled"
+    if row["status"] in ACTIVE:
+        conn.execute("UPDATE jobs SET cancel_requested=1, updated_at=? WHERE id=?",
+                     (utcnow(), job_id))
+        add_event(conn, job_id, None, None, None, f"Cancellation requested {reason}")
+    return row["status"]
 
 
 def is_cancel_requested(conn, job_id: str) -> bool:

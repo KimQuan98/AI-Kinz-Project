@@ -226,14 +226,19 @@ def delete_project(pid):
             return err(str(exc), 409)
         except LookupError:
             return err("Project not found.", 404)
-    active = db().execute(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND owner_user_id=?"
-                          f" AND status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})",
-                          (pid, owner)).fetchone()[0]
-    if active:
-        return err("This project has running jobs. Cancel them first.", 409)
+    from . import media_delete
     with transaction(db()):
+        # Same rule as the permanent delete: cache jobs (previews) are
+        # cancelled, any other waiting or running job blocks the delete.
+        active = db().execute(f"SELECT COUNT(*) FROM jobs WHERE project_id=? AND owner_user_id=?"
+                              f" AND status IN {media_delete._ACTIVE_SQL}"
+                              f" AND type NOT IN {media_delete._CACHE_SQL}", (pid, owner)).fetchone()[0]
+        if active:
+            return err("This project has running jobs. Cancel them first.", 409)
+        running = media_delete._cancel_cache_jobs(db(), owner, "j.project_id=?", [pid])
         db().execute("UPDATE projects SET deleted_at=?, updated_at=? WHERE id=? AND owner_user_id=?",
                      (utcnow(), utcnow(), pid, owner))
+    media_delete._stop(running)
     return jsonify({"ok": True})
 
 
@@ -291,7 +296,19 @@ def upload_media(pid):
             raise
     finally:
         scratch.unlink(missing_ok=True)
-    return jsonify({"media": _media_dict(_media_row(mid, owner))}), 201
+    row = _media_row(mid, owner)
+    prepare_job = None
+    if row["media_type"] in ("video", "audio") and config.auto_prepare():
+        # Make the editing derivatives (preview copy, filmstrip, waveform) in
+        # the background. A full queue or a concurrent delete only means the
+        # file is not prepared yet; the editor offers "Prepare" then.
+        from .video import prepare
+        try:
+            prepare_job = prepare.queue(db(), owner, row)
+            _emit_job(prepare_job)
+        except (repo.QueueFull, repo.InputUnavailable):
+            prepare_job = None
+    return jsonify({"media": _media_dict(row), "prepare_job_id": prepare_job}), 201
 
 
 @bp.get("/media/<mid>")

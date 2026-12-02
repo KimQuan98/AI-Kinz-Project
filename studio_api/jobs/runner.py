@@ -159,7 +159,7 @@ class JobContext:
         from processors import FFMPEG
         if step:
             self.progress(self._last_pct if self._last_pct >= 0 else 0, step)
-        procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
+        return procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
                          on_progress=lambda p: self.progress(p),
                          is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s())
 
@@ -466,6 +466,13 @@ class Worker:
                 moved.append((kind, final, params))
             old = []
             with transaction(self.conn):
+                # Re-checked under the write lock: a permanent delete of the
+                # file cancels this job; never attach derivatives to it.
+                if repo.is_cancel_requested(self.conn, ctx.job_id):
+                    raise procs.JobCancelled()
+                if not self.conn.execute("SELECT 1 FROM media_assets WHERE id=? AND owner_user_id=?"
+                                         " AND purged_at IS NULL", (media_id, ctx.owner_id)).fetchone():
+                    raise RuntimeError("The file was deleted while it was being prepared.")
                 for kind, final, params in moved:
                     old += [r["storage_relpath"] for r in self.conn.execute(
                         "SELECT storage_relpath FROM media_derivatives WHERE media_id=? AND owner_user_id=?"

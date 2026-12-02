@@ -77,6 +77,19 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
 - **Every route:** login required, owner-scoped (404 for other users), CSRF and same-Origin on every change, and `studio:sequence` events go to the owner's room only. Tests are in `tests/test_video_sequences.py`.
 - **Jobs:** per-owner limit of 50 waiting jobs (429), fair claiming, per-lane CPU budgets, and time limits that kill a job's processes.
 
+**Deleting and concurrency (after M1, review fixes A–F):**
+
+- Permanent delete marks rows (`purged_at`) and removes files only after the commit; it is refused while a live sequence or a non-cache job uses the file.
+- Uploads, job creation and sequence saves re-check the project and every referenced item **inside their own transaction**, so an earlier check cannot go stale (`tests/test_delete_races.py`).
+- Stored paths are resolved inside the owning **project** folder (derivatives included); nothing outside it is deleted.
+
+**Derivatives (M2):**
+
+- Preview copies, filmstrips and waveforms are served only to the owner (404 otherwise), with `Cache-Control: private, no-cache` and `nosniff`; the kind comes from an allow-list.
+- Their files are validated before commit and resolved inside the media's project folder; a start-up sweep deletes only unreferenced files in `derived/` folders.
+- A preview job never attaches derivatives to a file deleted while it ran (re-checked under the write lock).
+- FFmpeg for `video.prepare` gets the stored path as an argument (no shell) and fixed filter graphs; no user text reaches FFmpeg.
+
 **Still to come**, as each milestone lands (plan §9):
 
 - FFmpeg graphs built only from allow-listed nodes

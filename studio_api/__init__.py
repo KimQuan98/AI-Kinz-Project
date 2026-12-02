@@ -29,6 +29,8 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
         migrate(conn)
         from .media_delete import sweep_purged
         sweep_purged(conn)
+        from .video.prepare import sweep_orphan_derivatives
+        sweep_orphan_derivatives(conn)
     finally:
         conn.close()
 
