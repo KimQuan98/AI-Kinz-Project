@@ -671,7 +671,8 @@ Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysi
      - clips with 0, 0.5, 0.9, 1.2 and 1.9 s of motion (including violent jitter): "not measured", no "shaky" claim
      - missing shake data
      - window sizes for 2.0, 2.1, 2.9, 3.5, 4.0, 5.7 and 30 s
-     - a hard 2 s shake at the end is major in an exact 2 s window; a 1.2 s end burst is still found, judged at the 2 s size
+     - a hard 2 s shake at the end is major in an exact 2 s window
+     - a moderate 1.2 s burst at the end (fixed input: its own seed 9, σ 1.5 px) measures 0.64% over the final 2 s window, and the test asserts exactly **minor**. *(Corrected at acceptance: the earlier version of this test allowed minor or major and its input actually measured 1.13%, i.e. major, while the text said minor.)*
      - a real 1.5 s encoded clip end to end
    - Calibration is unchanged: 21/21 in both modes, with identical shake values.
 2. **Memory baseline:** the perf script now records the baseline's private bytes. It shows 1,103 MB committed before analysis starts, and analysis adds 16–56 MB. The closeout's attribution of that memory to OpenCV and onnxruntime was not supported (they load later), so it has been removed; the report states only what was measured.

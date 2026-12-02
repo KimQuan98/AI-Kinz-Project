@@ -813,12 +813,17 @@ def test_shake_near_the_end_is_measured_at_full_window_size():
     f = _pic_findings(sh, 5.8)["shake"]
     assert f.severity == "major" and f.ranges[-1][1] == pytest.approx(5.8, abs=0.11)
     assert "Strongest 2 s window" in f.detail
-    # a 1.2 s burst at the very end fills 60% of the final 2 s window: still found, but
-    # judged at the 2 s window size (minor here), not inflated by a shorter window
+    # a moderate 1.2 s burst at the very end fills 60% of the final 2 s window: it is
+    # found and judged over the full 2 s window. With this fixed input (its own seed,
+    # σ = 1.5 px) the final window measures ≈ 0.64%: minor, between the thresholds.
     dx = np.zeros(57)
-    dx[-12:] = rng.normal(0, 3, 12)
-    f = _pic_findings(_meter_with(dx, [0.97] * 57).result(), 5.8)["shake"]
-    assert f.severity in ("minor", "major") and f.ranges[-1][1] == pytest.approx(5.8, abs=0.11)
+    dx[-12:] = np.random.default_rng(9).normal(0, 1.5, 12)
+    sh = _meter_with(dx, [0.97] * 57).result()
+    tail = sh["windows"][-1]
+    assert tail[1] - tail[0] == pytest.approx(2.0) and an.SHAKE_MINOR <= tail[2] < an.SHAKE_MAJOR
+    f = _pic_findings(sh, 5.8)["shake"]
+    assert f.severity == "minor" and f.metric["value"] < an.SHAKE_MAJOR
+    assert f.ranges[-1][1] == pytest.approx(5.8, abs=0.11)
     # each frame counts once in the overall figure, even where the tail window overlaps
     flat = np.r_[np.zeros(40), np.full(17, 0.0)]
     assert _meter_with(flat, [0.97] * 57).result()["rms_pct"] == pytest.approx(0.0, abs=1e-9)

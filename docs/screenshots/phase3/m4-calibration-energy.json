@@ -79,7 +79,7 @@
           "level_max_dev_db": 0.5
         }
       },
-      "seconds": 0.4
+      "seconds": 0.41
     },
     "black": {
       "passed": true,
@@ -162,7 +162,7 @@
           "level_max_dev_db": 0.5
         }
       },
-      "seconds": 0.38
+      "seconds": 0.37
     },
     "frozen": {
       "passed": true,
@@ -236,7 +236,7 @@
           "level_max_dev_db": 0.5
         }
       },
-      "seconds": 0.39
+      "seconds": 0.4
     },
     "dead_air": {
       "passed": true,
@@ -305,9 +305,9 @@
           "true_peak_dbtp": -3.0,
           "silence_s": 7.43,
           "silences": 5,
-          "noise_floor_db": -81.2,
+          "noise_floor_db": -81.1,
           "signal_db": -21.9,
-          "snr_db": 59.3,
+          "snr_db": 59.2,
           "noise_from": "pauses",
           "noise_pauses": 1,
           "noise_pause_s": 3.85,
@@ -388,11 +388,11 @@
           "active_share": 0.61,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
-          "level_median_db": -22.1,
+          "level_median_db": -22.2,
           "level_max_dev_db": 0.7
         }
       },
-      "seconds": 0.41
+      "seconds": 0.4
     },
     "hiss": {
       "passed": true,
@@ -450,9 +450,9 @@
           "integrated_lufs": -22.6,
           "lra_lu": 4.3,
           "true_peak_dbtp": -2.9,
-          "silence_s": 6.36,
+          "silence_s": 6.46,
           "silences": 6,
-          "noise_floor_db": -42.2,
+          "noise_floor_db": -42.3,
           "signal_db": -21.3,
           "snr_db": 20.9,
           "noise_from": "pauses",
@@ -465,7 +465,7 @@
           "level_max_dev_db": 0.7
         }
       },
-      "seconds": 0.41
+      "seconds": 0.4
     },
     "hiss_continuous": {
       "passed": true,
@@ -520,18 +520,18 @@
           "speech_engine": "energy",
           "integrated_lufs": -22.5,
           "lra_lu": 1.7,
-          "true_peak_dbtp": -2.9,
-          "silence_s": 4.43,
+          "true_peak_dbtp": -2.7,
+          "silence_s": 4.31,
           "silences": 5,
           "noise_floor_db": -42.3,
           "signal_db": -21.4,
-          "snr_db": 21.0,
+          "snr_db": 20.9,
           "noise_from": "pauses",
           "noise_pauses": 4,
           "noise_pause_s": 4.15,
           "active_share": 0.66,
           "clipped_share": 0.0,
-          "sample_peak_dbfs": -2.9,
+          "sample_peak_dbfs": -2.8,
           "level_median_db": -21.2,
           "level_max_dev_db": 0.8
         }
@@ -592,7 +592,7 @@
           "speech_engine": "energy",
           "integrated_lufs": -21.9,
           "lra_lu": 2.7,
-          "true_peak_dbtp": -2.5,
+          "true_peak_dbtp": -2.4,
           "silence_s": 0,
           "silences": 0,
           "noise_floor_db": -34.3,
@@ -603,9 +603,9 @@
           "noise_pause_s": 6.25,
           "active_share": 0.573,
           "clipped_share": 0.0,
-          "sample_peak_dbfs": -2.7,
+          "sample_peak_dbfs": -2.6,
           "level_median_db": -20.9,
-          "level_max_dev_db": 0.7
+          "level_max_dev_db": 0.6
         }
       },
       "seconds": 0.4
@@ -681,7 +681,7 @@
           "level_max_dev_db": 0.8
         }
       },
-      "seconds": 0.42
+      "seconds": 0.43
     },
     "level_jump": {
       "passed": true,
@@ -742,9 +742,9 @@
           "true_peak_dbtp": -3.2,
           "silence_s": 6.33,
           "silences": 7,
-          "noise_floor_db": -81.2,
+          "noise_floor_db": -81.0,
           "signal_db": -24.2,
-          "snr_db": 57.0,
+          "snr_db": 56.8,
           "noise_from": "pauses",
           "noise_pauses": 2,
           "noise_pause_s": 2.1,
@@ -1032,16 +1032,16 @@
           "silence_s": 5.15,
           "silences": 6,
           "noise_floor_db": null,
-          "signal_db": -21.9,
+          "signal_db": -21.8,
           "snr_db": null,
           "noise_from": "not measured: no pause of 1 s or longer",
           "noise_pauses": 0,
           "noise_pause_s": 0.0,
-          "active_share": 0.738,
+          "active_share": 0.735,
           "clipped_share": 0.0,
           "sample_peak_dbfs": -3.0,
           "level_median_db": -21.9,
-          "level_max_dev_db": 0.5
+          "level_max_dev_db": 0.6
         }
       },
       "seconds": 0.42
@@ -1421,7 +1421,7 @@
           "level_max_dev_db": 0.0
         }
       },
-      "seconds": 0.09
+      "seconds": 0.1
     },
     "no_audio": {
       "passed": true,
