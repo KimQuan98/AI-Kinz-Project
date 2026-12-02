@@ -51,6 +51,9 @@ aikinz_uploads/
 *.mp3
 *.wav
 *.m4a
+# Test fixture, not user media: ~23 s of synthetic speech made with the Windows
+# speech synthesiser for the M4 analysis tests (tests/videolib.py).
+!tests/fixtures/audio/speech_tts.wav
 
 # ── Frontend ────────────────────────────────────────────
 frontend/node_modules/

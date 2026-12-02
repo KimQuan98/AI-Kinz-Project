@@ -147,3 +147,43 @@ export interface MediaMetadata {
   vfr: boolean | null
   vfr_ratio: number | null
 }
+
+// ── M4: video analysis ────────────────────────────────────────────────────
+
+export type FindingSeverity = 'major' | 'minor' | 'info' | 'good'
+
+export interface AnalysisFinding {
+  id: string
+  category: 'picture' | 'sound' | 'speech' | 'scenes' | 'format'
+  severity: FindingSeverity
+  title: string
+  detail: string
+  ranges: [number, number][]           // seconds in the source file
+  range_count: number
+  metric: { value?: number | string | null; threshold?: number | null; unit?: string; compare?: string | null;
+    snr_db?: number | null; snr_threshold?: number }
+  confidence: number                   // heuristic, not a calibrated probability
+}
+
+export interface VideoAnalysis {
+  analyzer_version: number
+  media_id: string
+  duration_s: number
+  speech_engine: string | null         // 'energy' or the model name; null without sound
+  ran_on: { picture: 'proxy' | 'original' | null; sound: 'original' | null }
+  measurements: Record<string, Record<string, unknown>>
+  findings: AnalysisFinding[]
+  summary: { issues: number; major: number; minor: number; headline: string }
+  timings: Record<string, number>
+  note: string
+  analysed_at?: string
+}
+
+export interface AnalysisJob { id: string; status: string; progress: number; step: string | null; error: string | null }
+
+export interface AnalysisState {
+  analysis: VideoAnalysis | null
+  job: AnalysisJob | null
+  analyzer_version?: number
+  speech_detection?: { installed: boolean; engine: string | null }
+}

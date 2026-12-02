@@ -155,13 +155,28 @@ class JobContext:
     def input_paths(self) -> list:
         return [p for _mid, p in self.input_items()]
 
-    def ffmpeg(self, args, duration_s=None, step=None):
+    def ffmpeg(self, args, duration_s=None, step=None, stderr_file=None):
         from processors import FFMPEG
         if step:
             self.progress(self._last_pct if self._last_pct >= 0 else 0, step)
         return procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
                          on_progress=lambda p: self.progress(p),
-                         is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s())
+                         is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s(),
+                         stderr_file=str(stderr_file) if stderr_file else None)
+
+    def ffmpeg_stream(self, args, *, chunk_bytes, on_chunk, total_bytes=None, step=None,
+                      progress_span=(0.0, 100.0), stderr_file=None):
+        """FFmpeg with raw output streamed to `on_chunk` (procs.run_ffmpeg_stream).
+        Progress is mapped into `progress_span` of the job's percentage."""
+        from processors import FFMPEG
+        lo, hi = progress_span
+        if step:
+            self.progress(lo, step)
+        return procs.run_ffmpeg_stream(self.job_id, FFMPEG, list(args), chunk_bytes=chunk_bytes,
+                                       on_chunk=on_chunk, total_bytes=total_bytes,
+                                       on_progress=lambda p: self.progress(lo + (hi - lo) * p / 100),
+                                       is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s(),
+                                       stderr_file=str(stderr_file) if stderr_file else None)
 
 
 # ── Output commit + recovery helpers ────────────────────────────────────────
@@ -433,6 +448,10 @@ class Worker:
         if not isinstance(result, dict):
             raise RuntimeError("The job produced no result.")
         with transaction(self.conn):
+            # Re-checked under the write lock (as for derivatives): a cancel or
+            # a permanent delete that arrived while the job ran wins.
+            if repo.is_cancel_requested(self.conn, ctx.job_id):
+                raise procs.JobCancelled()
             summary = jt.on_commit(self.conn, row, result) if jt.on_commit else result
             repo.transition_in_tx(self.conn, ctx.job_id, "completed", progress=100, step="Done",
                                   message="Completed", result=summary if isinstance(summary, dict) else None)

@@ -172,6 +172,13 @@ def main() -> int:
             # video actually plays in the Studio
             page.goto(f"{BASE}/studio/video?project={vid_p['id']}")
             page.wait_for_selector("video[controls]")
+            # wait for the preview copy: when it finishes mid-check the player
+            # swaps from the original to it, which interrupts play() (a race)
+            try:
+                page.wait_for_function("() => !document.querySelector('.prep-badge')", timeout=120000)
+                page.wait_for_timeout(500)
+            except Exception:
+                pass
             # Phase 3 M2: the Studio plays the 960x540 preview copy once it is
             # prepared, and the 1280x720 original until then. Either is correct.
             played = page.evaluate("""async () => { const v = document.querySelector('video[controls]');

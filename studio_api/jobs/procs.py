@@ -60,14 +60,30 @@ def active_count(job_id: str) -> int:
         return len(_procs.get(job_id, ()))
 
 
+def _drain_stderr(p: subprocess.Popen, tail: List[str], path: Optional[str]) -> None:
+    fh = open(path, "w", encoding="utf-8") if path else None
+    try:
+        for line in p.stderr:
+            if fh:
+                fh.write(line)
+            tail.append(line.rstrip())
+            del tail[:-40]
+    finally:
+        if fh:
+            fh.close()
+
+
 def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
                duration_s: Optional[float] = None,
                on_progress: Optional[Callable[[float], None]] = None,
                is_cancelled: Callable[[], bool] = lambda: False,
                log: Optional[Callable[[str], None]] = None,
-               timeout_s: int = 3600) -> List[str]:
+               timeout_s: int = 3600,
+               stderr_file: Optional[str] = None) -> List[str]:
     """Run FFmpeg for a job with real progress; raises on failure/cancel.
     Returns the last 40 lines of FFmpeg's log (filters such as vfrdet report there).
+    `stderr_file`: also write FFmpeg's whole log there (analysis filters report
+    one line per event, far more than 40).
     `timeout_s` is a real deadline: a timer kills the process when it passes
     (reading FFmpeg's output would otherwise block until it ends)."""
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args]
@@ -86,12 +102,7 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
     watchdog.daemon = True
     watchdog.start()
 
-    def _drain_stderr():
-        for line in p.stderr:
-            stderr_tail.append(line.rstrip())
-            del stderr_tail[:-40]
-
-    t = threading.Thread(target=_drain_stderr, daemon=True)
+    t = threading.Thread(target=_drain_stderr, args=(p, stderr_tail, stderr_file), daemon=True)
     t.start()
     try:
         for line in p.stdout:
@@ -114,6 +125,94 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
             raise RuntimeError(f"FFmpeg failed (exit {p.returncode}): "
                                + (stderr_tail[-1] if stderr_tail else "no output"))
         return list(stderr_tail)
+    finally:
+        watchdog.cancel()
+        if p.poll() is None:
+            p.kill()
+        _unregister(job_id, p)
+
+
+def run_ffmpeg_stream(job_id: str, ffmpeg: str, args: List[str], *,
+                      chunk_bytes: int,
+                      on_chunk: Callable[[bytes], None],
+                      total_bytes: Optional[int] = None,
+                      on_progress: Optional[Callable[[float], None]] = None,
+                      is_cancelled: Callable[[], bool] = lambda: False,
+                      log: Optional[Callable[[str], None]] = None,
+                      timeout_s: int = 3600,
+                      stderr_file: Optional[str] = None) -> List[str]:
+    """Run FFmpeg for a job with raw output on stdout (`args` must end with an
+    output to `pipe:1`), handing it to `on_chunk` in pieces of `chunk_bytes`
+    (the last piece may be shorter). Used by analysis, so long files need no
+    huge temporary files. The process is registered under the job like
+    run_ffmpeg's, so only its own job's cancel kills it; progress is the share
+    of `total_bytes` read; the deadline, failure and cancel rules are the same.
+    Returns the last 40 lines of FFmpeg's log."""
+    cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-nostats", *args]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False)
+    _register(job_id, p)
+    tail: List[str] = []
+    timed_out = threading.Event()
+
+    def _expire():
+        if p.poll() is None:
+            timed_out.set()
+            p.kill()
+
+    watchdog = threading.Timer(max(1, timeout_s), _expire)
+    watchdog.daemon = True
+    watchdog.start()
+
+    def _drain():
+        fh = open(stderr_file, "w", encoding="utf-8") if stderr_file else None
+        try:
+            for raw in p.stderr:
+                line = raw.decode("utf-8", "replace")
+                if fh:
+                    fh.write(line)
+                tail.append(line.rstrip())
+                del tail[:-40]
+        finally:
+            if fh:
+                fh.close()
+
+    t = threading.Thread(target=_drain, daemon=True)
+    t.start()
+    read = 0
+    last_pct = -1.0
+    try:
+        buf = b""
+        while True:
+            if is_cancelled():
+                kill_job(job_id)
+                raise JobCancelled()
+            data = p.stdout.read(chunk_bytes - len(buf))
+            if not data:
+                break
+            buf += data
+            read += len(data)
+            if len(buf) >= chunk_bytes:
+                on_chunk(buf)
+                buf = b""
+            if total_bytes and on_progress:
+                pct = min(99.0, read / total_bytes * 100)
+                if pct - last_pct >= 1:
+                    last_pct = pct
+                    on_progress(pct)
+        if buf:
+            on_chunk(buf)
+        p.wait(timeout=timeout_s)
+        t.join(timeout=2)
+        if is_cancelled():
+            raise JobCancelled()
+        if timed_out.is_set():
+            raise TimeoutError(f"FFmpeg was stopped after its {timeout_s} s time limit.")
+        if p.returncode != 0:
+            if log:
+                for l in tail:
+                    log(l)
+            raise RuntimeError(f"FFmpeg failed (exit {p.returncode}): " + (tail[-1] if tail else "no output"))
+        return list(tail)
     finally:
         watchdog.cancel()
         if p.poll() is None:

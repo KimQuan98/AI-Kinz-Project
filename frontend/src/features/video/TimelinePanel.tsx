@@ -12,6 +12,7 @@ import {
 import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
+import { type ClipMark, markGeometry } from './analysisMarks'
 
 const HEIGHT_KEY = 'aikinz.video.timelineHeight'
 const SNAP_KEY = 'aikinz.video.snap'
@@ -111,6 +112,8 @@ export function TimelinePanel(props: {
   canUndo: boolean
   canRedo: boolean
   actions: TimelineActions
+  /** Analysis findings per media id, drawn on the clips (M4). */
+  marks?: Record<string, ClipMark[]>
 }) {
   const { sequenceId, doc, media, prep, playheadUs, selection, onSelect, onCommit, onPlayhead, actions } = props
   const fps = doc.settings.fps
@@ -435,6 +438,12 @@ export function TimelinePanel(props: {
                           {t.kind === 'audio' && st?.derivatives.waveform && (
                             <ClipWaveform info={st.derivatives.waveform} inUs={it.in_us} outUs={it.out_us} width={w} height={TRACK_H - 12} />
                           )}
+                          {(props.marks?.[it.media_id] ?? []).map((mk, i) => {
+                            if (mk.on !== 'both' && mk.on !== t.kind) return null
+                            const g = markGeometry(mk, it, pps, w)
+                            return g && <span key={i} className={`clip-mark sev-${mk.severity}${mk.point ? ' point' : ''}`}
+                              style={{ left: g.left, width: g.width }} title={mk.title} aria-hidden="true" />
+                          })}
                           <span className="clip-label">
                             {m?.removed && <AlertTriangle size={12} />}{it.link && <Link2 size={10} />}{muted && <VolumeX size={11} />}
                             {' '}{m?.filename ?? 'Missing media'}{it.speed !== 1 ? ` · ${it.speed}×` : ''}

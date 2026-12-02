@@ -166,3 +166,35 @@
 .ci-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .add-to-tl { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .input.sm, .select.sm { padding: 4px 8px; font-size: 12.5px; }
+
+/* ── M4: analysis panel and timeline marks ─────────────────────────────── */
+.analysis-panel { display: flex; flex-direction: column; gap: 8px; }
+.analysis-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.analysis-head .meta-title { display: inline-flex; align-items: center; gap: 6px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.analysis-summary { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0; }
+.analysis-summary.bad { color: var(--error); }
+.analysis-summary.warn { color: var(--warning); }
+.analysis-summary.ok { color: var(--success); }
+.finding-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.finding { border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--radius-sm); padding: 8px 10px; background: var(--card); }
+.finding p { margin: 4px 0 0; }
+.finding.sev-major { border-left-color: var(--error); }
+.finding.sev-minor { border-left-color: var(--warning); }
+.finding.sev-info { border-left-color: var(--line-strong); }
+.finding.sev-good { border-left-color: var(--success); }
+.finding-head { display: flex; align-items: center; gap: 8px; }
+.sev-badge { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; }
+.sev-badge.sev-major { color: var(--error); }
+.sev-badge.sev-minor { color: var(--warning); }
+.sev-badge.sev-info { color: var(--ink-3); }
+.sev-badge.sev-good { color: var(--success); }
+.finding-ranges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+.range-chip { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); cursor: pointer; }
+.range-chip:hover, .range-chip:focus-visible { border-color: var(--primary); }
+.finding-conf { font-style: italic; }
+.tl-clip .clip-mark { position: absolute; bottom: 0; height: 5px; border-radius: 1px; pointer-events: none; z-index: 2; opacity: 0.9; }
+.tl-clip .clip-mark.sev-major { background: var(--error); }
+.tl-clip .clip-mark.sev-minor { background: var(--warning); }
+.tl-clip .clip-mark.sev-info { background: var(--ink-2); }
+.tl-clip .clip-mark.point { height: 100%; top: 0; width: 2px; opacity: 0.6; }

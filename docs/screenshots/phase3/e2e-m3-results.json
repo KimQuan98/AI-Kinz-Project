@@ -29,13 +29,13 @@
   "broll_drop_start": 13000000,
   "trimmed_out": 8000000,
   "quick_preview": {
-    "src": "http://127.0.0.1:5063/api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/derivatives/proxy?v=989aaa1431de",
-    "t": 5.77669,
+    "src": "http://127.0.0.1:5063/api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/derivatives/proxy?v=776d26689843",
+    "t": 5.78579,
     "paused": false,
-    "timecode": "0:00:01:23 / 0:00:20:00"
+    "timecode": "0:00:01:25 / 0:00:20:00"
   },
   "quick_preview_seek": {
-    "src": "http://127.0.0.1:5063/api/v2/media/0bacf454a2224953b1ba4658c20e8e83/derivatives/proxy?v=c256fcaa0d2e",
+    "src": "http://127.0.0.1:5063/api/v2/media/aae4a4d4f37f4117b975433745b860af/derivatives/proxy?v=7dd12ef4d468",
     "t": 2
   },
   "zoom_anchor_drift_px": 0,
@@ -45,5 +45,5 @@
   ],
   "fast_spin_drift_px": 0.28,
   "limit_drift_px": 1,
-  "server_log_tail": "/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:22] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:22] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:22] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:22] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:22] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:24] \"GET /api/v2/sequences/01b90e256a23414e9bed12a00ed3f8a8 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:24] \"GET /api/v2/sequences/01b90e256a23414e9bed12a00ed3f8a8 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:24] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/derivatives/proxy?v=989aaa1431de HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:24] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/derivatives/proxy?v=989aaa1431de HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:24] \"GET /api/v2/media/5ef637c9c5b341bbafd2ea84e479c782/derivatives/proxy?v=989aaa1431de HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 10:51:25] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:25] \"PUT /api/v2/sequences/01b90e256a23414e9bed12a00ed3f8a8/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 10:51:26] \"GET /api/v2/sequences/01b90e256a23414e9bed12a00ed3f8a8 HTTP/1.1\" 200 -\n"
+  "server_log_tail": "HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/sequences/9741ef6cb4154296b1e9dc369975bac6 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/sequences/9741ef6cb4154296b1e9dc369975bac6 HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/derivatives/proxy?v=776d26689843 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/derivatives/proxy?v=776d26689843 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:45:58] \"GET /api/v2/media/78abe04cae8b48ac9e3822a0792a98c4/derivatives/proxy?v=776d26689843 HTTP/1.1\" 206 -\n127.0.0.1 - - [02/Dec/2026 13:46:00] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 13:46:00] \"PUT /api/v2/sequences/9741ef6cb4154296b1e9dc369975bac6/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [02/Dec/2026 13:46:00] \"GET /api/v2/sequences/9741ef6cb4154296b1e9dc369975bac6 HTTP/1.1\" 200 -\n"
 }

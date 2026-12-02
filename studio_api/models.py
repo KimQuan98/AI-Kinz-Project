@@ -50,6 +50,19 @@ MODELS: Dict[str, ModelSpec] = {
         license="MIT (OpenCV Model Zoo)",
         hosts=("github.com", "media.githubusercontent.com", "raw.githubusercontent.com"),
     ),
+    # Plan §6 / decision D2: speech detection for video analysis. Revision
+    # pinned to the v5.1.2 tag; without it analysis reports energy only.
+    "silero_vad": ModelSpec(
+        name="silero_vad",
+        title="Silero VAD speech detector",
+        purpose="Finds speech in video analysis. Without it, analysis reports sound vs. quiet (energy-based) only.",
+        filename="silero_vad_v5.1.2.onnx",
+        url="https://github.com/snakers4/silero-vad/raw/v5.1.2/src/silero_vad/data/silero_vad.onnx",
+        sha256="2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f",
+        size_bytes=2327524,
+        license="MIT (Silero Team)",
+        hosts=("github.com", "raw.githubusercontent.com"),
+    ),
 }
 
 _state: Dict[str, dict] = {}

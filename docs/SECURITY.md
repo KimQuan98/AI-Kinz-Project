@@ -90,13 +90,20 @@ The old UI's shared resources are now owned per user too: jobs, the queue, uploa
 - A preview job never attaches derivatives to a file deleted while it ran (re-checked under the write lock).
 - FFmpeg for `video.prepare` gets the stored path as an argument (no shell) and fixed filter graphs; no user text reaches FFmpeg.
 
+**Analysis (M4):**
+
+- `POST /media/<mid>/video-analyze` and `GET /media/<mid>/video-analysis` are owner-checked: another user's or a purged item answers 404 (no existence leak); queueing needs CSRF and same Origin; only live video/audio items can be analysed (a removed item's cached result can still be read).
+- The job's input is checked inside its creating transaction (owner, project, live) and analysis rows are written with the job owner's id only after re-checking, under the write lock, that the job was not cancelled and the file was not purged. A permanent delete cancels a queued or running analysis (a cache job) instead of being blocked by it, and deletes its `video_analyses` rows (and, since M4, Phase 2's `image_analyses` rows too).
+- Both FFmpeg passes take the stored path as an argument (no shell) and fixed filter graphs; no user text reaches FFmpeg. Streamed processes are registered under their job, so only that job's cancel or deadline stops them.
+- The Silero VAD model is in the Model Center allow-list: HTTPS from GitHub only, a pinned revision (v5.1.2), size and SHA-256 checked before use, downloaded only by a user click. A file with a wrong hash is ignored.
+
 **Still to come**, as each milestone lands (plan §9):
 
 - FFmpeg graphs built only from allow-listed nodes
 - user text reaching FFmpeg only as sanitised ASS captions in a file
 - a per-owner preview cache
 - render limits
-- model downloads for Silero VAD and faster-whisper through the Model Center allow-list
+- the faster-whisper model download through the Model Center allow-list (Silero VAD: done in M4)
 
 ## Known remaining risks
 

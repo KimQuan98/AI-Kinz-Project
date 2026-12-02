@@ -15,8 +15,8 @@ A living report: each milestone adds its section with the results that were actu
 |---|---|---|
 | M1 | Architecture and workflow foundation | **Done**; accepted in review, subject to the permanent-delete fixes (done, `097ece5`) |
 | M2 | Video upload and preview | **Done**; accepted in review (`2033e56`) |
-| M3 | Persistent multi-track timeline (editing) | **Done** (`8dcc178`); the review's four closeout items are fixed and tested in the M3 closeout commit (section below); waiting for acceptance |
-| M4 | Video analysis | Not started |
+| M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
+| M4 | Video analysis | **Done** (section below); waiting for review |
 | M5 | AI-assisted editing | Not started |
 | M6 | Captions and audio editing | Not started |
 | M7 | Rendering and export | Not started |
@@ -44,8 +44,10 @@ A living report: each milestone adds its section with the results that were actu
 | "Used in N sequences" warning when removing a file | **Implemented** (M2) |
 | Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
 | Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
-| Caption editing, transitions and effects editing | **Not implemented** (M4–M7); the timeline shows existing captions and keeps transitions valid |
-| Video analysis, Auto Edit, captions, audio tools, rendering, export | **Not implemented** (M4–M7). Each tab says so. |
+| Caption editing, transitions, effects, transform and crop editing | **Not implemented** (captions M6; transitions, effects, transform/crop M7, approved after M3); the timeline shows existing captions and keeps transitions valid |
+| Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). |
+| Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
+| Auto Edit, captions, audio tools, rendering, export | **Not implemented** (M5–M7). Each tab says so. |
 | Speech-to-text | **Unavailable** until faster-whisper and a model are installed (D1, M6) |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
@@ -387,7 +389,7 @@ The review accepted the M3 architecture and asked for four fixes or verification
 
 | Suite | Result |
 |---|---|
-| vitest (`npm test`) | **70 passed** (56 before): commands 63, zoom 10 (+2 long-sequence tests), playback 4 |
+| vitest (`npm test`) | **70 passed** (56 before): commands 56 + zoom 10 (+2 long-sequence tests) + playback 4 = 70 *(corrected in M4; the closeout first said “commands 63”)* |
 | `pytest tests` | **490 passed** (unchanged; the command fixtures still validate unchanged on the server) |
 | `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
 | `npm audit` | 0 vulnerabilities |
@@ -401,7 +403,7 @@ Screenshots: `25-quick-preview-audio.png`, `26-zoom-fit-16min.png`, `26-zoom-fit
 
 What the columns mean:
 - **Planned**: inside an approved milestone's scope.
-- **Proposed**: not in any approved milestone yet; I recommend adding it where shown. It needs your approval.
+- **Approved addition**: was not in an approved milestone; proposed in the closeout and **approved after the M3 review (2026-12-02)**. Now written into the plan's milestone rows (§10).
 - **Outside Phase 3**: no implementation commitment in Phase 3.
 
 Rendering (M7) does **not** deliver any editing control by itself. It draws what the timeline already holds. Controls that put transitions, effects or transforms into the timeline are separate items below.
@@ -414,31 +416,203 @@ Some rows were in the **M3 plan but not delivered** (§2.3, §4.6). They are mar
 | Multi-layer compositing in **Quick preview** | Outside Phase 3 | — | Quick preview is defined as the top visible clip (§4.6). The exact result is the Rendered preview (M7). |
 | Transitions in the rendered result (`xfade`, audio crossfade) | Planned | M7 | §4.2.1 contract and render tests |
 | Transitions added by the AI planner | Planned | M5 | CutPlan op `add_transition` (§7) |
-| **Manual** transition editing (add, change type and length, remove; TransitionInspector) | Proposed | **M7** | Listed in §2.3 but in no milestone row. Belongs with M7, where the Rendered preview can show the result. |
+| **Manual** transition editing (add, change type and length, remove; TransitionInspector) | Approved addition | **M7** | Listed in §2.3 but in no milestone row. Belongs with M7, where the Rendered preview can show the result. |
 | Effects in the rendered result (looks, denoise) | Planned | M7 (video looks), M6 (clip audio denoise) | §4.2 step 7, §8 |
-| Effects **controls** (choose a look per clip) | Proposed | **M7** | No milestone row includes it. Same reason as transitions. |
-| Transform, crop and position controls (schema fields exist; the compiler applies them, §4.2 step 6) | Proposed | **M7** | The rendered preview is the only place they can be seen correctly. Quick preview keeps saying it does not draw them. |
+| Effects **controls** (choose a look per clip) | Approved addition | **M7** | No milestone row includes it. Same reason as transitions. |
+| Transform, crop and position controls (schema fields exist; the compiler applies them, §4.2 step 6) | Approved addition | **M7** | The rendered preview is the only place they can be seen correctly. Quick preview keeps saying it does not draw them. |
 | Caption editing (cue list, drag on the lane, split/merge, styles, SRT/VTT) | Planned | M6 | §8 |
 | Caption preview overlay in Quick preview | Planned | M6 | §4.6 promises an HTML overlay with the same fonts as the export (D3) |
-| Keyboard movement of clips (nudge by frame or second) | Proposed | **M6** | Shares the "nudge" interaction M6 already needs for caption cues (§8) |
-| Box (marquee) selection | Proposed | **M6** | With the keyboard work, before M8 |
-| Keyboard navigation from plan §2.3: J/K/L shuttle, ←/→ frame step anywhere, +/− zoom keys | **M3 plan, not delivered** → Proposed | **M6** | Today ←/→ and Home/End work only on the focused ruler; Space, S, Delete, Ctrl+Z/Y work everywhere |
-| Accessibility pass (every control has an accessible name, visible focus, a keyboard-only edit) | Proposed + **M8 release gate** | M6 build, M8 accept | §2.3 promises accessible names; M8 should prove it with a keyboard-only browser test and an automated a11y scan |
+| Keyboard movement of clips (nudge by frame or second) | Approved addition | **M6** | Shares the "nudge" interaction M6 already needs for caption cues (§8) |
+| Box (marquee) selection | Approved addition | **M6** | With the keyboard work, before M8 |
+| Keyboard navigation from plan §2.3: J/K/L shuttle, ←/→ frame step anywhere, +/− zoom keys | **M3 plan, not delivered** → Approved addition | **M6** | Today ←/→ and Home/End work only on the focused ruler; Space, S, Delete, Ctrl+Z/Y work everywhere |
+| Accessibility pass (every control has an accessible name, visible focus, a keyboard-only edit) | Approved addition + **M8 release gate** | M6 build, M8 accept | §2.3 promises accessible names; M8 should prove it with a keyboard-only browser test and an automated a11y scan |
 | Sync lock (ripple moves other tracks too) | Outside Phase 3 | — (Phase 4 editing depth) | M5 must still state which tracks a CutPlan `remove_range` ripples (§7: "across linked tracks") and leave music unchanged unless asked |
 | Insert-and-push and overwrite edit modes | Outside Phase 3 | — (Phase 4 editing depth) | Today a drop never overwrites; it goes after existing clips |
-| Track renaming and reordering (TrackInspector) | Proposed | **M6** | Fits the audio mixer and track headers work; `setTrackProps` already accepts a name |
+| Track renaming and reordering (TrackInspector) | Approved addition | **M6** | Fits the audio mixer and track headers work; `setTrackProps` already accepts a name |
 | Persistent undo history across reloads | Outside Phase 3 | — | Plan §3.4: undo is per session; restore from revisions after a reload. The editor now says so. |
-| Timeline virtualisation (draw only the clips in view) | **M3 plan, not delivered** → Proposed | **M5**, with an **M8 release gate** | M5 silence removal can create hundreds of clips from one long recording, so it is needed before M5 ships. The closeout drew 721 clips without errors, but frame times were not measured. |
-| Performance targets on long sequences and many clips | Proposed + **M8 release gate** | M5 build, M8 accept | Suggested gate: a 4-hour sequence with 2,000 clips scrolls and zooms at interactive frame rates in Edge (budget measured, not assumed) |
-| Gap-free Quick preview at cuts (two players swapped, §4.6) | **M3 plan, not delivered** → Proposed | **M5** | M5 reviews many-cut plans in Quick preview; today a cut to a different file can pause briefly |
-| Filmstrip tiles capped at 80 per clip | Proposed | M5 (with virtualisation) | Long clips show blank lanes past the cap |
+| Timeline virtualisation (draw only the clips in view) | **M3 plan, not delivered** → Approved addition | **M5**, with an **M8 release gate** | M5 silence removal can create hundreds of clips from one long recording, so it is needed before M5 ships. The closeout drew 721 clips without errors, but frame times were not measured. |
+| Performance targets on long sequences and many clips | Approved addition + **M8 release gate** | M5 build, M8 accept | Suggested gate: a 4-hour sequence with 2,000 clips scrolls and zooms at interactive frame rates in Edge (budget measured, not assumed) |
+| Gap-free Quick preview at cuts (two players swapped, §4.6) | **M3 plan, not delivered** → Approved addition | **M5** | M5 reviews many-cut plans in Quick preview; today a cut to a different file can pause briefly |
+| Filmstrip tiles capped at 80 per clip | Approved addition | M5 (with virtualisation) | Long clips show blank lanes past the cap |
 | Old editor `remove_silence` correction and regression test | Planned follow-up + **M8 release gate** | before M4 code that shares it, at the latest M8 | Recorded since M2 |
 | `ws` advisories | Done | closeout | Pinned to 8.23.0, 0 vulnerabilities. M8 re-runs `npm audit` and `pip-audit` as a gate. |
 
-**Proposed M8 release acceptance items from this list:**
+**M8 release acceptance items from this list (approved; in the plan's M8 row):**
 1. a keyboard-only edit in the browser, plus an automated accessibility scan
 2. measured long-sequence performance (4 hours, 2,000 clips)
 3. the Rendered preview shows compositing, transitions, effects and transforms correctly (render tests)
 4. the old `remove_silence` regression test passes
 5. `npm audit` and `pip-audit` are clean, or every remaining advisory is documented
 6. every "Outside Phase 3" row is still shown as not implemented wherever it could appear
+
+---
+
+## M4: Video analysis
+
+### What was built
+
+- **`video.analyze` job** (`studio_api/video/analyze.py`): light lane, data-only, one input (owner, project and liveness checked inside the creating transaction). Queueing is atomic: one waiting or running analysis per file. The time limit is 15 min + 2 × the file's length. Results go to `video_analyses`, one row per media item and `ANALYZER_VERSION`. The row is written in the same transaction as the job's completion, after re-checking under the write lock that the job was not cancelled and the file was not purged.
+- **Analyser** (`studio_api/video/analysis.py`): two FFmpeg passes, both tracked and cancellable by their own job only.
+
+| Finding | Technique | Runs on | Thresholds (calibrated below) |
+|---|---|---|---|
+| Scenes (info) | `scdet` score ≥ 10 makes a candidate. It is **confirmed** only if the phase-correlation response across it drops below 0.5. | Preview copy | Real cuts: response ≤ 0.09. Camera shake: scdet scores up to 15 but response ≥ 0.92. |
+| Black picture | `blackdetect`, pixel threshold 0.10, ≥ 0.5 s | Preview copy | Minor; major if one section ≥ 3 s |
+| Picture does not change | `freezedetect` −50 dB, ≥ 2 s, minus black time | Preview copy | Minor ("a frozen camera, or a static screen or slide") |
+| Dead air | Black or frozen **and** silent at the same time, ≥ 2 s | Both | Major |
+| Black bars | `cropdetect` at 2 fps, median box of the non-black frames | Preview copy | Minor if each bar is ≥ 3% of the frame |
+| Camera shake | 10 fps, 160 px grey frames → OpenCV phase correlation → trajectory. Shake = RMS of (trajectory − its 1 s moving average), as % of the frame width, per 2 s window. Motion across confirmed cuts is ignored. **Only windows whose frames match well (median response ≥ 0.8) count.** If fewer than half do, the result is "Camera shake not measured reliably" (info), not a shake value. | Preview copy | Minor ≥ 0.3%, major ≥ 1.0% (over trusted windows) |
+| Silences | `silencedetect` −30 dB / 0.5 s: the existing `detect_silence` parameters and parsing rules, proven equal by test | Original | Minor if one is ≥ 2 s, or ≥ 1 s at the start or end; otherwise info |
+| Loudness | `ebur128`: integrated LUFS, LRA, true peak | Original | Quiet < −24 LUFS (major < −30); loud > −9; true peak > −1 dBTP; LRA > 15 LU |
+| Level changes | 3 s blocks of sound more than 10 dB from the median block | Original | Minor |
+| Noise floor / SNR | 50 ms RMS windows of 16 kHz mono. Noise = 10th percentile of the non-speech windows (digital silence excluded). SNR = speech (or sound) RMS − noise. Measured **only** in real pauses (≥ 1 s), and only with ≥ 5% speech or sound present; otherwise "not measured". | Original | Noise > −50 dBFS minor (> −40 major); SNR < 20 dB minor (< 10 major) |
+| Clipping | Share of samples at ≥ −0.1 dBFS, streamed at the native rate and channels | Original | Minor ≥ 0.01%, major ≥ 0.1% |
+| Speech | **Silero VAD v5.1.2** when installed (Silero's own window and hysteresis rules) | Original, 16 kHz | Info |
+| Sound vs. quiet | Without the model: an energy threshold halfway between the file's quiet and loud levels. Labelled **"energy-based … not speech detection"**. | Original | Info |
+| Format | Low resolution (< 480 px short side), measured VFR, HDR, no sound track | Header | Minor / info |
+
+- **Findings carry** severity, time ranges (source seconds), the measured value, the threshold, the unit, and a confidence. The confidence is a **heuristic**: 0.5 at the threshold, rising to 0.95 as the value moves past it. The UI says "Heuristic confidence 0.73 (a rule of thumb, not a probability)", and every result carries the note "Confidence values are heuristics, not calibrated probabilities."
+- **Streaming:** new `procs.run_ffmpeg_stream` and `JobContext.ffmpeg_stream`. Raw frames and samples go from FFmpeg's stdout to numpy and OpenCV in chunks, under the same job registration, deadline and cancel rules as `run_ffmpeg`. `run_ffmpeg` can also write the full log to a file, because filters report far more than 40 lines. The data-job commit now re-checks cancellation under the write lock, as the derivative commit already did.
+- **Silero VAD** is in the Model Center allow-list:
+  - URL `github.com/snakers4/silero-vad/raw/v5.1.2/…/silero_vad.onnx`
+  - 2,327,524 bytes, SHA-256 `2623a295…788f`, MIT
+  - runs on onnxruntime 1.32 (already installed), one thread
+  - downloaded only by a user click; a file with a wrong hash is ignored
+- **API:**
+  - `POST /api/v2/media/<mid>/video-analyze` returns the cached result, or queues a job (202); `?force=1` analyses again
+  - `GET /api/v2/media/<mid>/video-analysis` returns the cached result or `null`, the latest job, and whether speech detection is installed
+- **Delete:** `video.analyze` is a cache job, so a permanent delete cancels it rather than being blocked by it. Purge deletes the item's `video_analyses` rows. I also found that Phase 2's `image_analyses` rows survived a purge; they are now deleted too.
+- **UI:**
+  - The Analyze tab replaces the "not built yet" notice. It works on the selected clip's file, or the file selected in the bin.
+  - Analyse / Analyse again, with live progress from the owner-only job events.
+  - A summary line, and findings with severity, measured value and threshold, heuristic confidence, and time chips.
+  - A chip moves the playhead to that moment on the clip (source time mapped through the clip's in point and speed), or seeks the Source viewer when the file is not on the timeline.
+  - Ranged findings are drawn on the timeline clips: black, frozen, shake and scene cuts on video; long silences, clipping and level changes on audio; dead air on both.
+- **Not done (by design):** no edits are suggested or applied (Auto Edit is M5). Nothing is analysed automatically after upload.
+
+### Calibration on generated clips
+
+`tests/videolib.py` builds 19 clips:
+- **Picture:** real photographs (scikit-image samples) as a still "set", per-frame sensor noise, a small moving subject, and a 1280×720 camera crop that stays still, jitters (shake) or moves smoothly (pan).
+- **Sound:** a ~23 s synthetic speech passage (Windows speech synthesiser; fixture `tests/fixtures/audio/speech_tts.wav`), with faint room noise.
+- **Defects** are inserted at known times.
+
+`tests/calibrate_video_analysis.py` runs the same analysis code. Results: **19/19 as expected with energy-based sound, and 19/19 with Silero VAD** (`m4-calibration-energy.json`, `m4-calibration-vad.json`).
+
+| Clip (defect) | Major/minor findings | Picture measured | Sound measured | Sound/speech share (energy / VAD) |
+|---|---|---|---|---|
+| clean | — | 0 cuts · shake 0.025% | −22.6 LUFS · TP −3.0 · noise −81 dBFS · clip 0% | 0.74 / 0.75 |
+| black (3.5 s at 8 s) | black **major** | black 3.53 s (8.0–11.5) | as clean | 0.74 / 0.75 |
+| frozen (4 s at 8 s) | frozen minor | frozen 3.4 s | as clean | 0.74 / 0.75 |
+| dead air (black + silence 8–11.5 s) | dead air **major**, black **major**, silence minor | black 3.53 s | −22.8 LUFS | 0.61 / 0.62 |
+| long silence (3.5 s) | silence minor | — | −22.8 LUFS | 0.61 / 0.61 |
+| hiss (white noise, amplitude 0.025) | noise minor | — | noise −42.2 dBFS, SNR 20.9 | 0.66 / 0.75 |
+| noisy (white noise, amplitude 0.063) | noise **major** | — | noise −34.3 dBFS, SNR 13.1 | 0.65 / 0.76 |
+| quiet (−19 dB) | too quiet **major** | — | −38.6 LUFS | 0.66 / 0.75 |
+| level jump (−20 dB for 9 s) | level changes minor, loudness range minor | — | LRA 21.3 LU, block deviation 18.2 dB | 0.70 / 0.76 |
+| clipped (+14 dB, hard clip) | clipping **major**, true peak minor | — | 3.01% of samples clipped, TP +0.4 | 0.70 / 0.77 |
+| letterbox (2.39:1 in 16:9) | black bars minor | bars 15.6% per side (expected 15.6%) | — | — |
+| shaky (±24 px of 1280 per frame) | shake **major** | 1.49% · 0 false cuts | — | — |
+| gentle shake (±7 px) | shake minor | 0.44% | — | — |
+| smooth pan (15 px/s) | — (not shake) | 0.041% | — | — |
+| turbulent (fixed camera, picture changing everywhere every frame; added after the real clip) | — (info: shake not measured reliably) | median frame match 0.74, 0% of windows trusted | — | — |
+| scenes (4 shots) | — (info: 3 cuts at 5/10/15 s) | cut scores 24.9 / 19.0 / 21.4 | — | — |
+| speech WAV | — | — | as clean | 0.74 / 0.75 |
+| steady tone (440 Hz, −12 dBFS) | — | — | noise "not measured" | 1.00 / **0.00** (not speech) |
+| video without sound | — (info: no sound track) | as clean | — | — |
+
+**What calibration changed** (each change measured, not guessed):
+1. Shake was first measured on `testsrc2`, whose animated patterns read as 1.8% "shake". The clips were rebuilt as camera-like footage. The thresholds were then set between pan (0.04%) and ±7 px jitter (0.44%): minor 0.3%, major 1.0%.
+2. Jitter alone pushed `scdet` to 15, above a plain score threshold. A cut is now confirmed by the phase-correlation response, which cleanly separated cuts (≤ 0.09) from shake, pan and clean footage (≥ 0.92).
+3. A steady tone has no level dynamics, so a percentile threshold called it all quiet and reported its level as "noise". Sound activity now adapts to the file's level spread, and the noise floor is measured only in real pauses.
+4. **From the real clip:** shake on footage dominated by moving water was a false positive (see below). Windows are now trusted only when frames match well, and the "turbulent" clip was added to cover this.
+5. Freeze tolerance: −60 dB missed the first ~0.6 s of an encoded freeze (x264 keeps refining the held frame), and −40 dB flagged camera noise as frozen. I chose −50 dB. The start is still reported up to ~0.65 s late; this is documented and tested.
+
+### Real-clip validation
+
+**Clip:** `Testing123.mp4`, supplied by the user.
+- 42.7 s, 720×1280 portrait (rotation flag 270°), 30 fps H.264, AAC 48 kHz stereo.
+- A handheld phone recording outdoors: people in scuba gear standing and swimming in the sea, the camera following them, a wide pan around 24–30 s, constant wind and wave noise.
+- The clip stays on the user's machine. Only the numbers are kept (`m4-real-clip.json`); no frames or audio are committed.
+
+**How it was checked:** each finding was compared with what is actually in the clip: a contact sheet of a frame every 2 s, strips of 20 consecutive frames (10 fps) from the steadiest and the "shakiest" windows, a spectrogram and a waveform.
+
+| Finding | Result (energy / Silero VAD) | Checked against the clip | Verdict |
+|---|---|---|---|
+| Background noise **major** | Noise floor −26.6 / −25.6 dBFS; sound or speech 11.7 / 12.4 dB above it | Broadband noise up to the 17 kHz codec limit, swelling every few seconds (waves and wind on the phone mic) | **Correct** |
+| Peaks close to full scale (minor) | True peak +0.9 dBTP; sample peak +0.5 dBFS | Clear gust peaks in the waveform. Clipping share 0.003%, under the 0.01% limit, so clipping is correctly *not* flagged. | **Correct** |
+| No black, frozen, cuts or letterbox | 0 scene candidates (max score 5.0); bars 0% | One continuous handheld shot, full frame | **Correct** |
+| Silence | None ≥ 0.5 s below −30 dB | The wave noise never drops that low | **Correct** |
+| Sound activity (energy) | Sound in 50%: the noise swells | The swells are not speech. The finding says it is energy-based, not speech detection. | **Correct and honest** |
+| Speech (Silero VAD) | Speech in 7%: about 1.4–2.5 s, 11.9–13.1 s, 14.1–14.6 s, 42.3–42.7 s | Not verified by ear. The rest of the clip is wave noise with no obvious speech. | **Plausible; waiting for the user to confirm** |
+| Camera shake, **before the fix** | **Major**, 3.66% RMS; 2 s windows from 0.34% to 6.51% | At 32–34 s ("6.5%") the diver drifts smoothly as the camera follows, with no visible jitter of ~10 px per frame. At 2–4 s (steady shot of a standing group) 0.34% matches the slight handheld wobble you can see. The frame-match response was weak exactly where the values were inflated (median 0.44–0.76, against 0.83–0.85 in steady windows and ≥ 0.96 in every calibration window): phase correlation followed the moving water. | **False positive** |
+| Camera shake, **after the fix** | "Camera shake not measured reliably" (info): only 19% of windows trusted, median match 0.69 | The footage cannot be judged automatically, and the picture finding now says shake "could not be checked" | **Correct, and honest** |
+
+**Result after the fix:** two things to look at (background noise, major; peaks near full scale, minor). Both match the clip.
+- Analysis took 0.6 s (energy) and 0.9 s (with VAD), on a 304×540 preview copy.
+- **The synthetic stand-in has a limit.** The "turbulent" clip reproduces the weak frame match that now triggers "not measured reliably". It does not reproduce the inflated shake value: 0.05% on it, against up to 6.5% on real water. The real clip remains the evidence for that failure.
+- **Still to validate:** footage that is genuinely shaky and textured (handheld walking on land). The water clip could only show the false-positive side.
+
+### Performance (measured on this machine, light-lane budget of 4 threads)
+
+16 min 13 s clip (the length of the user's real recording), 1920×1080 30 fps, camera-style picture, stereo AAC (`tests/perf_video_analysis.py`, `m4-performance.json`):
+
+| Run | Picture | Sound | Speech (VAD) | Total | Speed |
+|---|---|---|---|---|---|
+| Preview copy (960×540), energy-based | 6.5 s | 3.6 s | — | **10.2 s** | 95× real time |
+| Preview copy, with Silero VAD | 6.5 s | 3.6 s | 4.3 s | **14.5 s** | 67× real time |
+| No preview copy yet (1080p original) | 8.0 s | 3.6 s | — | 11.7 s | 83× real time |
+
+- Stored result: 15 KB.
+- Temporary disk: the 16 kHz PCM, about 31 MB for 16 minutes (about 460 MB at the 4-hour limit), deleted when the pass ends.
+- Preparing the preview copy is an M2 cost, measured then (87 s for the user's 16-minute 1440p recording) and not included above.
+
+### Tests actually run (M4)
+
+| Suite | Result |
+|---|---|
+| `tests/test_video_analysis.py` | **55 passed** with `AIKINZ_TEST_SILERO` set (**47 passed, 8 skipped** without the model file). |
+| **Total `pytest`** | **545 passed** (490 before M4), with the Silero model available |
+| vitest | **72 passed** (+2: `analysisMarks.test.ts`) |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| `tests/calibrate_video_analysis.py` | 19/19 (energy) and 19/19 (Silero VAD) |
+| Real clip (`Testing123.mp4`) | Every finding checked against the clip. The shake false positive was found and fixed; speech moments are waiting for the user's confirmation. |
+| `tests/e2e/phase3_m4_flow.py` (real Edge, server and worker) | **14/14**, run twice, 0 console errors |
+| Regression: `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m1_flow` 14/14, `phase3_m2_flow` 13/13, `phase2_image_flow`, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` | Pass |
+
+`test_video_analysis.py` covers:
+- **Parsers and rules:** shake trusted only on well-matched windows, and reported as "not measured reliably" otherwise; scdet, black, freeze, silence, ebur128, crop with all-black frames; cut confirmation; range maths; energy activity and noise rules; the clipping meter across chunk boundaries; "energy-based, not speech"; bounded confidence; Silero's segment rules; the pinned allow-list entry.
+- **Calibration:** all 19 clips; the clean clip gives "Nothing to fix"; defect positions (black 8–11.5 s, frozen, dead air, cuts at 5/10/15 s, level change, bar size).
+- **Silence parity** with `detect_silence`.
+- **Silero VAD:** 7 clips plus "no speech inside the 3.5 s pause"; a model with a wrong hash is not used.
+- **Job and API:** light lane; proxy used and cached; dedup; force; original used without a proxy; a new analyser version is a cache miss.
+- **Security and races:** owner-only (another user gets 404 on read, queue and force, and on the job and its cancel; anonymous is refused; CSRF and Origin are required); images and bad IDs refused; removed items readable but not analysable; purged items gone with their rows; purge cancels a queued analysis; purge during analysis stores nothing; commit refuses a purged file; cancel during analysis kills its FFmpeg and stores nothing; time limit; the stream helper ignores another job's cancel.
+
+The browser test checks:
+- Findings with severity, measured value and threshold, wording that calls the confidence heuristic, and "Speech is not detected" without VAD.
+- Picture measured on the preview copy.
+- Timeline marks at the mapped position (dead air 8–11.5 s in the file = 240 px, 140 px wide on a clip with a 2 s in-point).
+- A time chip moves the playhead to 0:00:06; for a file not on the timeline it seeks the Source viewer to within 0.25 s.
+- The clean clip shows "Nothing to fix".
+- A reload shows the cached result with no new job.
+- Another user gets 404, and the Model Center lists Silero VAD.
+
+Screenshots: `27-analysis-panel.png`, `28-analysis-on-timeline.png`, `29-analysis-clean.png`, `30-model-center-silero.png`.
+
+**Found and fixed while testing:**
+- The clipping meter assumed chunk boundaries fall on whole samples. Both meters now carry partial frames over.
+- `capture_screens` had a race: the Source player swapped from the original to the preview copy mid-check, which interrupted `play()`. The check now waits for the preview copy.
+- `.gitignore` excludes `*.wav`, so a one-file exception was added for the synthetic speech fixture (no user data).
+
+### Missing dependencies and limitations after M4
+
+- **Silero VAD is not installed by default.** Until a user downloads it (Model Center, about 2.3 MB), there is no speech detection: analysis reports energy-based sound vs. quiet and says so. Its pytest cases are skipped unless `AIKINZ_TEST_SILERO` points to the model file.
+- **Real-clip validation used one clip** (sea water, wind noise). It exposed and fixed one false positive. Genuinely shaky handheld footage on land, and speech with a clean background, are not yet covered by a real clip.
+- **Calibration content is synthetic:** photographs as a static set, generated noise, synthetic speech. Real footage (autofocus hunting, compression, rolling shutter, wind, reverberation) may need threshold changes. That is what the real clips are for.
+- **Shake** is translation only: rotation and zoom wobble are not measured. Phase correlation follows the dominant motion. Where the scene itself moves (water, crowds), frames match poorly and the shake is reported as not measured, which is more honest but means no answer for such footage. A large moving subject on a static background can still read as camera motion.
+- **Frozen picture:** an encoded freeze is reported up to ~0.65 s late. Static screens, slides and locked-off shots of a still scene are also "frozen", and the finding says so.
+- **Silence** uses a fixed −30 dB (the existing function). Very quiet recordings can be mostly "silent"; the threshold becomes adjustable in Auto Edit (M5).
+- **Letterbox** uses one median box for the whole file; mixed aspect ratios are not split per shot.
+- Cut confirmation needs the shake samples (10 fps). Very short files fall back to the scene score alone.
+- Analysis is per file, not per sequence. Marks appear on clips of analysed files only.
+- Long files need temporary disk for the 16 kHz PCM (about 460 MB at 4 hours).

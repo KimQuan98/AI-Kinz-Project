@@ -1,0 +1,37 @@
+{
+  "console_errors": [],
+  "checks": {
+    "analyze_tab_is_live_not_a_placeholder": true,
+    "findings_shown_with_severity": true,
+    "measured_value_and_threshold_shown": true,
+    "confidence_is_called_heuristic": true,
+    "no_speech_claim_without_vad": true,
+    "ran_on_preview_copy": true,
+    "timeline_marks_at_mapped_time": true,
+    "range_click_moves_playhead_on_clip": true,
+    "clean_clip_nothing_to_fix": true,
+    "range_click_seeks_source_viewer": true,
+    "reload_shows_cached_result_without_a_job": true,
+    "marks_after_reload": true,
+    "other_user_gets_404": true,
+    "model_center_lists_silero": true
+  },
+  "panel_text": "dead_air.mp4\nAnalyse again\n\n3 things to look at\n\nPicture measured on the preview copy, sound on the original. Speech is not detected (no Silero VAD); sound vs. quiet is energy-based. Took 0.53 s. Times are in the file; clicking one moves the playhead to it on this clip.\n\nMajor\nBlack picture\n\n1 black section (3.5 s): 0:08.0\u20130:11.5.\n\nMeasured 3.53 s (longest) \u00b7 threshold >= 0.5\n\n0:08.0\u20130:11.5\n\nHeuristic confidence 0.95 (a rule of thumb, not a probability)\n\nMajor\nDead air\n\nNothing changes on screen and nothing is heard: 0:08.0\u20130:11.5 (3.5 s).\n\nMeasured 3.52 s (longest) \u00b7 threshold >= 2\n\n0:08.0\u20130:11.5\n\nHeuristic confidence 0.73 (a rule of thumb, not a probability)\n\nMinor\n1 long silence\n\nSilent (below -30 dB) for 7.4 s in 5 parts of at least 0.5 s. Long or at the start/end: 0:07.6\u20130:11.5.\n\nMeasured 3.96 s (longest) \u00b7 threshold >= 2\n\n0:01.6\u20130:02.5\n0:07.6\u20130:11.5\n0:12.0\u20130:13.0\n0:16.0\u20130:16.5\n0:17.9\u20130:19.0\n\nHeuristic confidence 0.90 (a rule of thumb, not a probability)\n\nInfo\n2 scene changes\n\nCuts where the picture changes abruptly (scene-change score). Scene markers can be added in Auto Edit (M5).\n\nMeasured 2 scdet score \u00b7 threshold >= 10\n\n0:08.0\n0:11.5\n\nHeuristic confidence 0.80 (a rule of thumb, not a probability)\n\nInfo\nSound in 61% of the file (energy-based)\n\nSound versus quiet from the signal level only. This is not speech detection: music, noise and speech all count as sound. Install Silero VAD in the Model Center for speech detection.\n\nMeasured 61 % sound\n\n0:00.1\u20130:01.6\n0:02.5\u20130:",
+  "marks": [
+    {
+      "left": 240,
+      "width": 141.32
+    },
+    {
+      "left": 240,
+      "width": 140.64
+    }
+  ],
+  "playhead_after_seek": "0:00:06:00",
+  "source_seek": {
+    "target": 1.6,
+    "currentTime": 1.556
+  },
+  "passed": 14,
+  "total": 14
+}

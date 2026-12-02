@@ -1,5 +1,5 @@
 import { AlertTriangle, Film, Loader2, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui'
 import { formatBytes, formatDuration } from '../../lib/format'
 import { api } from '../../services/api'
@@ -41,9 +41,19 @@ export function PrepareBadge({ status }: { status: PrepareStatus | undefined }) 
  * large original is never scrubbed directly. The original stays one click
  * away; renders always use the original.
  */
-export function SourcePlayer({ media, status, onPrepare }: {
+export function SourcePlayer({ media, status, onPrepare, seek }: {
   media: Media; status: PrepareStatus | undefined; onPrepare: (id: string) => Promise<void>
+  /** Jump to `t` seconds (a new `n` each time), e.g. from an analysis finding. */
+  seek?: { t: number; n: number } | null
 }) {
+  const el = useRef<HTMLVideoElement & HTMLAudioElement>(null)
+  useEffect(() => {
+    const m = el.current
+    if (!m || !seek) return
+    const go = () => { m.currentTime = seek.t }
+    if (m.readyState >= 1) go()
+    else m.addEventListener('loadedmetadata', go, { once: true })
+  }, [seek])
   const proxy = status?.derivatives.proxy
   // The parent keys this component by media id, so state resets per file.
   const [useOriginal, setUseOriginal] = useState(false)
@@ -60,8 +70,8 @@ export function SourcePlayer({ media, status, onPrepare }: {
           : <> · original{media.width ? ` ${media.width}×${media.height}` : ''}</>)}
       </span>
       {media.media_type === 'video'
-        ? <video key={`${media.id}:${src}`} src={src} controls preload="metadata" aria-label={media.filename ?? 'Video'} />
-        : <audio key={media.id} src={media.url} controls aria-label={media.filename ?? 'Audio'} />}
+        ? <video ref={el} key={`${media.id}:${src}`} src={src} controls preload="metadata" aria-label={media.filename ?? 'Video'} />
+        : <audio ref={el} key={media.id} src={media.url} controls aria-label={media.filename ?? 'Audio'} />}
       <div className="viewer-foot small muted">
         {media.media_type === 'video' && proxy && (
           <button type="button" className="link-btn" onClick={() => setUseOriginal((o) => !o)}>

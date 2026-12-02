@@ -1,0 +1,282 @@
+{
+ "energy": {
+  "headline": "2 things to look at",
+  "wall_s": 0.6,
+  "findings": {
+   "noise": [
+    "major",
+    -26.6,
+    "dBFS noise floor",
+    0.95
+   ],
+   "true_peak": [
+    "minor",
+    0.9,
+    "dBTP",
+    0.93
+   ],
+   "shake_unmeasured": [
+    "info",
+    0.69,
+    "median frame match",
+    0.7
+   ],
+   "scenes": [
+    "info",
+    0,
+    "scdet score",
+    0.8
+   ],
+   "sound_activity": [
+    "info",
+    50.4,
+    "% sound",
+    0.6
+   ],
+   "picture_ok": [
+    "good",
+    null,
+    null,
+    0.8
+   ]
+  },
+  "measurements": {
+   "picture": {
+    "ran_on": "proxy",
+    "scene_cuts": 0,
+    "scene_cut_scores": [],
+    "scene_score_max": 5.04,
+    "frames_scored": 1279,
+    "scene_candidates": 0,
+    "black_s": 0,
+    "frozen_s": 0,
+    "letterbox": {
+     "top": 0.0,
+     "bottom": 0.0,
+     "left": 0.0,
+     "right": 0.0,
+     "box": [
+      0,
+      0,
+      270,
+      480
+     ],
+     "frames": 83
+    },
+    "shake_rms_pct": 1.034,
+    "shake_frames": 426,
+    "shake_reliable_share": 0.19,
+    "shake_match_median": 0.689,
+    "shake_rms_all_pct": 3.661,
+    "shake_unreliable_share": 0.002
+   },
+   "sound": {
+    "ran_on": "original",
+    "speech_engine": "energy",
+    "integrated_lufs": -11.6,
+    "lra_lu": 5.7,
+    "true_peak_dbtp": 0.9,
+    "silence_s": 0,
+    "silences": 0,
+    "noise_floor_db": -26.6,
+    "signal_db": -14.8,
+    "snr_db": 11.7,
+    "noise_from": "pauses",
+    "active_share": 0.504,
+    "clipped_share": 3.22265625e-05,
+    "sample_peak_dbfs": 0.5,
+    "level_median_db": -14.9,
+    "level_max_dev_db": 2.8
+   }
+  },
+  "speech_ranges": [
+   [
+    0.85,
+    2.5
+   ],
+   [
+    4.65,
+    5.5
+   ],
+   [
+    7.0,
+    7.85
+   ],
+   [
+    9.45,
+    10.9
+   ],
+   [
+    11.7,
+    13.0
+   ],
+   [
+    13.4,
+    15.15
+   ],
+   [
+    16.4,
+    17.1
+   ],
+   [
+    18.5,
+    19.75
+   ],
+   [
+    21.05,
+    22.75
+   ],
+   [
+    23.2,
+    24.9
+   ],
+   [
+    27.65,
+    28.6
+   ],
+   [
+    29.15,
+    31.2
+   ],
+   [
+    32.1,
+    34.15
+   ],
+   [
+    35.35,
+    35.85
+   ],
+   [
+    39.5,
+    41.6
+   ],
+   [
+    42.15,
+    42.65
+   ]
+  ]
+ },
+ "vad": {
+  "headline": "2 things to look at",
+  "wall_s": 0.87,
+  "findings": {
+   "noise": [
+    "major",
+    -25.6,
+    "dBFS noise floor",
+    0.95
+   ],
+   "true_peak": [
+    "minor",
+    0.9,
+    "dBTP",
+    0.93
+   ],
+   "shake_unmeasured": [
+    "info",
+    0.69,
+    "median frame match",
+    0.7
+   ],
+   "scenes": [
+    "info",
+    0,
+    "scdet score",
+    0.8
+   ],
+   "speech": [
+    "info",
+    7.0,
+    "% speech",
+    0.85
+   ],
+   "picture_ok": [
+    "good",
+    null,
+    null,
+    0.8
+   ]
+  },
+  "measurements": {
+   "picture": {
+    "ran_on": "proxy",
+    "scene_cuts": 0,
+    "scene_cut_scores": [],
+    "scene_score_max": 5.04,
+    "frames_scored": 1279,
+    "scene_candidates": 0,
+    "black_s": 0,
+    "frozen_s": 0,
+    "letterbox": {
+     "top": 0.0,
+     "bottom": 0.0,
+     "left": 0.0,
+     "right": 0.0,
+     "box": [
+      0,
+      0,
+      270,
+      480
+     ],
+     "frames": 83
+    },
+    "shake_rms_pct": 1.034,
+    "shake_frames": 426,
+    "shake_reliable_share": 0.19,
+    "shake_match_median": 0.689,
+    "shake_rms_all_pct": 3.661,
+    "shake_unreliable_share": 0.002
+   },
+   "sound": {
+    "ran_on": "original",
+    "speech_engine": "Silero VAD v5.1.2",
+    "integrated_lufs": -11.6,
+    "lra_lu": 5.7,
+    "true_peak_dbtp": 0.9,
+    "silence_s": 0,
+    "silences": 0,
+    "noise_floor_db": -25.6,
+    "signal_db": -13.2,
+    "snr_db": 12.4,
+    "noise_from": "pauses",
+    "active_share": 0.07,
+    "clipped_share": 3.22265625e-05,
+    "sample_peak_dbfs": 0.5,
+    "level_median_db": null,
+    "level_max_dev_db": 0.0
+   }
+  },
+  "speech_ranges": [
+   [
+    1.4,
+    1.95
+   ],
+   [
+    2.05,
+    2.5
+   ],
+   [
+    11.85,
+    12.35
+   ],
+   [
+    12.5,
+    13.1
+   ],
+   [
+    14.05,
+    14.6
+   ],
+   [
+    42.3,
+    42.65
+   ]
+  ]
+ },
+ "clip": {
+  "duration_s": 42.67,
+  "video": "720x1280 portrait (rotation 270), 30 fps, H.264",
+  "audio": "AAC 48 kHz stereo",
+  "kind": "handheld phone recording outdoors (people in the sea), wind/wave noise"
+ }
+}

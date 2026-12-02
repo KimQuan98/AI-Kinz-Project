@@ -1,0 +1,58 @@
+{
+  "source": {
+    "duration_s": 973.0,
+    "size_mb": 137.4,
+    "video": "1920x1080 @ 30.0"
+  },
+  "light_lane_threads": 4,
+  "build_s": 77.6,
+  "runs": {
+    "energy": {
+      "wall_s": 10.2,
+      "timings": {
+        "picture_s": 6.53,
+        "sound_s": 3.63,
+        "total_s": 10.2
+      },
+      "summary": {
+        "issues": 0,
+        "major": 0,
+        "minor": 0,
+        "headline": "Nothing to fix"
+      },
+      "findings": {
+        "scenes": "info",
+        "silence": "info",
+        "sound_activity": "info",
+        "picture_ok": "good",
+        "sound_ok": "good"
+      },
+      "realtime_factor": 95.4,
+      "result_json_kb": 15.3
+    },
+    "silero_vad": {
+      "wall_s": 14.5,
+      "timings": {
+        "picture_s": 6.48,
+        "sound_s": 3.62,
+        "speech_s": 4.34,
+        "total_s": 14.49
+      },
+      "summary": {
+        "issues": 0,
+        "major": 0,
+        "minor": 0,
+        "headline": "Nothing to fix"
+      },
+      "findings": {
+        "scenes": "info",
+        "silence": "info",
+        "speech": "info",
+        "picture_ok": "good",
+        "sound_ok": "good"
+      },
+      "realtime_factor": 67.1,
+      "result_json_kb": 15.3
+    }
+  }
+}

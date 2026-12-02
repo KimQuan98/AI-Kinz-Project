@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 # Jobs that only build caches for a file. Deleting the file cancels them
 # instead of being blocked by them (they would otherwise block every delete
 # right after an upload, since uploads queue video.prepare).
-CACHE_JOB_TYPES = ("video.prepare",)
+CACHE_JOB_TYPES = ("video.prepare", "video.analyze")      # results are caches: cancelled, never blocking
 _ACTIVE_SQL = "('queued'," + ",".join(repr(s) for s in repo.ACTIVE) + ")"
 _CACHE_SQL = "(" + ",".join(repr(t) for t in CACHE_JOB_TYPES) + ")"
 
@@ -187,6 +187,8 @@ def purge_media(conn, owner: int, media_id: str) -> dict:
         conn.execute(f"UPDATE projects SET cover_media_id=NULL WHERE owner_user_id=? AND cover_media_id IN ({q})",
                      [owner, *ids])
         conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+        conn.execute(f"DELETE FROM video_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+        conn.execute(f"DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
     _stop(running)
     freed, pending = _delete_files(_paths(owner, list(rows) + list(derivs)))
     return {"deleted": len(ids), "freed_bytes": freed, "pending_files": pending}
@@ -235,6 +237,12 @@ def purge_project(conn, owner: int, project_id: str) -> dict:
         conn.execute("DELETE FROM sequence_media WHERE owner_user_id=? AND sequence_id IN"
                      " (SELECT id FROM sequences WHERE project_id=? AND owner_user_id=?)", (owner, project_id, owner))
         conn.execute("DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN"
+                     " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
+                     (owner, project_id, owner))
+        conn.execute("DELETE FROM video_analyses WHERE owner_user_id=? AND media_id IN"
+                     " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
+                     (owner, project_id, owner))
+        conn.execute("DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN"
                      " (SELECT id FROM media_assets WHERE project_id=? AND owner_user_id=?)",
                      (owner, project_id, owner))
     _stop(running)

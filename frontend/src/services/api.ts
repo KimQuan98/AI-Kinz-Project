@@ -7,7 +7,7 @@ import type {
   VersionsResponse,
 } from '../types/api'
 import type {
-  MediaMetadata, PrepareStatus, RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline,
+  AnalysisState, MediaMetadata, PrepareStatus, RevisionInfo, SaveResult, SequenceFull, SequenceSummary, SequenceSettings, Timeline,
 } from '../types/video'
 
 export class ApiError extends Error {
@@ -255,5 +255,8 @@ export const api = {
     request<{ media: Record<string, PrepareStatus> }>('GET', `/api/v2/projects/${projectId}/derivatives`),
   mediaDerivatives: (id: string) => request<PrepareStatus>('GET', `/api/v2/media/${id}/derivatives`),
   prepareMedia: (id: string) => request<PrepareStatus & { job_id: string }>('POST', `/api/v2/media/${id}/prepare`),
+  videoAnalysis: (id: string) => request<AnalysisState>('GET', `/api/v2/media/${id}/video-analysis`),
+  videoAnalyze: (id: string, force = false) =>
+    request<AnalysisState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/video-analyze${force ? '?force=1' : ''}`),
   mediaMetadata: (id: string) => request<MediaMetadata>('GET', `/api/v2/media/${id}/metadata`),
 }

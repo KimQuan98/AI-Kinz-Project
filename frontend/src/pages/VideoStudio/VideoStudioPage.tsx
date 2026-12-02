@@ -5,9 +5,12 @@ import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../co
 import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
 import { ClipInspector } from '../../features/video/ClipInspector'
+import { AnalysisPanel } from '../../features/video/AnalysisPanel'
+import { type ClipMark, marksFromAnalysis } from '../../features/video/analysisMarks'
+import { useAnalysis } from '../../features/video/useAnalysis'
 import { unlockAudio } from '../../features/video/audioEngine'
 import {
-  type EditResult, type MediaInfo, addClip, addTrack, appendClip, liftDelete, linkClips, removeTrack, rippleDelete,
+  type EditResult, type Item, type MediaInfo, addClip, findItem, addTrack, appendClip, liftDelete, linkClips, removeTrack, rippleDelete,
   sequenceEnd, setTrackProps, splitAt, unlinkClips,
 } from '../../features/video/commands'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
@@ -54,6 +57,8 @@ export default function VideoStudioPage() {
   const [selection, setSelection] = useState<string[]>([])
   // Quick preview plays a sequence; with none open, the viewer shows the source file.
   const view: View = viewChoice === 'quick' && !seqId ? 'source' : viewChoice
+  const analysis = useAnalysis()
+  const [sourceSeek, setSourceSeek] = useState<{ t: number; n: number } | null>(null)
   const [notice, setNotice] = useState<{ text: string; err: boolean; action?: { label: string; run: () => void } } | null>(null)
 
   // Switching sequences starts at 0 with nothing selected.
@@ -81,6 +86,21 @@ export default function VideoStudioPage() {
 
   const doc = seq.doc
   const s = seq.data?.sequence ?? null
+
+  // Analysis findings drawn on the timeline: cached results of the files the
+  // sequence uses (fetched once each; nothing is analysed automatically).
+  const usedIds = useMemo(() => [...new Set((doc?.tracks ?? []).flatMap((t) => t.kind === 'caption' ? [] : t.items.map((i) => i.media_id)))], [doc])
+  const { ensure: ensureAnalysis } = analysis
+  useEffect(() => { usedIds.forEach((id) => ensureAnalysis(id)) }, [usedIds, ensureAnalysis])
+  // The file the Analyze tab shows: the selected clip's file, else the file selected in the bin.
+  const analysisClip = doc && selection.length === 1 ? findItem(doc, selection[0]!) : null
+  const analysisMid = analysisClip?.item.media_id ?? ws?.selected?.id ?? null
+  useEffect(() => { if (tab === 'analyze') ensureAnalysis(analysisMid) }, [tab, analysisMid, ensureAnalysis])
+  const marks = useMemo(() => {
+    const out: Record<string, ClipMark[]> = {}
+    for (const id of usedIds) out[id] = marksFromAnalysis(analysis.byId[id]?.analysis)
+    return out
+  }, [usedIds, analysis.byId])
   const edit = seq.edit
   const commit = useCallback((r: EditResult) => {
     if (!r.ok) { setNotice({ text: r.error, err: true }); return }
@@ -227,7 +247,8 @@ export default function VideoStudioPage() {
                   <span className="viewer-label"><Film size={13} /> {selected.filename}</span>
                   <img src={selected.url} alt={selected.filename ?? 'Image'} />
                 </div>
-              ) : <SourcePlayer key={selected.id} media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare} />
+              ) : <SourcePlayer key={selected.id} media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare}
+                seek={sourceSeek} />
             ) : (
               <EmptyState icon={<Clapperboard size={22} />} title="Nothing to preview yet">
                 Upload a video, audio file or image on the left to play it here.
@@ -278,6 +299,7 @@ export default function VideoStudioPage() {
               status={seq.status} revision={seq.revision} message={seq.message}
               playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
               selection={liveSelection} onSelect={setSelection} onCommit={commit} onSave={() => void seq.saveNow()}
+              marks={marks}
               undo={seq.undo} redo={seq.redo} canUndo={seq.canUndo} canRedo={seq.canRedo} actions={actions} />
             {seq.conflict && (
               <div className="dialog-backdrop">
@@ -347,12 +369,34 @@ export default function VideoStudioPage() {
                 {selected && <MetadataPanel media={selected} status={prep.byId[selected.id]} onPrepare={prep.prepare} />}
               </>
             )}
-            {tab === 'analyze' && (
-              <UnavailableNotice title="Video analysis is not built yet">
-                It will measure scenes, silences, speech, loudness, noise, black or frozen frames, framing and camera
-                shake. Nothing is analysed yet, so no findings are shown.
-              </UnavailableNotice>
-            )}
+            {tab === 'analyze' && (() => {
+              const clip = analysisClip
+              const mid = analysisMid
+              const info = mid ? media.get(mid) : null
+              if (!mid || !info) {
+                return <p className="small muted">Select a video or audio file in the media bin, or a clip on the timeline, to analyse it.</p>
+              }
+              const onSeek = (sec: number) => {
+                // Inside a clip of this file on the timeline → move the playhead there; otherwise show it in Source.
+                const items: Item[] = doc ? doc.tracks.flatMap((t): Item[] => t.kind === 'caption' ? [] : t.items) : []
+                const prefer = clip && clip.item.media_id === mid ? [clip.item, ...items] : items
+                const hit = prefer.find((i) => i.media_id === mid && sec * 1e6 >= i.in_us && sec * 1e6 < i.out_us)
+                if (hit) {
+                  setPlaying(false)
+                  setPlayheadUs(Math.round(hit.start_us + (sec * 1e6 - hit.in_us) / hit.speed))
+                  setView('quick')
+                } else if (selected?.id === mid) {
+                  setPlaying(false); setView('source'); setSourceSeek({ t: sec, n: Date.now() })
+                } else {
+                  setNotice({ text: 'That moment is not on the timeline. Select the file in the media bin to see it in Source.', err: false })
+                }
+              }
+              return (
+                <AnalysisPanel name={info.filename ?? 'File'} mediaType={info.media_type} state={analysis.byId[mid]}
+                  error={analysis.errors[mid]} onAnalyze={(force) => void analysis.analyze(mid, force)} onSeek={onSeek}
+                  seekHint={clip ? 'Times are in the file; clicking one moves the playhead to it on this clip.' : 'Clicking a time shows it in the Source viewer.'} />
+              )
+            })()}
             {tab === 'auto' && (
               <UnavailableNotice title="Auto Edit is not built yet">
                 It will suggest cuts (silences, dead air, scenes, short clips) that you review on the timeline before

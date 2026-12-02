@@ -16,6 +16,8 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/media/<mid>/derivatives/<kind>  (proxy with Range, filmstrip, waveform)
   POST /api/v2/media/<mid>/prepare             (queue / rebuild derivatives)
   GET  /api/v2/media/<mid>/metadata            (fps, VFR, HDR, rotation, audio)
+  POST /api/v2/media/<mid>/video-analyze       (queue analysis; cached result unless ?force=1)
+  GET  /api/v2/media/<mid>/video-analysis      (cached analysis or null, latest job, speech engine)
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -372,6 +374,40 @@ def prepare_media(mid):
         return err("Media not found.", 404)
     job_id = prepare.queue(db(), owner, m)
     return jsonify({"job_id": job_id, **prepare.status(db(), owner, m)}), 202
+
+
+@bp.post("/media/<mid>/video-analyze")
+def video_analyze(mid):
+    """Queue an analysis (plan §6). A cached result for the current analyser
+    version is returned instead unless ?force=1. Only live items."""
+    from .video import analyze
+    owner = current_owner_id()
+    m = _media_row(mid, owner)
+    if not m or m["media_type"] not in ("video", "audio"):
+        return err("Media not found.", 404)
+    if request.args.get("force") != "1":
+        hit = analyze.cached(db(), owner, mid)
+        if hit:
+            return jsonify({"analysis": hit, "job": None, "cached": True})
+    job_id = analyze.queue(db(), owner, m)
+    return jsonify({"analysis": None, "job": analyze.job_status(db(), owner, mid), "job_id": job_id,
+                    "cached": False}), 202
+
+
+@bp.get("/media/<mid>/video-analysis")
+def video_analysis(mid):
+    """The cached analysis for the current analyser version (null when not
+    analysed yet) and the latest analysis job. Owner-checked; a removed item
+    that is still on disk can be read, a purged or another user's item is 404."""
+    from .video import analysis as an, analyze
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    from .video import vad
+    return jsonify({"analysis": analyze.cached(db(), owner, mid), "job": analyze.job_status(db(), owner, mid),
+                    "analyzer_version": an.ANALYZER_VERSION,
+                    "speech_detection": {"installed": vad.available(), "engine": vad.ENGINE if vad.available() else None}})
 
 
 @bp.get("/media/<mid>/metadata")
