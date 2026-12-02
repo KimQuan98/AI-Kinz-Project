@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M4 accepted; the roadmap additions after M3 approved (2026-12-02, §10); M5 implemented to `PHASE3_M5_PLAN.md` (rev 3, approved) and in review. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` (revision 1) is in review, and no M6 implementation has started. M7 and M8: not started. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -760,6 +760,13 @@ Everything else is signal processing plus rule-based recommendations, and the UI
 
 ## 8. Captions and audio (M6)
 
+> **Detailed plan:** `PHASE3_M6_PLAN.md` (revision 1, in review; planning only). It proposes three changes to what this section and §4.3 approved, each awaiting a decision there:
+> - **C5:** an additive `loop` field on audio clips, for `aloop`.
+> - **C6:** ducking by a measured-speech gain envelope instead of `sidechaincompress`.
+> - **C9:** an optional CJK caption font beyond D3.
+>
+> Until they are approved, the text below stands unchanged.
+
 - **Transcription:**
   - `video.transcribe` job → words and segments with timestamps
   - language detection or a chosen language
@@ -819,6 +826,19 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | **M6** Captions and audio | §8. Transcription if an engine is approved and installed. Caption lane and editor, styles, SRT/VTT, ASS writer, audio mixer, ducking, music loop, extract audio. **Added after M3 (approved):** keyboard movement of clips (nudge by frame or second, shared with caption-cue nudging), box selection, the §2.3 keys (J/K/L shuttle, ←/→ frame step anywhere, +/− zoom), track renaming and reordering (TrackInspector), and the accessibility build (accessible names, visible focus). | Sanitiser test (`{\fs200}` stays literal). Cue rules. Ducking measured: music level drops by the set amount under speech. Fades checked on the samples. |
 | **M7** Rendering and export | §4: compiler, segments, cache, audio pass, mux, all formats, output checks, progress, cancel, recovery, render history, saved into the project. **Added after M3 (approved):** the editing controls rendering needs — manual transition editing (TransitionInspector), effect/look controls, and transform, crop and position controls. Rendering alone does not provide them. | Compiler unit tests. Renders checked by measurement: frame-exact cuts using frame-number test patterns, transition placement, track stacking, audio sync (beep and flash), loudness within ±1 LU, caption burn-in present. Cancel during a render doesn't touch another user's FFmpeg. Restart mid-render → retry reuses segments. |
 | **M8** Integration | Browser E2E of the whole flow: upload → arrange → captions → audio → render → reload → re-render. Security sweep over every new route. Image Studio, old UI and desktop regression. `PHASE3_REPORT.md`, screenshots, ARCHITECTURE and SECURITY. | The acceptance list in the brief, one row each, with the test that proves it. **Release gates added after M3 (approved):** (1) a keyboard-only edit in the browser plus an automated accessibility scan; (2) measured performance on a 4-hour, 2,000-clip sequence; (3) render tests for compositing, transitions, effects and transforms; (4) the old `remove_silence` regression test; (5) `npm audit` and `pip-audit` clean or every advisory documented; (6) every out-of-scope item still labelled not implemented. |
+
+**Milestone status (2026-12-02, matches `PHASE3_REPORT.md`):**
+
+| Milestone | Status |
+|---|---|
+| M1 | Accepted |
+| M2 | Accepted |
+| M3 | Accepted |
+| M4 | Accepted (`dfa0baf`) |
+| M5 | **Formally accepted**: `c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b` |
+| M6 | **Planning**: `PHASE3_M6_PLAN.md` in review; implementation not authorised |
+| M7 | Not started |
+| M8 | Not started |
 
 **Scope added after M3 (approved 2026-12-02).** The additions in the M5–M8 rows above come from the M3 closeout's classification of every M3 limitation (`PHASE3_REPORT.md`, "M3 limitations: where each one goes"). Three of them were in the M3 design (§2.3, §4.6) but not delivered and are now committed to later milestones: horizontal virtualisation and the two-player gap-free cut (M5), and the J/K/L, ←/→ and +/− keys (M6). Items with no commitment in Phase 3 are listed in §11 and stay labelled "Not implemented" wherever they could appear.
 

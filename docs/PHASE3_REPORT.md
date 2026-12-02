@@ -17,8 +17,8 @@ A living report: each milestone adds its section with the results that were actu
 | M2 | Video upload and preview | **Done**; accepted in review (`2033e56`) |
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
-| M5 | AI-assisted editing | **Done** (section below), including the M5 UX corrections; waiting for independent review. M6 is not started and stays blocked until M5 is accepted. |
-| M6 | Captions and audio editing | Not started |
+| M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
+| M6 | Captions and audio editing | **Planning**: `PHASE3_M6_PLAN.md` (revision 1) is in review. No M6 implementation has started. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -894,7 +894,7 @@ The M5 browser test checks:
   - language-model planning
   - generative video
 - The R1 check uses an FFmpeg reference cut; the real render path is M7.
-- **M6 has not been started.** It stays blocked until M5 is independently reviewed and accepted.
+- **M6 has not been started.** It stays blocked until M5 is independently reviewed and accepted. *(Update, 2026-12-02: M5 has since been formally accepted; M6 planning is authorised, implementation is not.)*
 
 ### M5 UX corrections (review of `c41b8a5`)
 
