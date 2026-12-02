@@ -34,7 +34,7 @@ A living report: each milestone adds its section with the results that were actu
 | Permanent-delete safety fixes (review A–F) | **Implemented.** (A) project purge checks queued/running jobs inside its own BEGIN IMMEDIATE transaction; (B) upload validates and hashes the file in scratch outside the lock, then in one transaction re-checks the project, moves the file in and inserts the row, and removes the moved file if anything fails; (C) `create_job` re-checks inside its transaction that the project is live and every input is the owner's, live (not removed or purged) and in the job's project (409); (D) sequence create/save re-check project and media inside the save transaction, so a removed or purged item can never be (re)introduced (422; an item the sequence already uses may still be soft-removed, as before); (E) derivative files are resolved inside the project of the media they belong to, never just the owner's folder; (F) freed space is the bytes actually removed from disk (project purge measures the folder). `tests/test_delete_races.py` (13): each race injects the concurrent delete from a second connection after the API's early check. Limitation: a derivative file that was locked during a purge loses its row; the M2 orphaned-derivative sweep removes such files. |
 | Revision conflicts between tabs (409, dialog: load theirs, keep mine, save mine as a copy) | **Implemented** (M1) |
 | Revision history and restore | **Implemented** (M1) |
-| Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3) |
+| Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3). Since the M5 overlay adjustment the playhead has a draggable knob in the ruler and is never drawn over the track names. |
 | Timeline editing: drag from the bin, move (also to another track), trim, split, delete and ripple delete, link/unlink, snapping, add/remove tracks, clip controls (speed, volume, mute, fades, opacity, fit), track volume, undo/redo | **Implemented** (M3) |
 | Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks, position/crop and captions are not drawn there (rendered preview, M7), and the viewer says so. |
 | Rendered preview | **Not implemented** (M7). The tab says so. |
@@ -45,7 +45,7 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
 | Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
 | Caption editing, transitions, effects, transform and crop editing | **Not implemented** (captions M6; transitions, effects, transform/crop M7, approved after M3); the timeline shows existing captions and keeps transitions valid |
-| Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). Since the M5 UX corrections: **Cancel analysis** in the Analyze tab, **Clear analysis** (removes the cached result only), and timeline marks behind a **Show analysis marks** toggle (hidden by default, per sequence), never drawn on a clip being dragged or trimmed. |
+| Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). Since the M5 UX corrections: **Cancel analysis** in the Analyze tab, **Clear analysis** (removes the cached result only), and timeline marks behind a **Show analysis marks** toggle (hidden by default, per sequence). When shown, they move with a clip while it is dragged or trimmed and are drawn **behind** the clip's filename label (overlay adjustment). |
 | Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
 | Auto Edit (M5): remove silences, trim dead air at the start and end, scene markers, short-form clip suggestions; every suggestion reviewable, toggled one by one, previewed read-only and applied only after confirmation as one pinned revision with Undo | **Implemented** (M5). Plans come from measurements and stated rules (signal analysis, Silero VAD when installed, YuNet faces for framing), not from understanding what is said or shown; short-form ranking is a heuristic and the UI says so. |
 | CutPlan v1: closed schema, validator, one server-side applier (frame-exact, base-coordinate mapping, markers, captions, transitions, music tail) | **Implemented** (M5). `add_transition` and `set_gain` are validated and applied but no planner emits them (R3). |
@@ -918,7 +918,7 @@ User testing after the closeout found that an analysis could not be cancelled or
 3. **Show / Hide analysis marks.**
    - A timeline toolbar button, **hidden by default**, remembered per sequence in this browser (`aikinz.video.marks.<sequence>`). It is never saved in the document and creates no revision.
    - It affects only the M4 marks, which keep their colours and source-time mapping. It does not touch Auto Edit shading, markers, filmstrips or waveforms; the Analyze tab always lists every finding.
-4. **Marks while dragging.**
+4. **Marks while dragging.** *(Superseded by the overlay adjustment below: marks now stay visible and move with the clip.)*
    - While a move or trim preview is shown, clips whose position or trim differ from the saved document (`changedItemIds`, which includes linked partners) are drawn without marks.
    - After release, normal visibility returns: marks come back only if they are shown.
    - Analysis data and clip timing are unchanged.
@@ -946,7 +946,7 @@ User testing after the closeout found that an analysis could not be cancelled or
 
 **Deviations:**
 - **Clear removes every analyser version's rows** for the file, not only the current version's. Older versions are never shown (they are cache misses), and leaving them would make "clear" incomplete.
-- **Marks are hidden on every clip changed by the drag preview,** not only the clip under the pointer. Linked partners and multi-selection move together, so they are all part of "the dragged clip's visual preview".
+- *(Superseded by the overlay adjustment below.)* **Marks are hidden on every clip changed by the drag preview,** not only the clip under the pointer. Linked partners and multi-selection move together, so they are all part of "the dragged clip's visual preview".
 - **Analysed scene cuts are still drawn as full-height lines** when marks are shown. Turning them into short ticks was suggested in user testing but is not part of these corrections; with marks hidden by default, they can no longer be mistaken for Auto Edit markers unless they are switched on.
 
 **Regression after the corrections** (final tree):
@@ -959,3 +959,71 @@ User testing after the closeout found that an analysis could not be cancelled or
 | Browser (Edge) | `phase3_m5_ux_flow` 21/21, `phase3_m5_flow` 22/22, `phase3_m4_flow` 14/14, `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app): **all pass, 0 console errors** |
 
 The analysis code is unchanged (`ANALYZER_VERSION` 5), so the calibration and real-clip results above still apply. The timeline perf figures are unaffected: marks are drawn only when shown, which is fewer elements, not more.
+
+### M5 overlay adjustment (review of `d890552`)
+
+The reviewer clarified item 4 of the UX corrections. Analysis marks moving with a dragged clip is wanted; the real problem was that the marks were drawn **over** the clip's filename. Full-height scene-cut lines crossed the label and made it hard to read.
+
+**Cause:** `.clip-mark` had `z-index: 2` and `.clip-label` had `z-index: 1`. `.tl-clip` did not form a stacking context, so the marks were layered above the label.
+
+**Changes:**
+- **Stacking order** (`video-studio.css`):
+  - `.tl-clip` now has `isolation: isolate`. Each clip is its own stacking context, so its layers never mix with other clips' or with the lane's overlays.
+  - Inside a clip, from bottom to top: thumbnails and waveform (no z-index), then analysis marks (`z-index: 1`), then the filename label (`2`), then the resize handles (`3`).
+  - The marks stay inside the clip box, so they are not hidden behind the clip itself.
+  - The label keeps its semi-opaque dark background, so a mark that passes behind it is dimmed and the filename stays readable.
+  - Selection outlines (on the clip box) and Auto Edit plan shading (on the lane, above the clips, as before) are unchanged.
+- **Drag preview** (`TimelinePanel.tsx`):
+  - The `dragChanged` condition is removed. When **Show analysis marks** is on, every clip in the drag preview draws its marks, including linked partners and a multi-selection. They come from the same `markGeometry` over the preview's in/out points, so they move with the clip and keep their source-time position during a trim.
+  - When marks are hidden, they stay hidden.
+  - The unused `changedItemIds` helper and its unit test were removed.
+- Analysis data, source-time mapping, clip timing and the playhead are untouched.
+- **Playhead over the track names (found by the user while checking this adjustment):**
+  - The long red vertical line the user saw on the track-name column was the **playhead**, not an analysis mark.
+  - When the timeline is scrolled sideways so the playhead's time is left of the view, the playhead (`z-index: 3`) was drawn over the sticky track-name column (`z-index: 2`).
+  - Auto Edit plan shading (3–4) and the snap and drop lines (2, later in the page) could cover the column the same way.
+  - The column is now `z-index: 6` and the top-left corner `7`: above every timeline layer, so anything scrolled under the column is hidden behind it.
+  - This bug predates M5 (M1/M3 timeline styles).
+- **Draggable playhead (user request while checking this adjustment):**
+  - The playhead could already be moved by clicking or dragging in the ruler. It now also has a red **knob** in the ruler that can be grabbed and dragged; this works exactly like scrubbing the ruler (same `timeAt` over the ruler's box).
+  - Only the knob takes the pointer. Over the tracks, the line stays click-through, so drops from the media bin, clip moves and edge trims under the playhead behave as before.
+    - A first version also made a 10 px strip along the whole line grabbable. `phase3_m3_flow` caught it swallowing a file dropped from the bin at the playhead (0:00), so the strip was removed.
+  - It is a view action: no revision is created. The ruler stays the keyboard control (`role="slider"`: ←/→ by a frame, Home, End).
+
+**Tests:**
+- **vitest:** 93 passed (−1 `changedItemIds` test, +2 tests that read `video-studio.css`):
+  - `isolation: isolate` on `.tl-clip`; no z-index on thumbnails or the waveform; mark (1) < label < resize handle;
+  - the track-name column is above the playhead, plan shading, snap and drop lines and the ruler, and the corner is above the column.
+- **`tests/e2e/phase3_m5_ux_flow.py`: 30/30, 0 console errors.** The drag part now uses a sequence with the dead-air clip (linked picture and sound) plus the generated `scenes` clip, placed so its 5 s cut lies under its filename label. It checks:
+  - **Drag (linked pair):** while the pointer is down, every mark on the clip and its linked sound is still drawn, at the same offset inside the clip (±1 px). On screen they moved by exactly the clip's shift. They are still in the same place after release and autosave.
+  - **Multi-selection** (Ctrl+click a second clip, drag it): both clips and their marks move by the same amount.
+  - **Behind the label:** a scene-cut mark's box overlaps the label's box, inside a clip with `isolation: isolate` and computed z-index mark < label < resize handle.
+  - **Trim the start by 1 s:** the marks stay drawn, keep their screen position (±1.5 px, i.e. the same source time), and their offset inside the clip shrinks by the trimmed width. The saved in point moved.
+  - **Hidden:** no marks during or after a drag.
+  - **Playhead:** its position and timecode are identical before, during and after the drags.
+  - **Playhead behind the track names:** the timeline is scrolled 100 px, so 0:00 lies 76 px inside the 176 px name column. A screenshot strip at the playhead's x across a track header contains **0** playhead-coloured pixels.
+    - Negative check: with the old `z-index: 2` restored, the same check fails with 352 red pixels.
+    - Screenshot: `42-playhead-behind-track-names.png`.
+  - **Draggable playhead:**
+    - dragging the knob 200 px sets the playhead to exactly 0:00:05:00 (40 px/s), and another 120 px to 0:00:08:00;
+    - the knob's grab area is the ruler's height;
+    - on the line over a track, the topmost element under the pointer is the clip itself (`elementFromPoint` gives `c_v`);
+    - the timeline document, the selection and the revision are unchanged;
+    - screenshot `43-playhead-dragged.png`.
+  - **Unaffected:** during the drag, thumbnails and the waveform are drawn, the selection outline is solid, and both resize handles are present. Auto Edit plan shading is the same with marks shown or hidden.
+- **Screenshots** (taken during a multi-selection drag, Edge at 2× pixel density):
+  - `39-drag-with-marks.png`: the timeline panel.
+  - `39b-drag-with-marks-detail.png`: a close-up of the dragged `scenes.mp4` label. The scene-cut line is visible above and below the label and passes behind it; its grey pixels were measured in the column of the cut.
+  - The old `39-drag-without-marks.png` is removed.
+- The test now runs at device scale factor 2 so close-ups are sharp. All geometry checks are in CSS pixels.
+
+**Note:** analysed scene cuts keep their M4 style (a 2 px grey line at 60% opacity). They are subtle over bright thumbnails, but they are drawn behind the label as required. Range marks (black picture, dead air, silence) remain 5 px bars along the bottom edge.
+
+**Regression after the adjustment** (final tree):
+
+| Suite | Result |
+|---|---|
+| `pytest` | **718 passed** with Silero and YuNet; **701 passed, 17 skipped** without them (no backend change in this adjustment) |
+| vitest | **93 passed** |
+| `tsc -b`, `oxlint`, `vite build` | Pass (0 lint warnings) |
+| Browser (Edge), on the final build | `phase3_m5_ux_flow` **30/30**, `phase3_m5_flow` 22/22, `phase3_m4_flow` 14/14, `phase3_m3_flow` 24/24, `phase3_m3_closeout` 22/22, `phase3_m2_flow` 13/13, `phase3_m1_flow` 14/14, `phase2_image_flow` 11/11, `upload_progress_check` 6/6, `delete_flow_check` 8/8, `capture_screens` (Phase 1 checks 14/14, old app): **all pass, 0 console errors** |

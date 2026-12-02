@@ -8,14 +8,21 @@ Phase 3 / M5 UX corrections in a real browser with the real worker (not part of 
   3. Timeline marks are hidden by default; "Show analysis marks" draws them
   4. "Hide analysis marks" removes them; the findings stay in the Analyze tab;
      the setting is remembered per sequence (reload; another sequence differs)
-  5. With marks shown, dragging or trimming a clip draws no marks on it while the
-     pointer is down; after release they return (and stay hidden when hidden).
-     Auto Edit plan shading is the same with marks shown or hidden.
+  5. With marks shown they stay visible while a clip is dragged or trimmed: they move
+     with the clip (linked partner and multi-selection too), keep their source-time
+     position when the start is trimmed, and sit BEHIND the clip's filename label
+     (z-order checked where a scene-cut mark overlaps the label). Hidden marks stay
+     hidden during and after a drag. The playhead, thumbnails, waveform, selection
+     outline and resize handles are unaffected; Auto Edit plan shading is the same
+     with marks shown or hidden.
   6. Auto Edit starts the analysis it needs → that analysis is cancelled from
      the Analyze tab → Auto Edit reports it, makes no plan, and Plan works again
+  + scrolled sideways, the playhead is not drawn over the track-name column
+  + the playhead can be dragged by its knob in the ruler (no revision); over the tracks its line lets the
+    pointer through to the clip below (drops, moves and trims under the playhead keep working)
   + another user cannot clear the analysis (404); 0 console errors
 
-Writes screenshots 37–41 + e2e-m5-ux-results.json to docs/screenshots/phase3/.
+Writes screenshots 37–43 (39 and 39b: a drag with marks under the label; 42: playhead behind the track names; 43: playhead dragged) + e2e-m5-ux-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m5_ux_flow.py
 """
 import json
@@ -81,9 +88,9 @@ def open_seq(page, pid, sid):
     page.wait_for_selector(".tl-clip[data-clip=c_v]", timeout=30000)
 
 
-def analyze_tab(page):
+def analyze_tab(page, cid="c_v"):
     page.get_by_role("tab", name="Analyze").click()
-    page.locator(".tl-clip[data-clip=c_v]").click(position={"x": 60, "y": 15})
+    page.locator(f".tl-clip[data-clip={cid}]").click(position={"x": 60, "y": 15})
     page.wait_for_selector(".analysis-panel")
 
 
@@ -105,12 +112,51 @@ def clip_marks(page, cid):
     return page.locator(f".tl-clip[data-clip={cid}] .clip-mark").count()
 
 
+# A clip's box, its marks (screen x and x within the clip) and its layers.
+GEO = """(cid) => {
+  const c = document.querySelector(`.tl-clip[data-clip=${cid}]`)
+  if (!c) return null
+  const r = c.getBoundingClientRect()
+  const z = (el) => (el ? getComputedStyle(el).zIndex : null)
+  const lab = c.querySelector('.clip-label'), lr = lab.getBoundingClientRect()
+  const marks = [...c.querySelectorAll('.clip-mark')].map((m) => {
+    const b = m.getBoundingClientRect()
+    return { x: b.left, rel: b.left - r.left, w: b.width, under_label: b.left < lr.right && b.right > lr.left
+      && b.top < lr.bottom && b.bottom > lr.top }
+  })
+  return { x: r.left, w: r.width, marks, isolation: getComputedStyle(c).isolation, z_mark: z(c.querySelector('.clip-mark')),
+    z_label: z(lab), z_edge: z(c.querySelector('.clip-edge')), edges: c.querySelectorAll('.clip-edge').length,
+    tiles: c.querySelectorAll('.clip-tile').length, wave: !!c.querySelector('canvas.clip-wave'),
+    outline: getComputedStyle(c).outlineStyle, selected: c.classList.contains('selected') }
+}"""
+PLAYHEAD = "() => [document.querySelector('.tl-playhead')?.style.left, document.querySelector('.tl-tools .tl-timecode')?.textContent]"
+
+
+def moved_with(before, during, shift):
+    """Same marks, same place inside the clip, shifted on screen with the clip."""
+    return (before and during and len(before["marks"]) == len(during["marks"]) > 0
+            and all(abs(a["rel"] - b["rel"]) <= 1 and abs((b["x"] - a["x"]) - shift) <= 1
+                    for a, b in zip(before["marks"], during["marks"])))
+
+
+def drag(page, x, y, dx, steps=5, hold=None):
+    """Press at (x, y), move by dx in steps, call hold() while still pressed, release."""
+    page.mouse.move(x, y); page.mouse.down()
+    for k in range(1, steps + 1):
+        page.mouse.move(x + dx * k / steps, y)
+        page.wait_for_timeout(30)
+    out = hold() if hold else None
+    page.mouse.up()
+    return out
+
+
 def main() -> int:
     import videolib
     from playwright.sync_api import sync_playwright
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_m5ux_"))
     dead = videolib.build("dead_air", tmp)
+    scenes = videolib.build("scenes", tmp)          # cuts at 5/10/15 s: full-height scene-cut marks
     longs = []
     for k, f in enumerate((300, 520)):         # two different 10-minute files: analysis runs for several seconds
         p = tmp / f"long{k + 1}.mp4"
@@ -130,7 +176,7 @@ def main() -> int:
         wait_up(BASE)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
-            ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
+            ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, device_scale_factor=2)   # sharp close-ups
             page = ctx.new_page()
             page.on("console", lambda m: m.type == "error" and results["console_errors"].append(m.text))
             hdr = register(page, "rosa")
@@ -138,12 +184,17 @@ def main() -> int:
                                     data={"name": "Analyse controls", "kind": "video"}).json()["project"]["id"]
             page.goto(f"{BASE}/studio/video?project={pid}")
             page.wait_for_selector(".dropzone")
-            page.set_input_files("input[type=file]", [str(dead), *map(str, longs)])
-            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 3", timeout=60000)
+            page.set_input_files("input[type=file]", [str(dead), str(scenes), *map(str, longs)])
+            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 4", timeout=60000)
             page.wait_for_function("() => !document.querySelector('.prep-badge')", timeout=300000)
             media = {m["filename"]: m["id"] for m in page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]}
-            D, L1, L2 = media["dead_air.mp4"], media["long1.mp4"], media["long2.mp4"]
-            dead_seq = make_seq(page, hdr, pid, "Dead air", av(D, 2, 20))
+            D, SC, L1, L2 = media["dead_air.mp4"], media["scenes.mp4"], media["long1.mp4"], media["long2.mp4"]
+            # dead air from its 2 s point at 0 s (linked picture + sound); the scenes file from 4.6 s at 22 s,
+            # so its 5 s cut lies 0.4 s (16 px) into the clip, under the filename label
+            dtr = av(D, 2, 20)
+            sv = {"id": "c_s", "media_id": SC, "link": "l_2", "start_us": 22 * S, "in_us": int(4.6 * S), "out_us": 20 * S, "speed": 1}
+            dtr["t_v1"].append(sv); dtr["t_a1"].append({**sv, "id": "c_sa"})
+            dead_seq = make_seq(page, hdr, pid, "Dead air", dtr)
             long_seq = make_seq(page, hdr, pid, "Long", av(L1, 0, 600))
             wait_seq = make_seq(page, hdr, pid, "Wait", av(L2, 0, 600))
 
@@ -175,6 +226,9 @@ def main() -> int:
             analyze_tab(page)
             page.get_by_role("button", name="Analyse", exact=True).click()
             page.wait_for_selector(".analysis-summary", timeout=120000)
+            analyze_tab(page, "c_s")
+            page.get_by_role("button", name="Analyse", exact=True).click()
+            page.wait_for_selector(".analysis-summary", timeout=120000)
             page.wait_for_timeout(300)
             chk["marks_hidden_by_default"] = (page.evaluate(MARKS) == 0
                 and page.get_by_role("button", name="Show analysis marks").count() == 1)
@@ -200,49 +254,123 @@ def main() -> int:
             rev1 = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["sequence"]["revision"]
             chk["setting_remembered_per_sequence_without_revision"] = shown_after_reload and other_seq_hidden and rev0 == rev1
 
-            # ── 5. Drag and trim: no marks on the dragged clip; back after release ──
+            # ── 5. Marks shown: they stay visible and move with the clip during drag and trim ──
             open_seq(page, pid, dead_seq)
             page.wait_for_function(f"() => {MARKS} >= 2", timeout=15000)
+            page.wait_for_timeout(500)
+            ph0 = page.evaluate(PLAYHEAD)
+            # (a) move the linked dead-air pair 100 px to the right
+            g0 = {c: page.evaluate(GEO, c) for c in ("c_v", "c_a")}
             box = page.locator(".tl-clip[data-clip=c_v]").bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-            page.mouse.move(x, y); page.mouse.down()
-            for k in range(1, 6):
-                page.mouse.move(x + 20 * k, y)
-                page.wait_for_timeout(30)
-            during = {"c_v": clip_marks(page, "c_v"), "c_a": clip_marks(page, "c_a")}
-            page.locator(".tl-panel").screenshot(path=str(OUT / "39-drag-without-marks.png"))
-            page.mouse.up()
-            page.wait_for_function(f"() => document.querySelectorAll('.tl-clip[data-clip=c_v] .clip-mark').length >= 1", timeout=10000)
+            during = drag(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, 100,
+                          hold=lambda: {"geo": {c: page.evaluate(GEO, c) for c in ("c_v", "c_a")}, "ph": page.evaluate(PLAYHEAD)})
+            shift = during["geo"]["c_v"]["x"] - g0["c_v"]["x"]
+            results["drag_move"] = {"shift_px": shift, "before": g0, "during": during["geo"]}
+            gv = during["geo"]["c_v"]
+            chk["marks_visible_and_move_with_linked_clips_while_dragging"] = (shift > 50
+                and moved_with(g0["c_v"], gv, shift) and moved_with(g0["c_a"], during["geo"]["c_a"], shift))
+            chk["thumbnails_waveform_outline_handles_unaffected_while_dragging"] = (gv["tiles"] > 0 and during["geo"]["c_a"]["wave"]
+                and gv["selected"] and gv["outline"] == "solid" and gv["edges"] == 2)
             page.wait_for_timeout(2500)                        # autosave
-            moved_start = next(t for t in page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["timeline"]["tracks"]
-                               if t["id"] == "t_v1")["items"][0]["start_us"]
-            results["drag"] = {"during": during, "moved_start_us": moved_start}
-            chk["no_marks_while_dragging"] = during == {"c_v": 0, "c_a": 0} and moved_start > 0
-            chk["marks_return_after_release_when_shown"] = clip_marks(page, "c_v") >= 1
-            # trim the right edge with marks shown
+            seq_doc = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["timeline"]
+            v1 = {i["id"]: i for i in next(t for t in seq_doc["tracks"] if t["id"] == "t_v1")["items"]}
+            after = page.evaluate(GEO, "c_v")
+            chk["marks_stay_with_the_clip_after_release"] = (v1["c_v"]["start_us"] > 0
+                and moved_with(g0["c_v"], after, after["x"] - g0["c_v"]["x"]))
+            # (b) multi-selection: c_v selected, Ctrl+click the scenes clip, drag the scenes clip 60 px
+            page.locator(".tl-clip[data-clip=c_s]").click(position={"x": 60, "y": 15}, modifiers=["Control"])
+            m0 = {c: page.evaluate(GEO, c) for c in ("c_v", "c_s")}
+            box = page.locator(".tl-clip[data-clip=c_s]").bounding_box()
+
+            def hold_multi():
+                page.locator(".tl-panel").screenshot(path=str(OUT / "39-drag-with-marks.png"))
+                b = page.locator(".tl-clip[data-clip=c_s]").bounding_box()      # close-up: the cut line behind the label
+                page.screenshot(path=str(OUT / "39b-drag-with-marks-detail.png"),
+                                clip={"x": b["x"] - 6, "y": b["y"] - 4, "width": 150, "height": b["height"] + 8})
+                return {c: page.evaluate(GEO, c) for c in ("c_v", "c_a", "c_s")}
+            md = drag(page, box["x"] + 60, box["y"] + box["height"] / 2, 60, hold=hold_multi)   # the clip runs past the window edge
+            ms = md["c_s"]["x"] - m0["c_s"]["x"]
+            results["drag_multi"] = {"shift_px": ms, "before": m0, "during": md}
+            chk["multi_selection_marks_move_together"] = (ms > 30 and abs((md["c_v"]["x"] - m0["c_v"]["x"]) - ms) <= 1
+                and moved_with(m0["c_s"], md["c_s"], ms) and moved_with(m0["c_v"], md["c_v"], ms))
+            gs = md["c_s"]
+            chk["marks_behind_the_filename_label"] = (any(m["under_label"] for m in gs["marks"])
+                and gs["isolation"] == "isolate" and int(gs["z_mark"]) < int(gs["z_label"]) < int(gs["z_edge"]))
+            page.wait_for_timeout(2500)
+            # (c) trim the START of c_v by 40 px (1 s at 40 px/s): marks keep their timeline (source-time) position
+            page.locator(".tl-clip[data-clip=c_v]").click(position={"x": 200, "y": 15})
+            t0 = page.evaluate(GEO, "c_v")
             box = page.locator(".tl-clip[data-clip=c_v]").bounding_box()
-            ex, ey = box["x"] + box["width"] - 2, box["y"] + box["height"] / 2
-            page.mouse.move(ex, ey); page.mouse.down()
-            for k in range(1, 5):
-                page.mouse.move(ex - 15 * k, ey)
-                page.wait_for_timeout(30)
-            trim_during = clip_marks(page, "c_v")
-            page.mouse.up()
-            page.wait_for_function(f"() => document.querySelectorAll('.tl-clip[data-clip=c_v] .clip-mark').length >= 1", timeout=10000)
-            chk["no_marks_while_trimming"] = trim_during == 0
-            # hidden: none during or after a drag
+            td = drag(page, box["x"] + 2, box["y"] + box["height"] / 2, 40, steps=4, hold=lambda: page.evaluate(GEO, "c_v"))
+            kept = [(a, b) for a, b in zip(sorted(t0["marks"], key=lambda m: m["x"]), sorted(td["marks"], key=lambda m: m["x"]))]
+            results["trim_start"] = {"before": t0, "during": td}
+            trimmed_px = td["x"] - t0["x"]
+            chk["marks_visible_while_trimming_and_keep_source_time"] = (trimmed_px > 20 and len(td["marks"]) == len(t0["marks"]) > 0
+                and all(abs(a["x"] - b["x"]) <= 1.5 and abs((a["rel"] - b["rel"]) - trimmed_px) <= 1.5 for a, b in kept))
+            page.wait_for_timeout(2500)
+            seq_doc = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["timeline"]
+            v1 = {i["id"]: i for i in next(t for t in seq_doc["tracks"] if t["id"] == "t_v1")["items"]}
+            chk["trim_saved_in_point_moved"] = v1["c_v"]["in_us"] > 2 * S
+            # (d) hidden: none during or after a drag
             page.get_by_role("button", name="Hide analysis marks").click()
             box = page.locator(".tl-clip[data-clip=c_v]").bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-            page.mouse.move(x, y); page.mouse.down()
-            for k in range(1, 4):
-                page.mouse.move(x - 20 * k, y)
-                page.wait_for_timeout(30)
-            hidden_during = page.evaluate(MARKS)
-            page.mouse.up()
+            hidden_during = drag(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, -40, steps=3,
+                                 hold=lambda: page.evaluate(MARKS))
             page.wait_for_timeout(500)
-            chk["hidden_marks_stay_hidden_after_drop"] = hidden_during == 0 and page.evaluate(MARKS) == 0
+            chk["hidden_marks_stay_hidden_during_and_after_drag"] = hidden_during == 0 and page.evaluate(MARKS) == 0
+            ph1 = page.evaluate(PLAYHEAD)
+            results["playhead"] = {"before": ph0, "during_drag": during["ph"], "after": ph1}
+            chk["playhead_unchanged"] = ph0 == during["ph"] == ph1
             page.wait_for_timeout(2500)                        # autosave
+            # Scrolled sideways, the playhead (at 0:00, now left of the view) must not be drawn over the track names
+            page.evaluate("() => { document.querySelector('.tl-scroll').scrollLeft = 100 }")   # 0:00 now lies 76 px into the 176 px name column
+            page.wait_for_timeout(300)
+            pr = page.evaluate("""() => { const p = document.querySelector('.tl-playhead').getBoundingClientRect()
+              const h = document.querySelector('.tl-track-head').getBoundingClientRect()
+              return { x: p.left + p.width / 2, head_left: h.left, head_right: h.right, top: h.top, bottom: h.bottom,
+                colour: getComputedStyle(document.querySelector('.tl-playhead')).backgroundColor } }""")
+            under_head = pr["head_left"] + 4 < pr["x"] < pr["head_right"] - 4
+            shot = page.screenshot(clip={"x": pr["x"] - 3, "y": pr["top"] + 4, "width": 6, "height": pr["bottom"] - pr["top"] - 8})
+            from io import BytesIO
+            from PIL import Image
+            px = list(Image.open(BytesIO(shot)).convert("RGB").getdata())
+            rgb = tuple(int(v) for v in pr["colour"].split("(")[1].split(")")[0].split(",")[:3])
+            red = sum(1 for c in px if sum(abs(c[k] - rgb[k]) for k in range(3)) < 60)
+            results["playhead_under_track_names"] = {**pr, "under_head": under_head, "playhead_coloured_pixels": red, "pixels": len(px)}
+            page.locator(".tl-panel").screenshot(path=str(OUT / "42-playhead-behind-track-names.png"))
+            chk["playhead_not_drawn_over_track_names"] = under_head and red == 0
+            page.evaluate("() => { document.querySelector('.tl-scroll').scrollLeft = 0 }")
+            page.wait_for_timeout(300)
+            # The playhead can be dragged: by its knob in the ruler, and by its line where it crosses a clip
+            page.wait_for_timeout(2500)
+            rev_ph = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["sequence"]["revision"]
+            lane = page.locator(".tl-lane[data-track=t_v1]").bounding_box()
+            knob = page.locator(".tl-playhead-knob").bounding_box()
+            kx, ky = knob["x"] + knob["width"] / 2, knob["y"] + knob["height"] / 2
+            drag(page, kx, ky, 200, steps=8)                 # 200 px at 40 px/s = 5 s
+            ph_knob = page.evaluate(PLAYHEAD)
+            line_x = page.locator(".tl-playhead").bounding_box()["x"] + 1
+            sel_before = page.locator(".tl-clip.selected").count()
+            v_before = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}").json()["timeline"]
+            knob = page.locator(".tl-playhead-knob").bounding_box()
+            drag(page, knob["x"] + knob["width"] / 2, knob["y"] + knob["height"] / 2, 120, steps=6)   # knob again: 5 s → 8 s
+            ph_knob2 = page.evaluate(PLAYHEAD)
+            # Only the knob is grabbable: over the tracks the line lets the pointer through to the clip below
+            # (so drops from the bin, moves and edge trims under the playhead keep working).
+            hit = page.evaluate("""([x, y]) => { const e = document.elementFromPoint(x, y)
+              return e ? (e.closest('.tl-clip')?.dataset.clip ?? e.className) : null }""",
+                                [line_x + 120, lane["y"] + lane["height"] / 2])      # on the line, over the dead-air clip
+            grip_h = page.locator(".tl-playhead-grip").bounding_box()["height"]
+            ruler_h = page.locator(".tl-ruler").bounding_box()["height"]
+            page.wait_for_timeout(2500)
+            after_doc = page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}")
+            results["playhead_drag"] = {"after_knob": ph_knob, "after_knob_again": ph_knob2, "line_x": line_x, "lane_x": lane["x"],
+                                        "under_line_over_track": hit, "grip_h": grip_h, "ruler_h": ruler_h}
+            chk["playhead_draggable_by_knob"] = ph_knob[1].startswith("0:00:05") and ph_knob2[1].startswith("0:00:08")
+            chk["playhead_line_over_tracks_lets_clips_be_grabbed"] = (hit == "c_v" and abs(grip_h - ruler_h) <= 1
+                and after_doc.json()["timeline"] == v_before and page.locator(".tl-clip.selected").count() == sel_before)
+            chk["playhead_drag_creates_no_revision"] = after_doc.json()["sequence"]["revision"] == rev_ph
+            page.locator(".tl-panel").screenshot(path=str(OUT / "43-playhead-dragged.png"))
             # Auto Edit plan shading is the same with the marks hidden or shown
             page.get_by_role("tab", name="Auto Edit").click()
             page.wait_for_selector(".auto-edit")
@@ -270,7 +398,8 @@ def main() -> int:
             page.screenshot(path=str(OUT / "40-clear-analysis-confirm.png"))
             page.locator(".dialog-actions").get_by_role("button", name="Clear analysis").click()
             page.wait_for_function("() => !document.querySelector('.analysis-summary')", timeout=10000)
-            chk["clear_removes_findings_and_marks"] = (page.locator(".finding").count() == 0 and page.evaluate(MARKS) == 0
+            chk["clear_removes_findings_and_marks"] = (page.locator(".finding").count() == 0
+                and clip_marks(page, "c_v") == 0 and clip_marks(page, "c_a") == 0 and clip_marks(page, "c_s") > 0
                 and page.get_by_role("button", name="Analyse", exact=True).count() == 1)
             page.reload()
             page.wait_for_selector(".tl-clip[data-clip=c_v]", timeout=30000)
@@ -279,7 +408,7 @@ def main() -> int:
             plans_after = [(p["id"], p["status"]) for p in
                            page.request.get(f"{BASE}/api/v2/sequences/{dead_seq}/plans").json()["plans"]]
             chk["cleared_after_reload"] = (state(page, D)["analysis"] is None and page.locator(".analysis-summary").count() == 0
-                and page.evaluate(MARKS) == 0)
+                and clip_marks(page, "c_v") == 0 and clip_marks(page, "c_a") == 0 and clip_marks(page, "c_s") > 0)
             chk["clear_keeps_file_preview_and_plans"] = (
                 page.request.get(f"{BASE}/api/v2/media/{D}/file").status == 200
                 and page.request.get(f"{BASE}/api/v2/media/{D}/derivatives/proxy").status in (200, 206)

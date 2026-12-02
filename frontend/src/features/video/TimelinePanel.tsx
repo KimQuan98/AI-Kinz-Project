@@ -13,7 +13,7 @@ import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
 import { type ClipMark, markGeometry } from './analysisMarks'
-import { changedItemIds, loadMarksVisible, saveMarksVisible } from './analysisControls'
+import { loadMarksVisible, saveMarksVisible } from './analysisControls'
 import { type PlanShading, shadeGeometry } from './planOverlay'
 import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 
@@ -327,6 +327,7 @@ export function TimelinePanel(props: {
 
   // ── ruler and empty lanes: scrub the playhead ──
   const scrubbing = useRef(false)
+  const rulerRef = useRef<HTMLDivElement>(null)
   const timeAt = (clientX: number, el: HTMLElement) => Math.max(0, ((clientX - el.getBoundingClientRect().left) / pps) * 1e6)
   const shown = dragView?.doc ?? doc
   const visibleS = Math.max(60, Math.max(props.durationUs, sequenceEnd(shown)) / 1e6 + 20)
@@ -335,8 +336,6 @@ export function TimelinePanel(props: {
   const win = visibleWindow(Math.max(0, viewport.left), Math.max(1, viewport.w), pps)
   const ticks = visibleTicks(step, win, visibleS)
   const dragging = !!dragView?.doc
-  // Clips changed by the drag preview never carry analysis marks while the drag lasts.
-  const dragChanged = dragging ? changedItemIds(doc, dragView!.doc) : null
   const inView = (items: Item[]) => (dragging ? items.filter((i) => itemEnd(i) > win.t0 && i.start_us < win.t1) : visibleItems(items, win))
   const shade = props.plan?.shading
   const shadeSpans = shade ? shadeGeometry(shade.ranges.filter(([a, b]) => b > win.t0 && a < win.t1), pps) : []
@@ -395,7 +394,7 @@ export function TimelinePanel(props: {
             <button type="button" className="tl-add" disabled={readOnly} onClick={() => actions.addTrack('video')} title="Add a video track">+ Video</button>
             <button type="button" className="tl-add" disabled={readOnly} onClick={() => actions.addTrack('audio')} title="Add an audio track">+ Audio</button>
           </div>
-          <div className="tl-ruler" style={{ width }} role="slider" tabIndex={0} aria-label="Playhead"
+          <div className="tl-ruler" ref={rulerRef} style={{ width }} role="slider" tabIndex={0} aria-label="Playhead"
             aria-valuemin={0} aria-valuemax={Math.round(visibleS)} aria-valuenow={Math.round(playheadUs / 1e6)}
             aria-valuetext={timecode(playheadUs, fps)}
             onPointerDown={(e) => { scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId); onPlayhead(timeAt(e.clientX, e.currentTarget)) }}
@@ -504,7 +503,7 @@ export function TimelinePanel(props: {
                           {t.kind === 'audio' && st?.derivatives.waveform && (
                             <ClipWaveform info={st.derivatives.waveform} inUs={it.in_us} outUs={it.out_us} width={w} height={TRACK_H - 12} />
                           )}
-                          {marksOn && !dragChanged?.has(it.id) && (props.marks?.[it.media_id] ?? []).map((mk, i) => {
+                          {marksOn && (props.marks?.[it.media_id] ?? []).map((mk, i) => {
                             if (mk.on !== 'both' && mk.on !== t.kind) return null
                             const g = markGeometry(mk, it, pps, w)
                             return g && <span key={i} className={`clip-mark sev-${mk.severity}${mk.point ? ' point' : ''}`}
@@ -523,7 +522,22 @@ export function TimelinePanel(props: {
             )
           })}
           {dragView?.snapAt != null && <div className="tl-snapline" style={{ left: `calc(var(--tl-head-w) + ${usToPx(dragView.snapAt)}px)` }} aria-hidden="true" />}
-          <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true" />
+          <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true">
+            {/* Grab the playhead by its knob in the ruler and drag it, like scrubbing the ruler. Only the knob
+                takes the pointer: the line over the tracks never blocks drops, moves or trims. The ruler stays
+                the keyboard control (role="slider"). */}
+            <span className="tl-playhead-grip" title="Drag to move the playhead"
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.stopPropagation(); e.preventDefault()
+                scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId)
+              }}
+              onPointerMove={(e) => { if (scrubbing.current && rulerRef.current) onPlayhead(timeAt(e.clientX, rulerRef.current)) }}
+              onPointerUp={() => { scrubbing.current = false }}
+              onPointerCancel={() => { scrubbing.current = false }}>
+              <span className="tl-playhead-knob" />
+            </span>
+          </div>
         </div>
         {empty && (
           <p className="tl-empty small muted">

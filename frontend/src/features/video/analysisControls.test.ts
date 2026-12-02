@@ -1,9 +1,12 @@
 // M5 UX corrections: analysis job states, the per-sequence marks setting,
-// clips changed by a drag preview, and Auto Edit's wait for its analyses.
+// and Auto Edit's wait for its analyses.
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnalysisJob, AnalysisState, Timeline, VideoAnalysis } from '../../types/video'
+import type { AnalysisJob, AnalysisState, VideoAnalysis } from '../../types/video'
 import {
-  ACTIVE_STATUSES, analysisPhase, changedItemIds, isActiveJob, loadMarksVisible, saveMarksVisible, stoppedMessage, waitOutcome,
+  ACTIVE_STATUSES, analysisPhase, isActiveJob, loadMarksVisible, saveMarksVisible, stoppedMessage, waitOutcome,
 } from './analysisControls'
 
 const job = (status: string, extra: Partial<AnalysisJob> = {}): AnalysisJob =>
@@ -56,28 +59,6 @@ describe('show analysis marks (view setting)', () => {
   })
 })
 
-describe('clips changed by a drag preview', () => {
-  const S = 1_000_000
-  const base = { tracks: [
-    { id: 't_v1', kind: 'video', items: [{ id: 'c_1', start_us: 0, in_us: 0, out_us: 5 * S, speed: 1 },
-      { id: 'c_2', start_us: 5 * S, in_us: 0, out_us: 5 * S, speed: 1 }] },
-    { id: 't_a1', kind: 'audio', items: [{ id: 'c_3', start_us: 0, in_us: 0, out_us: 5 * S, speed: 1 }] },
-    { id: 't_c1', kind: 'caption', cues: [] }] } as unknown as Timeline
-  const edit = (fn: (d: Timeline) => void) => { const d = structuredClone(base); fn(d); return d }
-  const items = (d: Timeline, k: number) => (d.tracks[k] as { items: { start_us: number; in_us: number; out_us: number }[] }).items
-
-  it('moved and trimmed clips (and their linked partners) are changed; the rest are not', () => {
-    expect(changedItemIds(base, null).size).toBe(0)
-    expect(changedItemIds(base, base).size).toBe(0)
-    const moved = edit((d) => { items(d, 0)[0]!.start_us = 2 * S; items(d, 1)[0]!.start_us = 2 * S })
-    expect([...changedItemIds(base, moved)].sort()).toEqual(['c_1', 'c_3'])
-    const trimmed = edit((d) => { items(d, 0)[1]!.in_us = S })
-    expect([...changedItemIds(base, trimmed)]).toEqual(['c_2'])
-    const otherTrack = edit((d) => { (d.tracks[0] as { id: string }).id = 't_v2' })
-    expect([...changedItemIds(base, otherTrack)].sort()).toEqual(['c_1', 'c_2'])
-  })
-})
-
 describe('Auto Edit waiting for its analyses', () => {
   const wait = { media: ['m1', 'm2'], jobs: { m1: 'j1', m2: 'j2' } }
   const j = (id: string, status: string) => ({ ...job(status), id })
@@ -99,5 +80,31 @@ describe('Auto Edit waiting for its analyses', () => {
   })
   it('an older cancelled job of the same file does not stop a new wait', () => {
     expect(waitOutcome({ media: ['m1'], jobs: { m1: 'j9' } }, { m1: st(j('j1', 'cancelled')) })).toEqual({ kind: 'waiting' })
+  })
+})
+
+describe('clip layers (video-studio.css)', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../styles/video-studio.css'), 'utf8')
+  const rule = (sel: string) => {
+    const at = css.indexOf(`\n${sel} {`)               // the rule that starts a line with exactly this selector
+    if (at < 0) throw new Error(`no rule ${sel}`)
+    return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at))
+  }
+  const z = (sel: string) => Number(/z-index:\s*(\d+)/.exec(rule(sel))?.[1])
+
+  it('each clip is a stacking context: thumbnails < analysis marks < label < resize handles', () => {
+    expect(rule('.tl-clip')).toMatch(/isolation:\s*isolate/)       // marks stay inside (and visible in) their clip
+    expect(rule('.clip-strip')).not.toMatch(/z-index/)
+    expect(rule('.clip-wave')).not.toMatch(/z-index/)
+    expect(z('.tl-clip .clip-mark')).toBe(1)
+    expect(z('.clip-label')).toBeGreaterThan(z('.tl-clip .clip-mark'))
+    expect(z('.clip-edge')).toBeGreaterThan(z('.clip-label'))
+  })
+
+  it('the track-name column covers everything scrolled under it (playhead, plan shading, snap and drop lines)', () => {
+    const head = z('.tl-track-head')
+    for (const sel of ['.tl-playhead', '.tl-plan-cut', '.tl-plan-cut.hl', '.tl-snapline', '.tl-drop', '.tl-ruler'])
+      expect(head).toBeGreaterThan(z(sel))
+    expect(z('.tl-corner')).toBeGreaterThan(head)
   })
 })

@@ -10,10 +10,19 @@
     "show_toggle_draws_marks": true,
     "hide_toggle_keeps_findings": true,
     "setting_remembered_per_sequence_without_revision": true,
-    "no_marks_while_dragging": true,
-    "marks_return_after_release_when_shown": true,
-    "no_marks_while_trimming": true,
-    "hidden_marks_stay_hidden_after_drop": true,
+    "marks_visible_and_move_with_linked_clips_while_dragging": true,
+    "thumbnails_waveform_outline_handles_unaffected_while_dragging": true,
+    "marks_stay_with_the_clip_after_release": true,
+    "multi_selection_marks_move_together": true,
+    "marks_behind_the_filename_label": true,
+    "marks_visible_while_trimming_and_keep_source_time": true,
+    "trim_saved_in_point_moved": true,
+    "hidden_marks_stay_hidden_during_and_after_drag": true,
+    "playhead_unchanged": true,
+    "playhead_not_drawn_over_track_names": true,
+    "playhead_draggable_by_knob": true,
+    "playhead_line_over_tracks_lets_clips_be_grabbed": true,
+    "playhead_drag_creates_no_revision": true,
     "plan_shading_unaffected_by_marks": true,
     "clear_confirmation_explains": true,
     "clear_removes_findings_and_marks": true,
@@ -24,19 +33,449 @@
     "other_user_cannot_clear": true
   },
   "cancelling_text": "Cancelling\u2026 Cancelling\u2026",
-  "drag": {
-    "during": {
-      "c_v": 0,
-      "c_a": 0
+  "drag_move": {
+    "shift_px": 100,
+    "before": {
+      "c_v": {
+        "x": 408,
+        "w": 720,
+        "marks": [
+          {
+            "x": 649,
+            "rel": 241,
+            "w": 141.3125,
+            "under_label": false
+          },
+          {
+            "x": 649,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 649,
+            "rel": 241,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 790.3125,
+            "rel": 382.3125,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 11,
+        "wave": false,
+        "outline": "none",
+        "selected": false
+      },
+      "c_a": {
+        "x": 408,
+        "w": 720,
+        "marks": [
+          {
+            "x": 649,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 631.078125,
+            "rel": 223.078125,
+            "w": 158.546875,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 0,
+        "wave": true,
+        "outline": "none",
+        "selected": false
+      }
     },
-    "moved_start_us": 2500000
+    "during": {
+      "c_v": {
+        "x": 508,
+        "w": 720,
+        "marks": [
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 141.3125,
+            "under_label": false
+          },
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 890.3125,
+            "rel": 382.3125,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 11,
+        "wave": false,
+        "outline": "solid",
+        "selected": true
+      },
+      "c_a": {
+        "x": 508,
+        "w": 720,
+        "marks": [
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 731.078125,
+            "rel": 223.078125,
+            "w": 158.546875,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 0,
+        "wave": true,
+        "outline": "dashed",
+        "selected": false
+      }
+    }
+  },
+  "drag_multi": {
+    "shift_px": 60,
+    "before": {
+      "c_v": {
+        "x": 508,
+        "w": 720,
+        "marks": [
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 141.3125,
+            "under_label": false
+          },
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 749,
+            "rel": 241,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 890.3125,
+            "rel": 382.3125,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 11,
+        "wave": false,
+        "outline": "solid",
+        "selected": true
+      },
+      "c_s": {
+        "x": 1288,
+        "w": 616,
+        "marks": [
+          {
+            "x": 1305,
+            "rel": 17,
+            "w": 2,
+            "under_label": true
+          },
+          {
+            "x": 1505,
+            "rel": 217,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 1705,
+            "rel": 417,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 9,
+        "wave": false,
+        "outline": "solid",
+        "selected": true
+      }
+    },
+    "during": {
+      "c_v": {
+        "x": 568,
+        "w": 720,
+        "marks": [
+          {
+            "x": 809,
+            "rel": 241,
+            "w": 141.3125,
+            "under_label": false
+          },
+          {
+            "x": 809,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 809,
+            "rel": 241,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 950.3125,
+            "rel": 382.3125,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 11,
+        "wave": false,
+        "outline": "solid",
+        "selected": true
+      },
+      "c_a": {
+        "x": 568,
+        "w": 720,
+        "marks": [
+          {
+            "x": 809,
+            "rel": 241,
+            "w": 140.625,
+            "under_label": false
+          },
+          {
+            "x": 791.078125,
+            "rel": 223.078125,
+            "w": 158.546875,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 0,
+        "wave": true,
+        "outline": "solid",
+        "selected": true
+      },
+      "c_s": {
+        "x": 1348,
+        "w": 616,
+        "marks": [
+          {
+            "x": 1365,
+            "rel": 17,
+            "w": 2,
+            "under_label": true
+          },
+          {
+            "x": 1565,
+            "rel": 217,
+            "w": 2,
+            "under_label": false
+          },
+          {
+            "x": 1765,
+            "rel": 417,
+            "w": 2,
+            "under_label": false
+          }
+        ],
+        "isolation": "isolate",
+        "z_mark": "1",
+        "z_label": "2",
+        "z_edge": "3",
+        "edges": 2,
+        "tiles": 9,
+        "wave": false,
+        "outline": "solid",
+        "selected": true
+      }
+    }
+  },
+  "trim_start": {
+    "before": {
+      "x": 568,
+      "w": 720,
+      "marks": [
+        {
+          "x": 809,
+          "rel": 241,
+          "w": 141.3125,
+          "under_label": false
+        },
+        {
+          "x": 809,
+          "rel": 241,
+          "w": 140.625,
+          "under_label": false
+        },
+        {
+          "x": 809,
+          "rel": 241,
+          "w": 2,
+          "under_label": false
+        },
+        {
+          "x": 950.3125,
+          "rel": 382.3125,
+          "w": 2,
+          "under_label": false
+        }
+      ],
+      "isolation": "isolate",
+      "z_mark": "1",
+      "z_label": "2",
+      "z_edge": "3",
+      "edges": 2,
+      "tiles": 11,
+      "wave": false,
+      "outline": "solid",
+      "selected": true
+    },
+    "during": {
+      "x": 608,
+      "w": 680,
+      "marks": [
+        {
+          "x": 809,
+          "rel": 201,
+          "w": 141.3125,
+          "under_label": false
+        },
+        {
+          "x": 809,
+          "rel": 201,
+          "w": 140.625,
+          "under_label": false
+        },
+        {
+          "x": 809,
+          "rel": 201,
+          "w": 2,
+          "under_label": false
+        },
+        {
+          "x": 950.3125,
+          "rel": 342.3125,
+          "w": 2,
+          "under_label": false
+        }
+      ],
+      "isolation": "isolate",
+      "z_mark": "1",
+      "z_label": "2",
+      "z_edge": "3",
+      "edges": 2,
+      "tiles": 10,
+      "wave": false,
+      "outline": "solid",
+      "selected": true
+    }
+  },
+  "playhead": {
+    "before": [
+      "calc(var(--tl-head-w) + 0px)",
+      "0:00:00:00"
+    ],
+    "during_drag": [
+      "calc(var(--tl-head-w) + 0px)",
+      "0:00:00:00"
+    ],
+    "after": [
+      "calc(var(--tl-head-w) + 0px)",
+      "0:00:00:00"
+    ]
+  },
+  "playhead_under_track_names": {
+    "x": 308,
+    "head_left": 232,
+    "head_right": 408,
+    "top": 753,
+    "bottom": 805,
+    "colour": "rgb(255, 107, 107)",
+    "under_head": true,
+    "playhead_coloured_pixels": 0,
+    "pixels": 1056
+  },
+  "playhead_drag": {
+    "after_knob": [
+      "calc(var(--tl-head-w) + 200px)",
+      "0:00:05:00"
+    ],
+    "after_knob_again": [
+      "calc(var(--tl-head-w) + 320px)",
+      "0:00:08:00"
+    ],
+    "line_x": 608,
+    "lane_x": 408,
+    "under_line_over_track": "c_v",
+    "grip_h": 26,
+    "ruler_h": 26
   },
   "plan_shading": {
-    "marks_hidden": 3,
-    "marks_shown": 3
+    "marks_hidden": 12,
+    "marks_shown": 12
   },
   "clear_dialog": "Clear the analysis of \u201cdead_air.mp4\u201d?\n\nThis removes the saved analysis results for this file: the findings here and its marks on the timeline.\n\nThe original video is not touched, and neither are its preview copy, your sequences or Auto Edit plans. You can run Analyse again at any time to measure it again.\n\nCancel\nClear analysis",
   "auto_edit_after_cancel": "Suggestions come from measurements (silence, picture and loudness) and stated rules, not from understanding what is said or shown. Nothing changes until you apply it, and every change can be undone.\n\nGoal\nRemove silences\nCut pauses that are quiet on every dialogue and effects track.\nTrim dead air at the start and end\nBlack or frozen picture with silence at the very start or end.\nMark scene changes\nMarkers at the scene cuts measured in the picture.\nSuggest short clips\n15\u201360 s parts ranked by speech, loudness and scene changes, as new sequences.\nFind\nSilence (level below a threshold)\nPauses betw",
-  "passed": 21,
-  "total": 21
+  "passed": 30,
+  "total": 30
 }

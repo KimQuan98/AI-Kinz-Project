@@ -1,7 +1,7 @@
 // M5 UX corrections (pure, unit-tested): analysis job states for the Analyze
-// tab, the per-sequence "show analysis marks" view setting, which clips a drag
-// preview changes, and whether Auto Edit can stop waiting for its analyses.
-import type { AnalysisJob, AnalysisState, Timeline } from '../../types/video'
+// tab, the per-sequence "show analysis marks" view setting, and whether Auto
+// Edit can stop waiting for its analyses.
+import type { AnalysisJob, AnalysisState } from '../../types/video'
 
 /** The backend's job statuses (studio_api/jobs/repository.py). */
 export const ACTIVE_STATUSES = ['queued', 'validating', 'scheduled', 'processing'] as const
@@ -36,26 +36,6 @@ export function loadMarksVisible(sid: string): boolean {
 
 export function saveMarksVisible(sid: string, on: boolean): void {
   try { window.localStorage.setItem(marksKey(sid), on ? '1' : '0') } catch { /* storage unavailable */ }
-}
-
-/** Clips whose placement or trim differs in a drag preview (moved, trimmed,
- *  moved to another track, or new). Their analysis marks are not drawn while
- *  the drag lasts, so the marks never travel with the dragged picture. */
-export function changedItemIds(base: Timeline, preview: Timeline | null): Set<string> {
-  const out = new Set<string>()
-  if (!preview) return out
-  const was = new Map<string, string>()
-  for (const t of base.tracks) {
-    if (t.kind === 'caption') continue
-    for (const it of t.items) was.set(it.id, `${t.id}|${it.start_us}|${it.in_us}|${it.out_us}|${it.speed}`)
-  }
-  for (const t of preview.tracks) {
-    if (t.kind === 'caption') continue
-    for (const it of t.items) {
-      if (was.get(it.id) !== `${t.id}|${it.start_us}|${it.in_us}|${it.out_us}|${it.speed}`) out.add(it.id)
-    }
-  }
-  return out
 }
 
 // ── Auto Edit waiting for the analyses it started ──────────────────────────

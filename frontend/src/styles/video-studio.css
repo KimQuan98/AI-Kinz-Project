@@ -58,7 +58,9 @@
 .tl-scroll { overflow: auto; position: relative; min-height: 0; }
 .tl-grid { --tl-head-w: 176px; position: relative; display: grid; grid-template-columns: var(--tl-head-w) max-content;
   grid-template-rows: 26px; grid-auto-rows: var(--tl-track-h, 46px); }
-.tl-corner { position: sticky; left: 0; top: 0; z-index: 4; background: var(--sidebar); border-bottom: 1px solid var(--line);
+/* The sticky track-name column sits above every timeline layer (playhead 3, plan shading 3–4, snap/drop lines 2),
+   so nothing scrolled to the left of the view is drawn over the track names; the corner sits above both. */
+.tl-corner { position: sticky; left: 0; top: 0; z-index: 7; background: var(--sidebar); border-bottom: 1px solid var(--line);
   border-right: 1px solid var(--line); height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 6px; }
 .tl-add { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--ink-3); font-size: 11px; padding: 1px 6px; cursor: pointer; }
 .tl-add:hover { color: var(--ink); border-color: var(--line-strong); }
@@ -69,7 +71,7 @@
   border-left: 1px solid var(--line-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-row { display: contents; }
 .tl-track-head {
-  position: sticky; left: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  position: sticky; left: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 0 8px 0 10px; background: var(--sidebar); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
   font-size: 12px; color: var(--ink-2);
 }
@@ -89,7 +91,9 @@
   position: absolute; top: 5px; bottom: 5px; border-radius: 5px; padding: 0 8px; display: flex; align-items: center; gap: 4px;
   font-size: 11.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink);
 }
-.tl-clip { padding: 0; cursor: grab; touch-action: none; user-select: none; }
+/* Each clip is its own stacking context, so its layers never mix with other clips' or the lane's:
+   thumbnails/waveform (auto) < analysis marks (1) < label (2) < resize handles (3). */
+.tl-clip { padding: 0; cursor: grab; touch-action: none; user-select: none; isolation: isolate; }
 .tl-clip:active { cursor: grabbing; }
 .tl-clip.locked { cursor: not-allowed; }
 .tl-clip.selected { outline: 2px solid var(--primary); outline-offset: 0; z-index: 1; }
@@ -97,10 +101,10 @@
 .clip-strip { position: absolute; inset: 0; overflow: hidden; opacity: 0.85; pointer-events: none; }
 .clip-tile { position: absolute; top: 0; background-repeat: no-repeat; }
 .clip-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.clip-label { position: relative; z-index: 1; padding: 1px 6px; margin-left: 4px; border-radius: 4px; background: rgba(5, 6, 10, 0.6);
+.clip-label { position: relative; z-index: 2; padding: 1px 6px; margin-left: 4px; border-radius: 4px; background: rgba(5, 6, 10, 0.6);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 8px); display: inline-flex; align-items: center; gap: 3px;
   pointer-events: none; font-size: 11px; }
-.clip-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 2; }
+.clip-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 3; }
 .clip-edge.l { left: 0; } .clip-edge.r { right: 0; }
 .tl-clip:hover .clip-edge, .tl-clip.selected .clip-edge { background: rgba(255, 255, 255, 0.18); }
 .tl-lane.locked { background: repeating-linear-gradient(45deg, transparent 0 8px, rgba(255, 255, 255, 0.025) 8px 16px); }
@@ -114,6 +118,12 @@
 .tl-clip.missing { border-color: var(--error); color: var(--error); background: var(--error-soft); }
 .tl-cue { top: 9px; bottom: 9px; background: var(--warning-soft); border: 1px solid rgba(245, 184, 74, 0.45); }
 .tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); pointer-events: none; z-index: 3; }
+/* The draggable part of the playhead: its knob, in the ruler row only. The line over the tracks stays
+   click-through, so drops from the media bin, clip moves and edge trims under the playhead are unaffected. */
+.tl-playhead-grip { position: absolute; top: 0; height: 26px; left: -5px; width: 12px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.tl-playhead-knob { position: absolute; top: 2px; left: 0; width: 12px; height: 14px; border-radius: 3px 3px 6px 6px;
+  background: var(--error); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.tl-playhead-grip:hover .tl-playhead-knob, .tl-playhead-grip:active .tl-playhead-knob { filter: brightness(1.15); }
 .tl-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--error); }
 .tl-empty { position: sticky; left: 0; padding: 10px 14px; }
 .tl-banner { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 12.5px; color: var(--ink-2);
@@ -199,7 +209,7 @@
   border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); cursor: pointer; }
 .range-chip:hover, .range-chip:focus-visible { border-color: var(--primary); }
 .finding-conf { font-style: italic; }
-.tl-clip .clip-mark { position: absolute; bottom: 0; height: 5px; border-radius: 1px; pointer-events: none; z-index: 2; opacity: 0.9; }
+.tl-clip .clip-mark { position: absolute; bottom: 0; height: 5px; border-radius: 1px; pointer-events: none; z-index: 1; opacity: 0.9; }
 .tl-clip .clip-mark.sev-major { background: var(--error); }
 .tl-clip .clip-mark.sev-minor { background: var(--warning); }
 .tl-clip .clip-mark.sev-info { background: var(--ink-2); }
