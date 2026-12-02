@@ -8,11 +8,11 @@
       "mode": "energy",
       "duration_s": 973.0,
       "wall_s": 9.1,
-      "realtime_factor": 106.8,
+      "realtime_factor": 107.4,
       "timings": {
-        "picture_s": 5.78,
-        "sound_s": 3.3,
-        "total_s": 9.11
+        "picture_s": 5.75,
+        "sound_s": 3.28,
+        "total_s": 9.06
       },
       "speech_engine": "energy",
       "findings": {
@@ -22,15 +22,16 @@
         "picture_ok": "good",
         "sound_ok": "good"
       },
-      "result_json_kb": 15.5,
-      "python_before_analysis_mb": 191,
-      "python_peak_working_set_mb": 235,
-      "python_peak_private_mb": 1121,
+      "result_json_kb": 15.6,
+      "python_before_analysis_mb": 186,
+      "python_before_analysis_private_mb": 1103,
+      "python_peak_working_set_mb": 233,
+      "python_peak_private_mb": 1119,
       "ffmpeg_peak_working_set_mb": [
-        28,
-        40
+        27,
+        41
       ],
-      "temp_disk_peak_mb": 33.9
+      "temp_disk_peak_mb": 34.1
     },
     {
       "recording": "0.27 h",
@@ -39,12 +40,12 @@
       "mode": "silero_vad",
       "duration_s": 973.0,
       "wall_s": 12.7,
-      "realtime_factor": 76.8,
+      "realtime_factor": 76.9,
       "timings": {
-        "picture_s": 5.76,
-        "sound_s": 3.29,
-        "speech_s": 3.57,
-        "total_s": 12.67
+        "picture_s": 5.75,
+        "sound_s": 3.3,
+        "speech_s": 3.55,
+        "total_s": 12.65
       },
       "speech_engine": "Silero VAD v5.1.2",
       "findings": {
@@ -56,8 +57,9 @@
       },
       "result_json_kb": 15.5,
       "python_before_analysis_mb": 186,
-      "python_peak_working_set_mb": 252,
-      "python_peak_private_mb": 1134,
+      "python_before_analysis_private_mb": 1103,
+      "python_peak_working_set_mb": 253,
+      "python_peak_private_mb": 1135,
       "ffmpeg_peak_working_set_mb": [
         27,
         40
@@ -70,12 +72,12 @@
       "video": "1920x1080 @ 30.0",
       "mode": "energy",
       "duration_s": 14595.02,
-      "wall_s": 134.0,
-      "realtime_factor": 108.9,
+      "wall_s": 134.8,
+      "realtime_factor": 108.3,
       "timings": {
-        "picture_s": 84.8,
-        "sound_s": 48.91,
-        "total_s": 133.97
+        "picture_s": 85.21,
+        "sound_s": 49.31,
+        "total_s": 134.76
       },
       "speech_engine": "energy",
       "findings": {
@@ -85,13 +87,14 @@
         "picture_ok": "good",
         "sound_ok": "good"
       },
-      "result_json_kb": 81.0,
+      "result_json_kb": 81.1,
       "python_before_analysis_mb": 186,
-      "python_peak_working_set_mb": 670,
-      "python_peak_private_mb": 1142,
+      "python_before_analysis_private_mb": 1103,
+      "python_peak_working_set_mb": 669,
+      "python_peak_private_mb": 1141,
       "ffmpeg_peak_working_set_mb": [
-        99,
-        100
+        100,
+        101
       ],
       "temp_disk_peak_mb": 513.4
     },
@@ -101,13 +104,13 @@
       "video": "1920x1080 @ 30.0",
       "mode": "silero_vad",
       "duration_s": 14595.02,
-      "wall_s": 191.0,
-      "realtime_factor": 76.4,
+      "wall_s": 188.7,
+      "realtime_factor": 77.4,
       "timings": {
-        "picture_s": 84.68,
-        "sound_s": 50.16,
-        "speech_s": 55.9,
-        "total_s": 190.99
+        "picture_s": 84.48,
+        "sound_s": 48.73,
+        "speech_s": 55.18,
+        "total_s": 188.64
       },
       "speech_engine": "Silero VAD v5.1.2",
       "findings": {
@@ -117,13 +120,14 @@
         "picture_ok": "good",
         "sound_ok": "good"
       },
-      "result_json_kb": 80.9,
+      "result_json_kb": 81.0,
       "python_before_analysis_mb": 186,
+      "python_before_analysis_private_mb": 1103,
       "python_peak_working_set_mb": 691,
-      "python_peak_private_mb": 1160,
+      "python_peak_private_mb": 1159,
       "ffmpeg_peak_working_set_mb": [
         99,
-        100
+        101
       ],
       "temp_disk_peak_mb": 513.4
     }

@@ -7,8 +7,8 @@
   },
   "energy": {
     "headline": "2 things to look at",
-    "wall_s": 0.63,
-    "analyzer_version": 3,
+    "wall_s": 0.6,
+    "analyzer_version": 4,
     "findings": {
       "noise": [
         "major",
@@ -130,7 +130,7 @@
       "scene_score_max": 5.04,
       "shake_rms_pct": 1.025,
       "shake_worst_window_pct": 1.92,
-      "shake_reliable_share": 0.19,
+      "shake_reliable_share": 0.182,
       "shake_match_median": 0.689,
       "black_s": 0,
       "frozen_s": 0
@@ -138,8 +138,8 @@
   },
   "vad": {
     "headline": "2 things to look at",
-    "wall_s": 0.98,
-    "analyzer_version": 3,
+    "wall_s": 0.78,
+    "analyzer_version": 4,
     "findings": {
       "noise": [
         "major",
@@ -221,7 +221,7 @@
       "scene_score_max": 5.04,
       "shake_rms_pct": 1.025,
       "shake_worst_window_pct": 1.92,
-      "shake_reliable_share": 0.19,
+      "shake_reliable_share": 0.182,
       "shake_match_median": 0.689,
       "black_s": 0,
       "frozen_s": 0

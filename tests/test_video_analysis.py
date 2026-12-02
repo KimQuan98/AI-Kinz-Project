@@ -762,3 +762,76 @@ def test_noise_is_measured_only_in_the_real_pause_with_vad(built, silero, tmp_pa
         assert lo < nf < hi and src == "pauses" and n >= 1, (name, nf, src)
     nf, src, n = _noise_measurement(built[1]["hiss_continuous"], tmp_path)
     assert nf is None and src == "not measured: no pause of 1 s or longer" and n == 0
+
+
+# ── M4 final review: short clips and window sizes ──────────────────────────
+
+def _pic_findings(sh, dur):
+    base = {"duration_s": dur, "has_video": True, "has_audio": False,
+            "picture": {"scenes": [], "black": [], "frozen": [], "letterbox": None, "shake": sh}}
+    return {f.id: f for f in an.findings_for(base)}
+
+
+@pytest.mark.parametrize("samples", [0, 5, 9, 12, 19])          # < 1 s and 1–2 s of motion at 10 fps
+def test_short_clip_says_shake_not_measured(samples):
+    jitter = np.random.default_rng(6).normal(0, 3, samples)      # even violent motion: not enough to judge
+    sh = _meter_with(jitter, [0.97] * samples).result()
+    assert sh["too_short"] and sh["windows"] == [] and sh["rms_pct"] is None
+    fs = _pic_findings(sh, samples / 10 + 0.1)
+    assert "shake" not in fs
+    f = fs["shake_unmeasured"]
+    assert f.severity == "info" and "too short" in f.title
+    assert f.metric["threshold"] == an.SHAKE_WINDOW_S and f.metric["value"] == pytest.approx(samples / 10)
+    ok = fs["picture_ok"].detail
+    assert "could not be checked" in ok and "shaky" not in ok       # never "no shaky sections were found"
+
+
+def test_missing_shake_data_is_not_reported_as_checked():
+    fs = _pic_findings({}, 5.0)
+    assert fs["shake_unmeasured"].severity == "info" and "could not be checked" in fs["picture_ok"].detail
+
+
+def test_windows_are_always_two_seconds_with_an_end_aligned_tail():
+    sh = _meter_with(np.zeros(20), [0.97] * 20).result()          # exactly one window
+    assert not sh["too_short"] and len(sh["windows"]) == 1
+    sh = _meter_with(np.zeros(35), [0.97] * 35).result()          # 2 s + a 1.5 s tail
+    assert [round(w[1] - w[0], 6) for w in sh["windows"]] == [2.0, 2.0]
+    assert sh["windows"][-1][1] == pytest.approx(3.6)             # the tail window ends at the last sample
+    assert sh["window_s"] == 2.0
+    for n in (21, 29, 40, 57, 300):
+        ws = _meter_with(np.zeros(n), [0.97] * n).result()["windows"]
+        assert all(abs((e - s) - 2.0) < 1e-9 for s, e, _r, _m in ws)
+
+
+def test_shake_near_the_end_is_measured_at_full_window_size():
+    rng = np.random.default_rng(7)
+    dx = np.zeros(57)                                             # 5.7 s: windows 0–2, 2–4, then 3.7–5.7
+    dx[-20:] = rng.normal(0, 3, 20)                               # the last 2 s shake hard
+    sh = _meter_with(dx, [0.97] * 57).result()
+    tail = sh["windows"][-1]
+    assert tail[1] - tail[0] == pytest.approx(2.0) and tail[2] >= an.SHAKE_MAJOR
+    f = _pic_findings(sh, 5.8)["shake"]
+    assert f.severity == "major" and f.ranges[-1][1] == pytest.approx(5.8, abs=0.11)
+    assert "Strongest 2 s window" in f.detail
+    # a 1.2 s burst at the very end fills 60% of the final 2 s window: still found, but
+    # judged at the 2 s window size (minor here), not inflated by a shorter window
+    dx = np.zeros(57)
+    dx[-12:] = rng.normal(0, 3, 12)
+    f = _pic_findings(_meter_with(dx, [0.97] * 57).result(), 5.8)["shake"]
+    assert f.severity in ("minor", "major") and f.ranges[-1][1] == pytest.approx(5.8, abs=0.11)
+    # each frame counts once in the overall figure, even where the tail window overlaps
+    flat = np.r_[np.zeros(40), np.full(17, 0.0)]
+    assert _meter_with(flat, [0.97] * 57).result()["rms_pct"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_short_real_clip_end_to_end(tmp_path):
+    import subprocess
+    from processors import FFMPEG
+    out = tmp_path / "short.mp4"
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=1.5",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out)], check=True)
+    r = analyse_file(out, tmp_path)
+    fs = {f["id"]: f for f in r["findings"]}
+    assert "too short" in fs["shake_unmeasured"]["title"] and "shake" not in fs
+    assert "could not be checked" in fs["picture_ok"]["detail"]
+    assert r["measurements"]["picture"]["shake_too_short"] is True

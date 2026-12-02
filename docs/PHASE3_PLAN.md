@@ -689,11 +689,11 @@ The closeout said proxies were tested with real media. The test used a **320×24
 | Silence | `detect_silence` (existing, fixed) | Original audio |
 | Speech | **Silero VAD** (ONNX on the installed `onnxruntime`) when downloaded (§12 D2). Otherwise reported as "quiet vs. sound (energy-based)" and **not** called speech. | Original audio, 16 kHz |
 | Loudness | `ebur128`: integrated LUFS, LRA, true peak | Original audio |
-| Noise floor / SNR | numpy on 50 ms RMS windows: noise = 10th percentile in non-speech windows; SNR = speech RMS − noise | Original audio |
+| Noise floor / SNR | numpy on 50 ms RMS windows: noise = 10th percentile of the windows in **continuous non-speech pauses of at least 1.0 s**, excluding digital silence (short gaps between words do not add up); measured only when ≥ 5% of the file is speech or sound, otherwise reported as not measured. SNR = speech (or sound) RMS − noise. *(As built in M4.)* | Original audio |
 | Clipping | Share of samples at ≥ −0.1 dBFS | Original audio |
 | Resolution, aspect, frame rate, VFR, HDR, rotation | `probe.py` | Header |
 | Letterboxing | `cropdetect` | Proxy |
-| Camera shake | OpenCV phase correlation between downscaled frames at 10 fps → trajectory. Shake = RMS of (trajectory − its 1 s moving average), as % of the frame width. | Proxy |
+| Camera shake | OpenCV phase correlation between downscaled frames at 10 fps → trajectory. Shake = RMS of (trajectory − its 1 s moving average), as % of the frame width, per **2 s window** (every window exactly 2 s; a shorter tail is covered by one more 2 s window aligned to the end). Only windows whose frames match well count. Severity comes from the strongest trusted window. Under 2 s of motion, or under half the windows trusted: "not measured", never "no shake". *(As built in M4.)* | Proxy |
 
 **How findings are reported:**
 

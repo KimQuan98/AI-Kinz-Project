@@ -11,7 +11,9 @@ copy (concat demuxer), so they decode like one long file.
 Each analysis runs in a fresh Python process with the light lane's thread
 budget, so its peak memory is its own. Recorded per run (Windows
 GetProcessMemoryInfo): the Python process's peak working set and peak private
-bytes (commit), its working set before analysis (imports), and the peak working
+bytes (commit), its working set and private bytes just before analysis (after
+the analysis modules are imported; OpenCV and onnxruntime load lazily during
+analysis, so they are not in this baseline), and the peak working
 set of every FFmpeg process the analysis started. Temporary disk (logs, PCM)
 is measured too.
 
@@ -132,6 +134,7 @@ def child(src: Path, proxy: Path, work: Path, model: str) -> dict:
             "findings": {f["id"]: f["severity"] for f in r["findings"]},
             "result_json_kb": round(len(json.dumps(r)) / 1024, 1),
             "python_before_analysis_mb": round(base.WorkingSetSize / MB),
+            "python_before_analysis_private_mb": round(base.PagefileUsage / MB),
             "python_peak_working_set_mb": round(end.PeakWorkingSetSize / MB),
             "python_peak_private_mb": round(end.PeakPagefileUsage / MB),
             "ffmpeg_peak_working_set_mb": ffp,

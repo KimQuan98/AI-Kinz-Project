@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-ANALYZER_VERSION = 3   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window
+ANALYZER_VERSION = 4   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window; 4: exact 2 s shake windows, "too short"
 
 # ── thresholds ─────────────────────────────────────────────────────────────
 SCENE_SCORE = 10.0            # scdet score (0–100) that makes a frame a cut candidate
@@ -336,8 +336,11 @@ class ShakeMeter:
 
     def result(self, cut_times: Sequence[float] = ()) -> dict:
         n = len(self.dx)
-        if n < self.fps:                          # under a second of frames
-            return {"rms_pct": None, "windows": [], "frames": n}
+        win = int(round(SHAKE_WINDOW_S * self.fps))
+        if n < win:                               # not one full 2 s window of motion samples
+            return {"rms_pct": None, "rms_all_pct": None, "windows": [], "frames": n, "window_s": SHAKE_WINDOW_S,
+                    "too_short": True, "measured_s": n / self.fps, "reliable_share": 0.0,
+                    "match_median": None, "unreliable_share": self.unreliable / n if n else 0.0}
         dx, dy = np.array(self.dx), np.array(self.dy)
         for t in cut_times:                       # motion across a cut is not camera motion
             i = int(round(t * self.fps)) - 1
@@ -354,21 +357,26 @@ class ShakeMeter:
             return np.convolve(vp, kernel, mode="valid")
         jx, jy = tx - smooth(tx), ty - smooth(ty)
         mag = np.sqrt(jx ** 2 + jy ** 2) / self.w * 100      # % of the frame width
-        win = int(SHAKE_WINDOW_S * self.fps)
         resp = np.array(self.resp[:n]) if len(self.resp) >= n else np.ones(n)
-        windows, trusted = [], []
-        for s in range(0, n, win):
+        # Every window is exactly SHAKE_WINDOW_S. A shorter tail is covered by
+        # one more window aligned to the end (overlapping the previous one), so
+        # shake near the end is measured at the same window size.
+        starts = list(range(0, n - win + 1, win))
+        if starts[-1] + win < n:
+            starts.append(n - win)
+        windows = []
+        trusted_frames = np.zeros(n, dtype=bool)
+        for s in starts:
             seg = mag[s:s + win]
-            if len(seg) >= win // 2:
-                match = float(np.median(resp[s:s + win]))
-                w = ((s + 1) / self.fps, (s + 1 + len(seg)) / self.fps, float(np.sqrt(np.mean(seg ** 2))), match)
-                windows.append(w)
-                if match >= SHAKE_MIN_MATCH:
-                    trusted.append(seg)
-        reliable = len(trusted) / len(windows) if windows else 0.0
-        rms = float(np.sqrt(np.mean(np.concatenate(trusted) ** 2))) if trusted else None
+            match = float(np.median(resp[s:s + win]))
+            windows.append(((s + 1) / self.fps, (s + 1 + win) / self.fps, float(np.sqrt(np.mean(seg ** 2))), match))
+            if match >= SHAKE_MIN_MATCH:
+                trusted_frames[s:s + win] = True
+        trusted = sum(1 for w in windows if w[3] >= SHAKE_MIN_MATCH)
+        rms = float(np.sqrt(np.mean(mag[trusted_frames] ** 2))) if trusted else None   # each frame once
         return {"rms_pct": rms, "rms_all_pct": float(np.sqrt(np.mean(mag ** 2))), "windows": windows,
-                "frames": n, "reliable_share": reliable, "match_median": float(np.median(resp)),
+                "frames": n, "window_s": SHAKE_WINDOW_S, "too_short": False,
+                "reliable_share": trusted / len(windows), "match_median": float(np.median(resp)),
                 "unreliable_share": self.unreliable / n}
 
 
@@ -621,7 +629,16 @@ def findings_for(m: dict) -> List[Finding]:
                                    "compare": ">="},
                     heuristic_confidence(v, LETTERBOX_MIN, 0.08)))
         sh = pic.get("shake") or {}
-        if sh.get("windows") and sh.get("reliable_share", 1.0) < SHAKE_MIN_RELIABLE:
+        if not sh.get("windows"):
+            # no complete 2 s window: say so, never imply that shake was checked
+            got = sh.get("measured_s", 0.0) or 0.0
+            out.append(Finding(
+                "shake_unmeasured", "picture", "info", "Camera shake not measured: clip is too short",
+                f"Shake is measured over {SHAKE_WINDOW_S:g} s windows of frame-to-frame motion; this clip has "
+                f"{got:.1f} s of it. Check the footage by eye.",
+                [], {"value": round(got, 2), "threshold": SHAKE_WINDOW_S, "unit": "s of motion measured",
+                     "compare": "<"}, 0.9))
+        elif sh.get("reliable_share", 1.0) < SHAKE_MIN_RELIABLE:
             out.append(Finding(
                 "shake_unmeasured", "picture", "info", "Camera shake not measured reliably",
                 f"The picture changes too much between frames (for example water, crowds or fast movement) to "
@@ -944,6 +961,8 @@ def _measurements_json(m: dict) -> dict:
                           "black_s": round(total(pic["black"]), 2), "frozen_s": round(total(pic["frozen"]), 2),
                           "letterbox": pic["letterbox"],
                           "shake_rms_pct": round(sh["rms_pct"], 3) if sh.get("rms_pct") is not None else None,
+                          "shake_window_s": sh.get("window_s"), "shake_windows": len(sh.get("windows", [])),
+                          "shake_too_short": bool(sh.get("too_short")),
                           "shake_worst_window_pct": round(max(trusted_w), 3) if trusted_w else None,
                           "shake_major_windows": sum(1 for x in trusted_w if x >= SHAKE_MAJOR),
                           "shake_frames": sh.get("frames"),
