@@ -1,10 +1,14 @@
 # Reels & Shorts Editor: R0 architecture assessment and R1 proposal
 
-**Status:** R0 deliverable, **revision 3: the complete document for final review.**
-- Revision 3 is revision 2 with the points of the second R0 review addressed. The change log at the end lists what changed since revision 1.
-- This is planning documentation only. It is **uncommitted** at the owner's request and must not be committed to `phase3/video-studio`.
-- No code, schema, route, package, database structure or test has been changed for it.
-- **R0 is not accepted yet and R1 is not authorised.** Nothing in this document authorises implementation.
+**Status:** R0 deliverable, **revision 4: the corrected final revision for formal acceptance.**
+- Revision 4 makes the targeted corrections of the third R0 review, which conditionally approved the architecture direction. The change log at the end lists every change since revision 1.
+- **Commit status.** At the owner's request this assessment is committed on the separate branch **`reels/plan`**:
+  - the planning-only commit for revision 3 is **`f41c6a2`**;
+  - revision 4 is a separate, focused documentation commit on the same branch;
+  - each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
+- **No implementation changes.** No code, schema, route, package, database structure or test has been changed.
+- **`phase3/video-studio` is untouched** and remains at `2137e3e`.
+- **R0 is conditionally approved and not yet formally accepted. R1 is not authorised.** Nothing in this document authorises implementation.
 
 **Source:**
 - *AI Kinz Studio — Claude Implementation Brief v3*: the "Phase 3 Extension — Reels & Shorts Editor" insert (pages 1–9) and the Phase 4 section;
@@ -30,7 +34,7 @@
 
 **Rule used throughout:** a capability is called operational only if the user can see or get its effect today. It does not count if its fields are only stored and validated.
 
-**No feature produces an exported video today.** The exporter is M7.
+**Export status.** The new Video Studio sequence/timeline system does not yet produce exported video. Its shared renderer and export pipeline are planned for M7. The existing legacy single-track editor retains its separate export functionality.
 
 ---
 
@@ -44,7 +48,7 @@
    - captions, fonts, the ASS writer, SRT/VTT;
    - the persistent job runner.
    - A Reels edit is the **same sequence document**, opened in a second workspace (✔ E2).
-2. 📦 **Much of what Reels needs is stored but not rendered.** Scale, vertical position, rotation, crop, looks, colour, transitions and opacity over lower layers are stored and validated but not drawn anywhere. M7 must implement and verify them (§3.2).
+2. 📦 **Much of what Reels needs is stored but not fully rendered.** Scale, vertical position, rotation, crop, looks, colour, transitions and opacity over lower layers are stored and validated. In the new timeline system they are not drawn, or (opacity, `transform.x`) only partly previewed, and nothing exports them. M7 must implement and verify them (§3.2).
 3. 🗓 **The renderer is the critical dependency.** The timeline compiler and export are **M7**, not started.
    - The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1** (✔ E1).
    - R1 is not complete until a real export has been validated against the preview.
@@ -166,7 +170,13 @@ The four tables below match the review's first four categories. Decisions (categ
 
 ### 3.2 Existing functionality stored or validated but not yet rendered (📦 not operational)
 
-These values can be **stored and validated**. The user sees **no effect** from them anywhere: Quick preview does not draw them, and there is no exporter. They stay listed here until M7 implements them and its tests verify them.
+These values can be **stored and validated**, but the new sequence/timeline system does not fully render or composite them. It has no export at all yet (M7).
+- **Some have preview-only behaviour today:**
+  - speed, gain and fades are applied in Quick preview;
+  - opacity is applied to the single visible clip only, over the black stage;
+  - `transform.x` is shown only as cover-fit framing.
+- **None of them is rendered into an output file** by the new system.
+- They stay listed here until M7 implements them and its tests verify them.
 
 | Stored and validated | Where it is validated | What is missing | Rendered by |
 |---|---|---|---|
@@ -177,7 +187,7 @@ These values can be **stored and validated**. The user sees **no effect** from t
 | Looks (7 presets), brightness/contrast/saturation | `timeline._effects`, `LOOKS` | Not drawn, no export | 🗓 M7 |
 | Transitions (21 `xfade` types, audio crossfade) with exact placement rules | `timeline._check_track_items`, plan §4.2.1 | Not drawn, no export | 🗓 M7 |
 | Track ducking parameters | `timeline._duck` | No ducking envelope in preview or export | 🗓 M6 S3 (envelope), M7 (export) |
-| Speed, gain, fades **in an export** | `timeline._item` | Operational in preview only | 🗓 M7 |
+| Speed, gain, fades **in an export** | `timeline._item` | Applied in Quick preview (✅ §3.1); no export | 🗓 M7 |
 | Captions **burned into a video** | `captions.py` | The ASS file is written and checked in tests; no export uses it yet | 🗓 M7 |
 
 ### 3.3 Functionality planned under M6, M7 or M8 (🗓)
@@ -224,19 +234,31 @@ These values can be **stored and validated**. The user sees **no effect** from t
 | **E8** | MVP music is user-imported audio only. | — |
 | **E9** | Layered Quick preview in Reels first; Video Studio adopts it in R8 using the same composition rules. | — |
 | **E10** | The shared composition specification is the single source of truth for browser preview and final rendering. M7's compiler consumes it. No Reels-only exporter and no separate editing engine. | Strongly agreed. |
-| **E11** (was P6) | The `features/editing-core` extraction is **R1.0**: a separate, behaviour-preserving refactor after M8 is formally accepted and before any R1 code (§5.5). | Its own review and test evidence. |
+| **E11** (was P6) | The `features/editing-core` extraction is **R1.0**: a separate, behaviour-preserving refactor after M8 is formally accepted and before any R1 code (§5.5). | Its own review and test evidence. The guard is in its own commit (E16). |
 | **E12** (was P7) | R1 gives Reels & Shorts a **separate entry point in the application navigation**. No top-bar editor-switch control in R1, and R1 does not depend on one. Cross-editor switching and deeper project compatibility belong to R8. | — |
 | **E13** (was P8) | When commits are authorised, Reels planning and implementation live on a **separate branch**, never on `phase3/video-studio`. | — |
 
-### 4.2 Still requiring owner approval (❓)
+### 4.2 Owner decisions from the third R0 review (✔)
 
-| # | Question | State | Proposal |
-|---|---|---|---|
-| **P1** | Schema v2 save protection | Direction agreed; detailed design for approval | §5.3. The server owns the client profiles and decides what each one may change. Includes the response table and the test list. |
-| **P2** | Parity tolerances and measurement | Starting tolerances agreed; procedure, A/V tolerance and the exact/approximate split for approval | §5.2 |
-| **P3** | Exact amendment to Phase 3 plan §11 | Principle agreed (E5); wording for approval | §5.6 |
-| **P4** | Sticker source | **Proposal only, not an approved dependency** | Twemoji (CC-BY 4.0) **if** the requirements in §5.7 are met and the owner approves at R4 planning |
-| **P5** | Safe-zone values | Direction agreed (documented platform guidance; configurable); values for approval at R1 planning | §5.8 |
+| # | Decision | Where specified |
+|---|---|---|
+| **P1** | **Approved**, with three extra requirements: released client profiles are immutable; the preservation guard protects every part a profile is not explicitly authorised to edit (default deny); and GET behaves compatibly for older clients, with tests. | §5.3 |
+| **P2** | **Approved**: the Exact / Approximate / Not-shown classification and the measurement framework. Two corrections are made: the ITU-R BT.1359 statement, and the preview clock mapping. The export A/V gate is kept as proposed. | §5.2 |
+| **P3** | **Approved**: a fixed, closed animation preset list. General-purpose keyframe animation stays outside Phase 3. | §5.6 |
+| **P4** | **Twemoji is NOT approved as a dependency.** It remains a proposal pending licensing and attribution review at R4 planning. The initial Reels release uses first-party or user-imported stickers, and the MVP does not depend on Twemoji. | §5.7 |
+| **P5** | **Approved**: documented, dated and configurable safe-zone guidance. The actual values are sourced and reviewed during R1 planning. | §5.8 |
+| **E14** | **Export attribution:** never burned in automatically. When attribution-required assets are used: a copyable credit line in the export dialog, `credits.txt` in an export package, an optional credits end card, and a clear notice that attribution must accompany distributed content. | §5.7 |
+| **E15** | **Branch synchronisation:** before R1.0 is authorised, `reels/plan` is updated from the final, formally accepted M8 commit, intervening changes are reconciled, and the required regression tests are run. No extraction or R1 work on the older base. | §5.5, §11 |
+| **E16** | **R1.0 is split:** an import-boundary guard in its own preparatory commit, verified on its own (R1.0a), then the rename-and-import-only extraction (R1.0b) with identical existing test counts and results. | §5.5 |
+
+### 4.3 Still open (❓)
+
+| Item | When it is decided |
+|---|---|
+| Formal R0 acceptance | After the owner reviews this revision |
+| Safe-zone values (P5) | R1 planning |
+| Sticker set and its licensing and attribution (P4) | R4 planning |
+| Text block position tolerance (2 px, proposed within P2) | Confirmed with the M7 parity measurements |
 
 The detailed R1 plan (migration number, exact routes, test ports) is a separate document, written only when R1 is authorised.
 
@@ -261,12 +283,12 @@ The detailed R1 plan (migration number, exact routes, test ports) is a separate 
 | Keyboard | `keymap.ts`: Reels keys are added to the same table |
 
 **How this is enforced:**
-- **Import boundary.** `features/reels/` may import from `features/editing-core/` but never from `features/video/`. A vitest check scans the import graph and fails otherwise; it is added with R1.0.
+- **Import boundary.** `features/reels/` may import from `features/editing-core/` but never from `features/video/`. A vitest check scans the import graph and fails otherwise. It is added in its own commit, R1.0a, before the extraction (§5.5).
 - **Document changes only through shared commands.** `features/reels/` contains no document-changing logic. A Reels-only command is still a pure command in `editing-core` with fixture tests, so Video Studio can adopt it unchanged.
 - **One render path.** The M7 compiler accepts only a `CompositionSpec`. There is no second path from a sequence document to FFmpeg, and a pytest check asserts that `compiler.py` reads the document only through `composition.py`.
 - **Review rule.** Code review rejects a second implementation of any row of the table above.
 
-### 5.2 Preview and export parity (❓ P2: procedure and classification)
+### 5.2 Preview and export parity (✔ P2, approved with the A/V corrections)
 
 **The source of truth** is the shared composition specification. It is computed from the sequence document and never stored.
 
@@ -300,7 +322,7 @@ Every composition feature is in exactly one class. The class is fixed in code, t
 
 **UI labelling rule.** A **"Preview differences"** indicator on the stage lists every Approximate or Not-shown feature active at the playhead, e.g. "Transition: approximate" or "2 video layers not shown". It is hidden when there are none. An e2e test checks the indicator for one fixture of each class. This extends the existing honest-labelling rule of Quick preview.
 
-#### 5.2.2 Tolerances (starting values agreed; ❓ final values)
+#### 5.2.2 Tolerances (✔ approved; text position ❓ confirmed with M7)
 
 | Measure | Tolerance | Applies to |
 |---|---|---|
@@ -311,7 +333,7 @@ Every composition feature is in exactly one class. The class is fixed in code, t
 | Opacity | ± 2/255 on a flat patch | Exact-class opacity |
 | Colour (where exactness is claimed) | Mean ΔE₀₀ ≤ 3 over the patch interior | Looks/colour only if moved to Exact |
 | **A/V sync, export (gate)** | Flash-to-beep offset ≤ one frame duration (≤ 33.4 ms at 29.97 fps) at the start, middle and end of a 10-minute render; the offset changes by at most half a frame from start to end (no drift) | Every export format |
-| **A/V sync, preview (proposed, approximate)** | Measured and reported each run; target ≤ 2 frames (~67 ms at 30 fps), within the commonly cited detectability range of ITU-R BT.1359 (+45 ms audio early / −125 ms audio late). Not a gate unless the owner makes it one. | Quick preview / LayerStage |
+| **A/V sync, preview (approximate, non-gating)** | Measured and reported each run. Engineering target ≤ 2 frames (~67 ms at 30 fps). This is a practical target only, **not** a perceptual threshold. ITU-R BT.1359 gives asymmetric detectability thresholds of about 45 ms when audio leads video and about 125 ms when audio lags, so a 2-frame audio lead would exceed the audio-leading threshold. Not a gate. | Quick preview / LayerStage |
 
 #### 5.2.3 Measurement procedure
 
@@ -337,11 +359,20 @@ Every composition feature is in exactly one class. The class is fixed in code, t
    - **Preview:** at `T(S)`, `T(E−1)` and `T(E)`, assert what is visible (DOM state and screenshot).
 8. **Colour.** Convert sRGB to CIELAB (D65), then compute the mean ΔE₀₀ over the inner 50% of each patch.
 9. **A/V sync.**
-   - **Export:** take the flash frame index and convert it with `T(f)`. Detect the audio onset as the first sample whose 1 ms envelope exceeds −20 dBFS.
-   - **Preview:** compare the presented frame's media time (`requestVideoFrameCallback`) with `AudioContext.getOutputTimestamp()`. Report the result.
+   - **Export (gate).** Take the flash frame index and convert it with `T(f)`. Detect the audio onset as the first sample whose 1 ms envelope exceeds −20 dBFS. Both times are in the file's own timeline, so they compare directly.
+   - **Preview (measured, non-gating).** Both events are first mapped to the **performance clock** (`performance.now()` time base). Video media time is never compared with the audio context's time.
+     - **Video:** the `requestVideoFrameCallback` call for the flash frame (identified by its `mediaTime`) gives `expectedDisplayTime`: the browser's estimate, on the performance clock, of when that frame is displayed.
+     - **Audio:** an `AudioWorklet` tap on the master output finds the onset of the beep and its context time, `t_ctx = (currentFrame + i) / sampleRate`. `AudioContext.getOutputTimestamp()` returns a pair `{contextTime, performanceTime}`: the context time being output at that performance time. Read it close to the onset and map: `t_audio = performanceTime + (t_ctx − contextTime) · 1000`.
+     - **Offset** = `t_audio − expectedDisplayTime`. It is reported for every beep, with its sign (positive = audio lags).
+   - **Limitations, stated in every report:**
+     - Both values are the browser's own estimates, not measured light or sound. Device and OS output latency (Bluetooth, the system mixer) may be missing from `getOutputTimestamp()`.
+     - `expectedDisplayTime` is the compositor's estimate, not the moment the display shows the frame.
+     - Headless test browsers may use a fake audio device.
+     - The browser coarsens timer resolution.
+     - The result is therefore an engineering indication, not a perceptual measurement. A true end-to-end figure would need an external camera and microphone, which is out of scope.
 10. **Report.** Every parity run writes a JSON result (fixture, frame, measure, value, tolerance, pass), kept with the stage's test logs.
 
-### 5.3 Schema v2 backward compatibility and save protection (❓ P1)
+### 5.3 Schema v2 backward compatibility and save protection (✔ P1, approved with additional requirements)
 
 **Goal:** no client can lose v2 data by saving. That covers an older Video Studio tab, a stale browser build, and a client that cannot edit a v2 element kind.
 
@@ -353,19 +384,33 @@ Every composition feature is in exactly one class. The class is fixed in code, t
 - **The table.** What each profile may change is fixed in a server-side table, `savecheck.CLIENT_PROFILES`.
 - **No client declaration.** Any `editable` field or similar in the request body is ignored. A test proves this.
 
-| Profile | Highest schema it understands | May change |
+| Profile | Highest schema it understands | May change (explicit allow-list) |
 |---|---|---|
 | *(no header)* = `studio/1` | 1 | v1 parts only. This is every build deployed before R1. |
-| `studio/2` (Video Studio, R2–R7) | 2 | v1 parts only. All v2 parts are **protected**. |
+| `studio/2` (Video Studio from R2) | 2 | **v1 parts only, permanently.** All v2 parts are protected. |
 | `reels/2` | 2 | v1 and v2 parts |
-| `studio/2` after R8 | 2 | The table is updated in R8 to the kinds Video Studio can then edit; a reviewed server change. |
+| `studio/3` (**new profile in R8**) | 2 or later | The v2 kinds Video Studio can then edit. Introduced by a reviewed server change; `studio/2` keeps its meaning. |
 | Any other value | — | Refused: **400 `unknown_client`** |
 
-**Protected parts** (for a profile that may not change v2 parts) are compared as canonical JSON. Elements are matched by `id`. They are:
-- every `text` and `graphic` track: its content, and its position in the track list;
-- every cue that has `words`, `timing_source` or `style_override`: the whole cue, including its text and times;
-- caption-track style fields `preset`, `highlight` and `animation`: the whole style object of such a track;
-- every item with `animation` or a rotation outside 0/90/180/270: the whole item.
+**Profile immutability.**
+- A profile's meaning is fixed once a build that sends it is released. Its permissions are never widened or changed silently.
+- New permissions always mean a **new profile name**. For example, R8 adds `studio/3`; it does not change `studio/2`.
+- Builds still sending an old profile keep the old, narrower rights.
+- **Test:** a frozen snapshot of every released profile (name, highest schema, allow-list) is in the test suite. Changing a released entry fails the test. Adding a new entry is allowed only together with its snapshot.
+
+**Default deny.**
+- Each profile lists only what it **may** change. Everything else is protected: every element kind, track kind and field the profile is not explicitly authorised to edit, including any added in a later schema.
+- Protected parts are compared as canonical JSON, with elements matched by `id`.
+- For `studio/2`, the protected parts include:
+  - every `text` and `graphic` track: its content, and its position in the track list;
+  - every cue that has `words`, `timing_source` or `style_override`: the whole cue, including its text and times;
+  - the caption-track style fields `preset`, `highlight` and `animation`: the whole style object of such a track;
+  - every item with `animation` or a rotation outside 0/90/180/270: the whole item.
+
+**Classification of every schema field (test).**
+- `savecheck.FIELD_CLASSES` lists every field path and element/track kind the validator accepts, with the schema version that introduced it.
+- A pytest walks the validator's accepted fields and kinds for every schema version. It fails if any field or kind is not classified, or if any profile refers to an unknown path.
+- A new field therefore cannot ship until it is classified. Until a profile explicitly lists it, it is protected for that profile.
 
 **Threat model, stated plainly:**
 - This protects against **accidental** loss by older or limited clients.
@@ -376,13 +421,15 @@ Every composition feature is in exactly one class. The class is fixed in code, t
 
 These rules apply to `PUT /sequences/<sid>/timeline`, including "Keep mine" after a conflict.
 
-The checks below run **in this order**. The schema checks (4, 5) and the revision and preservation checks (6, 7) run in **the same database transaction** as the revision write. Each check reads the stored row that the save would replace.
+The checks below run **in this order**. Checks 3 and 5–7 run in **the same database transaction** as the revision write. Each check reads the stored row that the save would replace.
+
+**Why 422 and not 409 for the two schema refusals.** A build deployed today treats any 409 on save as an edit conflict and loads `current` into its conflict dialog, which would put a v2 document in front of a client that cannot show it. On a 422 the same build stops saving and shows the server's message (`useSequence.ts`: status `invalid`). So 422 is the safe answer for builds that already exist, and these refusals carry no document.
 
 1. Existing checks: owner, size (413), JSON (400), `base_revision` format (422). These are unchanged.
 2. **Client profile.** Look up the header in the table. Unknown → **400 `unknown_client`**.
-3. **Validation.** Validate against the document's own schema version. Invalid → **422** (existing body: `error`, `path`).
-4. **Schema floor.** Stored document is schema 2 and the request document is schema 1 → **409 `newer_schema`**.
-5. **Stale client.** The profile's highest schema is lower than the stored schema → **409 `client_outdated`**. This catches a tab opened before an upgrade, even if it echoes `"schema": 2` back unchanged.
+3. **Stale client.** The profile's highest schema is lower than the stored schema → **422 `client_outdated`**. This catches a tab opened before an upgrade, even if it echoes `"schema": 2` back unchanged.
+4. **Validation.** Validate against the document's own schema version. Invalid → **422** (existing body: `error`, `path`).
+5. **Schema floor.** Stored document is schema 2 and the request document is schema 1 → **422 `newer_schema`**.
 6. **Revision.** `base_revision` is not the current revision → **409** (existing conflict, unchanged).
 7. **Preservation.** For every part the profile may not change, compare the request with the current revision. Any difference → **422 `would_discard`**, with the `path` of the first differing element and its kind.
 8. Write the new revision.
@@ -396,47 +443,68 @@ New responses add a `code` field; existing responses keep today's bodies.
 | Saved | 200 | Unchanged: `revision`, `duration_us`, `timeline`, `warnings` |
 | Invalid document | 422 | Unchanged: `error`, `path` |
 | `base_revision` is not current | 409 | Unchanged: `error`, `current` |
-| v1 document onto a v2 sequence | 409 | `code: "newer_schema"`, `error: "This sequence has content from a newer editor. Reload the page."`, `current` |
-| Client older than the stored schema | 409 | `code: "client_outdated"`, the same message, `current` |
+| v1 document onto a v2 sequence | 422 | `code: "newer_schema"`, `error: "This sequence has content from a newer editor. Reload the page."`; no document |
+| Client older than the stored schema | 422 | `code: "client_outdated"`, the same message; no document |
 | Unknown client profile | 400 | `code: "unknown_client"`, `error` |
 | Save would change protected content | 422 | `code: "would_discard"`, `error` naming the element ("This caption has word timings from Reels & Shorts…"), `path` |
-| Restore of an older-schema revision without confirmation | 409 | `code: "newer_schema"`, `current` |
+| Restore of an older-schema revision without confirmation | 422 | `code: "newer_schema"`; no document |
+| A client whose profile cannot read the document asks for it (§5.3.4) | 409 | `code: "client_outdated"`, `error`; **no document** |
 
-**Compatibility with builds already deployed.**
-- The two new 409 responses also carry `current`. A build from before R2 treats them as an ordinary conflict, and its existing dialog stays safe:
-  - **"Keep mine"** retries and is refused again, so nothing is written.
-  - **"Use theirs"** loads the v2 document, but any later save from that build is refused by rule 5.
-- An old build may display a v2 sequence incompletely, but it cannot write it.
+**Compatibility with builds already deployed.** A build from before R1 sends no header (`studio/1`). It can neither open nor save a v2 sequence:
+- opening fails with a clear message (§5.3.4);
+- a save from a tab opened earlier stops with the 422 message.
 
-#### 5.3.4 Revision history and explicit Restore
+It never receives, displays or writes a v2 document.
+
+#### 5.3.4 Reading (GET) with older clients
+
+Saving is only half of the protection. A client must also not silently show an incomplete project.
+
+**Read rule.** Every route that returns a timeline document applies the read rule:
+- `GET /sequences/<sid>`;
+- `GET /sequences/<sid>/revisions/<n>`;
+- the `sequence` returned by duplicate, plan apply and restore;
+- the `current` returned in a conflict.
+
+| Client profile vs the document | Response |
+|---|---|
+| The profile's highest schema ≥ the document's schema, and it may edit everything present | 200, as today |
+| The profile can read the schema but may not edit some parts (e.g. `studio/2` on a v2 document) | 200 with the document plus `"access": {"profile": "studio/2", "read_only": [paths…]}`. The editor shows those parts **read-only** ("Edit in Reels & Shorts") and the save guard still enforces it. |
+| The profile's highest schema < the document's schema (every pre-R1 build, which sends no header) | **409 `client_outdated`**: `error: "This sequence was made with a newer version of the editor. Reload the page to update."`, **no document**. A pre-R1 build shows this message as its load error (`useSequence.ts` displays the server's message) and displays nothing of the project. |
+
+- The rule is checked against the schema of the document actually returned. An old revision that is v1 can still be read by an old client.
+- Lists of sequences and revisions return only summaries (no document) and are unchanged.
+- Socket.IO `studio:sequence` events carry only ids and revision numbers, never a document, and are unchanged.
+
+#### 5.3.5 Revision history and explicit Restore
 
 - Every accepted save is a new **immutable** revision (existing). A refused save writes nothing.
 - **The only way to replace a v2 document with a v1 document is an explicit Restore** of an older revision:
   - the restore body must include `"allow_schema_downgrade": true`;
-  - the client's profile must understand the current schema, so `studio/1` gets 409 `client_outdated`;
+  - the client's profile must understand the current schema, so `studio/1` gets 422 `client_outdated`;
   - the UI first shows a confirmation listing what the restored version does not contain.
   - The restore is a new revision. **The v2 revision stays in history and can be restored again.**
 - Restoring a revision of the same or a higher schema works as today. Restore is server-side copying and cannot discard anything.
 - Duplicate copies the document server-side and preserves everything.
 
-#### 5.3.5 Version handling
+#### 5.3.6 Version handling
 
 - The server reads v1 and v2.
 - A v1 document is **never rewritten** unless it is edited. It becomes v2 only when a v2 feature is added (by a `reels/2` client).
 - `upgrade_v1_to_v2()` is pure and round-trip tested on every fixture.
 - An older server build refuses a v2 document whole ("unsupported schema version", as today) and never half-reads it.
-- **Video Studio before R8:**
-  - It shows protected content as read-only lanes or cues, labelled "Edit in Reels & Shorts".
+- **Video Studio as `studio/2` (R2 until `studio/3` in R8):**
+  - It shows protected content as read-only lanes or cues, labelled "Edit in Reels & Shorts", from the `access.read_only` list.
   - Its commands copy unknown parts unchanged; a vitest round-trip fixture checks this.
   - Rule 7 still protects the data if this ever fails.
 
-#### 5.3.6 Tests (pytest unless marked; written with R2, except T15–T16 which run from R1)
+#### 5.3.7 Tests (pytest unless marked; written with R2, except T15–T16 which run from R1)
 
 | # | Case | Expected |
 |---|---|---|
-| T1 | v1 document PUT onto a v2 sequence | 409 `newer_schema`; revision count unchanged; stored document byte-identical |
-| T2 | No header (pre-R1 build) saving onto a v2 sequence, also with `"schema": 2` echoed | 409 `client_outdated`; nothing written |
-| T3 | `studio/1` header, same | 409 `client_outdated` |
+| T1 | v1 document PUT onto a v2 sequence | 422 `newer_schema`; revision count unchanged; stored document byte-identical |
+| T2 | No header (pre-R1 build) saving onto a v2 sequence, also with `"schema": 2` echoed | 422 `client_outdated`; no document in the body; nothing written |
+| T3 | `studio/1` header, same | 422 `client_outdated` |
 | T4 | Header `reels/9`, `x/2`, empty or malformed | 400 `unknown_client` |
 | T5 | `studio/2` changes a text-track item | 422 `would_discard`, `path` names it; nothing written |
 | T6 | `studio/2` deletes or reorders a text track | 422 `would_discard` |
@@ -446,12 +514,20 @@ New responses add a `code` field; existing responses keep today's bodies.
 | T10 | `reels/2` edits a text track and word timings | 200 |
 | T11 | Body includes `"editable": ["text", …]` from `studio/2` | Ignored: still 422 for T5's change |
 | T12 | "Keep mine" after a 409 conflict, carrying a protected change | 422 `would_discard` |
-| T13 | Restore of a v1 revision onto a v2 sequence: without the flag; with the flag from `studio/1`; with the flag from `reels/2` | 409 `newer_schema`; 409 `client_outdated`; 200, new v1 revision, the v2 revision still listed and restorable |
+| T13 | Restore of a v1 revision onto a v2 sequence: without the flag; with the flag from `studio/1`; with the flag from `reels/2` | 422 `newer_schema`; 422 `client_outdated`; 200, new v1 revision, the v2 revision still listed and restorable |
 | T14 | Two concurrent saves | One succeeds; preservation was checked against the revision actually replaced |
 | T15 | v1 document on a v1 sequence with no header (today's behaviour) | 200. All existing tests pass unchanged. |
 | T16 | Every existing v1 fixture | Validates unchanged |
 | T17 | e2e: open the sequence in Video Studio; upgrade it to v2 in a Reels tab; Video Studio autosaves | "Newer editor" notice; no write; after reload the v2 content is intact and shown read-only |
 | T18 | vitest: Video Studio commands on a v2 fixture | Unknown parts byte-identical after every command |
+| T19 | Released-profile snapshot | Changing any released profile's schema or allow-list fails; `studio/2` allow-list equals the v1 parts |
+| T20 | Field classification | Every field and kind accepted by the validator (v1 and v2) is classified; an unclassified test field makes the test fail; a field not in a profile's allow-list is protected for it (422 on change) |
+| T21 | GET `/sequences/<sid>` of a v2 sequence with no header, and with `studio/1` | 409 `client_outdated`; the body has no `timeline`, `media` or `current` |
+| T22 | GET `/sequences/<sid>/revisions/<n>` from a pre-R1 client: n is a v2 revision; n is a v1 revision | 409 `client_outdated`; 200 with the v1 document |
+| T23 | GET of a v2 sequence with `studio/2` | 200 with `access.read_only` listing exactly the protected paths |
+| T24 | GET of a v1 sequence with no header (today's behaviour) | 200, byte-identical to today's response |
+| T25 | Route inventory: every route whose response contains a timeline document | Each one applies the read rule (the test walks the URL map) |
+| T26 | e2e with a build that sends no header (simulated pre-R1 client) opening a v2 sequence | The load-error message is shown; no timeline, lane or preview is drawn; the console has no uncaught errors |
 
 ### 5.4 Fractional frame rates (29.97 fps and others)
 
@@ -466,8 +542,8 @@ New responses add a `code` field; existing responses keep today's bodies.
   - a clip's frames are `S = F(start)` and `E = F(start + len)`; the **boundaries** are rounded, not the length;
   - touching clips therefore share one boundary frame;
   - 1,000 consecutive one-third-second clips at 29.97 keep exact boundaries (`test_touching_items_share_a_boundary_without_drift`).
-- **Audio** uses its own sample grid (48 kHz, `num = sample_rate, den = 1`), so audio edits are sample-accurate.
-  - A 29.97 fps frame is 1601.6 samples, so video and audio boundaries are each rounded on their own grid.
+- **Audio** uses its own sample grid at the sequence's selected sample rate, 44.1 kHz or 48 kHz (default 48 kHz): `num = sample_rate, den = 1` (`timeline._settings`). Audio edits are therefore sample-accurate.
+  - A 29.97 fps frame is 1601.6 samples at 48 kHz (1471.47 at 44.1 kHz), so video and audio boundaries are each rounded on their own grid.
   - At any one point they are at most half a frame or half a sample apart, and the difference never accumulates.
 - **Display.** Timecode is non-drop-frame (frames counted at the nominal rate, 30 for 29.97), the common editor convention. It is display only and never used for storage or arithmetic.
 
@@ -481,29 +557,45 @@ New responses add a `code` field; existing responses keep today's bodies.
 - **Reels format presets** default to 30 fps; 29.97, 25 and 24 are offered under "More". Fixtures at 30000/1001 are added for every new element kind (text, graphic, word timings, animation).
 - **Changing a sequence's frame rate** is not offered in the Reels workspace (as in Video Studio today). "Duplicate as …" creates a new sequence and re-snaps with `T(F(t))` in one pure, tested function.
 
-### 5.5 Controlled module extraction: R1.0 (✔ E11)
+### 5.5 Controlled module extraction: R1.0 (✔ E11, E15, E16)
 
+**Precondition: branch synchronisation (E15).**
+- `reels/plan` starts from `2137e3e`, before the rest of M6, M7 and M8.
+- Before R1.0 is authorised, the branch is updated from the **final, formally accepted M8 commit**.
+- Intervening changes are reconciled; this document is updated where M6, M7 or M8 changed a fact it relies on.
+- The required regression suites are run on the updated branch, and their counts become the baseline for R1.0.
+- No extraction or R1 work starts on the older base.
+
+**R1.0a: import-boundary guard (its own preparatory commit).**
+- **What:** a vitest check that scans the import graph and fails if any file under `features/reels/` imports from `features/video/` (§5.1).
+- **Verified on its own:**
+  - it passes on the real tree;
+  - it **fails** on a test fixture tree containing a forbidden import, so the guard is shown to work;
+  - all other suites are unchanged.
+- **Test counts.** The commit adds only the guard's own tests (vitest count = baseline + those tests). The new counts become the R1.0b baseline.
+- **Review:** reviewed separately, before R1.0b.
+
+**R1.0b: extraction (rename and imports only).**
 - **What:** move the shared pure modules and hooks from `features/video/` to `features/editing-core/`:
   - `time.ts`, `commands.ts`, `captionCommands.ts`, `captionRules.ts`, `captionFonts.ts`, `overlayGeometry.ts`, `virtual.ts`, `zoom.ts`, `keymap.ts`, `checkpointQueue.ts`, `useSequence.ts`;
   - `TimelinePanel.tsx` with its helpers.
-- **How:** one commit with **no behaviour change and no new feature**:
+- **How:** one commit with **no behaviour change, no new feature and no new or changed test**:
   - only file moves and import paths;
   - no Reels files in the same commit.
-- **When:** after **M8 is formally accepted** and before any R1 code, on the Reels branch (E13).
+- **When:** after M8 is formally accepted, after R1.0a, and before any R1 code, on the Reels branch (E13).
 - **Review:** its own review, with its own test evidence.
 - **Proof that nothing changed:**
-  - every suite (pytest, vitest, all e2e flows including keyboard and axe) passes with identical counts and results, and the logs are attached;
+  - every existing suite (pytest, vitest including the R1.0a guard, all e2e flows including keyboard and axe) passes with **identical counts and results** to the R1.0a baseline, and the logs are attached;
   - `git diff -M --stat` shows only renames plus import lines;
-  - the production bundle builds;
-  - the import-boundary check of §5.1 is added with it.
+  - the production bundle builds.
 
-### 5.6 Animation scope: the exact plan amendment (❓ P3)
+### 5.6 Animation scope: the exact plan amendment (✔ P3, approved)
 
 **Current text** of `PHASE3_PLAN.md` §11 ("Not in Phase 3"), first bullet:
 
 > - keyframe animation of position or scale
 
-**Proposed replacement**, to be applied on the Reels branch only when the owner approves:
+**Approved replacement.** It is applied to `PHASE3_PLAN.md` on the Reels branch in the first commit that is authorised to touch plan documents; it is not applied by this revision:
 
 > - keyframe animation of position or scale, and **any general-purpose animation system**: user-defined keyframes, curves or timing graphs, an animation editor, per-property animation, or animation of any property not listed below.
 >   - **Sole exception: the Reels & Shorts workstream (stages R2, R4 and R6).** That workstream may include a **fixed, closed list of named animation presets** defined in code and listed in `REELS_R0_ASSESSMENT.md` §6.2.
@@ -513,9 +605,11 @@ New responses add a `code` field; existing responses keep today's bodies.
 >   - Adding, removing or changing a preset requires owner approval.
 >   - No preset exposes keyframes. The preset list is not a foundation for, and may not be extended into, a keyframe or general animation system in Phase 3.
 
-### 5.7 Sticker licensing: requirements before adopting any set (❓ P4)
+### 5.7 Sticker licensing and export attribution (P4: Twemoji NOT approved; ✔ E14)
 
-**Twemoji is a proposal, not an approved dependency.** Adoption needs every item below to be met, and owner approval at R4 planning. Until then, R1–R3 do not depend on any sticker set.
+**Twemoji is NOT approved as a dependency.**
+- It remains a proposal pending a licensing and attribution review at R4 planning, where every item below must be met.
+- The initial Reels release uses **first-party or user-imported stickers only**. The MVP does not depend on Twemoji or on any third-party sticker set.
 
 | Requirement | Detail |
 |---|---|
@@ -523,13 +617,25 @@ New responses add a `code` field; existing responses keep today's bodies.
 | **Source to verify** | The original repository is no longer maintained by its first publisher; a community-maintained continuation exists. Which source is pinned, and its licence statement, is verified at R4 planning. |
 | **Provenance** | `assets/stickers/<set>/manifest.json` records the repository URL, the tag or commit, the download date, the licence, and the SHA-256 of every shipped file. A curated subset is shipped, not the whole set. Files are unmodified, or marked "modified" with a description. |
 | **Attribution in the app** | Credit ("Twemoji graphics by … licensed under CC-BY 4.0" with the licence link and an indication of changes) on the app's third-party notices page. The licence text sits next to the assets, and the credit is in the repository's notices file. |
-| **Attribution in exported videos** | ❓ For the owner (legal question). CC-BY attribution falls on whoever shares the material. Recommendation: when a video uses set stickers, the export dialog shows a notice with a copyable credit line. Nothing is burned into the video automatically. |
+| **Attribution in exported videos** | ✔ E14, below |
 | **Trademarks** | No use of the original publisher's names or logos. The CC licence grants no trademark rights. |
 | **Distribution** | Bundled with the app and served locally: no CDN hotlinking (privacy, availability). The licence and notice ship with every distribution of the assets. |
 | **User stickers** | Users' own PNGs (role `asset`) are always allowed. The upload notice says the user is responsible for rights to what they upload. |
 | **Alternatives** | Assessed against the same table: an owner-supplied set; other open emoji sets, whose licences must be verified first (a share-alike licence, for example, adds obligations). |
 
-### 5.8 Safe zones (❓ P5: values)
+**Export attribution (✔ E14, owner decision).** It applies to any attribution-required asset: a third-party sticker set if one is ever approved, and any later licensed asset type.
+- **Never burned in automatically.** Third-party attribution is never added to the exported video without the user choosing it.
+- **Export dialog.** When the sequence uses attribution-required assets, the dialog shows a copyable credit line built from the assets' manifests.
+- **`credits.txt`.** When the export is delivered as a package (e.g. video + SRT), the package includes `credits.txt` listing every attribution-required asset with its credit and licence link.
+- **Optional credits end card.** A toggle adds a short end card with the credits, rendered by the normal export path.
+- **User notice.** The dialog states clearly that the attribution must accompany the content when it is distributed.
+- **Tests (at R4, with any such asset):**
+  - credit line present and complete;
+  - `credits.txt` contents;
+  - the end card only when chosen;
+  - nothing added when no attribution-required asset is used.
+
+### 5.8 Safe zones (✔ P5 approach approved; values at R1 planning)
 
 - **Source.** Each platform's own published creator guidance, where it exists.
   - Every entry records the source URL and the date it was checked.
@@ -547,7 +653,7 @@ New responses add a `code` field; existing responses keep today's bodies.
 
   These settings are per user, in Settings.
 - **Guides only.** Overlays are labelled "approximate interface areas". They never change the document or the export.
-- **Values.** They are sourced and cited when R1 is planned.
+- **Values.** They are sourced, cited and reviewed during R1 planning.
 
 ---
 
@@ -788,7 +894,7 @@ studio_api/reels_api.py      🆕 only genuinely new routes
 
 ## 11. Roadmap: dependencies and acceptance criteria per stage
 
-The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1 → … → R8**.
+The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a → R1.0b → R1 → … → R8**.
 - All Reels stages are on the separate Reels branch (E13).
 - Each stage is one reviewed commit with full test output, as in M6.
 - Every stage keeps all existing suites green with unchanged expectations (the regression gate) and hides or labels everything not yet built.
@@ -796,18 +902,20 @@ The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1 → … → R8**.
 
 | Stage | Depends on | Delivers (🆕 unless marked) | Acceptance criteria |
 |---|---|---|---|
-| **R0** Assessment | — | This document | Owner's formal R0 decision on the architecture, compatibility plan, UI spec, R1 test plan and P1–P5 |
-| **R1.0** Extraction | M8 formally accepted; R0 accepted | Module move only (§5.5) | Identical test counts and results with logs; diff shows only renames and imports; build passes; import-boundary check added; reviewed on its own |
-| **R1** Social canvas | R1.0; **M7** (compiler on the composition spec, render job, output checks) | Navigation entry and route, New Reel dialog, `workspace` column, client profile header (sent, not yet enforced), LayerStage (one video layer + captions) with the Preview differences indicator, reframe handles, configurable safe zones, `TimelinePanel` reels variant, export presets 1080 × 1920 / 1080 × 1080 / 1080 × 1350 / 1920 × 1080 | §12 A1–A6. Never declared complete without a real export validated against the preview. |
-| **R2** Caption designer | R1; schema v2 with §5.3 save protection; **S4** for ASR words (manual/estimated work without it) | Words, `timing_source`, presets, per-cue overrides, highlight and animation presets; ASS karaoke/animation tags; read-only v2 content in Video Studio; enforcement of client profiles | §5.3.6 T1–T18 pass; parity: cue and word first/last frames exact, cap height ≤ 3%; estimated timings badged in editor and export dialog; v1 fixtures unchanged; 30000/1001 fixtures pass |
+| **R0** Assessment | — | This document | Owner's formal R0 acceptance (P1–P5 decided in the third review) |
+| **Branch sync** | M8 formally accepted; R0 accepted | `reels/plan` updated from the final accepted M8 commit; conflicts reconciled; document facts rechecked (§5.5, E15) | Required regression suites pass on the updated branch; their counts are recorded as the baseline |
+| **R1.0a** Guard | Branch sync | Import-boundary check in its own commit (§5.5) | Passes on the real tree; fails on a fixture tree with a forbidden import; all other suites unchanged; reviewed on its own |
+| **R1.0b** Extraction | R1.0a | Module move only (§5.5) | Identical existing test counts and results to the R1.0a baseline, with logs; diff shows only renames and imports; build passes; reviewed on its own |
+| **R1** Social canvas | R1.0b; **M7** (compiler on the composition spec, render job, output checks) | Navigation entry and route, New Reel dialog, `workspace` column, client profile header (sent, not yet enforced), LayerStage (one video layer + captions) with the Preview differences indicator, reframe handles, configurable safe zones, `TimelinePanel` reels variant, export presets 1080 × 1920 / 1080 × 1080 / 1080 × 1350 / 1920 × 1080 | §12 A1–A6. Never declared complete without a real export validated against the preview. |
+| **R2** Caption designer | R1; schema v2 with §5.3 save protection; **S4** for ASR words (manual/estimated work without it) | Words, `timing_source`, presets, per-cue overrides, highlight and animation presets; ASS karaoke/animation tags; read-only v2 content in Video Studio; enforcement of client profiles on save and read | §5.3.7 T1–T26 pass; parity: cue and word first/last frames exact, cap height ≤ 3%; estimated timings badged in editor and export dialog; v1 fixtures unchanged; 30000/1001 fixtures pass |
 | **R3** Multitrack timeline | R2 | Text and graphic lanes in the reels variant; ordering, trim, split, snap, lock/hide on them through shared commands | Independent elements edited, saved and reopened with no timing loss (round-trip fixtures, including 29.97); undo/redo over every new command; keyboard-only edit and axe 0; protected-content tests extended to the new kinds |
-| **R4** Graphics and templates | R3; P4 decided | Text elements, shapes, stickers (only if P4 approved; otherwise user PNGs), logos/CTA; templates (tables, routes, gallery, apply); brand kits | Template applied, customised, saved, reopened; template validation refuses invalid slots; brand kit applied to captions/text; parity per element type (§7); §5.7 provenance and notices present |
+| **R4** Graphics and templates | R3; the P4 licensing review at R4 planning (only if a third-party set is proposed) | Text elements, shapes, first-party and user-imported stickers (a third-party set only if separately approved), logos/CTA; templates (tables, routes, gallery, apply); brand kits; E14 attribution features if any attribution-required asset is approved | Template applied, customised, saved, reopened; template validation refuses invalid slots; brand kit applied to captions/text; parity per element type (§7); §5.7 provenance, notices and E14 tests when applicable |
 | **R5** Audio | R3; **S3** (mixer, audio graph); M7 audio pass | Voiceover recording (microphone → upload as media), SFX bin, simplified audio panel over the existing mixer | Export A/V sync within the §5.2.2 gate; peaks ≤ −1 dBTP with the limiter; fades checked on samples; recorded voiceover is ordinary immutable media |
 | **R6** Effects and transitions | M7 (effects and transitions in the compiler); R3 | Blur, zoom and motion presets; text motion presets (the §5.6 list only) | Each preset's per-frame values equal in Python and TS; rendered samples within 1 px; approximate items shown in Preview differences |
 | **R7** Export and polish | M7 | Social presets finalised, SRT option, export history in the workspace, error and retry presentation | Long exports do not block the UI; outputs pass M7 checks (size, rate, duration ±1 frame, audio present); cancel affects only that job |
-| **R8** Video Studio integration | R1–R7 | LayerStage in Video Studio (E9); cross-editor switching; `studio/2` profile widened by a reviewed server change; cross-open tests | Both editors open and edit the same sequences; no regression in any Video Studio flow; parity tests also run in Video Studio |
+| **R8** Video Studio integration | R1–R7 | LayerStage in Video Studio (E9); cross-editor switching; the **new** `studio/3` profile (`studio/2` unchanged); cross-open tests | Both editors open and edit the same sequences; no regression in any Video Studio flow; parity tests also run in Video Studio |
 
-**MVP** (brief §6): R1 + R2 + the R3 text lane + the R4 logo and template gallery + basic R5 music + R7. Its critical path is M7.
+**MVP** (brief §6): R1 + R2 + the R3 text lane + the R4 logo and template gallery (first-party or user-imported stickers; no Twemoji dependency) + basic R5 music + R7. Its critical path is M7.
 
 ---
 
@@ -841,7 +949,7 @@ The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1 → … → R8**.
 | Layer | Test |
 |---|---|
 | pytest | Migration (default `studio`, old rows unchanged); `PATCH workspace` owner checks; header accepted, unknown header logged and not refused (enforcement is R2); `composition.py` fixtures (including 30000/1001); export preset validation; a 9:16 render probed for 1080 × 1920, frame count `= max(E)`, audio present |
-| vitest | `composition.ts` on the same fixtures; reframe commands (bounds, snapping, undo); safe-zone data and custom zones; the `TimelinePanel` reels variant; the import-boundary check |
+| vitest | `composition.ts` on the same fixtures; reframe commands (bounds, snapping, undo); safe-zone data and custom zones; the `TimelinePanel` reels variant; the R1.0a import-boundary check keeps passing |
 | Parity (§5.2.3) | Landscape box pattern reframed to 9:16 at three transforms, at 30 and 29.97 fps: rendered frames vs stage screenshots, box edges ≤ 1 px; caption cue first/last frames exact; export A/V sync gate; JSON result kept |
 | e2e `reels_r1_flow` | Nav entry → New Reel → import landscape clip → place → trim → split → Auto reframe → drag → save → reload (restored) → export → download → probe size, duration within one frame, audio. Open the same sequence from Projects in Video Studio: it opens and edits unchanged. |
 | Keyboard/axe | The Reels workspace edited by keyboard only; axe 0 violations |
@@ -875,16 +983,25 @@ The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1 → … → R8**.
 | Music and sticker licensing | Medium: legal | E8; §5.7 requirements before any set is adopted; templates ship no third-party audio |
 | Safe zones going out of date | Low | §5.8: sourced, dated data file; configurable; guides only |
 | Two UIs doubling maintenance | Medium | Shared modules and the `TimelinePanel` variant |
-| Module move destabilising code | Low | §5.5: a separate behaviour-preserving commit with identical test results |
+| Module move destabilising code | Low | §5.5: guard first (R1.0a), then a separate rename-only commit with identical test results (R1.0b) |
+| Reels branch built on an outdated base | Medium | E15: synchronise from the final accepted M8 commit and rerun the regression suites before R1.0 |
+| A released client profile changed later | High: silent data loss | §5.3.1: immutable profiles with a snapshot test; new rights need a new profile; default deny with a field-classification test |
 | Both editors open on one sequence | Low | Existing revision check and 409 dialog (✅), plus §5.3 |
 
 ---
 
 ## 14. What this assessment did not do
 
-- No code, schema, migration, route, package or database change. No commit. No tests run for this document.
-- Safe-zone values, the sticker set and the final tolerances are proposals (P2, P4, P5). They will be sourced or measured when R1 and R4 are planned.
-- The legal question on attribution in exported videos (§5.7) is open for the owner.
+- **Commit status:**
+  - The assessment is committed on `reels/plan` only.
+  - Revision 3 is the planning-only commit `f41c6a2`; revision 4 is its own documentation commit.
+  - Each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
+  - `phase3/video-studio` is untouched at `2137e3e`.
+- **No implementation:** no code, schema, migration, route, package or database change. No tests were run for this document, because nothing that runs changed.
+- **Still open:**
+  - Safe-zone values (P5) are sourced at R1 planning.
+  - Any third-party sticker set (P4) is reviewed at R4 planning.
+  - The text position tolerance is confirmed with the M7 measurements.
 - The concept mockup was used for layout only. Its features are not claimed as existing.
 
 ---
@@ -940,3 +1057,26 @@ The order is **M6 S3–S5 → M7 → M8 → R1.0 → R1 → … → R8**.
   - Updated in §6.3, §10, §11 and §12; the e2e test and A3 were adjusted.
 - **E10** reworded: the composition spec is the single source of truth for preview and render. Added the enforcement that the compiler accepts only the spec.
 - R1.0 now requires M8 to be **formally** accepted, with its own review.
+- Committed, at the owner's request, as `f41c6a2` on the separate branch `reels/plan`.
+
+**Revision 4** (the targeted corrections of the third R0 review, which conditionally approved the architecture direction):
+1. **P1 (approved, with requirements):**
+   - released client profiles are immutable (snapshot test T19); `studio/2` stays v1-only permanently, and R8 adds the new profile `studio/3`;
+   - the preservation guard is default-deny: an explicit allow-list per profile, everything else protected;
+   - every schema field and kind must be classified (test T20);
+   - new §5.3.4 on reading with older clients: a pre-R1 client gets an explicit 409 `client_outdated` with no document instead of an incomplete project; `studio/2` gets a read-only `access` list; tests T21–T26;
+   - the save-time schema refusals changed from 409 to 422 with no document, because builds already deployed load `current` from any save 409 into their conflict dialog.
+2. **P2 (approved, with corrections):**
+   - removed the incorrect claim that a 2-frame preview offset is within the ITU-R BT.1359 thresholds; it is now stated as a non-gating engineering target, with the asymmetric thresholds (≈45 ms audio leading, ≈125 ms audio lagging);
+   - the preview measurement maps both events to the performance clock (`expectedDisplayTime`; `getOutputTimestamp()` `{contextTime, performanceTime}`), with its limitations;
+   - the export gate is unchanged.
+3. **R1.0 split:** R1.0a, the import-boundary guard in its own verified commit; R1.0b, the rename-and-import-only extraction with identical existing test counts and results.
+4. **Wording corrections:**
+   - §3.2 now says "not fully rendered or composited in the new timeline system" and names the existing preview-only behaviour;
+   - the export statement now distinguishes the new sequence/timeline system (no export until M7) from the legacy single-track editor (its own export);
+   - the audio grid uses the sequence's selected sample rate, 44.1 or 48 kHz (default 48 kHz).
+5. **Branch synchronisation (E15):** `reels/plan` is updated from the final, formally accepted M8 commit, with regression runs, before R1.0 is authorised.
+6. **Decisions recorded:**
+   - P1–P3 and P5 approved; P4: Twemoji not approved, with first-party or user-imported stickers for the initial release and an MVP without a Twemoji dependency;
+   - export attribution (E14): never burned in automatically; a credit line in the export dialog; `credits.txt` in packages; an optional end card; a user notice.
+7. **Commit status** in the header and §14 now reflects `reels/plan` / `f41c6a2`; the document is no longer described as uncommitted.
