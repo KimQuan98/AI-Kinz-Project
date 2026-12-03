@@ -1,106 +1,20 @@
-"""Phase 3 / M1 (D6): regression tests for the legacy bugs found in the
-Phase 3 audit and fixed in M1 — the old editor's export/merge processes
-are now owned and stoppable, add_subtitles no longer writes next to the
-user's file and runs under the shared Whisper lock, and video face blur
-works on OpenCV 5 (YuNet)."""
+"""Phase 3 / M1 (D6): regression tests for engine bugs found in the Phase 3
+audit and fixed in M1 — add_subtitles no longer writes next to the user's
+file and runs under the shared Whisper lock, and video face blur works on
+OpenCV 5 (YuNet). (The old editor's export/merge tests went with the old app.)"""
 import shutil
 import subprocess
 import sys
-import threading
-import time
 import types
 
 import numpy as np
 import pytest
 
 import processors
-from conftest import BASE, file_tuple
 from studio_api import models
 from studio_api.media_validation import is_valid_output
 
 REAL_MODELS = __import__("pathlib").Path.home() / ".aikinz" / "models"
-
-
-def _wait(pred, timeout=15):
-    end = time.time() + timeout
-    while time.time() < end:
-        if pred():
-            return True
-        time.sleep(0.1)
-    return False
-
-
-# ── old editor export / merge: process ownership ───────────────────────────
-
-def test_old_editor_export_runs_every_ffmpeg_under_the_owners_operation(make_user, media, ws, monkeypatch):
-    u = make_user()
-    clip = u.post("/api/veditor-upload", base_url=BASE, data={"files": file_tuple(media["video"])},
-                  content_type="multipart/form-data").get_json()["clips"][0]
-    udir = ws._upload_dir(u.id)
-    _wait(lambda: any(p.name.startswith("proxy_") for p in udir.iterdir()), 30)   # let the proxy thread settle
-    before = {p.name for p in udir.iterdir()}
-    seen = []
-    real_run = processors._run
-
-    def spy(cmd, timeout=600):
-        seen.append(processors.current_operation())
-        return real_run(cmd, timeout)
-    monkeypatch.setattr(processors, "_run", spy)
-    ex = u.post("/api/video-edit-export", base_url=BASE, json={
-        "clips": [{"id": clip["id"], "settings": {}},
-                  {"id": clip["id"], "trimStart": 0.5, "trimEnd": 1.5,
-                   "settings": {"transition": {"type": "fade", "duration": 0.4}}}],
-        "format": "mp4"}).get_json()
-    assert ex["ok"], ex
-    assert len(seen) >= 3 and set(seen) == {ws._legacy_export_op(u.id)}
-    assert is_valid_output(ws.OUTPUT_DIR / f"user_{u.id}" / ex["output"], "video")
-    # Scratch files no longer go into the user's upload folder.
-    assert {p.name for p in udir.iterdir()} == before
-
-
-def _start_op(key):
-    def run():
-        with processors.operation(key):
-            processors._run([processors.FFMPEG, "-v", "error", "-re", "-f", "lavfi",
-                             "-i", "testsrc=size=160x120:rate=10", "-t", "60", "-f", "null", "-"], timeout=120)
-    t = threading.Thread(target=run, daemon=True)
-    t.start()
-    assert _wait(lambda: processors.running_operations().get(key) == 1), key
-    return t
-
-
-def test_stop_ends_only_the_callers_export(make_user, ws):
-    a, b = make_user(), make_user()
-    op_a, op_b = ws._legacy_export_op(a.id), ws._legacy_export_op(b.id)
-    ta, tb = _start_op(op_a), _start_op(op_b)
-    try:
-        a.post("/api/stop", base_url=BASE)
-        ta.join(10)
-        assert not ta.is_alive()
-        time.sleep(0.4)
-        assert processors.running_operations().get(op_b) == 1 and tb.is_alive()
-    finally:
-        processors.kill_operation(op_a)
-        processors.kill_operation(op_b)
-        tb.join(10)
-
-
-def test_merge_videos_is_owned_too(make_user, ws, monkeypatch):
-    u = make_user()
-    seen = []
-    monkeypatch.setattr(processors, "_run", lambda cmd, timeout=600: seen.append(processors.current_operation())
-                        or subprocess.CompletedProcess(cmd, 1, "", ""))
-    with ws._jobs_lock:
-        for jid in ("mergea", "mergeb"):
-            ws._jobs[jid] = ws.Job(id=jid, filename="x.mp4", upload_path=__file__, media_type="video",
-                                   status="pending", owner_id=u.id)
-    try:
-        r = u.post("/api/merge-videos", base_url=BASE, json={"job_ids": ["mergea", "mergeb"]}).get_json()
-        assert r["ok"] is False and seen == [ws._legacy_export_op(u.id)]
-    finally:
-        with ws._jobs_lock:
-            ws._jobs.pop("mergea", None)
-            ws._jobs.pop("mergeb", None)
 
 
 # ── add_subtitles ──────────────────────────────────────────────────────────

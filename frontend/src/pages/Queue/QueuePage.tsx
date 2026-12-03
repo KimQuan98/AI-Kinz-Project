@@ -68,7 +68,7 @@ export default function QueuePage() {
             : shown.length === 0 ? (
               <EmptyState icon={<ListChecks size={22} />} title={all.length ? 'Nothing in this view' : 'No Studio jobs yet'}>
                 {all.length ? 'Choose another tab to see other jobs.'
-                  : 'Image and video processing jobs start in Phases 2 and 3. Batch jobs from the original app are managed in its Edit tab.'}
+                  : 'Jobs from the Image and Video Studios appear here.'}
               </EmptyState>
             ) : shown.map((j) => (
               <div key={j.id} className="job-row">

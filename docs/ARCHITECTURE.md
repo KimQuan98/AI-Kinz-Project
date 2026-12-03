@@ -2,17 +2,18 @@
 
 ```
  Browser
-  ├─ /            original web app (templates/index.html)  ──► /api/*  (legacy routes, now owner-scoped)
+  ├─ /            redirects to /studio
   └─ /studio      AI Kinz Studio (React, static/studio/)    ──► /api/v2/* (studio_api blueprint)
-        ▲ Socket.IO (same origin, logged in, room user:<id>): legacy events + studio:job + studio:sequence
+        ▲ Socket.IO (same origin, logged in, room user:<id>): studio:job + studio:sequence
 
  web_server.py  Flask + Flask-SocketIO, binds 127.0.0.1
   ├─ auth.py                 login/register (aikinz_users.db, unchanged schema)
-  ├─ studio_api/security.py  CSRF, Host/Origin checks, login guard, asset tokens, safe downloads
+  ├─ studio_api/security.py  CSRF, Host/Origin checks, login guard
   ├─ studio_api/__init__.py  init_studio(): migrations, /api/v2, /studio, job worker
   │    ├─ api.py             projects, media, jobs, settings, capabilities, activity
   │    ├─ db.py + migrations/  studio.db (WAL, foreign keys, atomic versioned migrations)
-  │    ├─ storage.py         media/<owner>/<project>/…, tmp/<job>/, logs/, legacy user_<id>/
+  │    ├─ sockets.py         Socket.IO login check, per-user rooms, studio:* events
+  │    ├─ storage.py         media/<owner>/<project>/…, tmp/<job>/, logs/
   │    ├─ media_validation.py content checks (Pillow / FFmpeg)
   │    ├─ capabilities.py    honest installed-feature and hardware report
   │    ├─ models.py          allow-listed, hash-verified model downloads (Model Center)
@@ -21,9 +22,9 @@
   │    ├─ video_api.py       Video Studio routes (sequences, saves, revisions, restore)
   │    ├─ video/             timebase (frame maths) · timeline (schema v1 validator) · sequences (persistence)
   │    └─ jobs/              repository (state machine, fair claiming, recovery), runner (2 lanes), procs (FFmpeg)
-  └─ processors.py / generator.py / preset_manager.py   shared processing engine (unchanged API)
+  └─ processors.py / generator.py   processing engine
 
- main.py → app.py → engine.py   PyQt6 desktop app v1.0 (frozen), same processors
+ The original v1 web app and the PyQt6 desktop app were removed on 2026-12-03 (still in git history).
 ```
 
 ## Data locations
@@ -32,9 +33,7 @@
 |---|---|---|
 | Studio database, media, temp files, logs, installation secret | `%USERPROFILE%\.aikinz\` | `AIKINZ_DATA_DIR` |
 | User accounts | `video_editor\aikinz_users.db` | `AIKINZ_USERS_DB` |
-| Old-UI uploads | `%TEMP%\aikinz_uploads\user_<id>\` | `AIKINZ_UPLOAD_DIR` |
-| Old-UI outputs | `Desktop\aikinz_output\user_<id>\` | `AIKINZ_OUTPUT_DIR` |
-| Old-UI generation | `Desktop\aikinz_gen\user_<id>\` | `AIKINZ_GEN_DIR` |
+| Files made by the removed v1 web app (left in place, no longer used or served) | `Desktop\aikinz_output\`, `Desktop\aikinz_gen\`, `%TEMP%\aikinz_uploads\` | — |
 
 ## Job lifecycle (Studio)
 

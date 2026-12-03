@@ -3,8 +3,7 @@ End-to-end check + screenshots of the real running app (not part of pytest).
 
 Starts web_server.py on a spare port against THROWAWAY data folders, drives the
 installed Microsoft Edge with Playwright, and verifies in a real browser:
-  * login works, the old UI at / loads and its CSRF shim works (real upload
-    through the old UI's own fetch/XHR code path)
+  * register and login work through the real forms, and / opens the Studio
   * all 8 Studio screens render, deep-link refresh works
   * the Studio makes no requests to external hosts (offline assets)
   * real upload of an image and a video in the Studio, then playback
@@ -83,11 +82,11 @@ def main() -> int:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
             page = ctx.new_page()
-            # Console errors are checked on Studio pages; the original app's pages
-            # are reported separately (e.g. its pre-existing missing favicon).
-            results["original_app_console_errors"] = []
+            # Console errors are checked on Studio pages; the sign-in pages
+            # are reported separately.
+            results["sign_in_pages_console_errors"] = []
             page.on("console", lambda m: m.type == "error" and (
-                results["console_errors"] if "/studio" in page.url else results["original_app_console_errors"]
+                results["console_errors"] if "/studio" in page.url else results["sign_in_pages_console_errors"]
             ).append(f"page {page.url}: {m.text} [resource: {(m.location or {}).get('url', '?')}]"))
 
             def track(req):
@@ -124,19 +123,10 @@ def main() -> int:
             page.fill("input[name=identifier]", "alex")
             page.fill("input[name=password]", "secret123")
             page.press("input[name=password]", "Enter")
-            page.wait_for_url(f"{BASE}/")
-            page.wait_for_timeout(1500)
-            page.screenshot(path=str(OUT / "01-original-app.png"))
-
-            # Old UI CSRF shim: real upload via the page's own fetch (FormData)
-            up = page.evaluate("""async () => {
-                const blob = await (await fetch('/static/js/i18n.js')).blob();
-                const fd = new FormData(); fd.append('files', new File([blob], 'x.txt'));
-                const r = await fetch('/api/upload', {method: 'POST', body: fd});
-                const j = await fetch('/api/clear-done', {method: 'POST'});
-                return [r.status, j.status];
-            }""")
-            results["checks"]["old_ui_fetch_with_csrf_shim"] = up   # expect [200, 200]
+            # After sign-in the server sends / on to the Studio (the old app was removed).
+            page.wait_for_url(lambda u: urlsplit(u).path.startswith("/studio"), timeout=15000)
+            page.wait_for_selector("#root .shell", timeout=15000)
+            results["checks"]["signed_in_root_opens_studio"] = urlsplit(page.url).path.startswith("/studio")
 
             # Studio: create projects and upload real media via the API (CSRF from /api/v2/csrf)
             token = page.evaluate("async () => (await (await fetch('/api/v2/csrf')).json()).token")

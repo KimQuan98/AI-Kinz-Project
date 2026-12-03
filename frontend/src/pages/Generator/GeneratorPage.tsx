@@ -27,8 +27,8 @@ export default function GeneratorPage() {
     <div className="page">
       <PageHeading title="AI Generator" subtitle="Create images and videos from text or existing pictures." />
       <UnavailableNotice title="Generating inside the Studio arrives in Phase 4">
-        This screen already shows which generators really work on this computer. To generate today, use the
-        Generate tab in the <a href="/">original app</a> (Stable Diffusion, slideshow, Ken Burns, CogVideoX and Kling).
+        This screen already shows which generators really work on this computer. Generating images and videos
+        (Stable Diffusion, slideshow, Ken Burns, CogVideoX and Kling) becomes available here in Phase 4.
       </UnavailableNotice>
 
       <div className="gen-layout">

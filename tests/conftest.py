@@ -106,8 +106,7 @@ def make_user(app):
         r = c.post("/login", base_url=BASE, headers=ORIGIN, data={
             "csrf_token": t, "identifier": name, "password": "secret123"})
         assert r.status_code == 302, r.get_data(as_text=True)[:300]
-        page = c.get("/", base_url=BASE).get_data(as_text=True)
-        token = _token(page)
+        token = c.get("/api/v2/csrf", base_url=BASE).get_json()["token"]   # as the Studio does
         import sqlite3
         with sqlite3.connect(os.environ["AIKINZ_USERS_DB"]) as conn:
             uid = conn.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]

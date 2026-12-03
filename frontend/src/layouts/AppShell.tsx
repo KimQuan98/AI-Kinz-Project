@@ -1,5 +1,5 @@
 import {
-  Boxes, Clapperboard, ExternalLink, FolderOpen, Home, Image as ImageIcon, ListChecks, LogOut,
+  Boxes, Clapperboard, FolderOpen, Home, Image as ImageIcon, ListChecks, LogOut,
   Search, Settings, Sparkles, Zap,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -89,7 +89,6 @@ function TopBar() {
           {open && (
             <div className="menu-pop" role="menu">
               <div className="menu-head"><span className="small muted">Signed in as</span> <strong>{me?.username}</strong></div>
-              <a role="menuitem" href="/"><ExternalLink size={15} /> Open the original app</a>
               <a role="menuitem" href="/logout"><LogOut size={15} /> Sign out</a>
             </div>
           )}

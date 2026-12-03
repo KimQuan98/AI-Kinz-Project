@@ -1191,3 +1191,13 @@ M6 is built in five stages (PHASE3_M6_PLAN §14), one commit each, each reviewed
 - The playhead keys stop at the end of the sequence (existing behaviour): on an empty sequence they cannot move it. The keyboard test adds a file first and uses End.
 - Clip volume faders and the mixer are S3; the keyboard test uses the TrackInspector's track volume.
 - New dependency: **axe-core 4.14.1** (dev only, MPL-2.0, exact pin, C11). No Python package was installed; `regex` is installed at the start of S2 and the ASR lock and models at the start of S4, as approved.
+
+## Housekeeping outside M6: the old apps were removed (2026-12-03)
+
+At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.
+
+- **Removed:** `app.py`, `main.py`, `engine.py`, `screenshot_app.py`, `preset_manager.py`, `build/` (PyInstaller scripts), `templates/index.html`, about 1,560 lines of old routes in `web_server.py` (batch queue, generation, music search, old timeline editor, auto-cut, merge), the old-only helpers in `studio_api` (asset tokens, Deezer download, legacy folders), PyQt6 and PyInstaller from the requirements, and `generator.GenerationWorker` (Qt).
+- **Kept:** sign-in pages (with their language switcher `static/js/i18n.js`), `processors.py`, `generator.py` (the Model Center capability check and the Phase 4 generator use it), all of `studio_api` and the frontend.
+- **Behaviour:** `/` now redirects to `/studio`. The old routes answer 404 (tested). The Socket.IO connect check moved from `web_server.py` to `studio_api/sockets.py` (same rule: signed in, own room only). The Studio no longer links to the old app.
+- **Tests:** the old-app tests were removed; the CSRF, Host, Origin, Referer and socket tests now run against `/api/v2`; the browser tests wait for `/studio` after sign-in.
+- Files the old app wrote (`Desktop\aikinz_output`, `Desktop\aikinz_gen`) were left untouched on disk.

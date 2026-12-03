@@ -83,7 +83,6 @@ MAX_IMAGE_PIXELS = _env_int("AIKINZ_MAX_IMAGE_PIXELS", 120_000_000)
 MAX_EDIT_PIXELS = _env_int("AIKINZ_MAX_EDIT_PIXELS", 60_000_000)      # Image Studio edits/upscales
 PROBE_TIMEOUT_S = _env_int("AIKINZ_PROBE_TIMEOUT_S", 30)
 MAX_SUBTITLE_BYTES = _env_int("AIKINZ_MAX_SUBTITLE_KB", 2048) * 1024
-MAX_MUSIC_BYTES = _env_int("AIKINZ_MAX_MUSIC_MB", 20) * 1024 * 1024
 FAILED_LOG_RETENTION_DAYS = _env_int("AIKINZ_FAILED_LOG_DAYS", 30)
 
 # Job worker lanes (Phase 3, amendment A4): one process-wide worker, one jobs
@@ -98,23 +97,9 @@ LANE_MAX_RUNTIME_S = {"heavy": _env_int("AIKINZ_HEAVY_MAX_RUNTIME_S", 6 * 3600),
                       "light": _env_int("AIKINZ_LIGHT_MAX_RUNTIME_S", 15 * 60)}
 
 
-# ── Legacy (old UI) folders — unchanged defaults, overridable for tests ────
 
 def auto_prepare() -> bool:
     """Queue video.prepare (preview copy, filmstrip, waveform) after every
     video/audio upload. On by default; AIKINZ_AUTO_PREPARE=0 turns it off
     (the shared pytest session does, so other suites' queues stay their own)."""
     return os.environ.get("AIKINZ_AUTO_PREPARE", "1") != "0"
-
-
-def legacy_upload_root() -> Path:
-    import tempfile
-    return Path(os.environ.get("AIKINZ_UPLOAD_DIR") or (Path(tempfile.gettempdir()) / "aikinz_uploads"))
-
-
-def legacy_output_root() -> Path:
-    return Path(os.environ.get("AIKINZ_OUTPUT_DIR") or (Path.home() / "Desktop" / "aikinz_output"))
-
-
-def legacy_gen_root() -> Path:
-    return Path(os.environ.get("AIKINZ_GEN_DIR") or (Path.home() / "Desktop" / "aikinz_gen"))

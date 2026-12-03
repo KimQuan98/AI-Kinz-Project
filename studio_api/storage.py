@@ -11,7 +11,6 @@ owner's (and, where given, the project's) directory.
 """
 from __future__ import annotations
 
-import os
 import re
 import secrets
 import shutil
@@ -151,32 +150,3 @@ def prune_job_logs(keep_ids: Iterable[str], max_age_days: int) -> int:
             f.unlink(missing_ok=True)
             n += 1
     return n
-
-
-# ── Legacy (old UI) per-user folders ───────────────────────────────────────
-
-def legacy_user_dir(root: Path, owner_id) -> Path:
-    d = Path(root) / f"user_{_check_owner(owner_id)}"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
-def legacy_child(user_dir: Path, filename: str) -> Path:
-    """A file directly inside the user's legacy folder; rejects traversal."""
-    # Every name the old UI sends back was produced by the server through
-    # secure_filename, so anything that changes under it is rejected.
-    name = secure_filename(filename or "")
-    if not name or name != filename:
-        raise PathOutsideOwnerError("invalid file name")
-    return ensure_within(Path(user_dir) / name, user_dir)
-
-
-def unique_legacy_name(directory: Path, filename: str) -> str:
-    """Keep the original name if free, else add `_<n>` before the extension."""
-    name = secure_filename(filename) or f"file_{secrets.token_hex(3)}"
-    stem, ext = os.path.splitext(name)
-    cand, n = name, 1
-    while (Path(directory) / cand).exists():
-        cand = f"{stem}_{n}{ext}"
-        n += 1
-    return cand

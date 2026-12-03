@@ -24,11 +24,9 @@ credentials*.json
 *.sqlite
 *.sqlite3
 
-# ── Packaging output (keep spec/scripts/icons in build/) ─
+# ── Old desktop packaging output (the desktop app was removed) ─
 dist/
-build/ai_kinz_editor/
-build/pyinstaller_log.txt
-build/_desktop_check/
+build/
 
 # ── Model weights ───────────────────────────────────────
 models/

@@ -112,8 +112,7 @@ export default function HomePage() {
                   </div>
                 </div>
               )) : (
-                <p className="muted small">No Studio jobs yet. Processing jobs start in Phase 2. Batch jobs from the
-                  original app are shown in its own Edit tab.</p>
+                <p className="muted small">No Studio jobs yet. Jobs from the Image and Video Studios appear here.</p>
               )}
           </Card>
           <Card title="This computer" action={<Link to="/models" className="small">Details</Link>}>

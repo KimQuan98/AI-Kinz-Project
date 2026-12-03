@@ -1,23 +1,16 @@
 """
-AI Kinz — request security for both the old UI and the Studio.
+AI Kinz — request security for the Studio and the sign-in pages.
 
   * Host-header allow-list (DNS-rebinding protection)
   * Origin/Referer check on state-changing requests (no wildcard CORS)
   * CSRF tokens (Flask-WTF) on every POST/PUT/PATCH/DELETE, incl. login forms
-  * Login required for all /api, /files and /preview routes (legacy + v2)
-  * Owner-scoped, random asset tokens instead of browser-supplied paths
+  * Login required for all /api routes
   * Safe post-login redirect targets
-  * Deezer preview download with HTTPS + host allow-list re-checked on every
-    redirect, size cap and timeout (SSRF protection for `music_url`)
 """
 from __future__ import annotations
 
-import secrets
-import threading
 import urllib.parse
-import urllib.request
-from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Optional
 
 from flask import Flask, jsonify, request
 from flask_login import current_user
@@ -102,77 +95,3 @@ def safe_next_url(target: Optional[str], default: str) -> str:
             or "\\" in target:
         return default
     return target
-
-
-# ── Owner-scoped asset tokens (replaces browser-supplied file paths) ───────
-
-class AssetTokens:
-    PREFIX = "asset_"
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._items: Dict[str, Tuple[int, str, str]] = {}   # token → (owner, path, kind)
-
-    def issue(self, owner_id: int, path: str, kind: str) -> str:
-        token = self.PREFIX + secrets.token_hex(16)
-        with self._lock:
-            self._items[token] = (int(owner_id), str(path), kind)
-        return token
-
-    def resolve(self, owner_id: int, token: str, kind: Optional[str] = None) -> str:
-        """Return the file path for this owner's token, or raise PermissionError."""
-        if not token or not isinstance(token, str) or not token.startswith(self.PREFIX):
-            raise PermissionError("Invalid asset reference")
-        with self._lock:
-            item = self._items.get(token)
-        if not item or item[0] != int(owner_id) or (kind and item[2] != kind):
-            raise PermissionError("Invalid asset reference")
-        if not Path(item[1]).exists():
-            raise PermissionError("Asset no longer exists; upload it again")
-        return item[1]
-
-
-asset_tokens = AssetTokens()
-
-
-# ── Safe Deezer preview download (SSRF guard for music_url) ────────────────
-
-ALLOWED_MUSIC_HOST_SUFFIXES = (".dzcdn.net",)
-
-
-def _music_url_allowed(url: str) -> bool:
-    p = urllib.parse.urlsplit(url)
-    host = (p.hostname or "").lower()
-    return (p.scheme == "https" and not p.username and not p.password
-            and p.port in (None, 443)
-            and any(host.endswith(s) for s in ALLOWED_MUSIC_HOST_SUFFIXES))
-
-
-class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
-    max_redirections = 3
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not _music_url_allowed(newurl):
-            raise PermissionError("Music download redirected to a non-allowed host")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def download_music_preview(url: str, dest: Path, timeout: int = 20) -> Path:
-    """Download an allowed HTTPS Deezer preview to `dest` (size-capped)."""
-    if not _music_url_allowed(url):
-        raise PermissionError("Music URL is not an allowed Deezer preview address")
-    opener = urllib.request.build_opener(_CheckedRedirects())
-    req = urllib.request.Request(url, headers={"User-Agent": "AIKinz/1.0"})
-    total = 0
-    with opener.open(req, timeout=timeout) as resp, open(dest, "wb") as fh:
-        if not _music_url_allowed(resp.geturl()):
-            raise PermissionError("Music download ended on a non-allowed host")
-        while True:
-            chunk = resp.read(65536)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > config.MAX_MUSIC_BYTES:
-                raise PermissionError("Music file is larger than allowed")
-            fh.write(chunk)
-    return dest

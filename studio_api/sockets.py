@@ -1,6 +1,6 @@
 """
-Studio Socket.IO events. Connection authentication and per-user rooms are
-handled by the connect handler in web_server.py (shared with the old UI).
+Studio Socket.IO events. Only signed-in browsers may connect; each joins
+its own private room  user:<owner_id>.
 
 New v2 event:  studio:job  → {id, project_id, type, status, progress,
                               current_step, output_media_id, error_summary, …}
@@ -14,9 +14,23 @@ from .jobs import repository as repo
 _socketio = None
 
 
+def room(owner_id: int) -> str:
+    return f"user:{int(owner_id)}"
+
+
 def init(socketio) -> None:
     global _socketio
     _socketio = socketio
+
+    from flask_login import current_user
+    from flask_socketio import join_room
+
+    @socketio.on("connect")
+    def _on_connect(auth=None):
+        """Only logged-in browsers may connect; each joins its own private room."""
+        if not current_user.is_authenticated:
+            return False
+        join_room(room(int(current_user.get_id())))
 
 
 def emit_job(job_id: str) -> None:
@@ -28,7 +42,7 @@ def emit_job(job_id: str) -> None:
     finally:
         conn.close()
     if row:
-        _socketio.emit("studio:job", repo.job_dict(row), to=f"user:{int(row['owner_user_id'])}")
+        _socketio.emit("studio:job", repo.job_dict(row), to=room(row["owner_user_id"]))
 
 
 def emit_sequence(owner_id: int, payload: dict) -> None:
@@ -36,4 +50,4 @@ def emit_sequence(owner_id: int, payload: dict) -> None:
     tab with the same sequence open can offer to reload. Owner room only."""
     if _socketio is None:
         return
-    _socketio.emit("studio:sequence", payload, to=f"user:{int(owner_id)}")
+    _socketio.emit("studio:sequence", payload, to=room(owner_id))

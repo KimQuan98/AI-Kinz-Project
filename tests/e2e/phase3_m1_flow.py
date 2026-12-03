@@ -98,7 +98,7 @@ def main() -> int:
             page.press("input[name=confirm]", "Enter"); page.wait_for_timeout(1200)
             page.goto(f"{BASE}/login"); page.wait_for_timeout(2500)
             page.fill("input[name=identifier]", "maya"); page.fill("input[name=password]", "secret123")
-            page.press("input[name=password]", "Enter"); page.wait_for_url(f"{BASE}/")
+            page.press("input[name=password]", "Enter"); page.wait_for_url(f"{BASE}/studio**")   # / now forwards to the Studio
             token = page.evaluate("async () => (await (await fetch('/api/v2/csrf')).json()).token")
             hdr = {"X-CSRFToken": token, "Origin": BASE}
             proj = page.request.post(f"{BASE}/api/v2/projects", headers=hdr,

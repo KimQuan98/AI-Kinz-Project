@@ -17,19 +17,6 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, List, Optional
 
-try:
-    from PyQt6.QtCore import QObject, QThread, pyqtSignal
-    _QT_AVAILABLE = True
-except ImportError:
-    _QT_AVAILABLE = False
-    # Stubs so GenerationWorker can be defined without NameError when PyQt6 is absent.
-    # The web server imports this module but never uses GenerationWorker.
-    class QThread:      # type: ignore
-        def start(self): pass
-    class QObject: pass # type: ignore
-    def pyqtSignal(*_): return None  # type: ignore
-
-
 def _get_ffmpeg() -> str:
     import sys, glob
     if hasattr(sys, '_MEIPASS'):
@@ -992,86 +979,3 @@ def ken_burns(
     except InterruptedError:
         return False
     return r.returncode == 0 and os.path.exists(output_path)
-
-
-# ─────────────────────────────────────────────────────────────
-# Qt worker thread for generation tasks
-# ─────────────────────────────────────────────────────────────
-
-if _QT_AVAILABLE:
- class GenerationWorker(QThread):
-    progress_updated = pyqtSignal(int, str)        # %, message
-    generation_done  = pyqtSignal(bool, list, str) # success, paths, error_msg
-
-    def __init__(self, task: dict, parent=None):
-        super().__init__(parent)
-        self.task = task
-
-    def run(self):
-        t = self.task
-        mode = t.get("mode", "dalle3")
-
-        def cb(pct, msg):
-            self.progress_updated.emit(pct, msg)
-
-        try:
-            if mode == "dalle3":
-                paths = generate_dalle3(
-                    prompt=t["prompt"],
-                    api_key=t["api_key"],
-                    size=t.get("size", "1024x1024"),
-                    quality=t.get("quality", "standard"),
-                    count=t.get("count", 1),
-                    output_dir=t.get("output_dir", ""),
-                    progress_cb=cb,
-                )
-                self.generation_done.emit(True, paths, "")
-
-            elif mode == "stable_diffusion":
-                paths = generate_stable_diffusion(
-                    prompt=t["prompt"],
-                    negative_prompt=t.get("negative_prompt", ""),
-                    model_id=t.get("model_id", "runwayml/stable-diffusion-v1-5"),
-                    steps=t.get("steps", 25),
-                    guidance=t.get("guidance", 7.5),
-                    width=t.get("width", 512),
-                    height=t.get("height", 512),
-                    count=t.get("count", 1),
-                    seed=t.get("seed"),
-                    output_dir=t.get("output_dir", ""),
-                    progress_cb=cb,
-                )
-                self.generation_done.emit(True, paths, "")
-
-            elif mode == "slideshow":
-                dest = t.get("output_path", "slideshow.mp4")
-                ok = create_slideshow(
-                    image_paths=t["image_paths"],
-                    output_path=dest,
-                    duration_per_image=t.get("duration_per_image", 3.0),
-                    fps=t.get("fps", 30),
-                    width=t.get("width", 1920),
-                    height=t.get("height", 1080),
-                    transition_duration=t.get("transition_duration", 0.5),
-                    music_path=t.get("music_path"),
-                    progress_cb=cb,
-                )
-                self.generation_done.emit(ok, [dest] if ok else [], "" if ok else "Slideshow failed")
-
-            elif mode == "ken_burns":
-                dest = t.get("output_path", "ken_burns.mp4")
-                ok = ken_burns(
-                    image_path=t["image_path"],
-                    output_path=dest,
-                    duration=t.get("duration", 5.0),
-                    fps=t.get("fps", 30),
-                    width=t.get("width", 1920),
-                    height=t.get("height", 1080),
-                    zoom_direction=t.get("zoom_direction", "in"),
-                )
-                self.generation_done.emit(ok, [dest] if ok else [], "")
-            else:
-                self.generation_done.emit(False, [], f"Unknown mode: {mode}")
-
-        except Exception as e:
-            self.generation_done.emit(False, [], str(e))

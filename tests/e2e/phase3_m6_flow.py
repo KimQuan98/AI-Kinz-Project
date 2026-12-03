@@ -51,7 +51,7 @@ def register(page, name):
     page.press("input[name=confirm]", "Enter"); page.wait_for_timeout(800)
     page.goto(f"{BASE}/login"); page.wait_for_timeout(1500)
     page.fill("input[name=identifier]", name); page.fill("input[name=password]", "secret123")
-    page.press("input[name=password]", "Enter"); page.wait_for_url(f"{BASE}/")
+    page.press("input[name=password]", "Enter"); page.wait_for_url(f"{BASE}/studio**")   # / now forwards to the Studio
     token = page.evaluate("async () => (await (await fetch('/api/v2/csrf')).json()).token")
     return {"X-CSRFToken": token, "Origin": BASE}
 
