@@ -1993,6 +1993,49 @@ During development, three test runs failed because of the test itself, not the c
 
 No ASR, no `Testing123.mp4`, nothing from S3, S4, S5 or M7, and `reels/plan` is untouched. S3 stays on hold until this review is accepted.
 
+### S2 UX review 2, part 3: the owner's running app still refused long captions — a stale server process
+
+After `af1e813`, the owner's own app (http://127.0.0.1:5000) still showed "a caption lasts between 0.2 s and 20 s" when a new caption was dragged past 20 s. The code had no remaining 20 s rule; **the cause was a stale server process**, so no source was changed.
+
+**What was running on port 5000:**
+- **PID 46104** (`Python312\python.exe web_server.py`, the base interpreter that the `.venv` launcher, PID 39976, starts).
+- Working folder: this checkout.
+- Started at **18:13:34 on 2026-12-03** by a background command from an earlier Claude Code session. That is before `e7a5178` (21:46) and `af1e813` (22:08).
+- Python does not reload changed modules, so this process still held the old `timeline.py` in memory.
+- No other `web_server.py` was listening. Port 5040 belongs to an unrelated system process.
+
+**Where the old message lived:**
+- Nowhere on disk except report text and the "before" evidence file. A search of `studio_api/`, `frontend/src/`, the built bundle (`static/studio`) and the compiled bytecode finds no "between 0.2 s and 20 s", `cue_max_us` or `CUE_MAX_US`.
+- The browser loaded the current bundle (`index-DEmM1is0.js`), the same file before and after. That is why the editor allowed the drag and only the save failed.
+
+**Reproduced on the real port-5000 server before the restart** (`phase3_m6_caption_drag_live.py --label before`):
+- add a caption (2 s) and drag its right handle to 40 s;
+- `PUT /timeline` → **422 "a caption lasts between 0.2 s and 20 s"**;
+- red banner, "Not saved", 1/9 checks.
+- Screenshot: `71-m6-caption-drag-live-before-40s.png`.
+
+**Fix:**
+- The stale process (46104 and its launcher 39976) was stopped.
+- The frontend was rebuilt from `af1e813` (`npm run build`; same bundle hash).
+- A new `.venv\Scripts\python web_server.py` was started from this checkout at 22:24:45. It runs as PID 19088 (launcher) and PID 42624 (listening on port 5000).
+- Running `.venv\Scripts\python` in this folder resolves `studio_api.video.timeline` to this checkout's `studio_api\video\timeline.py`, with `cue_min_us = 200000`, no `cue_max_us`, and `duration_us = 14400000000`.
+
+**The same workflow after the restart, on port 5000** (`--label after`): **9/9, 0 console errors.**
+
+| Step | Result |
+|---|---|
+| Add caption at the playhead | 0:00–0:02, saved |
+| Drag the right handle +760 px at 20 px/s | `PUT /timeline` **200**, revision 3; "Saved"; no red banner; saved 0–40.000 s |
+| Reload | server and End field unchanged: 0:00:40:00 |
+| Drag again +240 px at 8 px/s | `PUT /timeline` **200**, revision 4; "Saved"; saved 0–70.000 s (more than one minute) |
+| Reload | unchanged |
+
+Screenshots: `71-m6-caption-drag-live-after-40s.png` and `71-m6-caption-drag-live-after-over-1min.png`.
+
+The test uses disposable accounts named `zzcapcheck…` and deletes its project at the end (soft delete). There is no account-delete route, so the three disposable accounts remain in `aikinz_users.db`.
+
+**Lesson:** after any backend change, restart the app server. A server started before the change keeps the old rules.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

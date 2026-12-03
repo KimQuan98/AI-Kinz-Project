@@ -1,0 +1,93 @@
+{
+ "base": "http://127.0.0.1:5000",
+ "label": "before",
+ "console_errors": [
+  "Failed to load resource: the server responded with a status of 422 (UNPROCESSABLE ENTITY)",
+  "Failed to load resource: the server responded with a status of 422 (UNPROCESSABLE ENTITY)"
+ ],
+ "checks": {
+  "new_caption_is_2s": true,
+  "drag_past_20s_no_error_banner": false,
+  "drag_past_20s_saved_200": false,
+  "drag_past_20s_duration_30_to_60s": false,
+  "drag_past_20s_reload_exact": false,
+  "drag_over_1min_no_error_banner": false,
+  "drag_over_1min_saved_200": false,
+  "drag_over_1min_duration_over_60s": false,
+  "drag_over_1min_reload_exact": false
+ },
+ "notes": {
+  "account": "zzcapcheck1796307854",
+  "project": "13394ab9d4b248079dd7d115cdb3b963",
+  "sequence": "8aa877e78b744ff380299ef53aa3dbde",
+  "drag_40s": {
+   "state": "Not saved",
+   "banner": "a caption lasts between 0.2 s and 20 s",
+   "puts": [
+    {
+     "status": 422,
+     "error": "a caption lasts between 0.2 s and 20 s",
+     "revision": null
+    }
+   ],
+   "saved": [
+    "q_7yxwr7tl",
+    0,
+    2000000
+   ],
+   "end_field": "0:00:40:00",
+   "after_reload": [
+    "q_7yxwr7tl",
+    0,
+    2000000
+   ],
+   "end_field_after_reload": "0:00:02:00",
+   "duration_s": 2.0
+  },
+  "drag_over_1min": {
+   "state": "Not saved",
+   "banner": "a caption lasts between 0.2 s and 20 s",
+   "puts": [
+    {
+     "status": 422,
+     "error": "a caption lasts between 0.2 s and 20 s",
+     "revision": null
+    }
+   ],
+   "saved": [
+    "q_7yxwr7tl",
+    0,
+    2000000
+   ],
+   "end_field": "0:00:32:00",
+   "after_reload": [
+    "q_7yxwr7tl",
+    0,
+    2000000
+   ],
+   "end_field_after_reload": "0:00:02:00",
+   "duration_s": 2.0
+  },
+  "frontend_scripts": [
+   "http://127.0.0.1:5000/studio/assets/index-DEmM1is0.js"
+  ],
+  "project_deleted": "Error('Event loop is closed! Is Playwright already stopped?')"
+ },
+ "puts": [
+  {
+   "status": 200,
+   "error": null,
+   "revision": 2
+  },
+  {
+   "status": 422,
+   "error": "a caption lasts between 0.2 s and 20 s",
+   "revision": null
+  },
+  {
+   "status": 422,
+   "error": "a caption lasts between 0.2 s and 20 s",
+   "revision": null
+  }
+ ]
+}
