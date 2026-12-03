@@ -69,7 +69,7 @@ export function itemFrames(it: Item, g: Fps): [number, number] {
 
 // ── ids and lookups ────────────────────────────────────────────────────────
 
-function allIds(doc: Timeline): Set<string> {
+export function allIds(doc: Timeline): Set<string> {
   const s = new Set<string>()
   for (const t of doc.tracks) {
     s.add(t.id)
@@ -587,12 +587,12 @@ export function addTrack(doc0: Timeline, kind: 'video' | 'audio'): EditResult {
   return { ok: true, doc }
 }
 
-/** Remove an empty track (never the last one of its kind). */
+/** Remove an empty track (never the last one of its kind; caption tracks too, M6). */
 export function removeTrack(doc0: Timeline, trackId: string): EditResult {
   const t = doc0.tracks.find((x) => x.id === trackId)
-  if (!t || t.kind === 'caption') return { ok: false, error: 'Track not found.' }
+  if (!t) return { ok: false, error: 'Track not found.' }
   if (t.locked) return { ok: false, error: `“${t.name}” is locked.` }
-  if (t.items.length) return { ok: false, error: 'Only an empty track can be removed.' }
+  if (t.kind === 'caption' ? t.cues.length : t.items.length) return { ok: false, error: 'Only an empty track can be removed.' }
   if (doc0.tracks.filter((x) => x.kind === t.kind).length < 2) return { ok: false, error: `A sequence keeps at least one ${t.kind} track.` }
   const doc = clone(doc0)
   doc.tracks = doc.tracks.filter((x) => x.id !== trackId)

@@ -27,3 +27,7 @@ onnxruntime==1.32.0
 openai==3.61.0
 PyJWT==2.15.1
 requests==2.34.2
+
+# Captions: grapheme counting (UAX #29). Install hash-checked:
+#   pip install --require-hashes --only-binary=:all: --no-deps -r tools/regex.hash.txt
+regex==2026.11.15

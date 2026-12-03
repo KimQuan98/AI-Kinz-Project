@@ -21,6 +21,8 @@ import { loadMarksVisible, saveMarksVisible } from './analysisControls'
 import { CLICK_SLOP_PX, nearPlayhead, trackPress } from './playheadDrag'
 import { type PlanShading, shadeGeometry } from './planOverlay'
 import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
+import { dragCue } from './captionCommands'
+import { captionWarnings } from './captionRules'
 
 const HEIGHT_KEY = 'aikinz.video.timelineHeight'
 const SNAP_KEY = 'aikinz.video.snap'
@@ -436,6 +438,50 @@ export function TimelinePanel(props: {
     }
     setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt }))
   }
+  // ── caption dragging (M6 S2): body moves, edges trim; neighbours clamp, so cues never overlap ──
+  const cueDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; x0: number; base: Timeline; moved: boolean; result: EditResult | null } | null>(null)
+  const onCueDown = (e: PointerEvent<HTMLSpanElement>, id: string, sel: boolean, locked: boolean) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    if (trackPress(true, e.altKey) === 'scrub') {
+      e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); clipScrub.current = true; onPlayhead(scrubTime(e.clientX)); return
+    }
+    if (e.shiftKey || e.ctrlKey || e.metaKey) { onSelect(sel ? selection.filter((x) => x !== id) : [...selection, id]); return }
+    if (!sel || selection.length > 1) onSelect([id])
+    if (locked || readOnly) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const off = e.clientX - rect.left
+    const mode = rect.width > 3 * EDGE_PX && off < EDGE_PX ? 'start' : rect.width > 3 * EDGE_PX && off > rect.width - EDGE_PX ? 'end' : 'move'
+    e.currentTarget.setPointerCapture(e.pointerId)
+    cueDrag.current = { id, mode, x0: e.clientX, base: doc, moved: false, result: null }
+  }
+  const onCueMove = (e: PointerEvent<HTMLSpanElement>) => {
+    if (clipScrub.current) { onPlayhead(scrubTime(e.clientX)); return }
+    const d = cueDrag.current
+    if (!d) return
+    const dx = e.clientX - d.x0
+    if (!d.moved && Math.abs(dx) < 3) return
+    d.moved = true
+    let dt = (dx / pps) * 1e6
+    let snapAt: number | null = null
+    const cue = d.base.tracks.flatMap((t) => (t.kind === 'caption' ? t.cues : [])).find((c) => c.id === d.id)!
+    if (snap) {
+      const pts = snapPoints(d.base, new Set(), playheadUs).filter((p) => p !== cue.start_us && p !== cue.end_us)
+      const edges = d.mode === 'move' ? [cue.start_us + dt, cue.end_us + dt] : [(d.mode === 'start' ? cue.start_us : cue.end_us) + dt]
+      const sd = snapDelta(edges, pts, (SNAP_PX / pps) * 1e6)
+      if (sd) { dt += sd.delta; snapAt = sd.at }
+    }
+    d.result = dragCue(d.base, d.id, d.mode, dt)
+    setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt }))
+  }
+  const onCueUp = () => {
+    if (clipScrub.current) { clipScrub.current = false; return }
+    const d = cueDrag.current
+    cueDrag.current = null
+    setDragView(null)
+    if (d?.moved && d.result?.ok && d.result.doc !== d.base) onCommit(d.result)
+  }
+
   const onClipUp = () => {
     if (clipScrub.current) { clipScrub.current = false; return }
     const d = drag.current
@@ -559,7 +605,7 @@ export function TimelinePanel(props: {
           </div>
           {shown.tracks.map((t) => {
             const kindCount = shown.tracks.filter((x) => x.kind === t.kind).length
-            const canRemove = t.kind !== 'caption' && t.items.length === 0 && kindCount > 1
+            const canRemove = (t.kind === 'caption' ? t.cues.length === 0 : t.items.length === 0) && kindCount > 1
             return (
               <div className="tl-row" key={t.id}>
                 <div className={`tl-track-head ${t.kind}${props.selectedTrack === t.id ? ' current' : ''}`} role="group"
@@ -658,19 +704,16 @@ export function TimelinePanel(props: {
                   {t.kind === 'caption'
                     ? [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
                       const sel = selection.includes(c.id)
+                      const warn = captionWarnings(c.text, c.start_us, c.end_us, t.style, t.language, null)
                       return (
-                        <span key={c.id} className={`tl-cue${sel ? ' selected' : ''}`} data-cue={c.id} role="button"
+                        <span key={c.id} className={`tl-cue${sel ? ' selected' : ''}${warn.length ? ' warn' : ''}${t.locked ? ' locked' : ''}`} data-cue={c.id} role="button"
                           tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
                           aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
                           style={{ left: usToPx(c.start_us), width: Math.max(4, usToPx(c.end_us - c.start_us)) }}
-                          title={c.text}
+                          title={warn.length ? [c.text, '', ...warn.map((w) => `⚠ ${w.message}`)].join(String.fromCharCode(10)) : c.text}
                           onFocus={() => setRemembered((r) => (r[t.id] === c.id ? r : { ...r, [t.id]: c.id }))}
-                          onPointerDown={(e) => {
-                            if (e.button !== 0) return
-                            e.stopPropagation()
-                            if (e.shiftKey || e.ctrlKey || e.metaKey) onSelect(sel ? selection.filter((x) => x !== c.id) : [...selection, c.id])
-                            else onSelect([c.id])
-                          }}>{c.text}</span>
+                          onPointerDown={(e) => onCueDown(e, c.id, sel, t.locked)} onPointerMove={onCueMove}
+                          onPointerUp={onCueUp} onPointerCancel={onCueUp}>{c.text}</span>
                       )
                     })
                     : inView(t.items as Item[]).map((it) => {

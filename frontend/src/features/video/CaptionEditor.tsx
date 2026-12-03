@@ -1,0 +1,329 @@
+// The Captions tab (PHASE3_M6_PLAN.md §3.3–§3.5): caption tracks, SRT/VTT
+// import with its report, export of a saved revision, the style panel and a
+// virtualised cue list (up to 10,000 cues). Captions never need the optional
+// speech-to-text engine.
+import { AlertTriangle, Download, FileUp, Merge, Plus, Scissors, Trash2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ModalDialog } from '../../components/Dialog'
+import { Button } from '../../components/ui'
+import { ApiError, api } from '../../services/api'
+import type { Media } from '../../types/api'
+import type { CaptionCue, CaptionTrack, Fps, ParsedCaptions, Timeline } from '../../types/video'
+import {
+  addCaptionTrack, addCue, addCuesAtOffset, captionTracks, deleteCues, mergeWithNext, replaceCues, setCaptionLanguage,
+  setCueText, setCueTimes, splitCue, styleOf,
+} from './captionCommands'
+import type { CaptionFontState } from './captionFonts'
+import { captionWarnings, cps, isRegionalLang, lineCounts, REGIONAL_WARNING } from './captionRules'
+import { CaptionStylePanel } from './CaptionStyle'
+import type { EditResult } from './commands'
+import { frameOf, parseTime, timecode, timeOf } from './time'
+
+const ROW_H = 168
+const LIST_H = 430
+
+/** A cue time field: the timecode; ↑/↓ one frame, Shift+↑/↓ one second;
+ *  typed h:mm:ss:ff or seconds commit on Enter or blur; Escape restores. */
+function CueTimeField({ label, valueUs, fps, disabled, onCommit }: {
+  label: string; valueUs: number; fps: Fps; disabled: boolean; onCommit: (us: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [bad, setBad] = useState(false)
+  const commit = () => {
+    if (draft == null) return
+    const v = parseTime(draft, fps)
+    if (v == null) { setBad(true); return }
+    setDraft(null); setBad(false)
+    if (v !== valueUs) onCommit(v)
+  }
+  return (
+    <label className="cue-time">
+      <span className="small muted">{label}</span>
+      <input className="input sm" inputMode="decimal" spellCheck={false} disabled={disabled} aria-invalid={bad || undefined}
+        aria-label={`${label} time`} value={draft ?? timecode(valueUs, fps)}
+        title="↑/↓ one frame, Shift+↑/↓ one second; or type h:mm:ss:ff or seconds"
+        onChange={(e) => { setDraft(e.target.value); setBad(false) }} onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); commit() }
+          else if (e.key === 'Escape') { e.preventDefault(); setDraft(null); setBad(false) }
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault()
+            const dir = e.key === 'ArrowUp' ? 1 : -1
+            const f = frameOf(valueUs, fps)
+            const step = e.shiftKey ? Math.max(1, Math.round(fps.num / fps.den)) : 1
+            setDraft(null)
+            onCommit(timeOf(Math.max(0, f + dir * step), fps))
+          }
+        }} />
+    </label>
+  )
+}
+
+function CueRow({ doc, cue, index, track, fps, selected, coverage, playheadUs, onCommit, onSelect }: {
+  doc: Timeline; cue: CaptionCue; index: number; track: CaptionTrack; fps: Fps; selected: boolean
+  coverage: CaptionFontState['coverage']; playheadUs: number
+  onCommit: (r: EditResult, opts?: { group?: string }) => boolean; onSelect: (id: string, seek: boolean) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const caret = useRef<number | null>(null)
+  const id = useId()
+  const style = styleOf(track)
+  const text = draft ?? cue.text
+  const warnings = captionWarnings(text, cue.start_us, cue.end_us, style, track.language, coverage)
+  const counts = lineCounts(text)
+  const lockedNote = track.locked ? ' (track locked)' : ''
+  const commitText = () => {
+    if (draft == null) return
+    const r = setCueText(doc, cue.id, draft)
+    if (onCommit(r)) setDraft(null)
+  }
+  return (
+    <div className={`cue-row${selected ? ' selected' : ''}`} role="group" aria-label={`Caption ${index + 1}${lockedNote}`}
+      data-cue-row={cue.id} style={{ height: ROW_H - 8 }}
+      onFocus={() => onSelect(cue.id, false)}>
+      <div className="cue-row-head">
+        <button type="button" className="cue-num" aria-pressed={selected} title="Select this caption and move the playhead to it"
+          onClick={() => onSelect(cue.id, true)}>{index + 1}</button>
+        <CueTimeField label="Start" valueUs={cue.start_us} fps={fps} disabled={track.locked}
+          onCommit={(us) => onCommit(setCueTimes(doc, cue.id, us, cue.end_us))} />
+        <CueTimeField label="End" valueUs={cue.end_us} fps={fps} disabled={track.locked}
+          onCommit={(us) => onCommit(setCueTimes(doc, cue.id, cue.start_us, us))} />
+      </div>
+      <textarea className="input cue-text" rows={2} value={text} disabled={track.locked} aria-label={`Caption ${index + 1} text`}
+        aria-describedby={`${id}-meta ${id}-warn`} spellCheck
+        onChange={(e) => setDraft(e.target.value)}
+        onSelect={(e) => { caret.current = e.currentTarget.selectionStart }}
+        onBlur={commitText}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { e.preventDefault(); setDraft(null) }
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitText() }
+        }} />
+      <div className="cue-meta small muted" id={`${id}-meta`}>
+        {counts.map((n, i) => (
+          <span key={i} className={n > style.max_chars_per_line ? 'warn' : undefined}>Line {i + 1}: {n}/{style.max_chars_per_line}</span>
+        ))}
+        <span className={cps(text, cue.start_us, cue.end_us) > 17 ? 'warn' : undefined}>{cps(text, cue.start_us, cue.end_us)} characters/s</span>
+      </div>
+      <div className="cue-warn small" id={`${id}-warn`} title={warnings.map((w) => w.message).join('\n')}>
+        {warnings.length > 0 && <><AlertTriangle size={12} aria-hidden="true" /> {warnings[0]!.message}{warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}</>}
+      </div>
+      <div className="cue-actions">
+        <Button size="sm" disabled={track.locked} title="Split at the playhead (or the middle); the text splits at the cursor or the nearest word"
+          onClick={() => onCommit(splitCue(doc, cue.id, playheadUs, draft == null ? caret.current : null))}>
+          <Scissors size={12} /> Split</Button>
+        <Button size="sm" disabled={track.locked || index === track.cues.length - 1} onClick={() => onCommit(mergeWithNext(doc, cue.id))}>
+          <Merge size={12} /> Merge with next</Button>
+        <Button size="sm" variant="danger" disabled={track.locked} onClick={() => onCommit(deleteCues(doc, [cue.id]))}>
+          <Trash2 size={12} /> Delete</Button>
+      </div>
+    </div>
+  )
+}
+
+function ImportDialog({ parsed, track, fps, onApply, onClose }: {
+  parsed: ParsedCaptions; track: CaptionTrack; fps: Fps
+  onApply: (mode: 'replace' | 'offset', offsetUs: number) => string | null; onClose: () => void
+}) {
+  const [mode, setMode] = useState<'replace' | 'offset'>(track.cues.length ? 'offset' : 'replace')
+  const [offset, setOffset] = useState('0')
+  const [error, setError] = useState<string | null>(null)
+  const apply = () => {
+    const off = parseTime(offset, fps)
+    if (mode === 'offset' && off == null) { setError('Use h:mm:ss:ff, or seconds such as 12.5.'); return }
+    setError(onApply(mode, off ?? 0))
+  }
+  return (
+    <ModalDialog label="Import captions" onEscape={onClose} className="cap-import" initial="input[name=cap-mode]:checked">
+      <h2>Import “{parsed.name ?? 'captions'}”</h2>
+      <p className="muted">{parsed.format.toUpperCase()} file · {parsed.cues.length} caption{parsed.cues.length === 1 ? '' : 's'} read.
+        Nothing is changed until you apply it; it is then one edit you can undo, saved as a checkpoint.</p>
+      <h3 className="kbd-help-sub">Import report</h3>
+      {parsed.report.length ? (
+        <ul className="kbd-help-list small" data-testid="import-report">
+          {parsed.report.map((r) => <li key={r.code}>{r.message}{r.line ? ` (first at line ${r.line})` : ''}</li>)}
+        </ul>
+      ) : <p className="small muted" data-testid="import-report">The file was read without changes.</p>}
+      <fieldset className="cap-mode">
+        <legend className="small">Into “{track.name}”</legend>
+        <label className="check-row"><input type="radio" name="cap-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
+          Replace the track’s captions{track.cues.length ? ` (${track.cues.length} now)` : ''}</label>
+        <label className="check-row"><input type="radio" name="cap-mode" checked={mode === 'offset'} onChange={() => setMode('offset')} />
+          Add at an offset (overlaps with existing captions are listed and refused)</label>
+        {mode === 'offset' && (
+          <label className="ci-field"><span>Offset</span>
+            <input className="input sm" value={offset} onChange={(e) => setOffset(e.target.value)} aria-label="Offset" /></label>
+        )}
+      </fieldset>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="dialog-actions">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="primary" onClick={apply} disabled={track.locked}>{mode === 'replace' ? 'Replace track' : 'Add captions'}</Button>
+      </div>
+    </ModalDialog>
+  )
+}
+
+export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, projectMedia, selection, playheadUs, fonts,
+  onSelect, onSeek, onCommit, onCheckpoint, onMediaAdded }: {
+  doc: Timeline; sequenceId: string; revision: number; saved: boolean; projectId: string; projectMedia: Media[]
+  selection: string[]; playheadUs: number; fonts: CaptionFontState
+  onSelect: (ids: string[]) => void; onSeek: (us: number) => void
+  onCommit: (r: EditResult, opts?: { group?: string; say?: string }) => boolean
+  onCheckpoint: (label: string) => Promise<void>; onMediaAdded?: () => void
+}) {
+  const tracks = captionTracks(doc)
+  const [trackId, setTrackId] = useState<string | null>(null)
+  const track = tracks.find((t) => t.id === trackId) ?? tracks[0] ?? null
+  const fps = doc.settings.fps
+  const [uploaded, setUploaded] = useState<Media[]>([])
+  const subtitles = useMemo(() => {
+    const all = [...projectMedia.filter((m) => m.media_type === 'subtitle'), ...uploaded]
+    return all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i)
+  }, [projectMedia, uploaded])
+  const [pick, setPick] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [importErr, setImportErr] = useState<string | null>(null)
+  const [parsed, setParsed] = useState<ParsedCaptions | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [langDraft, setLangDraft] = useState<string | null>(null)
+
+  // Follow the selection: a cue selected on the timeline scrolls into the list.
+  const selCue = track?.cues.findIndex((c) => selection.includes(c.id)) ?? -1
+  useEffect(() => {
+    const el = listRef.current
+    if (!el || selCue < 0) return
+    const top = selCue * ROW_H
+    if (top < el.scrollTop || top + ROW_H > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, top - ROW_H)
+  }, [selCue])
+
+  if (!track) {
+    return (
+      <div className="cap-editor">
+        <p className="small muted">This sequence has no caption track.</p>
+        <Button size="sm" onClick={() => onCommit(addCaptionTrack(doc))}><Plus size={13} /> Add a caption track</Button>
+      </div>
+    )
+  }
+
+  const parse = async (mediaId: string) => {
+    setBusy(true); setImportErr(null)
+    try {
+      setParsed(await api.parseCaptions(sequenceId, mediaId))
+    } catch (e) {
+      const line = e instanceof ApiError && typeof e.body.line === 'number' ? ` (line ${e.body.line})` : ''
+      setImportErr(`${e instanceof Error ? e.message : String(e)}${line}. Nothing was imported.`)
+    } finally { setBusy(false) }
+  }
+  const upload = async (file: File) => {
+    setBusy(true); setImportErr(null)
+    try {
+      const r = await api.uploadMedia(projectId, file)
+      setUploaded((u) => [...u, r.media]); setPick(r.media.id); onMediaAdded?.()
+      setBusy(false)
+      await parse(r.media.id)
+    } catch (e) {
+      setImportErr(e instanceof Error ? e.message : String(e)); setBusy(false)
+    }
+  }
+  const applyImport = (mode: 'replace' | 'offset', offsetUs: number): string | null => {
+    if (!parsed) return null
+    const r = mode === 'replace' ? replaceCues(doc, track.id, parsed.cues) : addCuesAtOffset(doc, track.id, parsed.cues, offsetUs)
+    if (!r.ok) return r.error
+    onCommit(r, { say: `Imported ${parsed.cues.length} captions` })
+    const name = parsed.name ?? 'a subtitle file'
+    setParsed(null)
+    void onCheckpoint(`Captions imported from ${name}`.slice(0, 120))
+    return null
+  }
+  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 3)
+  const last = Math.min(track.cues.length, Math.ceil((scrollTop + LIST_H) / ROW_H) + 3)
+  const langNow = langDraft ?? track.language
+  const literalTags = track.cues.filter((c) => /<[^<>\n]*>/.test(c.text)).length
+
+  return (
+    <div className="cap-editor">
+      <div className="cap-asr notice" role="status" data-testid="asr-status">
+        <AlertTriangle size={14} aria-hidden="true" />
+        <span><strong>Speech-to-text: Unavailable.</strong> The optional transcription engine is not installed. Importing,
+          editing and exporting captions do not need it.</span>
+      </div>
+      {fonts.status === 'unavailable' && <div className="notice err" role="alert">{fonts.reason} Editing and export still work.</div>}
+
+      <div className="cap-tracks">
+        <label className="ci-field"><span>Caption track</span>
+          <select className="select sm" value={track.id} onChange={(e) => setTrackId(e.target.value)} aria-label="Caption track">
+            {tracks.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.cues.length}){t.locked ? ' · locked' : ''}</option>)}
+          </select>
+        </label>
+        <Button size="sm" disabled={tracks.length >= 4} title={tracks.length >= 4 ? 'At most 4 caption tracks' : 'Add another caption track (for another language)'}
+          onClick={() => { const r = addCaptionTrack(doc); if (onCommit(r) && r.ok) setTrackId(captionTracks(r.doc).at(-1)!.id) }}>
+          <Plus size={13} /> Track</Button>
+        <label className="ci-field cap-lang"><span>Language</span>
+          <input className="input sm" value={langNow} disabled={track.locked} aria-describedby="cap-lang-help" maxLength={12}
+            onChange={(e) => setLangDraft(e.target.value)}
+            onBlur={() => { if (langDraft != null && langDraft !== track.language) onCommit(setCaptionLanguage(doc, track.id, langDraft)); setLangDraft(null) }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setLangDraft(null) }} />
+        </label>
+      </div>
+      <p id="cap-lang-help" className="small muted">A code such as en, zh or pt-BR.</p>
+      {isRegionalLang(track.language) && <div className="notice" role="status" data-testid="regional-warning"><AlertTriangle size={14} /> {REGIONAL_WARNING}.
+        Japanese, Traditional Chinese and Korean are not supported: some characters use Simplified Chinese shapes and others show as boxes.</div>}
+      {track.locked && <p className="small muted">“{track.name}” is locked: unlock it on the timeline to edit its captions.</p>}
+
+      <section className="cap-section" aria-label="Import captions">
+        <h4 className="meta-title">Import SRT or VTT</h4>
+        <div className="cap-import-row">
+          <select className="select sm" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Subtitle file in this project">
+            <option value="">{subtitles.length ? 'Choose a subtitle file…' : 'No subtitle files in this project'}</option>
+            {subtitles.map((m) => <option key={m.id} value={m.id}>{m.filename}</option>)}
+          </select>
+          <Button size="sm" disabled={!pick || busy || track.locked} onClick={() => void parse(pick)}>Read file</Button>
+          <Button size="sm" disabled={busy || track.locked} onClick={() => fileRef.current?.click()}><FileUp size={13} /> Upload…</Button>
+          <input ref={fileRef} type="file" accept=".srt,.vtt" hidden aria-label="Upload a subtitle file"
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
+        </div>
+        <p className="small muted">UTF-8 SRT or WebVTT, up to 2 MB. ASS/SSA import is not implemented.</p>
+        {importErr && <p className="form-error" role="alert" data-testid="import-error">{importErr}</p>}
+      </section>
+
+      <section className="cap-section" aria-label="Export captions">
+        <h4 className="meta-title">Export</h4>
+        <div className="ci-actions">
+          <a className="btn sm" href={api.captionExportUrl(sequenceId, track.id, 'srt', revision)} download data-testid="export-srt"><Download size={13} /> SRT</a>
+          <a className="btn sm" href={api.captionExportUrl(sequenceId, track.id, 'vtt', revision)} download data-testid="export-vtt"><Download size={13} /> VTT</a>
+        </div>
+        <p className="small muted">Exports the saved revision {revision}{saved ? '' : ' (save first to include your latest changes)'}.
+          {literalTags > 0 && ` ${literalTags} caption${literalTags === 1 ? ' contains' : 's contain'} text like <…>: SRT has no escaping, so some players may treat it as formatting.`}</p>
+      </section>
+
+      <CaptionStylePanel doc={doc} track={track} fonts={fonts} onCommit={onCommit} />
+
+      <section className="cap-section" aria-label="Caption list">
+        <div className="cap-list-head">
+          <h4 className="meta-title">Captions ({track.cues.length})</h4>
+          <Button size="sm" disabled={track.locked} onClick={() => onCommit(addCue(doc, track.id, playheadUs), { say: 'Caption added' })}
+            data-testid="add-caption"><Plus size={13} /> Add caption at playhead</Button>
+        </div>
+        {track.cues.length === 0 ? (
+          <p className="small muted">No captions yet. Add one at the playhead, or import an SRT or VTT file.</p>
+        ) : (
+          <div className="cue-list" ref={listRef} style={{ height: Math.min(LIST_H, track.cues.length * ROW_H + 8) }}
+            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} role="list" aria-label={`Captions on ${track.name}`}>
+            <div style={{ height: track.cues.length * ROW_H, position: 'relative' }}>
+              {track.cues.slice(first, last).map((c, i) => (
+                <div key={c.id} role="listitem" style={{ position: 'absolute', top: (first + i) * ROW_H, left: 0, right: 0 }}>
+                  <CueRow doc={doc} cue={c} index={first + i} track={track} fps={fps} selected={selection.includes(c.id)}
+                    coverage={fonts.coverage} playheadUs={playheadUs} onCommit={onCommit}
+                    onSelect={(id, seek) => { if (!selection.includes(id) || selection.length > 1) onSelect([id]); if (seek) onSeek(c.start_us) }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+      {parsed && <ImportDialog parsed={parsed} track={track} fps={fps} onApply={applyImport} onClose={() => setParsed(null)} />}
+    </div>
+  )
+}

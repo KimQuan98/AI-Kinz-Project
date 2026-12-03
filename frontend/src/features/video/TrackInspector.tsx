@@ -9,7 +9,7 @@ const ROLE_LABEL: Record<AudioTrack['role'], string> = { dialogue: 'Dialogue', m
 /**
  * Track settings (Inspector tab, M6 S1): name, role, volume, mute, solo,
  * hide, lock, order and removal. Every change is one undoable command.
- * Ducking and caption language/style arrive with the audio and caption work.
+ * Caption language and style are edited in the Captions tab (M6 S2); ducking arrives with the audio work.
  */
 export function TrackInspector({ doc, trackId, onCommit, onProps }: {
   doc: Timeline
@@ -33,7 +33,7 @@ export function TrackInspector({ doc, trackId, onCommit, onProps }: {
   const kindText: Record<Track['kind'], string> = {
     video: 'Video. Tracks higher in the list are drawn on top of lower ones.',
     audio: 'Audio. All audio tracks play together.',
-    caption: 'Captions.',
+    caption: 'Captions. Language, style and the caption list are in the Captions tab.',
   }
   const commitGain = () => {
     if (draftGain != null && t.kind === 'audio' && draftGain !== t.gain_db) onProps({ gain_db: draftGain })
@@ -77,7 +77,7 @@ export function TrackInspector({ doc, trackId, onCommit, onProps }: {
           title={t.locked ? 'A locked track cannot be moved' : undefined}><ArrowUp size={13} /> Move up</Button>
         <Button size="sm" disabled={pos === same.length - 1} onClick={() => onCommit(moveTrack(doc, t.id, 1))}
           title={t.locked ? 'A locked track cannot be moved' : undefined}><ArrowDown size={13} /> Move down</Button>
-        {t.kind !== 'caption' && (
+        {(
           <Button size="sm" variant="danger" disabled={!isEmpty || same.length < 2}
             title={!isEmpty ? 'Only an empty track can be removed' : same.length < 2 ? `A sequence keeps at least one ${t.kind} track` : undefined}
             onClick={() => onCommit(removeTrack(doc, t.id))}><Trash2 size={13} /> Remove track</Button>

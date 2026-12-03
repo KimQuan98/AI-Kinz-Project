@@ -268,8 +268,11 @@ def upload_media(pid):
         return err("No file was uploaded.")
     display_name = secure_filename(f.filename) or "upload"
     ext = Path(display_name).suffix.lower()
-    if kind_for_ext(ext) not in ("image", "video", "audio"):
+    if kind_for_ext(ext) not in ("image", "video", "audio", "subtitle"):
         return err(f"Unsupported file type '{ext or '(none)'}'.")
+    if kind_for_ext(ext) == "subtitle" and p["kind"] not in ("video", "mixed"):
+        # Subtitle files (SRT/VTT/ASS, M6) are caption sources for sequences only.
+        return err("Subtitle files can be added to video projects only.")
 
     # Save to scratch inside the data dir and validate it there (slow for big
     # files, so outside the DB lock). Then, in ONE transaction: re-check that

@@ -27,6 +27,7 @@
     "space_still_presses_buttons_ticks_boxes_opens_upload": true,
     "focus_ring_on_every_tab_stop_unclipped": true,
     "announce_analysis_progress": true,
+    "kb_captions_add_type_nudge_style_import": true,
     "axe_no_serious_or_critical": true
   },
   "axe": {
@@ -39,7 +40,9 @@
     "Captions tab": [],
     "Audio tab": [],
     "Analyze tab": [],
-    "clear-analysis confirm": []
+    "clear-analysis confirm": [],
+    "caption import dialog": [],
+    "Captions tab with cues": []
   },
   "focus": {
     "stops": 79,
@@ -48,11 +51,11 @@
   "announcements": [
     [
       "polite",
-      "1 clip selected"
+      "Playhead 0:00:00:00"
     ],
     [
       "polite",
-      "Playhead 0:00:00:00"
+      "1 clip selected"
     ],
     [
       "polite",
@@ -129,6 +132,30 @@
     [
       "polite",
       "Analysing long.mp4: done"
+    ],
+    [
+      "polite",
+      "Caption added"
+    ],
+    [
+      "polite",
+      "1 caption selected"
+    ],
+    [
+      "polite",
+      "Imported 2 captions"
+    ],
+    [
+      "polite",
+      "Saved, revision 8"
+    ],
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "Playhead 0:00:00:00"
     ]
   ],
   "notes": {
@@ -141,18 +168,18 @@
     ],
     "jkl": {
       "badge": "2\u00d7",
-      "paused_at": "0:00:02:16",
-      "k_plus_l": "0:00:02:17",
-      "k_plus_j": "0:00:02:16",
-      "after_j": "0:00:01:29"
+      "paused_at": "0:00:02:18",
+      "k_plus_l": "0:00:02:19",
+      "k_plus_j": "0:00:02:18",
+      "after_j": "0:00:02:01"
     },
     "roving": {
       "seen": [
-        "c_p6omctlo",
-        "c_4ub5g54v",
-        "c_q4335i9k",
-        "c_4ub5g54v",
-        "c_p6omctlo"
+        "c_vhcshrk0",
+        "c_9yy00i9f",
+        "c_8wt82i7x",
+        "c_9yy00i9f",
+        "c_vhcshrk0"
       ],
       "tab_stops": 2
     },
@@ -342,40 +369,35 @@
         "0%",
         "3%",
         "5%",
-        "7%",
-        "11%",
+        "9%",
         "12%",
         "14%",
         "18%",
         "20%",
-        "22%",
-        "25%",
+        "23%",
         "27%",
         "29%",
         "33%",
         "34%",
-        "36%",
-        "40%",
+        "38%",
         "42%",
-        "45%",
+        "44%",
         "47%",
         "49%",
         "53%",
-        "54%",
-        "56%",
-        "59%",
-        "63%",
-        "66%",
+        "55%",
+        "57%",
+        "62%",
+        "65%",
         "69%",
         "72%",
-        "76%",
-        "79%",
-        "82%",
-        "85%",
+        "77%",
+        "80%",
+        "84%",
         "88%",
         "0%"
       ],
-      "seconds": 5.6
+      "seconds": 5.0
     },
     "progress": [
       "Analysing long.mp4: 10%",
@@ -387,7 +409,33 @@
       "Analysing long.mp4: 70%",
       "Analysing long.mp4: 80%",
       "Analysing long.mp4: done"
-    ]
+    ],
+    "keyboard_captions": {
+      "cues": [
+        [
+          0,
+          1966667,
+          "Typed with keys"
+        ],
+        [
+          2000000,
+          4000000,
+          "Space test"
+        ],
+        [
+          10500000,
+          12000000,
+          "One"
+        ],
+        [
+          13000000,
+          14000000,
+          "Two"
+        ]
+      ],
+      "size": 60,
+      "focus_in_dialog": true
+    }
   },
   "announcements_before_reload": [
     [
@@ -416,7 +464,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:16"
+      "Playhead 0:00:02:18"
     ],
     [
       "polite",
@@ -436,7 +484,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:01:29"
+      "Playhead 0:00:02:01"
     ],
     [
       "polite",
@@ -472,6 +520,6 @@
     ]
   ],
   "axe_blocking": [],
-  "passed": 27,
-  "total": 27
+  "passed": 28,
+  "total": 28
 }

@@ -43,7 +43,7 @@ TRANSITIONS = ("fade", "fadeblack", "fadewhite", "dissolve", "wipeleft", "wiperi
                "circleclose", "radial", "smoothleft", "smoothright", "pixelize", "zoomin",
                "distance", "hblur")
 LOOKS = ("cinematic", "vintage", "bw", "warm", "cool", "vivid", "fade")   # processors.color_filter presets
-FONTS = ("Inter", "Noto Sans")                                            # bundled OFL fonts (D3)
+FONTS = ("Inter", "Noto Sans", "Noto Sans SC")                            # bundled OFL fonts (D3, C9; assets/fonts)
 AUDIO_ROLES = ("dialogue", "music", "effects", "other")
 LOUDNESS = ("off", "-14", "-16", "-23")
 FITS = ("contain", "cover", "stretch")

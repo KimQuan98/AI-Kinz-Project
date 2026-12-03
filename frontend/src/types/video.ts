@@ -255,3 +255,33 @@ export interface ApplyReport {
 }
 
 export interface PlanPreview { timeline: Timeline; duration_us: number; report: ApplyReport; revision: number }
+
+// ── Captions without transcription (M6 S2) ─────────────────────────────────
+
+export interface FontFamilyInfo {
+  family: 'Inter' | 'Noto Sans' | 'Noto Sans SC'
+  menu_label: string
+  licence_file: string
+  cap_height_em: number
+  libass_cap_px_at_200: number
+  /** CSS px per ASS font-size unit at the same frame height (measured from libass). */
+  ass_to_css: number
+  ranges: [number, number][]
+}
+export interface FontManifest {
+  available: boolean
+  reason: string | null
+  fallback?: string
+  files: { file: string; family: string; weight: number; bold: boolean; version: string; size: number; sha256: string }[]
+  families: FontFamilyInfo[]
+  regional_langs?: string[]
+  regional_warning?: string
+}
+export interface ParseReportItem { code: string; message: string; line: number | null; count: number }
+export interface ParsedCaptions {
+  format: 'srt' | 'vtt'
+  cues: { start_us: number; end_us: number; text: string }[]
+  report: ParseReportItem[]
+  media_id: string
+  name: string | null
+}

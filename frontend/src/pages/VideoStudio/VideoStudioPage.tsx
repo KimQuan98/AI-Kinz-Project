@@ -21,6 +21,9 @@ import { moveFocus, selectionText } from '../../features/video/a11y'
 import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys, pressesOwnKeys } from '../../features/video/keymap'
 import { KeyboardHelp } from '../../features/video/KeyboardHelp'
 import { TrackInspector } from '../../features/video/TrackInspector'
+import { CaptionEditor } from '../../features/video/CaptionEditor'
+import { captionTracks, deleteCues, splitCue } from '../../features/video/captionCommands'
+import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
 import { RevisionHistory } from '../../features/video/RevisionHistory'
@@ -94,6 +97,7 @@ export default function VideoStudioPage() {
   const [helpOpen, setHelpOpen] = useState(false)
   const tlHandle = useRef<TimelineHandle | null>(null)
   const { announce, regions } = useAnnouncer()
+  const captionFonts = useCaptionFonts()
 
   // Switching sequences starts at 0 with nothing selected.
   const [lastSeq, setLastSeq] = useState(seqId)
@@ -177,10 +181,28 @@ export default function VideoStudioPage() {
     commit(r)
   }, [media, commit])
 
+  // Selected captions (M6 S2): S splits the one under the playhead; Delete removes them with the clips.
+  const cueIdsOf = useCallback((d: Timeline, ids: string[]) => {
+    const all = new Set(captionTracks(d).flatMap((t) => t.cues.map((c) => c.id)))
+    return ids.filter((id) => all.has(id))
+  }, [])
+  const deleteWithCues = useCallback((d: Timeline, ids: string[], ripple: boolean) => {
+    const cueIds = cueIdsOf(d, ids)
+    const clipIds = ids.filter((id) => !cueIds.includes(id))
+    if (!clipIds.length) return commit(deleteCues(d, cueIds))
+    const r = ripple ? rippleDelete(d, clipIds, media) : liftDelete(d, clipIds, media)
+    if (!r.ok || !cueIds.length) return commit(r)
+    return commit(deleteCues(r.doc, cueIds))
+  }, [cueIdsOf, commit, media])
   const actions = useMemo(() => ({
-    split: () => doc && commit(splitAt(doc, playheadUs, selection, media)),
-    lift: () => doc && selection.length && commit(liftDelete(doc, selection, media)),
-    ripple: () => doc && selection.length && commit(rippleDelete(doc, selection, media)),
+    split: () => {
+      if (!doc) return
+      const cue = captionTracks(doc).flatMap((t) => t.cues).find((c) => selection.includes(c.id) && c.start_us < playheadUs && playheadUs < c.end_us)
+      if (cue && !selection.some((id) => findItem(doc, id))) return commit(splitCue(doc, cue.id, playheadUs))
+      return commit(splitAt(doc, playheadUs, selection, media))
+    },
+    lift: () => doc && selection.length && deleteWithCues(doc, selection, false),
+    ripple: () => doc && selection.length && deleteWithCues(doc, selection, true),
     link: () => doc && commit(linkClips(doc, selection, media)),
     unlink: () => doc && commit(unlinkClips(doc, selection, media)),
     addTrack: (kind: 'video' | 'audio') => doc && commit(addTrack(doc, kind)),
@@ -193,7 +215,7 @@ export default function VideoStudioPage() {
       const t = doc.tracks.find((x) => x.id === trackId)
       addMedia(doc, m, timeUs, t?.kind === 'video' ? { videoTrack: t.id } : t?.kind === 'audio' ? { audioTrack: t.id } : {})
     },
-  }), [doc, playheadUs, selection, media, commit, edit, addMedia])
+  }), [doc, playheadUs, selection, media, commit, edit, addMedia, deleteWithCues])
 
   // Selection only keeps clips and captions that still exist (after undo, delete, reload).
   const liveSelection = useMemo(() => {
@@ -615,12 +637,14 @@ export default function VideoStudioPage() {
                 onHover={setPlanHover}
                 onOpenSequence={(id) => { setListKey((k) => k + 1); select(id) }} />
             ) : <p className="small muted">Open a sequence to plan cuts, markers or short clips from its analysed files.</p>)}
-            {tab === 'captions' && (
-              <UnavailableNotice title="Captions are not built yet">
-                Speech-to-text needs the optional faster-whisper engine, which is not installed. Importing and editing
-                SRT/VTT captions will not need it.
-              </UnavailableNotice>
-            )}
+            {tab === 'captions' && (doc && s && ws?.project ? (
+              <CaptionEditor doc={doc} sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved'}
+                projectId={ws.project.id} projectMedia={ws.projectMedia} selection={liveSelection} playheadUs={playheadUs}
+                fonts={captionFonts} onSelect={setSelection}
+                onSeek={(us) => { setPlaying(false); setPlayheadUs(us); setView('quick') }}
+                onCommit={(r, o) => (previewing ? false : commit(r, o))}
+                onCheckpoint={(label) => seq.saveNow(label)} />
+            ) : <p className="small muted">Open a sequence to add, import, edit and export its captions.</p>)}
             {tab === 'audio' && (
               <UnavailableNotice title="Audio tools are not built yet">
                 Noise reduction, music ducking and loudness targets will appear here. Clip volume, mute and fades are in

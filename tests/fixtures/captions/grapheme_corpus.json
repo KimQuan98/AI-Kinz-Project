@@ -1,0 +1,100 @@
+{
+ "note": "Grapheme counts (UAX #29 extended clusters, line breaks not counted). Python regex \\X and the browser's Intl.Segmenter must both give these (M6 §3.1).",
+ "cases": [
+  {
+   "name": "ascii",
+   "text": "Hello",
+   "count": 5
+  },
+  {
+   "name": "combining acute",
+   "text": "é",
+   "count": 1
+  },
+  {
+   "name": "three combining marks",
+   "text": "à́̂",
+   "count": 1
+  },
+  {
+   "name": "family ZWJ emoji",
+   "text": "👨‍👩‍👧‍👦",
+   "count": 1
+  },
+  {
+   "name": "rainbow flag ZWJ",
+   "text": "🏳️‍🌈",
+   "count": 1
+  },
+  {
+   "name": "two regional-indicator flags",
+   "text": "🇬🇧🇺🇸",
+   "count": 2
+  },
+  {
+   "name": "skin-tone modifier",
+   "text": "👍🏽",
+   "count": 1
+  },
+  {
+   "name": "Hangul syllables",
+   "text": "한국어",
+   "count": 3
+  },
+  {
+   "name": "Hangul jamo sequences",
+   "text": "한글",
+   "count": 2
+  },
+  {
+   "name": "Devanagari conjunct",
+   "text": "नमस्ते",
+   "count": 3
+  },
+  {
+   "name": "Devanagari with marks",
+   "text": "कि",
+   "count": 1
+  },
+  {
+   "name": "CJK ideographs",
+   "text": "中文字幕",
+   "count": 4
+  },
+  {
+   "name": "Japanese kana and kanji",
+   "text": "日本語のテキスト",
+   "count": 8
+  },
+  {
+   "name": "Vietnamese precomposed",
+   "text": "Tiếng Việt",
+   "count": 10
+  },
+  {
+   "name": "Vietnamese decomposed",
+   "text": "Tiếng",
+   "count": 5
+  },
+  {
+   "name": "Thai with tone mark",
+   "text": "ก่",
+   "count": 1
+  },
+  {
+   "name": "line break not counted",
+   "text": "ab\ncd",
+   "count": 4
+  },
+  {
+   "name": "mixed",
+   "text": "café 🇫🇷!",
+   "count": 7
+  },
+  {
+   "name": "keycap",
+   "text": "1️⃣",
+   "count": 1
+  }
+ ]
+}

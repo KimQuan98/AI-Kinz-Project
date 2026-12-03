@@ -1,0 +1,963 @@
+{
+ "note": "Reading-rule and font warnings (M6 §3.1, §4.2). Python captions.reading_warnings and TS captionWarnings must both give these. coverage: the real font cmaps restricted to the code points used here.",
+ "fallback": "Noto Sans SC",
+ "regional_langs": [
+  "ja",
+  "ko",
+  "zh-TW",
+  "zh-HK",
+  "zh-Hant"
+ ],
+ "regional_warning": "Regional glyph forms: only the Simplified Chinese font is bundled",
+ "coverage": {
+  "Inter": [
+   [
+    32,
+    32
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    51,
+    51
+   ],
+   [
+    72,
+    72
+   ],
+   [
+    84,
+    84
+   ],
+   [
+    86,
+    86
+   ],
+   [
+    97,
+    97
+   ],
+   [
+    98,
+    98
+   ],
+   [
+    99,
+    99
+   ],
+   [
+    100,
+    100
+   ],
+   [
+    101,
+    101
+   ],
+   [
+    103,
+    103
+   ],
+   [
+    104,
+    104
+   ],
+   [
+    105,
+    105
+   ],
+   [
+    108,
+    108
+   ],
+   [
+    110,
+    110
+   ],
+   [
+    111,
+    111
+   ],
+   [
+    114,
+    114
+   ],
+   [
+    115,
+    115
+   ],
+   [
+    116,
+    116
+   ],
+   [
+    117,
+    117
+   ],
+   [
+    119,
+    119
+   ],
+   [
+    120,
+    120
+   ],
+   [
+    121,
+    121
+   ],
+   [
+    122,
+    122
+   ],
+   [
+    243,
+    243
+   ],
+   [
+    769,
+    769
+   ],
+   [
+    1055,
+    1055
+   ],
+   [
+    1074,
+    1074
+   ],
+   [
+    1077,
+    1077
+   ],
+   [
+    1080,
+    1080
+   ],
+   [
+    1084,
+    1084
+   ],
+   [
+    1088,
+    1088
+   ],
+   [
+    1090,
+    1090
+   ],
+   [
+    7845,
+    7845
+   ],
+   [
+    7871,
+    7871
+   ],
+   [
+    7879,
+    7879
+   ]
+  ],
+  "Noto Sans": [
+   [
+    32,
+    32
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    51,
+    51
+   ],
+   [
+    72,
+    72
+   ],
+   [
+    84,
+    84
+   ],
+   [
+    86,
+    86
+   ],
+   [
+    97,
+    97
+   ],
+   [
+    98,
+    98
+   ],
+   [
+    99,
+    99
+   ],
+   [
+    100,
+    100
+   ],
+   [
+    101,
+    101
+   ],
+   [
+    103,
+    103
+   ],
+   [
+    104,
+    104
+   ],
+   [
+    105,
+    105
+   ],
+   [
+    108,
+    108
+   ],
+   [
+    110,
+    110
+   ],
+   [
+    111,
+    111
+   ],
+   [
+    114,
+    114
+   ],
+   [
+    115,
+    115
+   ],
+   [
+    116,
+    116
+   ],
+   [
+    117,
+    117
+   ],
+   [
+    119,
+    119
+   ],
+   [
+    120,
+    120
+   ],
+   [
+    121,
+    121
+   ],
+   [
+    122,
+    122
+   ],
+   [
+    243,
+    243
+   ],
+   [
+    769,
+    769
+   ],
+   [
+    1055,
+    1055
+   ],
+   [
+    1074,
+    1074
+   ],
+   [
+    1077,
+    1077
+   ],
+   [
+    1080,
+    1080
+   ],
+   [
+    1084,
+    1084
+   ],
+   [
+    1088,
+    1088
+   ],
+   [
+    1090,
+    1090
+   ],
+   [
+    7845,
+    7845
+   ],
+   [
+    7871,
+    7871
+   ],
+   [
+    7879,
+    7879
+   ],
+   [
+    8205,
+    8205
+   ]
+  ],
+  "Noto Sans SC": [
+   [
+    32,
+    32
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    51,
+    51
+   ],
+   [
+    72,
+    72
+   ],
+   [
+    84,
+    84
+   ],
+   [
+    86,
+    86
+   ],
+   [
+    97,
+    97
+   ],
+   [
+    98,
+    98
+   ],
+   [
+    99,
+    99
+   ],
+   [
+    100,
+    100
+   ],
+   [
+    101,
+    101
+   ],
+   [
+    103,
+    103
+   ],
+   [
+    104,
+    104
+   ],
+   [
+    105,
+    105
+   ],
+   [
+    108,
+    108
+   ],
+   [
+    110,
+    110
+   ],
+   [
+    111,
+    111
+   ],
+   [
+    114,
+    114
+   ],
+   [
+    115,
+    115
+   ],
+   [
+    116,
+    116
+   ],
+   [
+    117,
+    117
+   ],
+   [
+    119,
+    119
+   ],
+   [
+    120,
+    120
+   ],
+   [
+    121,
+    121
+   ],
+   [
+    122,
+    122
+   ],
+   [
+    243,
+    243
+   ],
+   [
+    769,
+    769
+   ],
+   [
+    1055,
+    1055
+   ],
+   [
+    1074,
+    1074
+   ],
+   [
+    1077,
+    1077
+   ],
+   [
+    1080,
+    1080
+   ],
+   [
+    1084,
+    1084
+   ],
+   [
+    1088,
+    1088
+   ],
+   [
+    1090,
+    1090
+   ],
+   [
+    7845,
+    7845
+   ],
+   [
+    7871,
+    7871
+   ],
+   [
+    7879,
+    7879
+   ],
+   [
+    12371,
+    12371
+   ],
+   [
+    12385,
+    12385
+   ],
+   [
+    12395,
+    12395
+   ],
+   [
+    12399,
+    12399
+   ],
+   [
+    12435,
+    12435
+   ],
+   [
+    20013,
+    20013
+   ],
+   [
+    20320,
+    20320
+   ],
+   [
+    22909,
+    22909
+   ]
+  ]
+ },
+ "cases": [
+  {
+   "name": "fine",
+   "text": "Hello there",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "exactly at every limit",
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "start_us": 0,
+   "end_us": 5000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "three lines",
+   "text": "one\ntwo\nthree",
+   "start_us": 0,
+   "end_us": 3000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "lines",
+     "message": "3 lines (at most 2 are easy to read)"
+    }
+   ]
+  },
+  {
+   "name": "line over 42",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "start_us": 0,
+   "end_us": 4000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "chars",
+     "message": "line 1: 43 characters (at most 42)"
+    }
+   ]
+  },
+  {
+   "name": "second line over the limit",
+   "text": "short\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "start_us": 0,
+   "end_us": 6000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "chars",
+     "message": "line 2: 50 characters (at most 42)"
+    }
+   ]
+  },
+  {
+   "name": "custom limit 30",
+   "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+   "start_us": 0,
+   "end_us": 3000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 30
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "chars",
+     "message": "line 1: 31 characters (at most 30)"
+    }
+   ]
+  },
+  {
+   "name": "CJK 17 clusters at 16",
+   "text": "中中中中中中中中中中中中中中中中中",
+   "start_us": 0,
+   "end_us": 3000000,
+   "style": {
+    "font": "Noto Sans SC",
+    "max_chars_per_line": 16
+   },
+   "language": "zh",
+   "warnings": [
+    {
+     "code": "chars",
+     "message": "line 1: 17 characters (at most 16)"
+    }
+   ]
+  },
+  {
+   "name": "CJK 16 clusters at 16",
+   "text": "中中中中中中中中中中中中中中中中",
+   "start_us": 0,
+   "end_us": 3000000,
+   "style": {
+    "font": "Noto Sans SC",
+    "max_chars_per_line": 16
+   },
+   "language": "zh",
+   "warnings": []
+  },
+  {
+   "name": "42 ZWJ emoji are 42 characters",
+   "text": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+   "start_us": 0,
+   "end_us": 6000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: 👨‍👩‍👧"
+    }
+   ]
+  },
+  {
+   "name": "43 ZWJ emoji",
+   "text": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+   "start_us": 0,
+   "end_us": 6000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "chars",
+     "message": "line 1: 43 characters (at most 42)"
+    },
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: 👨‍👩‍👧"
+    }
+   ]
+  },
+  {
+   "name": "combining marks count once",
+   "text": "éééééééééééééééééééééééééééééééééééééééééé",
+   "start_us": 0,
+   "end_us": 6000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "too short",
+   "text": "Hi",
+   "start_us": 0,
+   "end_us": 500000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "short",
+     "message": "0.5 s on screen (at least 1 s)"
+    }
+   ]
+  },
+  {
+   "name": "short rounding 0.25 s",
+   "text": "Hi",
+   "start_us": 0,
+   "end_us": 250000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "short",
+     "message": "0.3 s on screen (at least 1 s)"
+    }
+   ]
+  },
+  {
+   "name": "exactly 1 s",
+   "text": "Hi",
+   "start_us": 0,
+   "end_us": 1000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "too long",
+   "text": "Hello",
+   "start_us": 0,
+   "end_us": 8000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "long",
+     "message": "8.0 s on screen (at most 7 s)"
+    }
+   ]
+  },
+  {
+   "name": "exactly 7 s",
+   "text": "Hello",
+   "start_us": 0,
+   "end_us": 7000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "too fast",
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "cps",
+     "message": "20 characters per second (at most 17)"
+    }
+   ]
+  },
+  {
+   "name": "exactly 17 cps",
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "cps rounding half up",
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "cps",
+     "message": "18 characters per second (at most 17)"
+    }
+   ]
+  },
+  {
+   "name": "line breaks are not counted for cps",
+   "text": "aaaaaaaaaaaaaaaaa\nbbbbbbbbbbbbbbbbb",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "Chinese in Inter falls back to Noto Sans SC",
+   "text": "你好 world",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": []
+  },
+  {
+   "name": "kana on an English track",
+   "text": "こんにちは",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "regional",
+     "message": "Regional glyph forms: only the Simplified Chinese font is bundled"
+    }
+   ]
+  },
+  {
+   "name": "kana on a Japanese track",
+   "text": "こんにちは",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "ja",
+   "warnings": []
+  },
+  {
+   "name": "Hangul is shown as boxes",
+   "text": "안녕하세요",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "regional",
+     "message": "Regional glyph forms: only the Simplified Chinese font is bundled"
+    },
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: 안 녕 하 세 요"
+    }
+   ]
+  },
+  {
+   "name": "Hangul on a Korean track",
+   "text": "안녕하세요",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "ko",
+   "warnings": [
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: 안 녕 하 세 요"
+    }
+   ]
+  },
+  {
+   "name": "Arabic is shown as boxes",
+   "text": "مرحبا",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: م ر ح ب ا"
+    }
+   ]
+  },
+  {
+   "name": "Vietnamese is covered",
+   "text": "Tiếng Việt có dấu",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "vi",
+   "warnings": []
+  },
+  {
+   "name": "Cyrillic in Noto Sans",
+   "text": "Привет мир",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Noto Sans",
+    "max_chars_per_line": 42
+   },
+   "language": "ru",
+   "warnings": []
+  },
+  {
+   "name": "everything at once",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n2\n3\n안",
+   "start_us": 0,
+   "end_us": 300000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "en",
+   "warnings": [
+    {
+     "code": "lines",
+     "message": "4 lines (at most 2 are easy to read)"
+    },
+    {
+     "code": "chars",
+     "message": "line 1: 50 characters (at most 42)"
+    },
+    {
+     "code": "short",
+     "message": "0.3 s on screen (at least 1 s)"
+    },
+    {
+     "code": "cps",
+     "message": "177 characters per second (at most 17)"
+    },
+    {
+     "code": "regional",
+     "message": "Regional glyph forms: only the Simplified Chinese font is bundled"
+    },
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: 안"
+    }
+   ]
+  }
+ ]
+}

@@ -7,7 +7,7 @@ import type {
   VersionsResponse,
 } from '../types/api'
 import type {
-  AnalysisState, ApplyReport, MediaMetadata, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
+  AnalysisState, ApplyReport, FontManifest, MediaMetadata, ParsedCaptions, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
   SequenceFull, SequenceSummary, SequenceSettings, Timeline,
 } from '../types/video'
 
@@ -251,6 +251,14 @@ export const api = {
     request<{ current: number; revisions: RevisionInfo[] }>('GET', `/api/v2/sequences/${id}/revisions`),
   restoreRevision: (id: string, revision: number, baseRevision: number, tab: string) =>
     request<SaveResult>('POST', `/api/v2/sequences/${id}/restore`, { revision, base_revision: baseRevision, tab }),
+
+  // Captions without transcription (M6 S2)
+  captionFonts: () => request<FontManifest>('GET', '/api/v2/video/fonts'),
+  /** Parse one of the project's subtitle files (nothing is written). */
+  parseCaptions: (sequenceId: string, mediaId: string) =>
+    request<ParsedCaptions>('POST', `/api/v2/sequences/${sequenceId}/captions/parse`, { media_id: mediaId }),
+  captionExportUrl: (sequenceId: string, trackId: string, format: 'srt' | 'vtt', revision: number) =>
+    `/api/v2/sequences/${sequenceId}/captions/${encodeURIComponent(trackId)}.${format}?revision=${revision}`,
 
   projectDerivatives: (projectId: string) =>
     request<{ media: Record<string, PrepareStatus> }>('GET', `/api/v2/projects/${projectId}/derivatives`),

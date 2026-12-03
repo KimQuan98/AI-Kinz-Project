@@ -24,6 +24,9 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/sequences/<sid>/plan-preflight  (the same preflight as a read)
   GET  /api/v2/sequences/<sid>/plans           GET /api/v2/plans/<id>
   POST /api/v2/plans/<id>/preview | apply | discard | sequences
+  GET  /api/v2/video/fonts                     (caption font manifest, M6)
+  POST /api/v2/sequences/<sid>/captions/parse  ({media_id} of a project subtitle file → cues + report; no write)
+  GET  /api/v2/sequences/<sid>/captions/<track>.srt|.vtt?revision=N   (export a saved revision)
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -33,7 +36,7 @@ from __future__ import annotations
 import json
 import re
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, Response, jsonify, request, send_file
 
 from . import storage
 from .api import _media_row, _project_row, _removed_media_row, _valid_id, db, err
@@ -655,3 +658,83 @@ def plan_sequences(pid):
     except TimelineError as exc:
         return jsonify({"error": exc.message, "path": exc.path, "code": "apply_failed"}), 500
     return jsonify({"sequences": made}), 201
+
+
+# ── captions without transcription (M6 S2, PHASE3_M6_PLAN.md §3.4–§4.3) ────
+
+SUBTITLE_MAX_BYTES = 2 * 1024 * 1024
+_SAFE_NAME = re.compile(r"[^A-Za-z0-9 ._-]+")
+
+
+@bp.get("/video/fonts")
+def caption_fonts():
+    from .video import fonts
+    return jsonify(fonts.public_manifest())
+
+
+@bp.post("/sequences/<sid>/captions/parse")
+def captions_parse(sid):
+    """Parse one of the project's own subtitle files into cues and a report.
+    Writes nothing: the browser applies the result as one edit."""
+    from .video import subtitles
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or set(body) != {"media_id"}:
+        return err("Expected exactly {media_id}.", 400)
+    m = _media_row(body["media_id"], owner)
+    if not m or m["project_id"] != row["project_id"]:
+        return err("Subtitle file not found in this project.", 404)
+    if m["media_type"] != "subtitle":
+        return jsonify({"error": "This file is not a subtitle file.", "line": None}), 422
+    try:
+        path = storage.resolve_media(m["storage_relpath"], owner, m["project_id"])
+        data = path.read_bytes()[: SUBTITLE_MAX_BYTES + 1]
+    except (OSError, PermissionError, ValueError):
+        return err("The subtitle file is missing.", 410)
+    if len(data) > SUBTITLE_MAX_BYTES:
+        return jsonify({"error": "The subtitle file is larger than 2 MB.", "line": None}), 422
+    fps = json.loads(row["timeline_json"])["settings"]["fps"]
+    try:
+        out = subtitles.parse(data, (fps["num"], fps["den"]))
+    except subtitles.SubtitleError as exc:
+        return jsonify({"error": exc.reason, "line": exc.line}), 422
+    return jsonify({**out, "media_id": m["id"], "name": m["original_filename"]})
+
+
+@bp.get("/sequences/<sid>/captions/<track_id>.<fmt>")
+def captions_export(sid, track_id, fmt):
+    """SRT or VTT of one caption track from a saved revision (default: the
+    current one)."""
+    from .video import subtitles
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row or fmt not in ("srt", "vtt"):
+        return err("Not found.", 404)
+    raw = request.args.get("revision")
+    if raw is not None and not (raw.isdigit() and 0 < int(raw) < 10**9):
+        return err("revision must be a revision number.", 422)
+    rev = int(raw) if raw is not None else row["revision"]
+    doc = seqs.revision_doc(db(), owner, sid, rev) if rev != row["revision"] else json.loads(row["timeline_json"])
+    if doc is None:
+        return err("Revision not found.", 404)
+    track = next((t for t in doc["tracks"] if t["kind"] == "caption" and t["id"] == track_id), None)
+    if track is None:
+        return err("Caption track not found.", 404)
+    if fmt == "srt":
+        text, warn = subtitles.export_srt(track["cues"])
+        mime = "application/x-subrip; charset=utf-8"
+    else:
+        text, warn = subtitles.export_vtt(track["cues"]), []
+        mime = "text/vtt; charset=utf-8"
+    base = _SAFE_NAME.sub("_", f"{row['name']}-{track['name']}").strip(" ._") or "captions"
+    resp = Response(text.encode("utf-8"), headers={"Content-Type": mime})
+    resp.headers["Content-Disposition"] = f'attachment; filename="{base[:80]}.{fmt}"'
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Caption-Revision"] = str(rev)
+    if warn:
+        resp.headers["X-Caption-Warnings"] = ",".join(map(str, warn[:200]))
+    return resp

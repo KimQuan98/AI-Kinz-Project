@@ -7,10 +7,11 @@ web_server.py: it migrates studio.db, registers the /api/v2 blueprint and the
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
-from flask import Flask, abort, redirect, request, send_from_directory, url_for
+from flask import Flask, abort, redirect, request, send_file, send_from_directory, url_for
 from flask_login import current_user
 
 from . import api, sockets
@@ -20,6 +21,7 @@ from .jobs.runner import Worker
 STUDIO_DIST = Path(__file__).resolve().parent.parent / "static" / "studio"
 
 _worker = None
+log = logging.getLogger("aikinz.studio")
 
 
 def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
@@ -76,6 +78,24 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
         resp = send_from_directory(STUDIO_DIST, "index.html")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+    @app.route("/studio-assets/fonts/<name>")
+    def studio_font(name):
+        """The bundled OFL caption fonts (M6 §4.3): manifest names only, no
+        login (public font files), immutable caching, nosniff."""
+        from .video import fonts
+        path = fonts.font_file(name)
+        if path is None or not path.is_file():
+            abort(404)
+        resp = send_file(path, mimetype=fonts.MIME[path.suffix], conditional=True, etag=True)
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        return resp
+
+    from .video import fonts as _fonts
+    _fst = _fonts.status()
+    if not _fst["available"]:
+        log.warning("%s", _fst["reason"])
 
     if start_worker and os.environ.get("AIKINZ_DISABLE_WORKER") != "1":
         _worker = Worker(notify=sockets.emit_job)

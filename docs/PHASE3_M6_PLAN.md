@@ -1,6 +1,6 @@
 # Phase 3 / M6: Captions and Audio — implementation plan and test strategy
 
-Status: **revision 4, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
+Status: **revision 4, formally approved (2026-12-03); implementation in progress.** S1 is formally accepted; S2 (captions without transcription, with the `regex` core dependency) is in review; S3–S5 have not started. No speech-to-text package has been installed and no model downloaded (S4). Progress and test results: `PHASE3_REPORT.md`, "M6".
 - **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
   - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
 - **Revision 2** (`f8b9348`) made the requested corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates. The review accepted them and C1–C12 and Q1–Q5.

@@ -1,6 +1,19 @@
 {
   "console_errors": [],
   "checks": {
+    "s1_no_engine_shows_unavailable": true,
+    "s1_graphemes_python_equals_browser": true,
+    "s2_vtt_import_with_report": true,
+    "s2_import_undo_redo": true,
+    "s2_import_checkpoint": true,
+    "s3_lane_drag_move_and_trim": true,
+    "s3_time_fields_type_and_nudge": true,
+    "s3_split_merge_delete_add": true,
+    "s4_overlay_cap_height_within_3pct_per_family": true,
+    "s4_mixed_latin_and_chinese_cue": true,
+    "s4_style_panel_and_regional_warning": true,
+    "s4_line_counts_match_python": true,
+    "s5_export_srt_vtt_round_trip": true,
     "box_selects_3_clips_on_2_tracks": true,
     "box_add_with_ctrl_shift_and_escape_cancels": true,
     "plain_drag_still_moves_the_playhead": true,
@@ -11,6 +24,250 @@
     "other_user_gets_404": true
   },
   "notes": {
+    "graphemes": {
+      "js": [
+        5,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        3,
+        2,
+        3,
+        1,
+        4,
+        8,
+        10,
+        5,
+        1,
+        4,
+        7,
+        1,
+        5,
+        3,
+        2,
+        2,
+        3
+      ],
+      "py": [
+        5,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        3,
+        2,
+        3,
+        1,
+        4,
+        8,
+        10,
+        5,
+        1,
+        4,
+        7,
+        1,
+        5,
+        3,
+        2,
+        2,
+        3
+      ]
+    },
+    "import": {
+      "report": "NOTE, STYLE and REGION blocks were skipped. (first at line 3)Cue settings (position, alignment, size\u2026) were ignored. (first at line 5)Formatting tags (<i>, <b>, <font>, voices, inline times\u2026) were removed; the plain text was kept. (first at line 5)Times were moved to the sequence's frame grid (at most half a frame).",
+      "texts": [
+        "Hello there & welcome",
+        "Second line\nand more",
+        "\u4e2d\u6587 caption",
+        "The last one"
+      ],
+      "undo": 0,
+      "redo": 4,
+      "labels": [
+        [
+          4,
+          "autosave",
+          null,
+          false
+        ],
+        [
+          3,
+          "manual",
+          "Captions imported from lines.vtt",
+          true
+        ],
+        [
+          2,
+          "manual",
+          null,
+          true
+        ],
+        [
+          1,
+          "create",
+          null,
+          true
+        ]
+      ]
+    },
+    "editing": {
+      "after_drag": [
+        {
+          "end_us": 2000000,
+          "id": "q_b553bid1",
+          "start_us": 500000,
+          "text": "Hello there & welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_zbqbgv0w",
+          "start_us": 2000000,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_vl2zs7hl",
+          "start_us": 4500000,
+          "text": "\u4e2d\u6587 caption"
+        },
+        {
+          "end_us": 9500000,
+          "id": "q_ft2foyhy",
+          "start_us": 7500000,
+          "text": "The last one"
+        }
+      ],
+      "after_fields": [
+        {
+          "end_us": 2000000,
+          "id": "q_b553bid1",
+          "start_us": 500000,
+          "text": "Hello there and welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_zbqbgv0w",
+          "start_us": 2533334,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_vl2zs7hl",
+          "start_us": 4500000,
+          "text": "\u4e2d\u6587 caption"
+        },
+        {
+          "end_us": 9500000,
+          "id": "q_ft2foyhy",
+          "start_us": 7500000,
+          "text": "The last one"
+        }
+      ],
+      "split": 5,
+      "merge": 4,
+      "playhead": "0:00:04:15",
+      "final": [
+        {
+          "end_us": 2000000,
+          "id": "q_b553bid1",
+          "start_us": 500000,
+          "text": "Hello there\nand welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_zbqbgv0w",
+          "start_us": 2533334,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 5500000,
+          "id": "q_etoht38z",
+          "start_us": 4500000,
+          "text": "New caption"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_vl2zs7hl",
+          "start_us": 5500000,
+          "text": "\u4e2d\u6587 caption"
+        }
+      ]
+    },
+    "overlay": {
+      "Inter|HHHH": {
+        "browser_h": 120.15,
+        "libass_h": 120,
+        "ratio_h": 1.0012,
+        "browser_w": 462.1,
+        "libass_w": 462,
+        "ratio_w": 1.0002,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Inter"
+      },
+      "Noto Sans|HHHH": {
+        "browser_h": 93.74,
+        "libass_h": 94,
+        "ratio_h": 0.9972,
+        "browser_w": 364.4,
+        "libass_w": 365,
+        "ratio_w": 0.9984,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Noto Sans"
+      },
+      "Noto Sans SC|HHHH": {
+        "browser_h": 100.34,
+        "libass_h": 101,
+        "ratio_h": 0.9935,
+        "browser_w": 374.96,
+        "libass_w": 375,
+        "ratio_w": 0.9999,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Noto Sans SC"
+      },
+      "Inter|Hi \u4e2d\u6587": {
+        "browser_h": 135.99,
+        "libass_h": 135,
+        "ratio_h": 1.0073,
+        "browser_w": 466.06,
+        "libass_w": 466,
+        "ratio_w": 1.0001,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Inter"
+      }
+    },
+    "export": {
+      "srt": {
+        "status": 200,
+        "rev": "9",
+        "disp": "attachment; filename=\"Captions-Captions.srt\"",
+        "equal": true,
+        "round_trip": true
+      },
+      "vtt": {
+        "status": 200,
+        "rev": "9",
+        "disp": "attachment; filename=\"Captions-Captions.vtt\"",
+        "equal": true,
+        "round_trip": true
+      }
+    },
     "box": {
       "first": [
         "c_t",
@@ -86,6 +343,6 @@
       ]
     }
   },
-  "passed": 8,
-  "total": 8
+  "passed": 21,
+  "total": 21
 }

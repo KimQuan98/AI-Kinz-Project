@@ -21,13 +21,15 @@ editing flow uses only key presses, with no mouse calls:
      Space on a focused clip or caption selects or deselects it and never plays; Enter does the same; Space on the
      page or the ruler plays and pauses; Space still presses a toolbar button, ticks a checkbox and opens the
      upload area's file chooser, without playing.
-  (Captions are added in S2: step "add and type a caption" joins this test then.)
+  9. Captions (S2): Home, "Add caption at playhead", type its text (Ctrl+Enter), End time one frame earlier with
+     the down arrow, caption size 60 in the style panel, then Upload… (Enter opens the file chooser) a VTT file:
+     the import report dialog keeps focus inside, offset 10 s, "Add captions". The saved cues and size are checked.
 Focus: every Tab stop of the page shows a ring (outline or box-shadow) that no scrolling or clipping
 ancestor cuts off (inset rings are inside the element).
-axe-core 4.14.1 on each editor state. Gate: 0 serious and 0 critical; the rest is listed.
+axe-core 4.14.1 on each editor state (S2 adds the caption import dialog and the Captions tab with cues). Gate: 0 serious and 0 critical; the rest is listed.
 Announcements: the live-region text after a nudge, a save and analysis progress.
 
-Writes screenshots 48–52 and 56 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
+Writes screenshots 48–52, 56 and 62 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_keyboard_a11y.py
 """
 import json
@@ -219,6 +221,7 @@ def main() -> int:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
             page = ctx.new_page()
+            page.on("filechooser", lambda _fc: None)   # keep file-chooser interception on from the start: expect_file_chooser turns it on without waiting, so a key press right after can race it
             page.on("console", lambda m: m.type == "error" and results["console_errors"].append(m.text))
             hdr = register(page, "kira")
             pid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr,
@@ -626,6 +629,46 @@ def main() -> int:
             blocking += axe(page, "clear-analysis confirm", results["axe"])
             page.screenshot(path=str(OUT / "51-m6-confirm-dialog.png"))
             page.keyboard.press("Escape")
+            # ── 9. Captions, keyboard only (S2): add, type, nudge, style, import with its report ──
+            tab_to(page, "el.getAttribute('role') === 'tab' && el.textContent.trim() === 'Captions'")
+            page.keyboard.press("Enter"); page.wait_for_selector("[data-testid=add-caption]")
+            page.keyboard.press("Home"); page.wait_for_timeout(200)
+            tab_to(page, "el.dataset.testid === 'add-caption'")
+            page.keyboard.press("Enter"); page.wait_for_timeout(300)
+            tab_to(page, "el.getAttribute('aria-label') === 'Caption 1 text'")
+            page.keyboard.press("Control+a"); page.keyboard.type("Typed with keys")
+            page.keyboard.press("Control+Enter"); page.wait_for_timeout(200)
+            tab_to(page, "el.getAttribute('aria-label') === 'End time'", back=True)
+            page.keyboard.press("ArrowDown"); page.wait_for_timeout(200)          # end one frame earlier
+            tab_to(page, "el.type === 'number' && el.closest('.cs-field')?.textContent.startsWith('Size')", back=True)
+            page.keyboard.press("Control+a"); page.keyboard.type("60"); page.keyboard.press("Enter"); page.wait_for_timeout(200)
+            vtt = tmp / "keys.vtt"
+            vtt.write_text("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\n<i>One</i>\n\n00:00:03.000 --> 00:00:04.000 line:90%\nTwo\n", encoding="utf-8")
+            tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Upload…'", back=True)
+            with page.expect_file_chooser() as fc:
+                page.keyboard.press("Enter")
+            fc.value.set_files(str(vtt))
+            page.wait_for_selector("[data-testid=import-report]", timeout=20000)
+            blocking += axe(page, "caption import dialog", results["axe"])
+            page.screenshot(path=str(OUT / "62-m6-caption-import-keyboard.png"))
+            in_dialog = page.evaluate("() => { const a = document.activeElement; return !!a.closest('[aria-modal=true]') && a.name === 'cap-mode' && a.checked }")   # focus starts on the chosen option
+            tab_to(page, "el.getAttribute('aria-label') === 'Offset'")
+            page.keyboard.press("Control+a"); page.keyboard.type("10")
+            tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Add captions'")
+            page.keyboard.press("Enter")
+            page.wait_for_function("() => document.querySelectorAll('.tl-cue').length === 4", timeout=10000)
+            page.wait_for_timeout(500)
+            blocking += axe(page, "Captions tab with cues", results["axe"])
+            page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+            page.wait_for_timeout(2500)
+            ct = next(t for t in page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["timeline"]["tracks"] if t["kind"] == "caption")
+            cues = [(c["start_us"], c["end_us"], c["text"]) for c in ct["cues"]]
+            results["notes"]["keyboard_captions"] = {"cues": cues, "size": ct["style"].get("size"), "focus_in_dialog": in_dialog}
+            # end one frame earlier = the time of frame 59 at 30 fps, rounded up to a whole µs (1_966_667)
+            chk["kb_captions_add_type_nudge_style_import"] = (
+                cues == [(0, -(-(2 * fps["num"] // fps["den"] - 1) * fps["den"] * S // fps["num"]), "Typed with keys"), (2 * S, 4 * S, "Space test"),
+                         (10 * S + 500_000, 12 * S, "One"), (13 * S, 14 * S, "Two")]
+                and ct["style"].get("size") == 60 and in_dialog)
             results["announcements"] = announced(page)
             chk["axe_no_serious_or_critical"] = not blocking
             results["axe_blocking"] = blocking

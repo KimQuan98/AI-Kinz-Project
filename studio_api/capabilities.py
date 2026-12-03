@@ -49,6 +49,18 @@ def _ffmpeg_info():
     return ok_ffmpeg, ok_probe, has_ass
 
 
+def _captions_cap() -> dict:
+    """Captions work without speech-to-text (M6): grapheme counting with the
+    core `regex` package and the bundled, hash-checked fonts."""
+    from .video import fonts
+    st = fonts.status()
+    ok = _has("regex") and st["available"]
+    return _cap("captions", "Captions (SRT/VTT import, editing, export)", "video",
+                "available" if ok else "missing",
+                "Bundled fonts verified; works without speech-to-text." if ok else
+                (st["reason"] or "The regex package is missing (requirements.txt)."))
+
+
 def _compute() -> dict:
     ok_ffmpeg, ok_probe, has_ass = _ffmpeg_info()
     has_torch = _has("torch")
@@ -87,6 +99,7 @@ def _compute() -> dict:
         _cap("subtitles", "Subtitle burn-in (libass)", "video",
              "available" if has_ass else "missing",
              "FFmpeg subtitles filter is present." if has_ass else "FFmpeg lacks libass."),
+        _captions_cap(),
         _cap("bg_removal", "Background removal and replacement (rembg / U2Net)", "image",
              "available" if bg_ok else "missing", bg_detail),
         _cap("face_detection", "Face detection (YuNet DNN)", "image",

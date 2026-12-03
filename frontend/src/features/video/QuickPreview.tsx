@@ -1,5 +1,5 @@
 import { Pause, Play, SkipBack } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui'
 import type { PrepareStatus, Timeline } from '../../types/video'
 import { type MediaInfo, sequenceEnd } from './commands'
@@ -8,6 +8,9 @@ import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
 import { type Slot, decide, nextCut, objectPositionX } from './twoPlayer'
 import { timecode } from './time'
 import { shortcutHint as hint } from './keymap'
+import { CaptionOverlay } from './CaptionOverlay'
+import { captionTracks } from './captionCommands'
+import { useCaptionFonts } from './captionFonts'
 
 const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts more than this while playing
 const AUDIO_TOLERANCE_S = 0.15
@@ -54,6 +57,18 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const videoA = useRef<HTMLVideoElement>(null)
   const videoB = useRef<HTMLVideoElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
+  // Caption overlay (M6 S2): drawn at the frame's real height with the bundled fonts.
+  const captionFonts = useCaptionFonts()
+  const [frameH, setFrameH] = useState(0)
+  useEffect(() => {
+    const el = frameRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setFrameH(el.clientHeight))
+    ro.observe(el)
+    setFrameH(el.clientHeight)
+    return () => ro.disconnect()
+  }, [])
+  const hasCaptions = captionTracks(doc).some((t) => !t.hidden && t.cues.length > 0)
   const imgRef = useRef<HTMLImageElement>(null)
   const slots = useRef<[Slot, Slot]>([{ itemId: null, mediaId: null, ready: false }, { itemId: null, mediaId: null, ready: false }])
   const activeSlot = useRef<0 | 1>(0)
@@ -274,6 +289,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         <video ref={videoA} className="qp-media" muted playsInline preload="auto" aria-label="Quick preview of the timeline" style={{ visibility: 'hidden' }} />
         <video ref={videoB} className="qp-media" muted playsInline preload="auto" aria-hidden="true" style={{ visibility: 'hidden' }} />
         <img ref={imgRef} className="qp-media" alt="" style={{ visibility: 'hidden' }} />
+        <CaptionOverlay doc={doc} playheadUs={playheadUs} frameH={frameH} fonts={captionFonts} />
         {end === 0 && <span className="qp-empty small muted">The timeline is empty.</span>}
       </div>
       <div className="qp-bar">
@@ -286,8 +302,9 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         {playing && rate !== 1 && <span className="shuttle-badge">{rate}×</span>}
       </div>
       <p className="small muted qp-note">
-        Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo and fades.
-        Transitions, looks, scale, crop and captions are not drawn here; they will appear in the rendered preview.
+        Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo, fades and
+        captions. Transitions, looks, scale and crop are not drawn here; they will appear in the rendered preview.
+        {hasCaptions && <> <span data-testid="caption-preview-label">Caption preview: final rendering (M7) uses the same font files.</span></>}
       </p>
     </div>
   )

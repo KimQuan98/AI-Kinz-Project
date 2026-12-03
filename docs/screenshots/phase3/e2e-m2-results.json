@@ -17,10 +17,10 @@
     "prepare_jobs_completed": true
   },
   "seek_ms": [
-    30,
-    33,
-    8,
-    4
+    32,
+    45,
+    1,
+    5
   ],
   "proxy_statuses": [
     206
@@ -40,5 +40,5 @@
       "completed"
     ]
   ],
-  "server_log_tail": "56a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/f94527f466194c76ade7e34d5c541c6b/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:32] \"GET /api/v2/projects/e2190a47d8a244e29e719cb528257a2e HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"POST /api/v2/projects/e2190a47d8a244e29e719cb528257a2e/sequences HTTP/1.1\" 201 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"PUT /api/v2/sequences/437c7dcc6bcd468a8a224e7964b2d9d0/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"GET /api/v2/media/bdcce16ead64456a8082c6e401805164/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 11:46:33] \"GET /api/v2/jobs?project_id=e2190a47d8a244e29e719cb528257a2e HTTP/1.1\" 200 -\n"
+  "server_log_tail": "api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/derivatives/proxy?v=d99b3b569cb9 HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/959313402564405b8ea0298ed885f05f/derivatives/proxy?v=b38e11e948ee HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/959313402564405b8ea0298ed885f05f/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/projects/0fbc53bf533449e895f6e2a1f4c64304 HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"POST /api/v2/projects/0fbc53bf533449e895f6e2a1f4c64304/sequences HTTP/1.1\" 201 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"PUT /api/v2/sequences/85a35c6b8ac349449f8f920248701baa/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/derivatives/proxy?v=d99b3b569cb9 HTTP/1.1\" 206 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/media/65f1f1752e5042818efc2fba5c8ff8b4/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [03/Dec/2026 14:54:05] \"GET /api/v2/jobs?project_id=0fbc53bf533449e895f6e2a1f4c64304 HTTP/1.1\" 200 -\n"
 }

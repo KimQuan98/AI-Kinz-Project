@@ -64,11 +64,13 @@ export function FormDialog({ title, submitLabel, onSubmit, onClose, children, ca
 }
 
 /** A modal (alert)dialog with a focus trap, for dialogs with their own layout. */
-export function ModalDialog({ label, role = 'dialog', onEscape, className = '', children }: {
-  label: string; role?: 'dialog' | 'alertdialog'; onEscape?: () => void; className?: string; children: ReactNode
+export function ModalDialog({ label, role = 'dialog', onEscape, className = '', initial, children }: {
+  label: string; role?: 'dialog' | 'alertdialog'; onEscape?: () => void; className?: string
+  /** CSS selector of the element to focus first (default: the first focusable one). */
+  initial?: string; children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  useFocusTrap(ref, onEscape)
+  useFocusTrap(ref, onEscape, initial)
   return (
     <div className="dialog-backdrop">
       <div className={`dialog ${className}`} role={role} aria-modal="true" aria-label={label} ref={ref}>{children}</div>

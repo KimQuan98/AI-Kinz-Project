@@ -1261,6 +1261,132 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
   - The focus scan covers 79 Tab stops (the caption and the open TrackInspector included), all unclipped.
 - Regression: every earlier browser test passed with 0 console errors (M6 flow 8/8, M5 UX 37/37, M5 22/22, M4 14/14, M3 24/24, M3 closeout 22/22, M2, M1, Image Studio, upload progress, delete flow, screen capture). In the full run, M3's known-flaky `zoom_stops_at_limit` failed once; it passed 24/24 when re-run alone. pytest: 673 passed, 17 skipped.
 
+### S2: Captions without transcription
+
+**What was built** (plan §3–§4, §9.4, §14 row S2):
+
+- **New core dependency, installed first:** `regex==2026.11.15` in `requirements.txt`, installed hash-checked from `tools/regex.hash.txt` (`--require-hashes --only-binary=:all:`, sha256 `3b896ba1…352c`). A pytest keeps the pin equal to the ASR lock's.
+- **Text rules on both sides:**
+  - A character is one extended grapheme cluster: `video/graphemes.py` (`regex` `\X`) and `captionRules.ts` (`Intl.Segmenter`). Line breaks are not counted.
+  - Reading rules are warnings only: at most `max_chars_per_line` per line, 2 lines, 1–7 s, 17 characters/s.
+  - `tests/fixtures/captions/grapheme_corpus.json` and `warnings.json` are checked by both pytest and vitest.
+- **Fonts** (`assets/fonts/`, all SIL OFL 1.1, unmodified, licences beside them; `FONTS.md` lists the sources):
+
+  | File | Version | Size (bytes) | SHA-256 |
+  |---|---|---|---|
+  | Inter-Regular.ttf | 4.001 (v4.1) | 411,640 | `40d692fc…7ebe0c82` |
+  | Inter-Bold.ttf | 4.001 (v4.1) | 420,428 | `28831609…db01947f` |
+  | NotoSans-Regular.ttf | 2.015 | 431,364 | `f3961a9c…2248b0e8` |
+  | NotoSans-Bold.ttf | 2.015 | 432,376 | `87cb2d84…c72529d9` |
+  | NotoSansSC-Regular.otf | 2.004 (SC subset) | 8,331,336 | `faa6c9df…706d5ea9` |
+  | NotoSansSC-Bold.otf | 2.004 (SC subset) | 8,543,168 | `c6cb5a93…b64767c0` |
+
+  - `fonts.json` (written by `tools/build_font_manifest.py`) records each file's size, SHA-256, coverage and measured ASS→CSS ratio.
+  - `video/fonts.py` reads the cmaps (formats 4 and 12) and builds fallback runs: the style font, then Noto Sans SC, otherwise "not covered" (warned).
+  - Files are checked against the manifest at start-up and on every manifest read. A missing or changed file makes the fonts unavailable instead of serving it.
+  - `GET /api/v2/video/fonts` (signed in) and `/studio-assets/fonts/<name>` serve only the six listed files.
+  - Noto Sans SC is the Simplified Chinese subset: a `ja`, `zh-Hant` or `ko` track gets a regional-forms warning.
+- **Import and export** (`video/subtitles.py`):
+  - SRT and WebVTT, UTF-8, up to 2 MB, parsed by a line-based state machine. Cues are snapped to the frame grid.
+  - A fix report lists what was dropped or changed, each with the first line where it happens: NOTE and STYLE blocks, cue settings, formatting tags, SRT position codes, control characters, frame-grid snapping, reordered cues, overlaps within the file (trimmed), and empty or too-short cues.
+  - `POST /sequences/<sid>/captions/parse` returns data only.
+  - In the import dialog, the browser chooses either Replace or Add at an offset. Overlaps are listed and refused.
+  - An import is one undo step, saved as a pinned checkpoint "Captions imported from <file>".
+  - `GET /sequences/<sid>/captions/<track>.srt|.vtt?revision=N` exports a saved revision. Cues with `<…>` are named in `X-Caption-Warnings`, because SRT has no escaping.
+  - ASS/SSA import is not implemented, and the editor says so.
+- **Editing:**
+  - `captionCommands.ts` has pure commands: add, delete, text, times, lane drag and trim, split, merge, replace, add-at-offset, styles and language. They are clamped to neighbours and to the frame grid, and refused on a locked track. The server validator mirrors these rules.
+  - Split uses the caret when it gives two non-empty parts. Otherwise it splits at the word nearest the playhead's share of the time, or failing that at the nearest grapheme boundary, so it never cuts a cluster.
+  - The Captions tab (`CaptionEditor`) has the engine status, the language, a track picker (up to 4 caption tracks), import, export, `CaptionStylePanel` and a virtualised cue list with per-cue warnings.
+  - The timeline caption lane supports drag and trim. The time fields take keys and arrow nudges.
+- **Preview overlay** (`overlayGeometry.ts`, `CaptionOverlay.tsx`):
+  - It follows the ASS file the writer makes. PlayRes is the sequence size, and every length scales by frame height ÷ sequence height. There is no automatic wrapping.
+  - libass sizes a font so that winAscent + winDescent equals the font size. The CSS size is therefore `size × ratio`, with each family's ratio measured from a libass render: **Inter 0.8247, Noto Sans 0.6583, Noto Sans SC 0.6889**.
+  - Each font run is drawn in its own family at its own ratio, like the writer's `{\fn…}` runs.
+- **ASS writer** (`captions.write_ass`, used by renders from M7):
+  - One style per track, `WrapStyle 2`, and `{\fn…}` runs for the fallback font.
+  - Escaping order: clean the text; follow every `\` with U+2060; turn braces into `\{` `\}`; turn line breaks into `\N`; then add the writer's own runs.
+  - **Finding:** the bundled FFmpeg's libass does honour the `\{` and `\}` escapes, so braces stay visible text. A libass render test shows `{\fs200}…`, `\N` and `\h` drawn literally on one line at the style size.
+  - `tools/libass_render.py` renders through the bundled imageio FFmpeg (it includes libass). Tests and the e2e use it.
+
+**Bugs the new tests found (fixed in this commit):**
+
+| Found by | Problem | Fix |
+|---|---|---|
+| e2e `s4_mixed_latin_and_chinese_cue` | 中文 in an Inter cue was drawn about 13% too large. The CSS fallback used Inter's size, but libass sizes Noto Sans SC by its own metrics | `overlayRuns`: one `<span>` per font run, each sized by its family's ratio (vitest added) |
+| e2e `s3_split_merge_delete_add` | Split was refused after typing, because the caret at the end of the text gave an empty second part | Fall back to the time-proportional word split, then the nearest cluster boundary (vitest cases for the caret at the start and the end) |
+| keyboard e2e, screenshot 62 | The import dialog focused the first radio ("Replace…") while "Add at an offset" was the chosen option, so one Space press switched to the destructive choice | `ModalDialog` takes an `initial` selector, and the import dialog starts on the checked option. The e2e asserts this |
+
+**Tests:**
+
+- **pytest: 140 new caption tests**:
+  - `test_subtitles.py` 68;
+  - `test_caption_fonts.py` 25;
+  - `test_ass_writer.py` 23 (including the libass renders);
+  - `test_captions_api.py` 17 (ownership and other-project 404s, the closed body, CSRF and origin, ASS not implemented, export headers and round trip, older revisions, sanitised file names);
+  - `test_captions_text.py` 6 (including the `regex` pin agreeing with the ASR lock);
+  - `test_captions_core_only.py` 1 (captions work with no ASR package importable).
+- **Clean-venv check** (`tools/check_core_install.py`): a fresh venv from `requirements.txt` with hashes. Python 3.12.10, 66 packages, `regex==2026.11.15`, `pip check` clean, none of the ASR packages importable; the core-only caption check passes with the fresh venv's Python. 106.7 s.
+- **vitest 206** (was 135). `m6s2.test.ts` covers:
+  - the grapheme corpus and the warnings fixture;
+  - font runs, characters per second and text cleaning;
+  - every caption command and its refusals;
+  - `ASS_TO_CSS` equal to `fonts.json`;
+  - overlay geometry and per-run sizes;
+  - the import dialog's first focus.
+- **`phase3_m6_flow.py` (port 5069): 21/21, 0 console errors** (§10.5 steps 1–5, plus the S1 steps 8, 9 and 11):
+  - `s1_no_engine_shows_unavailable`: Unavailable is shown, and import, edit and export still work.
+  - `s1_graphemes_python_equals_browser`: counts are equal on all 24 corpus strings.
+  - VTT import with its report; undo and redo; the pinned checkpoint.
+  - Lane drag and trim; time fields (frame 76 at 30 fps = 2,533,334 µs); split, merge, delete and add.
+  - **Overlay cap height against libass** at size 200, with each browser frame scaled to 1080 p:
+
+    | Family | Height ratio | Width ratio |
+    |---|---|---|
+    | Inter | 1.0012 | 1.0002 |
+    | Noto Sans | 0.9972 | 0.9984 |
+    | Noto Sans SC | 0.9935 | 0.9999 |
+    | Inter + 中文 (mixed cue) | 1.0073 | 1.0001 |
+
+    The gate is ±3%. Both faces are loaded (`document.fonts.check`).
+  - Style panel; the regional-forms warning on `ja`; line counts equal to Python's.
+  - **Export:** the SRT and VTT bodies equal the server's `export_srt` and `export_vtt` of the saved cues, and parse back to the same cues.
+  - Screenshots 57–61.
+- **`phase3_m6_keyboard_a11y.py` (port 5070): 28/28, 0 console errors, axe 0 violations.** New step 9 uses the keyboard only:
+  - add a caption, type its text (Ctrl+Enter), nudge the end time one frame earlier, set Size 60;
+  - Upload… opens the file chooser; the import dialog starts on the chosen option;
+  - add the file at offset 10 s.
+  - The saved track equals the expected cues and size. axe also covers "caption import dialog" and "Captions tab with cues". Screenshot 62.
+- **Test-only fixes in the keyboard script:**
+  - Playwright's `expect_file_chooser` turns interception on without waiting for it, so a key press straight after could race it. This caused 3 timeouts in 7 runs, in the S1 upload-area step and the new one. The page now keeps interception on from the start, and 3 runs in a row passed after this change.
+  - The expected nudged end time is now the editor's rounded-up frame time (1,966,667 µs).
+
+- **Regression (final build, run in order, each with 0 console errors):**
+
+  | Browser test | Result |
+  |---|---|
+  | phase3_m6_keyboard_a11y | 28/28 (axe 0 violations) |
+  | phase3_m6_flow | 21/21 |
+  | phase3_m5_ux_flow | 37/37 |
+  | phase3_m5_flow | 22/22 |
+  | phase3_m4_flow | 14/14 |
+  | phase3_m3_flow | 24/24 (`zoom_stops_at_limit` passed in both full runs) |
+  | phase3_m3_closeout | 22/22 |
+  | phase3_m2_flow | 13/13 |
+  | phase3_m1_flow | 14/14 |
+  | phase2_image_flow | 11/11 |
+  | upload_progress_check | 6/6 |
+  | delete_flow_check | 8/8 |
+  | capture_screens | passed |
+
+  **pytest: 813 passed, 17 skipped** (673 + 140 new; the same 17 skips as before). `tsc`, `oxlint` and `vite build` are clean.
+
+**Notes for the reviewer:**
+
+- No speech-to-text package was installed and no model was downloaded; the ASR lock and models come at the start of S4. `Testing123.mp4` was not used.
+- §10.5 steps 6, 7 and 10 (transcription, ducking or mixer, long recording) arrive with S3–S5.
+- Measured overlay ratios live in one place (`fonts.json`); vitest fails if `ASS_TO_CSS` drifts from it.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (Phase 3 in progress: M1–M5 built)
+# AI Kinz: Architecture (Phase 3 in progress: M1–M5 built, M6 in progress)
 
 ```
  Browser
@@ -21,6 +21,7 @@
   │    ├─ image/             analysis → planner → plan (validator) → engine/pipeline → jobs
   │    ├─ video_api.py       Video Studio routes (sequences, saves, revisions, restore)
   │    ├─ video/             timebase (frame maths) · timeline (schema v1 validator) · sequences (persistence)
+  │    │                     graphemes · fonts (manifest, cmap) · subtitles (SRT/VTT) · captions (rules, ASS writer)  [M6]
   │    └─ jobs/              repository (state machine, fair claiming, recovery), runner (2 lanes), procs (FFmpeg)
   └─ processors.py / generator.py   processing engine
 
@@ -124,3 +125,11 @@ Frame maths (`video/timebase.py` and `features/video/time.ts`) is integer-only a
   - Plan shading on the timeline (`planOverlay.ts`); "Show result" is read-only.
   - Horizontal virtualisation (`virtual.ts`: only clips, cues, ticks and filmstrip tiles in the visible window plus one viewport each side).
   - Quick preview with two picture elements (`twoPlayer.ts`: idle element pre-loaded and pre-rolled before the next cut, exactly one visible).
+
+**Captions without transcription (M6 S2, `PHASE3_M6_PLAN.md` §3–§4):**
+- **Text rules, both sides:** a character is one extended grapheme cluster (`video/graphemes.py` with `regex` `\X`; `captionRules.ts` with `Intl.Segmenter`). Reading rules (lines, characters per line, 1–7 s, 17 characters/s) and font warnings are warnings only. `tests/fixtures/captions/{grapheme_corpus,warnings}.json` are checked by pytest and vitest, so the two sides cannot drift.
+- **Fonts:** `assets/fonts/` holds Inter, Noto Sans and Noto Sans SC (OFL), recorded with size, SHA-256, source and coverage in `fonts.json` (`tools/build_font_manifest.py`). `video/fonts.py` reads the cmaps (formats 4 and 12) and computes fallback runs: the style font, then Noto Sans SC, else "not covered". The browser loads the same files as `@font-face` faces named "AIKinz Caption …".
+- **Import/export:** `video/subtitles.py` parses SRT/VTT into frame-snapped cues plus a fix report and writes SRT/VTT. Import is parse (server) → `replaceCues` or `addCuesAtOffset` (browser command, one undo step) → a pinned manual revision labelled "Captions imported from …".
+- **Editing:** `captionCommands.ts` holds pure commands (add, delete, text, times, lane drag, grapheme-safe split, merge, replace, styles, language), mirrored by the server validator. `CaptionEditor` (Captions tab) has the virtualised cue list, import/export and `CaptionStylePanel`; `TimelinePanel` drags and trims cues on the caption lane.
+- **Preview geometry:** `overlayGeometry.ts` follows the ASS file the writer makes: PlayRes is the sequence size, so lengths scale by frame height ÷ sequence height; each font run is sized by its own family's measured ASS→CSS ratio (libass sizes a font so that winAscent + winDescent equals the font size); no automatic wrapping. The e2e measures the overlay's cap height against a libass render of the same ASS (within ±3%).
+- **ASS writer:** `captions.write_ass` (used by renders from M7) writes one style per track and `{\fn…}` runs for the fallback font; see SECURITY.md for the escaping order.
