@@ -1,10 +1,10 @@
 # Reels & Shorts Editor: R0 architecture assessment and R1 proposal
 
-**Status:** R0 deliverable, **revision 4: the corrected final revision for formal acceptance.**
-- Revision 4 makes the targeted corrections of the third R0 review, which conditionally approved the architecture direction. The change log at the end lists every change since revision 1.
+**Status:** R0 deliverable, **revision 5: the final revision for formal acceptance.**
+- Revision 4 made the targeted corrections of the third R0 review, which conditionally approved the architecture direction. Revision 5 adds the client-profile lifecycle clarification of the fourth review. The change log at the end lists every change since revision 1.
 - **Commit status.** At the owner's request this assessment is committed on the separate branch **`reels/plan`**:
   - the planning-only commit for revision 3 is **`f41c6a2`**;
-  - revision 4 is a separate, focused documentation commit on the same branch;
+  - revisions 4 (`e9118f6`) and 5 are separate, focused documentation commits on the same branch;
   - each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
 - **No implementation changes.** No code, schema, route, package, database structure or test has been changed.
 - **`phase3/video-studio` is untouched** and remains at `2137e3e`.
@@ -250,6 +250,7 @@ These values can be **stored and validated**, but the new sequence/timeline syst
 | **E14** | **Export attribution:** never burned in automatically. When attribution-required assets are used: a copyable credit line in the export dialog, `credits.txt` in an export package, an optional credits end card, and a clear notice that attribution must accompany distributed content. | §5.7 |
 | **E15** | **Branch synchronisation:** before R1.0 is authorised, `reels/plan` is updated from the final, formally accepted M8 commit, intervening changes are reconciled, and the required regression tests are run. No extraction or R1 work on the older base. | §5.5, §11 |
 | **E16** | **R1.0 is split:** an import-boundary guard in its own preparatory commit, verified on its own (R1.0a), then the rename-and-import-only extraction (R1.0b) with identical existing test counts and results. | §5.5 |
+| **E17** | **Client-profile lifecycle** (fourth review): the released profiles are `studio/1` and `reels/1` (R1, schema v1), `studio/2` and `reels/2` (R2), and `studio/3` (R8). No header continues to alias `studio/1`. Every released profile is immutable. The R2 server recognises `reels/1` (it is never `unknown_client`) but never treats it as schema-v2 capable. | §5.3.1, tests T27–T33 |
 
 ### 4.3 Still open (❓)
 
@@ -380,20 +381,29 @@ Every composition feature is in exactly one class. The class is fixed in code, t
 
 #### 5.3.1 Client profiles: owned by the server
 
-- **The header.** From R1, every build sends `X-Aikinz-Client: <editor>/<schema>`, for example `studio/2` or `reels/2`. The header only **names** a profile.
+- **The header.** From R1, every build sends `X-Aikinz-Client: <editor>/<generation>`, for example `studio/1` or `reels/1`. The header only **names** a profile.
+  - The number is the profile's generation, not a schema version: `studio/3` still reads and edits schema v2.
 - **The table.** What each profile may change is fixed in a server-side table, `savecheck.CLIENT_PROFILES`.
 - **No client declaration.** Any `editable` field or similar in the request body is ignored. A test proves this.
 
-| Profile | Highest schema it understands | May change (explicit allow-list) |
-|---|---|---|
-| *(no header)* = `studio/1` | 1 | v1 parts only. This is every build deployed before R1. |
-| `studio/2` (Video Studio from R2) | 2 | **v1 parts only, permanently.** All v2 parts are protected. |
-| `reels/2` | 2 | v1 and v2 parts |
-| `studio/3` (**new profile in R8**) | 2 or later | The v2 kinds Video Studio can then edit. Introduced by a reviewed server change; `studio/2` keeps its meaning. |
-| Any other value | — | Refused: **400 `unknown_client`** |
+| Profile | Introduced in | Sent by | Can read | May edit and save (explicit allow-list) |
+|---|---|---|---|---|
+| *(no header)* | — (alias) | Every build deployed before R1 | Treated **exactly as `studio/1`**, permanently | As `studio/1` |
+| `studio/1` | R1 | R1 Video Studio | Schema v1 | v1 parts of schema-v1 documents |
+| `reels/1` | R1 | R1 Reels & Shorts | Schema v1 | v1 parts of schema-v1 documents. **Never schema-v2 capable.** |
+| `studio/2` | R2 | Video Studio from R2 until R8 | Schema v1 and v2 | **v1 parts only, permanently.** All v2 parts are protected. |
+| `reels/2` | R2 | Reels & Shorts from R2 | Schema v1 and v2 | v1 and v2 parts |
+| `studio/3` | R8 | Video Studio from R8 | Schema v1 and v2 | v1 parts plus the v2 editing capabilities approved for R8. A **new** profile; `studio/2` is unchanged. |
+| Any other value | — | — | — | From R2: refused, **400 `unknown_client`**. In R1: logged only, not refused. |
+
+**Rollout of the header.**
+- **R1:** both editors send their profile (`studio/1`, `reels/1`). The server recognises and records `studio/1`, `reels/1` and the no-header alias. Nothing is enforced, because no schema-v2 document can exist yet.
+- **R2:** enforcement starts, and `studio/2` and `reels/2` are added. The R2 server keeps recognising `studio/1`, `reels/1` and the no-header alias with **exactly** their R1 meaning. They can still open and save schema-v1 sequences, but they are refused any schema-v2 document (§5.3.2–5.3.4).
+- **R8:** `studio/3` is added. No earlier profile changes.
 
 **Profile immutability.**
-- A profile's meaning is fixed once a build that sends it is released. Its permissions are never widened or changed silently.
+- A profile's meaning is fixed once a build that sends it is released: its name, the schemas it can read and its allow-list. Its permissions are never widened or changed silently.
+- The profile table only grows. A released profile is never removed, so an old tab is never answered with `unknown_client`.
 - New permissions always mean a **new profile name**. For example, R8 adds `studio/3`; it does not change `studio/2`.
 - Builds still sending an old profile keep the old, narrower rights.
 - **Test:** a frozen snapshot of every released profile (name, highest schema, allow-list) is in the test suite. Changing a released entry fails the test. Adding a new entry is allowed only together with its snapshot.
@@ -427,7 +437,7 @@ The checks below run **in this order**. Checks 3 and 5–7 run in **the same dat
 
 1. Existing checks: owner, size (413), JSON (400), `base_revision` format (422). These are unchanged.
 2. **Client profile.** Look up the header in the table. Unknown → **400 `unknown_client`**.
-3. **Stale client.** The profile's highest schema is lower than the stored schema → **422 `client_outdated`**. This catches a tab opened before an upgrade, even if it echoes `"schema": 2` back unchanged.
+3. **Stale client.** The profile's highest schema is lower than the stored schema, **or lower than the schema of the submitted document** → **422 `client_outdated`**. This catches a tab opened before an upgrade, even if it echoes `"schema": 2` back unchanged.
 4. **Validation.** Validate against the document's own schema version. Invalid → **422** (existing body: `error`, `path`).
 5. **Schema floor.** Stored document is schema 2 and the request document is schema 1 → **422 `newer_schema`**.
 6. **Revision.** `base_revision` is not the current revision → **409** (existing conflict, unchanged).
@@ -450,7 +460,7 @@ New responses add a `code` field; existing responses keep today's bodies.
 | Restore of an older-schema revision without confirmation | 422 | `code: "newer_schema"`; no document |
 | A client whose profile cannot read the document asks for it (§5.3.4) | 409 | `code: "client_outdated"`, `error`; **no document** |
 
-**Compatibility with builds already deployed.** A build from before R1 sends no header (`studio/1`). It can neither open nor save a v2 sequence:
+**Compatibility with builds already deployed.** A build from before R1 sends no header (alias of `studio/1`). Neither it nor an R1 build (`studio/1`, `reels/1`) can open or save a v2 sequence:
 - opening fails with a clear message (§5.3.4);
 - a save from a tab opened earlier stops with the 422 message.
 
@@ -470,7 +480,7 @@ Saving is only half of the protection. A client must also not silently show an i
 |---|---|
 | The profile's highest schema ≥ the document's schema, and it may edit everything present | 200, as today |
 | The profile can read the schema but may not edit some parts (e.g. `studio/2` on a v2 document) | 200 with the document plus `"access": {"profile": "studio/2", "read_only": [paths…]}`. The editor shows those parts **read-only** ("Edit in Reels & Shorts") and the save guard still enforces it. |
-| The profile's highest schema < the document's schema (every pre-R1 build, which sends no header) | **409 `client_outdated`**: `error: "This sequence was made with a newer version of the editor. Reload the page to update."`, **no document**. A pre-R1 build shows this message as its load error (`useSequence.ts` displays the server's message) and displays nothing of the project. |
+| The profile's highest schema < the document's schema (every pre-R1 build with no header, and the R1 profiles `studio/1` and `reels/1`) | **409 `client_outdated`**: `error: "This sequence was made with a newer version of the editor. Reload the page to update."`, **no document**. A pre-R1 build shows this message as its load error (`useSequence.ts` displays the server's message) and displays nothing of the project. |
 
 - The rule is checked against the schema of the document actually returned. An old revision that is v1 can still be read by an old client.
 - Lists of sequences and revisions return only summaries (no document) and are unchanged.
@@ -498,7 +508,7 @@ Saving is only half of the protection. A client must also not silently show an i
   - Its commands copy unknown parts unchanged; a vitest round-trip fixture checks this.
   - Rule 7 still protects the data if this ever fails.
 
-#### 5.3.7 Tests (pytest unless marked; written with R2, except T15–T16 which run from R1)
+#### 5.3.7 Tests (pytest unless marked; written with R2, except T15–T16, T27 (R1 part) and the R1 entries of T30/T33, which run from R1)
 
 | # | Case | Expected |
 |---|---|---|
@@ -520,7 +530,7 @@ Saving is only half of the protection. A client must also not silently show an i
 | T16 | Every existing v1 fixture | Validates unchanged |
 | T17 | e2e: open the sequence in Video Studio; upgrade it to v2 in a Reels tab; Video Studio autosaves | "Newer editor" notice; no write; after reload the v2 content is intact and shown read-only |
 | T18 | vitest: Video Studio commands on a v2 fixture | Unknown parts byte-identical after every command |
-| T19 | Released-profile snapshot | Changing any released profile's schema or allow-list fails; `studio/2` allow-list equals the v1 parts |
+| T19 | Released-profile snapshot | Changing any released profile's schema or allow-list fails; `studio/2` allow-list equals the v1 parts; `studio/1` and `reels/1` read schema 1 only |
 | T20 | Field classification | Every field and kind accepted by the validator (v1 and v2) is classified; an unclassified test field makes the test fail; a field not in a profile's allow-list is protected for it (422 on change) |
 | T21 | GET `/sequences/<sid>` of a v2 sequence with no header, and with `studio/1` | 409 `client_outdated`; the body has no `timeline`, `media` or `current` |
 | T22 | GET `/sequences/<sid>/revisions/<n>` from a pre-R1 client: n is a v2 revision; n is a v1 revision | 409 `client_outdated`; 200 with the v1 document |
@@ -528,6 +538,13 @@ Saving is only half of the protection. A client must also not silently show an i
 | T24 | GET of a v1 sequence with no header (today's behaviour) | 200, byte-identical to today's response |
 | T25 | Route inventory: every route whose response contains a timeline document | Each one applies the read rule (the test walks the URL map) |
 | T26 | e2e with a build that sends no header (simulated pre-R1 client) opening a v2 sequence | The load-error message is shown; no timeline, lane or preview is drawn; the console has no uncaught errors |
+| T27 | `reels/1` (R1 Reels client) GETs a schema-v1 sequence, edits it and saves | GET 200 with the document; PUT 200, new revision. Runs at R1 and again at R2 with enforcement active. |
+| T28 | With R2 enforcement active, `reels/1` GETs a schema-v2 sequence (also `GET …/revisions/<n>` of a v2 revision) | 409 `client_outdated`; no `timeline`, `media` or `current` in the body |
+| T29 | `reels/1` PUTs a schema-v2 document, both onto a v2 sequence and onto a v1 sequence | **422** `client_outdated` (never 409, so the R1 client does not mistake it for an edit conflict); no document in the body; nothing written. A v1 sequence is never upgraded by a `reels/1` save. |
+| T30 | `reels/1` and `studio/1` headers on the R2 server | Recognised as released profiles: never 400 `unknown_client`; their highest readable schema is 1 |
+| T31 | No header on the R2 server | Behaves byte-identically to `studio/1` in every T-case run with `studio/1` |
+| T32 | Restore with `allow_schema_downgrade` from `reels/1` onto a v2 sequence | 422 `client_outdated` |
+| T33 | Released-profile snapshot (extends T19) | The frozen snapshot holds every released profile (`studio/1`, `reels/1`, `studio/2`, `reels/2`, later `studio/3`) and the no-header alias, each with its readable schemas and allow-list. The test fails if any entry is changed or removed. Adding a profile requires adding its snapshot entry in the same change. |
 
 ### 5.4 Fractional frame rates (29.97 fps and others)
 
@@ -906,8 +923,8 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
 | **Branch sync** | M8 formally accepted; R0 accepted | `reels/plan` updated from the final accepted M8 commit; conflicts reconciled; document facts rechecked (§5.5, E15) | Required regression suites pass on the updated branch; their counts are recorded as the baseline |
 | **R1.0a** Guard | Branch sync | Import-boundary check in its own commit (§5.5) | Passes on the real tree; fails on a fixture tree with a forbidden import; all other suites unchanged; reviewed on its own |
 | **R1.0b** Extraction | R1.0a | Module move only (§5.5) | Identical existing test counts and results to the R1.0a baseline, with logs; diff shows only renames and imports; build passes; reviewed on its own |
-| **R1** Social canvas | R1.0b; **M7** (compiler on the composition spec, render job, output checks) | Navigation entry and route, New Reel dialog, `workspace` column, client profile header (sent, not yet enforced), LayerStage (one video layer + captions) with the Preview differences indicator, reframe handles, configurable safe zones, `TimelinePanel` reels variant, export presets 1080 × 1920 / 1080 × 1080 / 1080 × 1350 / 1920 × 1080 | §12 A1–A6. Never declared complete without a real export validated against the preview. |
-| **R2** Caption designer | R1; schema v2 with §5.3 save protection; **S4** for ASR words (manual/estimated work without it) | Words, `timing_source`, presets, per-cue overrides, highlight and animation presets; ASS karaoke/animation tags; read-only v2 content in Video Studio; enforcement of client profiles on save and read | §5.3.7 T1–T26 pass; parity: cue and word first/last frames exact, cap height ≤ 3%; estimated timings badged in editor and export dialog; v1 fixtures unchanged; 30000/1001 fixtures pass |
+| **R1** Social canvas | R1.0b; **M7** (compiler on the composition spec, render job, output checks) | Navigation entry and route, New Reel dialog, `workspace` column, client profiles `studio/1` and `reels/1` (sent and recognised, not yet enforced), LayerStage (one video layer + captions) with the Preview differences indicator, reframe handles, configurable safe zones, `TimelinePanel` reels variant, export presets 1080 × 1920 / 1080 × 1080 / 1080 × 1350 / 1920 × 1080 | §12 A1–A6. Never declared complete without a real export validated against the preview. |
+| **R2** Caption designer | R1; schema v2 with §5.3 save protection; **S4** for ASR words (manual/estimated work without it) | Words, `timing_source`, presets, per-cue overrides, highlight and animation presets; ASS karaoke/animation tags; read-only v2 content in Video Studio; profiles `studio/2` and `reels/2`; enforcement of client profiles on save and read | §5.3.7 T1–T33 pass; parity: cue and word first/last frames exact, cap height ≤ 3%; estimated timings badged in editor and export dialog; v1 fixtures unchanged; 30000/1001 fixtures pass |
 | **R3** Multitrack timeline | R2 | Text and graphic lanes in the reels variant; ordering, trim, split, snap, lock/hide on them through shared commands | Independent elements edited, saved and reopened with no timing loss (round-trip fixtures, including 29.97); undo/redo over every new command; keyboard-only edit and axe 0; protected-content tests extended to the new kinds |
 | **R4** Graphics and templates | R3; the P4 licensing review at R4 planning (only if a third-party set is proposed) | Text elements, shapes, first-party and user-imported stickers (a third-party set only if separately approved), logos/CTA; templates (tables, routes, gallery, apply); brand kits; E14 attribution features if any attribution-required asset is approved | Template applied, customised, saved, reopened; template validation refuses invalid slots; brand kit applied to captions/text; parity per element type (§7); §5.7 provenance, notices and E14 tests when applicable |
 | **R5** Audio | R3; **S3** (mixer, audio graph); M7 audio pass | Voiceover recording (microphone → upload as media), SFX bin, simplified audio panel over the existing mixer | Export A/V sync within the §5.2.2 gate; peaks ≤ −1 dBTP with the limiter; fades checked on samples; recorded voiceover is ordinary immutable media |
@@ -929,7 +946,11 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
    - the `PATCH` field;
    - Home and Projects open a sequence in its own workspace.
    - No editor-switch control (E12).
-3. **Client profile header** sent by both editors. The server accepts it and records it, but enforces nothing until R2.
+3. **Client profile header** (§5.3.1):
+   - Video Studio sends `X-Aikinz-Client: studio/1`; Reels & Shorts sends `reels/1`. Both are schema-v1 profiles.
+   - A request with no header continues to alias `studio/1`.
+   - The server recognises and records the profile but enforces nothing until R2, since no schema-v2 document exists in R1.
+   - From R1 these two profiles are released, and therefore immutable: R2 and later servers must keep recognising them with exactly this meaning.
 4. **Workspace:**
    - Media tool only;
    - properties: fit/fill, scale, position, crop, **Auto reframe** (✅ M5 face framing), speed, volume.
@@ -948,7 +969,7 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
 
 | Layer | Test |
 |---|---|
-| pytest | Migration (default `studio`, old rows unchanged); `PATCH workspace` owner checks; header accepted, unknown header logged and not refused (enforcement is R2); `composition.py` fixtures (including 30000/1001); export preset validation; a 9:16 render probed for 1080 × 1920, frame count `= max(E)`, audio present |
+| pytest | Migration (default `studio`, old rows unchanged); `PATCH workspace` owner checks; `studio/1`, `reels/1` and no header recognised as released profiles and recorded (T30, R1 part); an unknown header logged and not refused (enforcement is R2); `reels/1` GET and save of a v1 sequence (T27); the released-profile snapshot holds `studio/1` and `reels/1` (T33, R1 part); `composition.py` fixtures (including 30000/1001); export preset validation; a 9:16 render probed for 1080 × 1920, frame count `= max(E)`, audio present |
 | vitest | `composition.ts` on the same fixtures; reframe commands (bounds, snapping, undo); safe-zone data and custom zones; the `TimelinePanel` reels variant; the R1.0a import-boundary check keeps passing |
 | Parity (§5.2.3) | Landscape box pattern reframed to 9:16 at three transforms, at 30 and 29.97 fps: rendered frames vs stage screenshots, box edges ≤ 1 px; caption cue first/last frames exact; export A/V sync gate; JSON result kept |
 | e2e `reels_r1_flow` | Nav entry → New Reel → import landscape clip → place → trim → split → Auto reframe → drag → save → reload (restored) → export → download → probe size, duration within one frame, audio. Open the same sequence from Projects in Video Studio: it opens and edits unchanged. |
@@ -994,7 +1015,7 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
 
 - **Commit status:**
   - The assessment is committed on `reels/plan` only.
-  - Revision 3 is the planning-only commit `f41c6a2`; revision 4 is its own documentation commit.
+  - Revision 3 is the planning-only commit `f41c6a2`; revision 4 is `e9118f6`; revision 5 is its own documentation commit.
   - Each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
   - `phase3/video-studio` is untouched at `2137e3e`.
 - **No implementation:** no code, schema, migration, route, package or database change. No tests were run for this document, because nothing that runs changed.
@@ -1080,3 +1101,24 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
    - P1–P3 and P5 approved; P4: Twemoji not approved, with first-party or user-imported stickers for the initial release and an MVP without a Twemoji dependency;
    - export attribution (E14): never burned in automatically; a credit line in the export dialog; `credits.txt` in packages; an optional end card; a user notice.
 7. **Commit status** in the header and §14 now reflects `reels/plan` / `f41c6a2`; the document is no longer described as uncommitted.
+- Committed as `e9118f6` on `reels/plan`.
+
+**Revision 5** (the client-profile lifecycle clarification of the fourth review; documentation and test specification only):
+- **Profile table (§5.3.1)** now lists every profile explicitly:
+  - `studio/1` and `reels/1` (R1, schema v1);
+  - no header = `studio/1`, permanently;
+  - `studio/2` (R2: reads v2, edits and saves v1 parts only) and `reels/2` (R2: reads and edits v2);
+  - `studio/3` (R8: the approved v2 editing; `studio/2` unchanged).
+  - The header number is a profile generation, not a schema version.
+- **Rollout of the header:** R1 sends and recognises, with no enforcement; R2 enforces and adds profiles; R8 adds `studio/3`. Released profiles are never removed or changed.
+- **The R2 server recognises `reels/1`** (never `unknown_client`) but never treats it as schema-v2 capable.
+- **New tests T27–T33:**
+  - `reels/1` GET and save of v1;
+  - `reels/1` GET of v2 → 409 `client_outdated`;
+  - `reels/1` save of v2 → 422 (never 409);
+  - `reels/1` and `studio/1` recognised;
+  - no header = `studio/1`;
+  - `reels/1` restore downgrade refused;
+  - the snapshot covers every released profile and the alias.
+- **T19 extended.**
+- **Kept consistent:** the decision register (E17), §5.3.4 read rule, §11 R1/R2 rows, §12 R1 scope item 3 and R1 pytest row, and §14.
