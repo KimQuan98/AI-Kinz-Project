@@ -16,12 +16,21 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
   8. Box selection: Shift+drag from an empty spot selects 3 clips on 2 tracks (and the announcement says so);
      Ctrl+Shift+drag adds to the selection; Escape during a drag cancels it. A plain drag over an empty
      track still moves the playhead, and a file dropped from the bin at the playhead is still added there.
+ UX (S2 owner follow-up):
+     - caption resize handles on a cue narrower than the old 21 px threshold (fit zoom on a 90 s sequence): the left
+       handle changes the start, the right handle the end, the body moves without changing the duration; frame grid,
+       neighbour clamp, saving, locked track (no handles, no change); the handles are named sliders, reached with Tab,
+       and ←/→ trim one frame;
+     - the Language dropdown: listed languages store their code, Other… reveals the code field, an invalid code is
+       refused, an old custom value shows as Other with its code; the regional warning for ja, ko and zh-Hant;
+     - fonts: the overlay is within ±3% of libass for all 12 families, Regular and Bold; a fresh page fetches only the
+       faces its captions use (Noto Sans SC only for Chinese text), and a font change fetches the new family.
   9. Tracks: rename and reorder (video and audio) in the TrackInspector; reordering a locked track is
      refused with a message and changes nothing; a reload restores names, order and the lock.
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
 Added later: 6, 7 and 10 (S3–S5).
 
-Writes screenshots 53–55 and 57–61 + e2e-m6-results.json to docs/screenshots/phase3/.
+Writes screenshots 53–55, 57–61 and 63–65 + e2e-m6-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_flow.py
 """
 import json
@@ -232,9 +241,9 @@ def main() -> int:
                 and any(c["text"] == "New caption" for c in q3) and not any(c["id"] == ids[3] for c in q3))
 
             # ── 4. Styles: overlay cap height vs libass per family; mixed Latin + 中文; regional warning ──
-            def style_doc(font, text, size=200):
+            def style_doc(font, text, size=200, bold=False):
                 return [{"id": "q_h", "start_us": 0, "end_us": 5 * S, "text": text}], {
-                    "font": font, "size": size, "color": "#FFFFFF", "outline": "#000000", "outline_px": 0, "bold": False,
+                    "font": font, "size": size, "color": "#FFFFFF", "outline": "#000000", "outline_px": 0, "bold": bold,
                     "box": False, "box_color": "#000000", "box_opacity": 0.6, "position": "middle", "margin_v": 60,
                     "max_chars_per_line": 42}
 
@@ -247,8 +256,11 @@ def main() -> int:
             fontsdir = str(ROOT / "assets" / "fonts")
             ov = {}
             import numpy as np
-            for i, (font, text) in enumerate([("Inter", "HHHH"), ("Noto Sans", "HHHH"), ("Noto Sans SC", "HHHH"), ("Inter", "Hi 中文")]):
-                cues, style = style_doc(font, text)
+            from studio_api.video.timeline import FONTS as ALL_FONTS
+            ov_cases = ([("Inter", "HHHH", False), ("Noto Sans", "HHHH", False), ("Noto Sans SC", "HHHH", False), ("Inter", "Hi 中文", False)]
+                        + [(f, "HHHH", b) for f in ALL_FONTS for b in (False, True) if (b or f not in ("Inter", "Noto Sans", "Noto Sans SC"))])
+            for i, (font, text, bold) in enumerate(ov_cases):
+                cues, style = style_doc(font, text, bold=bold)
                 s2 = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": f"Overlay {i}"}).json()
                 tl = s2["timeline"]
                 ct = next(t for t in tl["tracks"] if t["kind"] == "caption")
@@ -259,7 +271,7 @@ def main() -> int:
                 hp.goto(f"{BASE}/studio/video?project={pid}&seq={s2['sequence']['id']}")
                 hp.wait_for_selector(".tl-cue")
                 hp.get_by_role("tab", name="Quick preview").click()
-                hp.wait_for_selector("[data-testid=caption-overlay] .qp-caption-text")
+                hp.wait_for_selector("[data-testid=caption-overlay][data-fonts=ready] .qp-caption-text", timeout=20000)
                 hp.wait_for_function("() => document.fonts.status === 'loaded'"); hp.wait_for_timeout(400)
                 frame = hp.locator(".qp-frame")
                 png = frame.screenshot(path=str(tmp / f"ov{i}.png"))
@@ -273,7 +285,7 @@ def main() -> int:
                 lib_h = lb[1] - lb[0] + 1
                 br_w = (bb[3] - bb[2] + 1) * 1080 / g.shape[0]
                 lib_w = lb[3] - lb[2] + 1
-                ov[f"{font}|{text}"] = {"browser_h": round(br_h, 2), "libass_h": lib_h, "ratio_h": round(br_h / lib_h, 4),
+                ov[f"{font}|{text}" + ("|bold" if bold else "")] = {"browser_h": round(br_h, 2), "libass_h": lib_h, "ratio_h": round(br_h / lib_h, 4),
                                         "browser_w": round(br_w, 2), "libass_w": lib_w, "ratio_w": round(br_w / lib_w, 4),
                                         "frame_px": list(g.shape), "data_font": hp.locator(".qp-caption").first.get_attribute("data-font")}
                 if i == 0:
@@ -281,21 +293,25 @@ def main() -> int:
                 if i == 3:
                     Image.fromarray(lib).save(tmp / "libass_mixed.png")
                     hp.screenshot(path=str(OUT / "60-m6-caption-mixed-script.png"))
-            mixed_fonts = hp.evaluate("""() => [document.fonts.check('32px "AIKinz Caption Inter"', 'H'),
-                                                document.fonts.check('32px "AIKinz Caption Noto Sans SC"', '中')]""")
+                    # fonts load on demand (S2 UX follow-up): check while this page shows the mixed cue
+                    mixed_fonts = hp.evaluate("""() => [document.fonts.check('32px "AIKinz Caption Inter"', 'H'),
+                                                        document.fonts.check('32px "AIKinz Caption Noto Sans SC"', '中')]""")
             hi.close()
             results["notes"]["overlay"] = ov
             chk["s4_overlay_cap_height_within_3pct_per_family"] = all(abs(ov[f"{f}|HHHH"]["ratio_h"] - 1) <= 0.03
                                                                       for f in ("Inter", "Noto Sans", "Noto Sans SC"))
+            chk["ux_overlay_within_3pct_all_12_families_regular_and_bold"] = (
+                len(ALL_FONTS) == 12 and all(abs(ov[f"{f}|HHHH{sfx}"]["ratio_h"] - 1) <= 0.03 and ov[f"{f}|HHHH{sfx}"]["data_font"] == f
+                                             for f in ALL_FONTS for sfx in ("", "|bold")))
             chk["s4_mixed_latin_and_chinese_cue"] = (mixed_fonts == [True, True] and abs(ov["Inter|Hi 中文"]["ratio_h"] - 1) <= 0.03
                                                      and abs(ov["Inter|Hi 中文"]["ratio_w"] - 1) <= 0.05)
             # style panel change through the UI + regional warning on a ja track + per-line counts
             page.locator(".cap-style .cs-wide select").select_option("Noto Sans SC"); page.wait_for_timeout(200)
-            lang = page.locator(".cap-lang input")
-            lang.fill("ja"); lang.press("Enter"); page.wait_for_timeout(300)
+            lang = page.locator("[data-testid=caption-language]")
+            lang.select_option("ja"); page.wait_for_timeout(300)
             regional = page.locator("[data-testid=regional-warning]").count() == 1
             page.screenshot(path=str(OUT / "61-m6-captions-style-regional.png"))
-            lang.fill("en"); lang.press("Enter"); page.wait_for_timeout(300)
+            lang.select_option("en"); page.wait_for_timeout(300)
             regional_gone = page.locator("[data-testid=regional-warning]").count() == 0
             meta = page.locator(f"[data-cue-row='{ids[0]}'] .cue-meta").text_content()
             same2, g2 = grapheme_crosscheck()
@@ -384,6 +400,202 @@ def main() -> int:
                 save_held and puts_while_held == [("autosave", None)]
                 and ("manual", "Captions imported from race.vtt") in hold["puts"]
                 and len(marks) == 1 and race_cues == [(1 * S, 2 * S, "Race one"), (3 * S, 4 * S, "Race two")])
+
+            # ═══ UX (S2 owner follow-up): caption resize handles, language dropdown, fonts on demand ═══
+            # ── handles: a 1 s cue at fit zoom on a 90 s sequence is narrower than the old 21 px threshold ──
+            def cue_track(cid, cues, locked=False, name="Captions"):
+                return {"id": cid, "kind": "caption", "name": name, "language": "en", "hidden": False, "locked": locked, "style": {}, "cues": cues}
+
+            hs = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": "Caption handles"}).json()
+            htl = hs["timeline"]
+            hsid = hs["sequence"]["id"]
+            for t in htl["tracks"]:
+                if t["id"] == "t_v1":
+                    t["items"] = [clip("c_h1", C, 0, 0, 10), clip("c_h2", C, 80, 0, 10)]
+            ct0 = next(t for t in htl["tracks"] if t["kind"] == "caption")
+            ct0["cues"] = [{"id": "q_a", "start_us": 20 * S, "end_us": 21 * S, "text": "Neighbour"},
+                           {"id": "q_b", "start_us": 30 * S, "end_us": 31 * S, "text": "Short one"},
+                           {"id": "q_c", "start_us": 40 * S, "end_us": 41 * S, "text": "After"}]
+            htl["tracks"].append(cue_track("t_c9", [{"id": "q_l", "start_us": 50 * S, "end_us": 51 * S, "text": "Locked cue"}],
+                                           locked=True, name="Locked captions"))
+            r = page.request.put(f"{BASE}/api/v2/sequences/{hsid}/timeline", headers=hdr,
+                                 data={"base_revision": 1, "timeline": htl, "reason": "manual"})
+            assert r.ok, r.text()[:400]
+            page.goto(f"{BASE}/studio/video?project={pid}&seq={hsid}")
+            page.wait_for_selector(".tl-cue[data-cue=q_b]")
+            page.get_by_role("button", name="Zoom to fit").click(); page.wait_for_timeout(400)
+            fps_h = htl["settings"]["fps"]
+            frame_t = lambda f: -(-f * fps_h["den"] * S // fps_h["num"])                      # frame times round up to a whole µs
+            on_grid = lambda us: frame_t(round(us * fps_h["num"] / (fps_h["den"] * S))) == us
+
+            def hcues(track="t_c1"):
+                page.wait_for_timeout(1800)
+                page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+                t = page.request.get(f"{BASE}/api/v2/sequences/{hsid}").json()["timeline"]
+                return {c["id"]: (c["start_us"], c["end_us"]) for c in next(x for x in t["tracks"] if x["id"] == track)["cues"]}
+
+            bb = page.locator(".tl-cue[data-cue=q_b]").bounding_box()
+            pps = (page.locator(".tl-cue[data-cue=q_c]").bounding_box()["x"] - page.locator(".tl-cue[data-cue=q_a]").bounding_box()["x"]) / 20
+            narrow_px = bb["width"]
+            page.locator(".tl-cue[data-cue=q_b]").click(); page.wait_for_timeout(200)          # select: the handles show
+
+            def drag_handle(sel, dx_s, steps=6):
+                hb = page.locator(sel).bounding_box()
+                x, y = hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2
+                page.mouse.move(x, y); page.mouse.down()
+                for k in range(1, steps + 1):
+                    page.mouse.move(x + dx_s * pps * k / steps, y); page.wait_for_timeout(30)
+                page.mouse.up(); page.wait_for_timeout(250)
+
+            handles_shown = page.evaluate("""() => [...document.querySelectorAll('[data-cue-wrap=q_b] .cue-handle')].map((h) => {
+                const r = h.getBoundingClientRect(), b = h.parentElement.querySelector('.tl-cue').getBoundingClientRect()
+                return { edge: h.dataset.cueHandle, opacity: getComputedStyle(h).opacity, cursor: getComputedStyle(h).cursor,
+                         outside: h.dataset.cueHandle === 'start' ? r.right <= b.left + 0.5 : r.left >= b.right - 0.5, w: r.width } })""")
+            page.screenshot(path=str(OUT / "63-m6-caption-handles-narrow.png"), clip={"x": 0, "y": bb["y"] - 60, "width": 1600, "height": 140})
+            h0 = hcues()
+            drag_handle("[data-cue-wrap=q_b] .cue-handle.r", 2)                                  # 1. right handle: end +2 s
+            h1 = hcues()
+            drag_handle("[data-cue-wrap=q_b] .cue-handle.l", -3)                                 # 2. left handle: start −3 s
+            h2 = hcues()
+            b2 = page.locator(".tl-cue[data-cue=q_b]").bounding_box()                           # 3. body: move +1 s
+            page.mouse.move(b2["x"] + b2["width"] / 2, b2["y"] + b2["height"] / 2); page.mouse.down()
+            for k in range(1, 7):
+                page.mouse.move(b2["x"] + b2["width"] / 2 + pps * k / 6, b2["y"] + b2["height"] / 2); page.wait_for_timeout(30)
+            page.mouse.up(); page.wait_for_timeout(250)
+            h3 = hcues()
+            page.locator(".tl-cue[data-cue=q_b]").click(); page.wait_for_timeout(150)
+            drag_handle("[data-cue-wrap=q_b] .cue-handle.l", -15)                                # 4. far left: clamps at the neighbour
+            h4 = hcues()
+            # 5. keyboard: Tab from the focused cue reaches its start handle (a named slider); → one frame, Shift+← one second
+            page.locator(".tl-cue[data-cue=q_b]").focus(); page.keyboard.press("Tab")
+            kb_focus = page.evaluate("() => ({ role: document.activeElement.getAttribute('role'), edge: document.activeElement.dataset.cueHandle, "
+                                     "label: document.activeElement.getAttribute('aria-label'), text: document.activeElement.getAttribute('aria-valuetext') })")
+            page.keyboard.press("ArrowRight"); page.wait_for_timeout(150)
+            page.keyboard.press("Shift+ArrowRight"); page.wait_for_timeout(150)
+            h5 = hcues()
+            names = page.evaluate("() => [...document.querySelectorAll('[data-cue-wrap=q_b] [role=slider]')].map((h) => h.getAttribute('aria-label'))")
+            # 6. locked track: no handles; dragging the body changes nothing
+            locked_handles = page.locator("[data-cue-wrap=q_l] .cue-handle").count()
+            lb0 = page.locator(".tl-cue[data-cue=q_l]").bounding_box()
+            page.mouse.move(lb0["x"] + lb0["width"] / 2, lb0["y"] + lb0["height"] / 2); page.mouse.down()
+            for k in range(1, 7):
+                page.mouse.move(lb0["x"] + lb0["width"] / 2 + 2 * pps * k / 6, lb0["y"] + lb0["height"] / 2); page.wait_for_timeout(30)
+            page.mouse.up(); page.wait_for_timeout(300)
+            locked_after = hcues("t_c9")
+            frame1 = frame_t(1)
+            dur = lambda h: h["q_b"][1] - h["q_b"][0]
+            results["notes"]["caption_handles"] = {"narrow_px": narrow_px, "pps": pps, "handles": handles_shown, "h0": h0["q_b"], "h1": h1["q_b"],
+                                                   "h2": h2["q_b"], "h3": h3["q_b"], "h4": h4["q_b"], "h5": h5["q_b"], "kb_focus": kb_focus,
+                                                   "names": names, "locked_handles": locked_handles, "locked_after": locked_after}
+            chk["ux_handles_cue_below_old_threshold"] = narrow_px < 21 and abs(narrow_px - pps) <= 1 and h0["q_b"] == (30 * S, 31 * S)   # drawn at its true width
+            chk["ux_handles_visible_outside_with_resize_cursor"] = (
+                len(handles_shown) == 2 and all(h["opacity"] == "1" and h["cursor"] == "ew-resize" and h["outside"] and h["w"] >= 7 for h in handles_shown))
+            chk["ux_handle_right_changes_end"] = h1["q_b"][0] == 30 * S and abs(h1["q_b"][1] - 33 * S) <= 0.2 * S
+            chk["ux_handle_left_changes_start"] = h2["q_b"][1] == h1["q_b"][1] and abs(h2["q_b"][0] - 27 * S) <= 0.2 * S
+            chk["ux_body_moves_keeping_duration"] = dur(h3) == dur(h2) and abs(h3["q_b"][0] - (h2["q_b"][0] + S)) <= 0.2 * S
+            chk["ux_frame_grid_and_neighbour_clamp"] = (h4["q_b"][0] == 21 * S and h4["q_b"][1] == h3["q_b"][1]
+                                                        and all(on_grid(t) for h in (h1, h2, h3, h4, h5) for t in h["q_b"])
+                                                        and h4["q_a"] == (20 * S, 21 * S) and h4["q_c"] == (40 * S, 41 * S))
+            chk["ux_handles_keyboard_named_slider"] = (
+                kb_focus["role"] == "slider" and kb_focus["edge"] == "start" and kb_focus["label"] == "Start of caption “Short one”"
+                and h5["q_b"] == (frame_t(round((h4["q_b"][0] + S) * fps_h["num"] / (fps_h["den"] * S)) + 1), h4["q_b"][1])
+                and names == ["Start of caption “Short one”", "End of caption “Short one”"] and frame1 > 0)
+            chk["ux_handles_saved"] = h5["q_b"] != (30 * S, 31 * S)          # every step above read the saved document from the server
+            chk["ux_locked_track_not_editable"] = locked_handles == 0 and locked_after == {"q_l": (50 * S, 51 * S)}
+
+            # ── language dropdown ──
+            page.get_by_role("tab", name="Captions").click()
+            page.wait_for_selector("[data-testid=caption-language]")
+            lsel = page.locator("[data-testid=caption-language]")
+            opts = lsel.locator("option").all_text_contents()
+
+            def lang_now():
+                page.wait_for_timeout(1800)
+                page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+                t = page.request.get(f"{BASE}/api/v2/sequences/{hsid}").json()["timeline"]
+                return next(x for x in t["tracks"] if x["id"] == "t_c1")["language"]
+
+            lang_steps = {}
+            lsel.select_option("zh-Hant"); lang_steps["zh-Hant"] = (lang_now(), page.locator("[data-testid=regional-warning]").count())
+            lsel.select_option("ko"); lang_steps["ko"] = (lang_now(), page.locator("[data-testid=regional-warning]").count())
+            lsel.select_option("ms"); lang_steps["ms"] = (lang_now(), page.locator("[data-testid=regional-warning]").count())
+            no_custom_before = page.locator("[data-testid=caption-language-code]").count() == 0
+            lsel.select_option("__other__"); page.wait_for_timeout(150)
+            custom_shown = page.locator("[data-testid=caption-language-code]").count() == 1
+            unchanged_on_other = lang_now() == "ms"                                             # choosing Other alone replaces nothing
+            code = page.locator("[data-testid=caption-language-code]")
+            code.fill("english"); code.press("Enter"); page.wait_for_timeout(200)
+            invalid_msg = page.locator("[data-testid=caption-language-error]").text_content() if page.locator("[data-testid=caption-language-error]").count() else ""
+            invalid_kept = lang_now() == "ms"
+            code.fill("FIL"); code.press("Enter")
+            custom_saved = lang_now()
+            page.screenshot(path=str(OUT / "64-m6-caption-language-other.png"))
+            page.reload(); page.wait_for_selector(".tl-cue")                                       # an existing custom value reopens as Other
+            page.get_by_role("tab", name="Captions").click(); page.wait_for_selector("[data-testid=caption-language]")
+            reopened = (page.locator("[data-testid=caption-language]").input_value(), page.locator("[data-testid=caption-language-code]").input_value())
+            page.locator("[data-testid=caption-language]").select_option("en")
+            hidden_again = page.locator("[data-testid=caption-language-code]").count() == 0
+            back_en = lang_now()
+            locked_lang = None
+            page.locator("select[aria-label='Caption track']").select_option("t_c9"); page.wait_for_timeout(200)
+            locked_lang = page.locator("[data-testid=caption-language]").is_disabled()
+            page.locator("select[aria-label='Caption track']").select_option("t_c1"); page.wait_for_timeout(200)
+            results["notes"]["language"] = {"options": opts, "steps": lang_steps, "invalid_msg": invalid_msg, "custom_saved": custom_saved,
+                                            "reopened": reopened}
+            chk["ux_language_dropdown_names_and_other_last"] = (opts[0] == "English" and opts[-1] == "Other…" and "Bahasa Melayu" in opts
+                                                                and "Chinese (Traditional)" in opts and len(opts) == 18)
+            chk["ux_language_listed_stores_code_and_regional_warning"] = (
+                lang_steps == {"zh-Hant": ("zh-Hant", 1), "ko": ("ko", 1), "ms": ("ms", 0)})
+            chk["ux_language_other_custom_code"] = (no_custom_before and custom_shown and unchanged_on_other and invalid_kept
+                                                    and "not a standard language code" in invalid_msg and custom_saved == "fil"
+                                                    and reopened == ("__other__", "fil") and hidden_again and back_en == "en")
+            chk["ux_language_disabled_on_locked_track"] = locked_lang is True
+
+            # ── fonts: a fresh page fetches only the faces its captions use ──
+            fs = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": "Fonts on demand"}).json()
+            ftl = fs["timeline"]
+            fct = next(t for t in ftl["tracks"] if t["kind"] == "caption")
+            fct["cues"] = [{"id": "q_f1", "start_us": 0, "end_us": 2 * S, "text": "Roboto words"},
+                           {"id": "q_f2", "start_us": 3 * S, "end_us": 5 * S, "text": "Hi 中文"}]
+            fct["style"] = {"font": "Roboto"}
+            r = page.request.put(f"{BASE}/api/v2/sequences/{fs['sequence']['id']}/timeline", headers=hdr,
+                                 data={"base_revision": 1, "timeline": ftl, "reason": "manual"})
+            assert r.ok, r.text()[:300]
+            fc = browser.new_context(viewport={"width": 1600, "height": 1000})
+            fp = fc.new_page()
+            fp.on("console", lambda m: m.type == "error" and results["console_errors"].append(m.text))
+            fetched = []
+            fp.on("request", lambda rq: "/studio-assets/fonts/" in rq.url and fetched.append(rq.url.rsplit("/", 1)[-1]))
+            fp.goto(f"{BASE}/login"); fp.wait_for_timeout(800)
+            fp.fill("input[name=identifier]", "mara"); fp.fill("input[name=password]", "secret123")
+            fp.press("input[name=password]", "Enter"); fp.wait_for_url(f"{BASE}/studio**")
+            fp.goto(f"{BASE}/studio/video?project={pid}&seq={fs['sequence']['id']}")
+            fp.wait_for_selector(".tl-cue")
+            fp.get_by_role("tab", name="Quick preview").click()
+            fp.wait_for_selector("[data-testid=caption-overlay][data-fonts=ready] .qp-caption-text", timeout=20000)
+            fp.wait_for_timeout(500)
+            first = sorted(set(fetched))
+            # move the playhead into the Chinese cue: the fallback is needed now
+            r_box = fp.locator(".tl-cue[data-cue=q_f2]").bounding_box(); ruler = fp.locator(".tl-ruler").bounding_box()
+            fp.mouse.click(r_box["x"] + r_box["width"] / 2, ruler["y"] + ruler["height"] / 2); fp.wait_for_timeout(300)
+            fp.wait_for_selector("[data-testid=caption-overlay][data-fonts=ready] .qp-caption-text", timeout=20000)
+            fp.wait_for_timeout(500)
+            second = sorted(set(fetched))
+            fp.get_by_role("tab", name="Captions").click()
+            fp.locator("[data-testid=caption-font]").select_option("Oswald")
+            fp.wait_for_selector("[data-testid=font-sample][data-fonts=ready][data-font=Oswald]", timeout=20000)
+            fp.locator("[data-testid=font-sample]").scroll_into_view_if_needed(); fp.wait_for_timeout(200)
+            fp.screenshot(path=str(OUT / "65-m6-caption-fonts-menu.png"))
+            third = sorted(set(fetched))
+            sample_text = fp.locator("[data-testid=font-sample] [role=status]").text_content()
+            groups = fp.evaluate("() => [...document.querySelectorAll('[data-testid=caption-font] optgroup')].map((g) => [g.label, g.children.length])")
+            fp.locator("[data-testid=caption-font]").select_option("Roboto"); fp.wait_for_timeout(300)
+            fc.close()
+            results["notes"]["fonts_on_demand"] = {"first": first, "second": second, "third": third, "groups": groups, "sample": sample_text}
+            chk["ux_fonts_only_needed_faces_are_fetched"] = (
+                first == ["Roboto-Regular.ttf"] and second == ["NotoSansSC-Regular.otf", "Roboto-Regular.ttf"]
+                and third == ["NotoSansSC-Regular.otf", "Oswald-Regular.ttf", "Roboto-Regular.ttf"] and sample_text == "Oswald loaded")
+            chk["ux_font_menu_12_families_in_4_groups"] = groups == [["Sans-serif", 8], ["Condensed / display", 1], ["Serif", 2], ["CJK", 1]]
 
             # Video 1: two pictures (0–5 s, 6–10 s); Dialogue: a tone from 3 s to 8 s, empty before it.
             sid = make_seq(page, hdr, pid, "Boxes", {"t_v1": [clip("c_v1", C, 0, 0, 5), clip("c_v2", C, 6, 0, 4)],

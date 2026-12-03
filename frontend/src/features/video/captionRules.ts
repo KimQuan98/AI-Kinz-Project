@@ -5,6 +5,8 @@
 // A "character" is one extended grapheme cluster (Intl.Segmenter). Each
 // cluster counts 1 whatever its width; line breaks are not counted.
 
+import { isRegionalLang, REGIONAL_LANGS } from './captionLanguages'
+
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 export function clusters(text: string): string[] {
@@ -39,7 +41,6 @@ export function nearestSplit(text: string, offset: number): number {
 // ── fonts: coverage, fallback runs, regional forms ────────────────────────
 
 export const FALLBACK_FONT = 'Noto Sans SC'
-export const REGIONAL_LANGS = ['ja', 'ko', 'zh-TW', 'zh-HK', 'zh-Hant']
 export const REGIONAL_WARNING = 'Regional glyph forms: only the Simplified Chinese font is bundled'
 const NEUTRAL = new Set([0x0a, 0x0d, 0x20, 0x200b, 0x200c, 0x200d, 0x2060, 0xfe0e, 0xfe0f])
 
@@ -86,7 +87,7 @@ export function uncovered(text: string, family: string, cov: FontCoverage | null
   return seen
 }
 
-export const isRegionalLang = (lang: string) => REGIONAL_LANGS.includes(lang) || lang.startsWith('ja-') || lang.startsWith('ko-')
+export { isRegionalLang, REGIONAL_LANGS }
 
 const isRegionalScript = (cp: number) => (cp >= 0x3040 && cp <= 0x30ff) || (cp >= 0x31f0 && cp <= 0x31ff)
   || (cp >= 0x1100 && cp <= 0x11ff) || (cp >= 0x3130 && cp <= 0x318f) || (cp >= 0xac00 && cp <= 0xd7af)

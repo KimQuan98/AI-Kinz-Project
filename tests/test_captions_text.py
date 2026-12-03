@@ -46,6 +46,17 @@ WARNING_CASES = [
     ("Vietnamese is covered", "Tiếng Việt có dấu", 0, 2 * S, STYLE, "vi"),
     ("Cyrillic in Noto Sans", "Привет мир", 0, 2 * S, {"font": "Noto Sans", "max_chars_per_line": 42}, "ru"),
     ("everything at once", "x" * 50 + "\n2\n3\n안", 0, 300_000, STYLE, "en"),
+    # S2 UX follow-up: language dropdown codes and the 12 fonts
+    ("kana on a Traditional Chinese (Hong Kong) track", "こんにちは", 0, 2 * S, STYLE, "zh-Hant-HK"),
+    ("kana on a Cantonese track", "こんにちは", 0, 2 * S, STYLE, "yue"),
+    ("kana on a Simplified Chinese track", "こんにちは", 0, 2 * S, STYLE, "zh-Hans"),
+    ("kana on a Cantonese track marked Simplified", "こんにちは", 0, 2 * S, STYLE, "yue-Hans"),
+    ("upper-case JA is Japanese", "こんにちは", 0, 2 * S, STYLE, "JA"),
+    ("Chinese in Roboto falls back to Noto Sans SC", "你好 world", 0, 2 * S, {"font": "Roboto", "max_chars_per_line": 42}, "en"),
+    ("Vietnamese in Playfair Display", "Tiếng Việt có dấu", 0, 2 * S,
+     {"font": "Playfair Display", "max_chars_per_line": 42}, "vi"),
+    ("Cyrillic in Oswald", "Привет мир", 0, 2 * S, {"font": "Oswald", "max_chars_per_line": 42}, "ru"),
+    ("Hangul in Merriweather is shown as boxes", "안녕", 0, 2 * S, {"font": "Merriweather", "max_chars_per_line": 42}, "en"),
 ]
 
 

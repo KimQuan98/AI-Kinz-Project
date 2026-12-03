@@ -336,3 +336,40 @@
 .cue-meta { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cue-warn { color: var(--warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cue-actions { display: flex; gap: 4px; justify-content: flex-end; }
+
+/* Caption resize handles (S2 UX follow-up). The wrapper holds the cue's exact position and width;
+   the body (.tl-cue) fills it and moves the cue; the handles trim it. On a cue narrower than 21 px
+   the handles sit just outside its edges and take the pointer only while the cue is hovered or
+   selected, so they never cover a neighbour's body otherwise. */
+.tl-cue-wrap { position: absolute; top: 9px; bottom: 9px; }
+.tl-cue-wrap > .tl-cue { top: 0; bottom: 0; left: 0; right: 0; }
+.tl-cue-wrap.selected { z-index: 1; }
+.tl-cue-wrap:hover, .tl-cue-wrap:focus-within { z-index: 4; }
+.cue-handle { position: absolute; top: -2px; bottom: -2px; z-index: 3; cursor: ew-resize; touch-action: none;
+  border-radius: 3px; opacity: 0; transition: opacity .1s; }
+.cue-handle::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 50%; width: 2px; margin-left: -1px;
+  border-radius: 1px; background: var(--ink); }
+.cue-handle.l { left: 0; background: rgba(245, 184, 74, 0.55); }
+.cue-handle.r { right: 0; background: rgba(245, 184, 74, 0.55); }
+.tl-cue-wrap.narrow .cue-handle.l { left: auto; right: 100%; }
+.tl-cue-wrap.narrow .cue-handle.r { right: auto; left: 100%; }
+.tl-cue-wrap.narrow .cue-handle { pointer-events: none; }
+.tl-cue-wrap:hover .cue-handle, .tl-cue-wrap.selected .cue-handle, .cue-handle:focus-visible { opacity: 1; pointer-events: auto; }
+.cue-handle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); }
+.tl-panel.alt-scrub .cue-handle { cursor: ew-resize; }
+
+/* Caption language (S2 UX follow-up) */
+.cap-lang-block { display: grid; gap: 4px; }
+.cap-lang-block .cap-lang select { min-width: 220px; }
+.cap-lang-custom { display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--line); }
+.cap-lang-custom input { max-width: 220px; }
+.cap-lang-block p { margin: 0; }
+
+/* Caption font sample (S2 UX follow-up) */
+.cs-sample { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); min-height: 36px; }
+.cs-sample-text { font-size: 20px; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* A cue is drawn at its true width at any zoom: the body's padding and border never widen it
+   (without this, padding 8 px + border made every cue at least 18 px wide). */
+.tl-cue-wrap > .tl-cue { box-sizing: border-box; min-width: 0; }
+.tl-cue-wrap.narrow > .tl-cue { padding: 0; }

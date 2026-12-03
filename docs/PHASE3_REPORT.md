@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`) and its review follow-up (import checkpoint during another save, report corrections) submitted for review. S3–S5 not started. M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. An owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts) submitted for review; S3 is on hold until it is reviewed. S3–S5 not started. M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -52,7 +52,7 @@ A living report: each milestone adds its section with the results that were actu
 | Short-form 9:16 framing | **Partial** (M5): one static, face-centred horizontal offset per clip (YuNet, optional download); no tracking, no keyframes. Without the model the picture is centred and the plan says so. |
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
-| Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with bundled fonts (Inter, Noto Sans, Noto Sans SC), up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, in review). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
+| Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts in review). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing (clip gain, mixer, ducking) | **Not implemented** (M6 S3). The Audio tab says so. |
 | Rendered video export | **Not implemented** (M7). |
 | Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
@@ -1511,6 +1511,192 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
   **pytest: 813 passed, 17 skipped** (the same 17). `tsc`, `oxlint` and `vite build` are clean.
 
 - No backend change. No package was installed, no model was downloaded, and `Testing123.mp4` was not used. S3 has not started.
+
+### S2 UX follow-up (owner request, after S2 acceptance): caption resize handles, Language menu, 12 caption fonts
+
+This is a post-acceptance UX follow-up to S2, asked for by the owner before S3. S3 is on hold until it has been reviewed. No ASR package was installed, no model was downloaded, `Testing123.mp4` was not used, and nothing from S3, S4, S5 or M7 was started.
+
+#### 1. Caption resizing on the timeline
+
+**Before:** a cue's own body trimmed it when the pointer was within 7 px of an edge, but only if the cue was wider than 21 px (`rect.width > 3 * EDGE_PX`). Short cues, and any cue when zoomed out, could only be moved. A second problem was found while testing: the body's padding and border (8 + 8 px, plus 2 px) made **every cue at least 18 px wide** on screen, whatever its duration. A 1 s cue at 12.6 px per second was drawn 18 px wide.
+
+**Now** (`TimelinePanel.tsx`, `video-studio.css`):
+- Each cue is a wrapper at the cue's exact position and width. Inside it:
+  - the **body** moves the cue;
+  - a **start handle** and an **end handle** trim it.
+- **Where the handles are:**
+  - On a cue at least 21 px wide, the handles sit inside its edges, where the old edge zones were.
+  - On a narrower cue, they sit **just outside** its edges, 8 px each, so the whole body still moves it and both edges can be reached at any zoom. Outside handles take the pointer only while the cue is hovered or selected, so they never cover a neighbour otherwise.
+- **When they show:** while the cue is hovered or selected. The cursor over a handle is `ew-resize`.
+- **Width:** the cue is drawn at its **true width**. The body has no padding on narrow cues. The only floor is the existing 4 px minimum, so a cue stays visible and clickable at the lowest zooms.
+- **Keyboard and accessibility:**
+  - Each handle is a `role="slider"` named "Start of caption “…”" or "End of caption “…”", with the time as its value text.
+  - Tab from a selected caption reaches its handles. ←/→ trim by one frame, Shift+←/→ by one second.
+  - A pointer press on a handle keeps focus on the caption, so Delete and nudge still work after a drag.
+- **Unchanged rules:** every trim goes through the existing `dragCue`, so the frame grid, the 0.2 s minimum, the 20 s maximum, no overlap (neighbours clamp), the 4-hour limit, undo/redo and normal saving all apply as before.
+- **Locked tracks and read-only views:** locked tracks get no handles, and dragging their body changes nothing. Auto Edit's read-only preview gets no handles either.
+- The Start and End fields in the Captions list are unchanged.
+
+#### 2. Language menu
+
+**Before:** a free-text field that expected codes such as `en` or `pt-BR`.
+
+**Now** (`captionLanguages.ts`, `CaptionEditor.tsx`):
+- **The menu:** a dropdown of language names, each storing its code. The codes are those the owner listed (English `en` … Hindi `hi`); the order groups the Chinese entries and Cantonese together.
+- **Other…** is always the last option:
+  - It reveals a field labelled **Enter language code** (placeholder `e.g. fil, sw, pt-PT`; helper text "Enter a standard language code for another language.").
+  - Choosing Other alone changes nothing. A valid code is saved on Enter or blur, with conventional casing (`ZH-hant-hk` → `zh-Hant-HK`).
+  - An invalid code is refused with a message, and the stored language is kept.
+  - Choosing a listed language hides the field again.
+- **Older projects:** a stored value that is not in the menu (for example `zh`, `zh-TW` or `fil`) opens as **Other** with the code filled in. Nothing is replaced unless the user picks or types another language.
+- **Locked tracks:** the menu and the field are disabled.
+- **Help text:** "Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text."
+- **Language-tag rule** (server `timeline.valid_language`, browser `validLanguage`):
+  - A BCP 47 tag of at most 35 characters: language (2–3 letters), optional Script (4 letters), optional REGION (2 letters or 3 digits), and at most two variants. Matching is case-insensitive.
+  - Every value the S2 rule accepted stays valid, so older projects still load.
+  - `zh-Hant-HK`, `sr-Latn-RS`, `es-419` and `de-CH-1996` are now accepted. `english`, `en_US`, `zh-Hant-HK-x` and `en-<b>` are refused (422 on the server).
+- **Regional warning:**
+  - The warning still appears for Japanese (`ja`), Korean (`ko`) and Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`).
+  - It now also appears for `zh-MO`, any `zh-Hant-…` region, and Cantonese (`yue`, unless marked `yue-Hans`), all case-insensitively.
+  - The text says the bundled Chinese font, Noto Sans SC, is Simplified Chinese, so Japanese, Korean, Traditional Chinese and Cantonese are not fully supported.
+  - The server and browser rules are kept equal by the shared fixture.
+
+#### 3. Caption fonts: 12 families
+
+All files come from each project's official source, pinned to a release or a full commit, and are unmodified static builds with their own Regular (400) and Bold (700) files; none is a variable font. All are **SIL Open Font License 1.1**: the licence file kept beside the fonts says so, and so does each font file's own licence field. Reserved Font Names are kept.
+
+| Family | Menu group | Version | Source | Licence file | Regular + Bold (bytes) | ASS→CSS |
+|---|---|---|---|---|---|---|
+| **Inter** (default) | Sans-serif | 4.001 | rsms/inter release v4.1 | OFL-Inter.txt | 832,068 | 0.8247 |
+| Roboto | Sans-serif | 3.016 | googlefonts/roboto-3-classic release v3.016 (`unhinted/static`) | OFL-Roboto.txt | 795,736 | 0.7596 |
+| Open Sans | Sans-serif | 3.003 | googlefonts/opensans `fonts/ttf` @ `6cbc400d4855` | OFL-OpenSans.txt | 294,792 | 0.6934 |
+| Lato | Sans-serif | 2.015 | google/fonts `ofl/lato` @ `659809eda7ec` | OFL-Lato.txt | 1,313,112 | 0.7048 |
+| Montserrat | Sans-serif | 9.000 | JulietaUla/Montserrat `fonts/ttf` @ `555facfb2a18` | OFL-Montserrat.txt | 900,792 | 0.6429 |
+| Poppins | Sans-serif | 4.004 | google/fonts `ofl/poppins` @ `659809eda7ec` | OFL-Poppins.txt | 316,312 | 0.5659 |
+| Nunito Sans | Sans-serif | 3.101 | googlefonts/NunitoSans `fonts/ttf` @ `058bd7a2f33d` | OFL-NunitoSans.txt | 285,312 | 0.6950 |
+| Noto Sans | Sans-serif | 2.015 | notofonts release NotoSans-v2.015 | OFL-NotoSans.txt | 863,740 | 0.6583 |
+| Oswald | Condensed / display | 4.103 | googlefonts/OswaldFont `fonts/ttf` @ `89795261ac9e` | OFL-Oswald.txt | 214,068 | 0.5864 |
+| Merriweather | Serif | 2.200 | SorkinType/Merriweather `fonts/ttf` @ `4481226b3368` | OFL-Merriweather.txt | 565,452 | 0.6528 |
+| Playfair Display | Serif | 1.202 | clauseggers/Playfair tag 1.202 `fonts/TTF` (`6e115d70ee7f`) | OFL-PlayfairDisplay.txt | 447,608 | 0.8757 |
+| Noto Sans SC (Simplified Chinese) | CJK | 2.004 | notofonts/noto-cjk `Sans2.004` @ `523d033d6cb4` | OFL-NotoSansSC.txt | 16,874,504 | 0.6889 |
+
+`assets/fonts/fonts.json` and `FONTS.md` record every file's version, copyright, size, SHA-256, source URL and coverage.
+
+**Source notes:**
+- **Lato and Poppins** come from the `google/fonts` GitHub repository, the source repository Google Fonts publishes from, pinned to a commit. They are not from the Google Fonts CDN or API.
+  - Lato's own download (`latofonts.com/download/Lato2OFL.zip`) answered 404. The `google/fonts` copy is Lato 2.015, the same version.
+  - Poppins' newest upstream release (`itfoundry/Poppins` v4.003) has no font files attached.
+- **Playfair Display:** its repository is now named "Playfair". Tag 1.202 is the last Playfair Display release; Playfair 2.x is a different, variable family.
+
+**Sizes:**
+- **Added:** 18 files, **5,133,184 bytes** (4.9 MiB).
+- **All bundled caption fonts:** 24 files, **23,703,496 bytes** (22.6 MiB). The two Noto Sans SC files are 16.9 MB of that.
+- **Licence texts:** 12 files, 52,734 bytes.
+
+**One font system, kept consistent:**
+- `timeline.FONTS` (the server allow-list, in menu order, exactly these 12 families), the manifest, the frontend `CAPTION_FONTS` / `FONT_CHOICES` / `ASS_TO_CSS` and `FontFamilyInfo` type, and the style menu all agree. Tests compare them.
+- **Defaults and saved choices:** Inter stays the default for new tracks and for tracks without a font. A track's saved font is kept as saved.
+- **Unchanged behaviour:** the startup SHA-256 check, the fallback chain (style font, then Noto Sans SC, then "not covered") and the coverage warnings are as before.
+
+**Measurement** (`tools/build_font_manifest.py`, the bundled FFmpeg's libass, test-only):
+- **Each family is measured itself.** Every family's ASS→CSS ratio comes from its own libass render of capital H at size 200; no family reuses another's number. The tool now also renders Bold and fails if libass does not pick the real `-Regular` or `-Bold` face.
+- **Bold against Regular:** within 1.0% for every family (worst: Noto Sans SC, +1.0%; Poppins +0.26%).
+- **The S2 families:** Inter, Noto Sans and Noto Sans SC kept the exact S2 ratios.
+- **The ±3% gate in the browser:** `phase3_m6_flow.py` now compares the overlay's cap height with libass for all 12 families, Regular and Bold (24 renders). The largest difference is **1.4%** (Open Sans Bold, +1.36%).
+
+**Loading on demand** (`captionFonts.ts`):
+- **No fonts at first.** The manifest fetch declares the 24 `@font-face` rules, which downloads nothing.
+- **What the overlay fetches:** only the faces its visible captions use (each run's family, at the style's weight). Noto Sans SC is fetched only when some text falls back to it.
+- **What the style panel fetches:** its new sample line ("Aa Caption preview 123" in the chosen face) loads that face and says "Loading Roboto…", "Roboto loaded" or that it failed.
+- **While loading or after a failure:**
+  - The overlay shows "Loading caption font…" until its faces are ready.
+  - If a face fails, it shows "Caption font did not load (Family): the preview uses a fallback and is not accurate".
+- **Measured in a fresh browser context:**
+  - a Roboto caption fetched only `Roboto-Regular.ttf`;
+  - moving the playhead to a "Hi 中文" cue added `NotoSansSC-Regular.otf`;
+  - choosing Oswald added `Oswald-Regular.ttf`.
+
+  Nothing else was fetched.
+
+#### UI
+
+- The Language block sits under the caption track picker. The custom-code field is indented under the menu with a left rule.
+- The style panel's font menu has four groups (Sans-serif 8, Condensed / display 1, Serif 2, CJK 1), followed by the sample line.
+- Controls use the existing `select sm`, `input sm` and `ci-field` styles, and focus rings are the app's.
+- Screenshots:
+  - `63-m6-caption-handles-narrow.png`: a 1 s cue at fit zoom with its outside handles;
+  - `64-m6-caption-language-other.png`: Other… with `fil`;
+  - `65-m6-caption-fonts-menu.png`: Oswald selected, with its sample loaded.
+
+#### Tests
+
+- **vitest 243** (was 216): 18 in the new `m6s2ux.test.ts`, plus 9 from the new shared-fixture cases. `m6s2ux.test.ts` covers:
+  - the language list and codes, and "Other…" being last;
+  - stored-value mapping and the BCP 47 rule (accepted and refused);
+  - casing, `setCaptionLanguage`, and the regional rule;
+  - font order, groups and the default against the manifest and the server allow-list;
+  - Regular and Bold per family, with distinct ratios;
+  - on-demand loading: only requested faces, each once; failed faces reported; the fallback only when needed;
+  - the handle contract.
+- **pytest 862 passed, 17 skipped (whole suite).** `test_caption_fonts.py` covers:
+  - the 24 files and their hashes;
+  - Regular and Bold static faces per family;
+  - pinned sources (no CDN URLs);
+  - OFL text and each file's own licence field;
+  - each family's own measurement, with Bold within 3%;
+  - unchanged S2 ratios;
+  - the default and saved fonts, and the allow-list refusing others;
+  - accepted and refused language codes;
+  - regional rules;
+  - Poppins' fallback for Cyrillic and Vietnamese.
+
+  The shared warnings fixture gained 9 cases (language codes and new fonts), which vitest checks as well.
+- **Browser, `phase3_m6_flow.py` (38 checks).** New checks:
+  - **Handles**, on a 90 s sequence at fit zoom (12.6 px per second):
+    - the 1 s cue is 12.6 px wide (below the old 21 px threshold, drawn at its true width), and its handles show outside its edges with the `ew-resize` cursor;
+    - the right handle changes only the end (+2 s), the left handle only the start (−3 s), and the body moves the cue +1 s keeping its duration;
+    - dragging the start 15 s left stops at the neighbour's end (21.000 s), and every time is on the frame grid;
+    - Tab reaches the start handle (a slider named "Start of caption “Short one”"); → and Shift+→ trim one frame and one second;
+    - every step is read back from the saved document on the server;
+    - on a locked track: no handles, and a drag changes nothing.
+  - **Language:**
+    - the menu has 18 options, from English through Other…;
+    - zh-Hant and ko store their codes and show the regional warning; ms shows none;
+    - choosing Other changes nothing; `english` is refused with a message; `FIL` is saved as `fil` and reopens as Other with `fil` after a reload; English hides the field again;
+    - the menu is disabled on a locked track.
+  - **Fonts:** the 24-render ±3% overlay gate; on-demand fetching as above; the menu's four groups.
+  - The S2 checks are unchanged, with the language step now using the menu.
+- **Browser, `phase3_m6_keyboard_a11y.py` (29 checks).** New check: Tab from a selected caption reaches its start handle (a named slider with a visible focus ring), and the Other… code field is reached with Tab. axe runs on two more states: "caption resize handles" and "caption language Other". **0 violations in every state.**
+
+- **Regression (final build, run in order, each with 0 console errors):**
+
+  | Suite | Result |
+  |---|---|
+  | `phase3_m6_keyboard_a11y.py` | 29/29, axe 0 |
+  | `phase3_m6_flow.py` | 38/38 |
+  | `phase3_m5_ux_flow.py` | 37/37 |
+  | `phase3_m5_flow.py` | 22/22 |
+  | `phase3_m4_flow.py` | 14/14 |
+  | `phase3_m3_flow.py` | passed (exit 0; `zoom_stops_at_limit` passed first time) |
+  | `phase3_m3_closeout.py` | 22/22 |
+  | `phase3_m2_flow.py`, `phase3_m1_flow.py`, `phase2_image_flow.py` | passed (exit 0) |
+  | `upload_progress_check.py`, `delete_flow_check.py`, `capture_screens.py` | passed (exit 0) |
+  | pytest | 862 passed, 17 skipped (180 s) |
+  | vitest | 243 passed |
+
+#### Known limitations
+
+- **Script coverage differs by family** (from each font's own cmap; recorded in `fonts.json`).
+  - Poppins has no Cyrillic or Vietnamese letters. Those are drawn with the Noto Sans SC fallback, which gives a mixed look. Letters no bundled font has still show the "boxes" warning.
+  - Oswald, Playfair Display, Merriweather and Open Sans cover only part of the Vietnamese block. Missing letters also fall back.
+  - Greek is partial or missing in several families.
+- **Noto Sans SC is still a Simplified Chinese font.** Japanese, Korean (Hangul shows as boxes), Traditional Chinese and Cantonese are not fully supported, and the warning says so.
+- **The language is metadata only.** It does not translate, detect speech or make subtitles.
+- **Very short cues at the lowest zooms:** a cue that would be narrower than 4 px is drawn 4 px wide so it can be seen and clicked. Its handles are outside it, and the Start and End fields in the Captions list stay exact.
+- **Touching cues:** when two cues touch, a selected or hovered narrow cue's outside handle covers 8 px of its neighbour's edge.
+- **Keyboard undo steps:** each arrow press on a handle is its own undo step.
+- **Loading:** the first time a family is shown, the preview says "Loading caption font…" until the file has loaded. The Noto Sans SC fallback is about 8 MB per weight and loads only when Chinese or other fallback text is shown.
+- **Rendering:** burning captions into video (libass with the same files) arrives in M7. Here libass is used only to measure and test.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

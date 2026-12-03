@@ -8,6 +8,7 @@
 //   * at most 4 caption tracks and 10,000 cues
 // Times land on the sequence frame grid. A locked track refuses every edit.
 // Text is only ever split between grapheme clusters.
+import { canonicalLanguage, validLanguage } from './captionLanguages'
 import type { CaptionCue, CaptionTrack, Timeline } from '../../types/video'
 import { allIds, type EditResult, MAX_DURATION_US, newId, toFrame } from './commands'
 import { clusters, nearestSplit } from './captionRules'
@@ -20,7 +21,7 @@ export const CAPTION_LIMITS = { tracks: 4, cues: 10_000, text: 500, lines: 3 }
 export const DEFAULT_CUE_TEXT = 'New caption'
 
 export interface CaptionStyle {
-  font: 'Inter' | 'Noto Sans' | 'Noto Sans SC'; size: number; color: string; outline: string; outline_px: number
+  font: CaptionFont; size: number; color: string; outline: string; outline_px: number
   bold: boolean; box: boolean; box_color: string; box_opacity: number; position: 'top' | 'middle' | 'bottom'
   margin_v: number; max_chars_per_line: number
 }
@@ -28,14 +29,23 @@ export const DEFAULT_STYLE: CaptionStyle = {
   font: 'Inter', size: 54, color: '#FFFFFF', outline: '#000000', outline_px: 3, bold: false, box: false,
   box_color: '#000000', box_opacity: 0.6, position: 'bottom', margin_v: 60, max_chars_per_line: 42,
 }
-export const FONT_CHOICES: { value: CaptionStyle['font']; label: string }[] = [
-  { value: 'Inter', label: 'Inter' }, { value: 'Noto Sans', label: 'Noto Sans' },
-  { value: 'Noto Sans SC', label: 'Noto Sans SC (Simplified Chinese)' },
+/** The bundled caption fonts, in menu order (timeline.FONTS; assets/fonts/fonts.json). Inter is the default. */
+export const CAPTION_FONTS = ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Nunito Sans', 'Noto Sans',
+  'Oswald', 'Merriweather', 'Playfair Display', 'Noto Sans SC'] as const
+export type CaptionFont = typeof CAPTION_FONTS[number]
+export type FontGroup = 'Sans-serif' | 'Condensed / display' | 'Serif' | 'CJK'
+export const FONT_GROUPS: FontGroup[] = ['Sans-serif', 'Condensed / display', 'Serif', 'CJK']
+export const FONT_CHOICES: { value: CaptionFont; label: string; group: FontGroup }[] = [
+  ...(['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Nunito Sans', 'Noto Sans'] as const)
+    .map((f) => ({ value: f, label: f, group: 'Sans-serif' as const })),
+  { value: 'Oswald', label: 'Oswald', group: 'Condensed / display' },
+  { value: 'Merriweather', label: 'Merriweather', group: 'Serif' },
+  { value: 'Playfair Display', label: 'Playfair Display', group: 'Serif' },
+  { value: 'Noto Sans SC', label: 'Noto Sans SC (Simplified Chinese)', group: 'CJK' },
 ]
 /** Schema ranges (timeline._caption_style). */
 export const STYLE_RANGES = { size: [12, 200], outline_px: [0, 12], box_opacity: [0, 1], margin_v: [0, 1000], max_chars_per_line: [16, 80] } as const
 const COLOR = /^#[0-9A-Fa-f]{6}$/
-const LANG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
 
 export const styleOf = (t: CaptionTrack): CaptionStyle => ({ ...DEFAULT_STYLE, ...(t.style as Partial<CaptionStyle>) })
 export const captionTracks = (doc: Timeline) => doc.tracks.filter((t): t is CaptionTrack => t.kind === 'caption')
@@ -327,8 +337,8 @@ export function setCaptionLanguage(doc0: Timeline, trackId: string, raw: string)
   const t0 = track(doc0, trackId)
   if (!t0) return { ok: false, error: 'Caption track not found.' }
   if (t0.locked) return locked(t0)
-  const lang = raw.trim()
-  if (!LANG.test(lang)) return { ok: false, error: 'A language code looks like “en”, “zh” or “pt-BR”.' }
+  const lang = canonicalLanguage(raw)
+  if (!validLanguage(lang)) return { ok: false, error: 'Enter a standard language code, such as “fil”, “sw” or “pt-PT”.' }
   const doc = clone(doc0)
   track(doc, trackId)!.language = lang
   return { ok: true, doc }

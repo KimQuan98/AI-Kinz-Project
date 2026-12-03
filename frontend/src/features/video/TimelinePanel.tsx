@@ -30,6 +30,11 @@ const TRACK_H = 52
 const HEAD_H = 44
 const RULER_H = 26
 const EDGE_PX = 7                 // trim handle width
+// Caption resize handles (S2 UX follow-up): inside a cue's edges when the cue is at least
+// CUE_INSIDE_MIN_PX wide (as the old edge zones), else just outside them, so the whole body
+// of a narrow cue still moves it and both edges stay reachable at any zoom.
+const CUE_HANDLE_PX = 8
+const CUE_INSIDE_MIN_PX = 3 * EDGE_PX
 const SNAP_PX = 8
 export const MIN_TIMELINE_H = HEAD_H + RULER_H + 3 * TRACK_H + 8      // never smaller than 3 tracks
 
@@ -440,7 +445,7 @@ export function TimelinePanel(props: {
   }
   // ── caption dragging (M6 S2): body moves, edges trim; neighbours clamp, so cues never overlap ──
   const cueDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; x0: number; base: Timeline; moved: boolean; result: EditResult | null } | null>(null)
-  const onCueDown = (e: PointerEvent<HTMLSpanElement>, id: string, sel: boolean, locked: boolean) => {
+  const onCueDown = (e: PointerEvent<HTMLSpanElement>, id: string, sel: boolean, locked: boolean, edge: 'move' | 'start' | 'end' = 'move') => {
     if (e.button !== 0) return
     e.stopPropagation()
     if (trackPress(true, e.altKey) === 'scrub') {
@@ -449,11 +454,15 @@ export function TimelinePanel(props: {
     if (e.shiftKey || e.ctrlKey || e.metaKey) { onSelect(sel ? selection.filter((x) => x !== id) : [...selection, id]); return }
     if (!sel || selection.length > 1) onSelect([id])
     if (locked || readOnly) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const off = e.clientX - rect.left
-    const mode = rect.width > 3 * EDGE_PX && off < EDGE_PX ? 'start' : rect.width > 3 * EDGE_PX && off > rect.width - EDGE_PX ? 'end' : 'move'
+    // The body always moves the cue; its start and end handles (separate elements) trim it.
+    if (edge !== 'move') {
+      // A pointer press on a handle focuses the cue, as a press on its body does, so the editor's
+      // keys (Delete, nudge, …) keep working after the drag; keyboard users reach the handle with Tab.
+      e.preventDefault()
+      e.currentTarget.parentElement?.querySelector<HTMLElement>('[data-cue]')?.focus({ preventScroll: true })
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
-    cueDrag.current = { id, mode, x0: e.clientX, base: doc, moved: false, result: null }
+    cueDrag.current = { id, mode: edge, x0: e.clientX, base: doc, moved: false, result: null }
   }
   const onCueMove = (e: PointerEvent<HTMLSpanElement>) => {
     if (clipScrub.current) { onPlayhead(scrubTime(e.clientX)); return }
@@ -473,6 +482,16 @@ export function TimelinePanel(props: {
     }
     d.result = dragCue(d.base, d.id, d.mode, dt)
     setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt }))
+  }
+  /** A focused resize handle: ←/→ move that edge one frame, Shift+←/→ one second (the same rules as dragging). */
+  const onCueHandleKey = (e: KeyboardEvent<HTMLSpanElement>, id: string, edge: 'start' | 'end') => {
+    const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0
+    if (!dir || e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    const step = e.shiftKey ? 1e6 : (1e6 * fps.den) / fps.num
+    const r = dragCue(doc, id, edge, dir * step)
+    if (r.ok && r.doc !== doc) onCommit(r)
   }
   const onCueUp = () => {
     if (clipScrub.current) { clipScrub.current = false; return }
@@ -705,15 +724,36 @@ export function TimelinePanel(props: {
                     ? [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
                       const sel = selection.includes(c.id)
                       const warn = captionWarnings(c.text, c.start_us, c.end_us, t.style, t.language, null)
+                      const wPx = usToPx(c.end_us - c.start_us)
+                      const inside = wPx >= CUE_INSIDE_MIN_PX
+                      const editable = !t.locked && !readOnly
+                      const short = c.text.length > 40 ? `${c.text.slice(0, 40)}…` : c.text
                       return (
-                        <span key={c.id} className={`tl-cue${sel ? ' selected' : ''}${warn.length ? ' warn' : ''}${t.locked ? ' locked' : ''}`} data-cue={c.id} role="button"
-                          tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
-                          aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
-                          style={{ left: usToPx(c.start_us), width: Math.max(4, usToPx(c.end_us - c.start_us)) }}
-                          title={warn.length ? [c.text, '', ...warn.map((w) => `⚠ ${w.message}`)].join(String.fromCharCode(10)) : c.text}
-                          onFocus={() => setRemembered((r) => (r[t.id] === c.id ? r : { ...r, [t.id]: c.id }))}
-                          onPointerDown={(e) => onCueDown(e, c.id, sel, t.locked)} onPointerMove={onCueMove}
-                          onPointerUp={onCueUp} onPointerCancel={onCueUp}>{c.text}</span>
+                        <span key={c.id} className={`tl-cue-wrap${sel ? ' selected' : ''}${inside ? '' : ' narrow'}`} data-cue-wrap={c.id}
+                          style={{ left: usToPx(c.start_us), width: Math.max(4, wPx) }}>
+                          <span className={`tl-cue${sel ? ' selected' : ''}${warn.length ? ' warn' : ''}${t.locked ? ' locked' : ''}`} data-cue={c.id} role="button"
+                            tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
+                            aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
+                            title={warn.length ? [c.text, '', ...warn.map((w) => `⚠ ${w.message}`)].join(String.fromCharCode(10)) : c.text}
+                            onFocus={() => setRemembered((r) => (r[t.id] === c.id ? r : { ...r, [t.id]: c.id }))}
+                            onPointerDown={(e) => onCueDown(e, c.id, sel, t.locked)} onPointerMove={onCueMove}
+                            onPointerUp={onCueUp} onPointerCancel={onCueUp}>{c.text}</span>
+                          {editable && (['start', 'end'] as const).map((edge) => {
+                            const at = edge === 'start' ? c.start_us : c.end_us
+                            return (
+                              <span key={edge} className={`cue-handle ${edge === 'start' ? 'l' : 'r'}`} data-cue-handle={edge} role="slider"
+                                tabIndex={sel && stops.has(c.id) ? 0 : -1}
+                                aria-label={`${edge === 'start' ? 'Start' : 'End'} of caption “${short}”`}
+                                aria-valuemin={0} aria-valuemax={14400} aria-valuenow={Math.round(at / 1000) / 1000}
+                                aria-valuetext={`${timecode(at, fps)}. Left and Right arrows: one frame; with Shift: one second`}
+                                aria-orientation="horizontal"
+                                style={{ width: CUE_HANDLE_PX }}
+                                onKeyDown={(e) => onCueHandleKey(e, c.id, edge)}
+                                onPointerDown={(e) => onCueDown(e, c.id, sel, t.locked, edge)} onPointerMove={onCueMove}
+                                onPointerUp={onCueUp} onPointerCancel={onCueUp} />
+                            )
+                          })}
+                        </span>
                       )
                     })
                     : inView(t.items as Item[]).map((it) => {

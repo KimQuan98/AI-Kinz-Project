@@ -10,11 +10,27 @@
     "s3_time_fields_type_and_nudge": true,
     "s3_split_merge_delete_add": true,
     "s4_overlay_cap_height_within_3pct_per_family": true,
+    "ux_overlay_within_3pct_all_12_families_regular_and_bold": true,
     "s4_mixed_latin_and_chinese_cue": true,
     "s4_style_panel_and_regional_warning": true,
     "s4_line_counts_match_python": true,
     "s5_export_srt_vtt_round_trip": true,
     "s2_import_checkpoint_while_save_in_flight": true,
+    "ux_handles_cue_below_old_threshold": true,
+    "ux_handles_visible_outside_with_resize_cursor": true,
+    "ux_handle_right_changes_end": true,
+    "ux_handle_left_changes_start": true,
+    "ux_body_moves_keeping_duration": true,
+    "ux_frame_grid_and_neighbour_clamp": true,
+    "ux_handles_keyboard_named_slider": true,
+    "ux_handles_saved": true,
+    "ux_locked_track_not_editable": true,
+    "ux_language_dropdown_names_and_other_last": true,
+    "ux_language_listed_stores_code_and_regional_warning": true,
+    "ux_language_other_custom_code": true,
+    "ux_language_disabled_on_locked_track": true,
+    "ux_fonts_only_needed_faces_are_fetched": true,
+    "ux_font_menu_12_families_in_4_groups": true,
     "box_selects_3_clips_on_2_tracks": true,
     "box_add_with_ctrl_shift_and_escape_cancels": true,
     "plain_drag_still_moves_the_playhead": true,
@@ -120,25 +136,25 @@
       "after_drag": [
         {
           "end_us": 2000000,
-          "id": "q_3go49qqv",
+          "id": "q_1tx80w6d",
           "start_us": 500000,
           "text": "Hello there & welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_45rseys1",
+          "id": "q_mrsfj5we",
           "start_us": 2000000,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_7czzit64",
+          "id": "q_9ian0iuk",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_jnhfa4ui",
+          "id": "q_1qeid7xi",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -146,25 +162,25 @@
       "after_fields": [
         {
           "end_us": 2000000,
-          "id": "q_3go49qqv",
+          "id": "q_1tx80w6d",
           "start_us": 500000,
           "text": "Hello there and welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_45rseys1",
+          "id": "q_mrsfj5we",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_7czzit64",
+          "id": "q_9ian0iuk",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_jnhfa4ui",
+          "id": "q_1qeid7xi",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -175,25 +191,25 @@
       "final": [
         {
           "end_us": 2000000,
-          "id": "q_3go49qqv",
+          "id": "q_1tx80w6d",
           "start_us": 500000,
           "text": "Hello there\nand welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_45rseys1",
+          "id": "q_mrsfj5we",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 5500000,
-          "id": "q_avxxadkn",
+          "id": "q_3j0ijlvk",
           "start_us": 4500000,
           "text": "New caption"
         },
         {
           "end_us": 6000000,
-          "id": "q_7czzit64",
+          "id": "q_9ian0iuk",
           "start_us": 5500000,
           "text": "\u4e2d\u6587 caption"
         }
@@ -251,6 +267,279 @@
           1456
         ],
         "data_font": "Inter"
+      },
+      "Inter|HHHH|bold": {
+        "browser_h": 120.15,
+        "libass_h": 120,
+        "ratio_h": 1.0012,
+        "browser_w": 472.67,
+        "libass_w": 472,
+        "ratio_w": 1.0014,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Inter"
+      },
+      "Roboto|HHHH": {
+        "browser_h": 108.26,
+        "libass_h": 108,
+        "ratio_h": 1.0024,
+        "browser_w": 409.29,
+        "libass_w": 406,
+        "ratio_w": 1.0081,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Roboto"
+      },
+      "Roboto|HHHH|bold": {
+        "browser_h": 108.26,
+        "libass_h": 108,
+        "ratio_h": 1.0024,
+        "browser_w": 411.93,
+        "libass_w": 407,
+        "ratio_w": 1.0121,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Roboto"
+      },
+      "Open Sans|HHHH": {
+        "browser_h": 99.02,
+        "libass_h": 99,
+        "ratio_h": 1.0002,
+        "browser_w": 382.89,
+        "libass_w": 382,
+        "ratio_w": 1.0023,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Open Sans"
+      },
+      "Open Sans|HHHH|bold": {
+        "browser_h": 100.34,
+        "libass_h": 99,
+        "ratio_h": 1.0136,
+        "browser_w": 401.37,
+        "libass_w": 400,
+        "ratio_w": 1.0034,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Open Sans"
+      },
+      "Lato|HHHH": {
+        "browser_h": 101.66,
+        "libass_h": 101,
+        "ratio_h": 1.0066,
+        "browser_w": 406.65,
+        "libass_w": 406,
+        "ratio_w": 1.0016,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Lato"
+      },
+      "Lato|HHHH|bold": {
+        "browser_h": 102.98,
+        "libass_h": 102,
+        "ratio_h": 1.0096,
+        "browser_w": 413.25,
+        "libass_w": 412,
+        "ratio_w": 1.003,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Lato"
+      },
+      "Montserrat|HHHH": {
+        "browser_h": 91.1,
+        "libass_h": 90,
+        "ratio_h": 1.0122,
+        "browser_w": 390.81,
+        "libass_w": 386,
+        "ratio_w": 1.0125,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Montserrat"
+      },
+      "Montserrat|HHHH|bold": {
+        "browser_h": 89.78,
+        "libass_h": 90,
+        "ratio_h": 0.9976,
+        "browser_w": 396.09,
+        "libass_w": 394,
+        "ratio_w": 1.0053,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Montserrat"
+      },
+      "Poppins|HHHH": {
+        "browser_h": 79.22,
+        "libass_h": 79,
+        "ratio_h": 1.0028,
+        "browser_w": 295.75,
+        "libass_w": 295,
+        "ratio_w": 1.0025,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Poppins"
+      },
+      "Poppins|HHHH|bold": {
+        "browser_h": 79.22,
+        "libass_h": 80,
+        "ratio_h": 0.9902,
+        "browser_w": 318.19,
+        "libass_w": 318,
+        "ratio_w": 1.0006,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Poppins"
+      },
+      "Nunito Sans|HHHH": {
+        "browser_h": 97.7,
+        "libass_h": 98,
+        "ratio_h": 0.997,
+        "browser_w": 398.73,
+        "libass_w": 401,
+        "ratio_w": 0.9943,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Nunito Sans"
+      },
+      "Nunito Sans|HHHH|bold": {
+        "browser_h": 99.02,
+        "libass_h": 98,
+        "ratio_h": 1.0104,
+        "browser_w": 409.29,
+        "libass_w": 410,
+        "ratio_w": 0.9983,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Nunito Sans"
+      },
+      "Noto Sans|HHHH|bold": {
+        "browser_h": 93.74,
+        "libass_h": 94,
+        "ratio_h": 0.9972,
+        "browser_w": 380.24,
+        "libass_w": 380,
+        "ratio_w": 1.0006,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Noto Sans"
+      },
+      "Oswald|HHHH": {
+        "browser_h": 95.06,
+        "libass_h": 95,
+        "ratio_h": 1.0006,
+        "browser_w": 248.22,
+        "libass_w": 248,
+        "ratio_w": 1.0009,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Oswald"
+      },
+      "Oswald|HHHH|bold": {
+        "browser_h": 95.06,
+        "libass_h": 95,
+        "ratio_h": 1.0006,
+        "browser_w": 271.98,
+        "libass_w": 272,
+        "ratio_w": 0.9999,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Oswald"
+      },
+      "Merriweather|HHHH": {
+        "browser_h": 97.7,
+        "libass_h": 97,
+        "ratio_h": 1.0072,
+        "browser_w": 411.93,
+        "libass_w": 411,
+        "ratio_w": 1.0023,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Merriweather"
+      },
+      "Merriweather|HHHH|bold": {
+        "browser_h": 97.7,
+        "libass_h": 97,
+        "ratio_h": 1.0072,
+        "browser_w": 422.49,
+        "libass_w": 420,
+        "ratio_w": 1.0059,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Merriweather"
+      },
+      "Playfair Display|HHHH": {
+        "browser_h": 100.34,
+        "libass_h": 100,
+        "ratio_h": 1.0034,
+        "browser_w": 417.21,
+        "libass_w": 416,
+        "ratio_w": 1.0029,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Playfair Display"
+      },
+      "Playfair Display|HHHH|bold": {
+        "browser_h": 100.34,
+        "libass_h": 100,
+        "ratio_h": 1.0034,
+        "browser_w": 443.62,
+        "libass_w": 444,
+        "ratio_w": 0.9991,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Playfair Display"
+      },
+      "Noto Sans SC|HHHH|bold": {
+        "browser_h": 101.66,
+        "libass_h": 102,
+        "ratio_h": 0.9967,
+        "browser_w": 393.45,
+        "libass_w": 394,
+        "ratio_w": 0.9986,
+        "frame_px": [
+          818,
+          1456
+        ],
+        "data_font": "Noto Sans SC"
       }
     },
     "export": {
@@ -325,6 +614,142 @@
           "Race two"
         ]
       ]
+    },
+    "caption_handles": {
+      "narrow_px": 12.578125,
+      "pps": 12.58203125,
+      "handles": [
+        {
+          "edge": "start",
+          "opacity": "1",
+          "cursor": "ew-resize",
+          "outside": true,
+          "w": 8
+        },
+        {
+          "edge": "end",
+          "opacity": "1",
+          "cursor": "ew-resize",
+          "outside": true,
+          "w": 8
+        }
+      ],
+      "h0": [
+        30000000,
+        31000000
+      ],
+      "h1": [
+        30000000,
+        33000000
+      ],
+      "h2": [
+        27000000,
+        33000000
+      ],
+      "h3": [
+        28000000,
+        34000000
+      ],
+      "h4": [
+        21000000,
+        34000000
+      ],
+      "h5": [
+        22033334,
+        34000000
+      ],
+      "kb_focus": {
+        "role": "slider",
+        "edge": "start",
+        "label": "Start of caption \u201cShort one\u201d",
+        "text": "0:00:21:00. Left and Right arrows: one frame; with Shift: one second"
+      },
+      "names": [
+        "Start of caption \u201cShort one\u201d",
+        "End of caption \u201cShort one\u201d"
+      ],
+      "locked_handles": 0,
+      "locked_after": {
+        "q_l": [
+          50000000,
+          51000000
+        ]
+      }
+    },
+    "language": {
+      "options": [
+        "English",
+        "Bahasa Melayu",
+        "Chinese (Simplified)",
+        "Chinese (Traditional)",
+        "Cantonese",
+        "Tamil",
+        "Indonesian",
+        "Thai",
+        "Vietnamese",
+        "Japanese",
+        "Korean",
+        "Hindi",
+        "Arabic",
+        "Spanish",
+        "French",
+        "German",
+        "Portuguese (Brazil)",
+        "Other\u2026"
+      ],
+      "steps": {
+        "zh-Hant": [
+          "zh-Hant",
+          1
+        ],
+        "ko": [
+          "ko",
+          1
+        ],
+        "ms": [
+          "ms",
+          0
+        ]
+      },
+      "invalid_msg": "\u201cenglish\u201d is not a standard language code. Use a code such as fil, sw or pt-PT.",
+      "custom_saved": "fil",
+      "reopened": [
+        "__other__",
+        "fil"
+      ]
+    },
+    "fonts_on_demand": {
+      "first": [
+        "Roboto-Regular.ttf"
+      ],
+      "second": [
+        "NotoSansSC-Regular.otf",
+        "Roboto-Regular.ttf"
+      ],
+      "third": [
+        "NotoSansSC-Regular.otf",
+        "Oswald-Regular.ttf",
+        "Roboto-Regular.ttf"
+      ],
+      "groups": [
+        [
+          "Sans-serif",
+          8
+        ],
+        [
+          "Condensed / display",
+          1
+        ],
+        [
+          "Serif",
+          2
+        ],
+        [
+          "CJK",
+          1
+        ]
+      ],
+      "sample": "Oswald loaded"
     },
     "box": {
       "first": [
@@ -401,6 +826,6 @@
       ]
     }
   },
-  "passed": 22,
-  "total": 22
+  "passed": 38,
+  "total": 38
 }

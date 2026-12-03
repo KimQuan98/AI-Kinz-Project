@@ -14,6 +14,7 @@ import {
   setCueText, setCueTimes, splitCue, styleOf,
 } from './captionCommands'
 import type { CaptionFontState } from './captionFonts'
+import { canonicalLanguage, LANG_MAX, LANGUAGES, languageChoice, OTHER, validLanguage } from './captionLanguages'
 import { captionWarnings, cps, isRegionalLang, lineCounts, REGIONAL_WARNING } from './captionRules'
 import { CaptionStylePanel } from './CaptionStyle'
 import type { EditResult } from './commands'
@@ -163,6 +164,62 @@ function ImportDialog({ parsed, track, fps, onApply, onClose }: {
   )
 }
 
+/** The caption track's language: a menu of common languages, and "Other…" with a
+ *  field for any standard (BCP 47) language code. A stored code that is not in
+ *  the menu shows as Other with the code filled in; nothing is replaced unless
+ *  the user picks or types another language. */
+function LanguageField({ doc, track, onCommit }: {
+  doc: Timeline; track: CaptionTrack; onCommit: (r: EditResult, opts?: { say?: string }) => boolean
+}) {
+  const stored = languageChoice(track.language)
+  const [otherOpen, setOtherOpen] = useState(false)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const choice = otherOpen ? OTHER : stored
+  const custom = draft ?? (stored === OTHER ? track.language : '')
+  const ids = useId()
+  const commitCustom = () => {
+    if (draft == null) return
+    const code = canonicalLanguage(draft)
+    if (!code) { setErr(null); setDraft(null); return }                 // empty: keep the stored language
+    if (!validLanguage(code)) { setErr(`“${draft.trim()}” is not a standard language code. Use a code such as fil, sw or pt-PT.`); return }
+    setErr(null); setDraft(null)
+    if (code !== track.language && onCommit(setCaptionLanguage(doc, track.id, code), { say: `Language set to ${code}` })) setOtherOpen(languageChoice(code) === OTHER)
+  }
+  return (
+    <div className="cap-lang-block">
+      <label className="ci-field cap-lang"><span>Language</span>
+        <select className="select sm" value={choice} disabled={track.locked} aria-describedby={`${ids}-help`} data-testid="caption-language"
+          onChange={(e) => {
+            const v = e.target.value
+            setErr(null); setDraft(null)
+            if (v === OTHER) { setOtherOpen(true); return }
+            setOtherOpen(false)
+            if (v !== track.language) onCommit(setCaptionLanguage(doc, track.id, v), { say: `Language set to ${LANGUAGES.find((l) => l.code === v)?.label ?? v}` })
+          }}>
+          {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          <option value={OTHER}>Other…</option>
+        </select>
+      </label>
+      {choice === OTHER && (
+        <div className="cap-lang-custom">
+          <label className="ci-field"><span>Enter language code</span>
+            <input className="input sm" value={custom} disabled={track.locked} placeholder="e.g. fil, sw, pt-PT" maxLength={LANG_MAX}
+              spellCheck={false} autoComplete="off" aria-invalid={err ? true : undefined} data-testid="caption-language-code"
+              aria-describedby={`${ids}-custom ${ids}-err`}
+              onChange={(e) => { setDraft(e.target.value); setErr(null) }} onBlur={commitCustom}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitCustom() } if (e.key === 'Escape') { setDraft(null); setErr(null) } }} />
+          </label>
+          <p id={`${ids}-custom`} className="small muted">Enter a standard language code for another language.</p>
+          {err && <p id={`${ids}-err`} className="form-error" role="alert" data-testid="caption-language-error">{err}</p>}
+        </div>
+      )}
+      <p id={`${ids}-help`} className="small muted cap-lang-help">Identifies the language used in this subtitle track. Helps AI Kinz check font
+        and regional character support. It does not translate the text.</p>
+    </div>
+  )
+}
+
 export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, projectMedia, selection, playheadUs, fonts,
   onSelect, onSeek, onCommit, onCheckpoint, onMediaAdded }: {
   doc: Timeline; sequenceId: string; revision: number; saved: boolean; projectId: string; projectMedia: Media[]
@@ -187,7 +244,6 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
   const fileRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
-  const [langDraft, setLangDraft] = useState<string | null>(null)
 
   // Follow the selection: a cue selected on the timeline scrolls into the list.
   const selCue = track?.cues.findIndex((c) => selection.includes(c.id)) ?? -1
@@ -239,7 +295,6 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
   }
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 3)
   const last = Math.min(track.cues.length, Math.ceil((scrollTop + LIST_H) / ROW_H) + 3)
-  const langNow = langDraft ?? track.language
   const literalTags = track.cues.filter((c) => /<[^<>\n]*>/.test(c.text)).length
 
   return (
@@ -260,16 +315,11 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
         <Button size="sm" disabled={tracks.length >= 4} title={tracks.length >= 4 ? 'At most 4 caption tracks' : 'Add another caption track (for another language)'}
           onClick={() => { const r = addCaptionTrack(doc); if (onCommit(r) && r.ok) setTrackId(captionTracks(r.doc).at(-1)!.id) }}>
           <Plus size={13} /> Track</Button>
-        <label className="ci-field cap-lang"><span>Language</span>
-          <input className="input sm" value={langNow} disabled={track.locked} aria-describedby="cap-lang-help" maxLength={12}
-            onChange={(e) => setLangDraft(e.target.value)}
-            onBlur={() => { if (langDraft != null && langDraft !== track.language) onCommit(setCaptionLanguage(doc, track.id, langDraft)); setLangDraft(null) }}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setLangDraft(null) }} />
-        </label>
       </div>
-      <p id="cap-lang-help" className="small muted">A code such as en, zh or pt-BR.</p>
+      <LanguageField key={track.id} doc={doc} track={track} onCommit={onCommit} />
       {isRegionalLang(track.language) && <div className="notice" role="status" data-testid="regional-warning"><AlertTriangle size={14} /> {REGIONAL_WARNING}.
-        Japanese, Traditional Chinese and Korean are not supported: some characters use Simplified Chinese shapes and others show as boxes.</div>}
+        Japanese, Korean, Traditional Chinese and Cantonese are not fully supported: the bundled Chinese font, Noto Sans SC, is Simplified
+        Chinese, so some characters use Simplified Chinese shapes and others show as boxes.</div>}
       {track.locked && <p className="small muted">“{track.name}” is locked: unlock it on the timeline to edit its captions.</p>}
 
       <section className="cap-section" aria-label="Import captions">

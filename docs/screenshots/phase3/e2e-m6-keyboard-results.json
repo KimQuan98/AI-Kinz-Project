@@ -28,6 +28,7 @@
     "focus_ring_on_every_tab_stop_unclipped": true,
     "announce_analysis_progress": true,
     "kb_captions_add_type_nudge_style_import": true,
+    "kb_caption_handles_and_language_other": true,
     "axe_no_serious_or_critical": true
   },
   "axe": {
@@ -42,7 +43,9 @@
     "Analyze tab": [],
     "clear-analysis confirm": [],
     "caption import dialog": [],
-    "Captions tab with cues": []
+    "Captions tab with cues": [],
+    "caption resize handles": [],
+    "caption language Other": []
   },
   "focus": {
     "stops": 79,
@@ -83,7 +86,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:01:11"
+      "Playhead 0:00:01:12"
     ],
     [
       "polite",
@@ -168,18 +171,18 @@
     ],
     "jkl": {
       "badge": "2\u00d7",
-      "paused_at": "0:00:02:18",
-      "k_plus_l": "0:00:02:19",
-      "k_plus_j": "0:00:02:18",
-      "after_j": "0:00:02:01"
+      "paused_at": "0:00:02:17",
+      "k_plus_l": "0:00:02:18",
+      "k_plus_j": "0:00:02:17",
+      "after_j": "0:00:02:00"
     },
     "roving": {
       "seen": [
-        "c_vhcshrk0",
-        "c_9yy00i9f",
-        "c_8wt82i7x",
-        "c_9yy00i9f",
-        "c_vhcshrk0"
+        "c_x9s5e2da",
+        "c_08jlg6su",
+        "c_z60g1y42",
+        "c_08jlg6su",
+        "c_x9s5e2da"
       ],
       "tab_stops": 2
     },
@@ -370,34 +373,35 @@
         "3%",
         "5%",
         "9%",
-        "12%",
+        "11%",
         "14%",
         "18%",
         "20%",
         "23%",
-        "27%",
+        "25%",
         "29%",
         "33%",
         "34%",
         "38%",
-        "42%",
+        "40%",
         "44%",
         "47%",
         "49%",
         "53%",
         "55%",
-        "57%",
+        "58%",
         "62%",
         "65%",
         "69%",
         "72%",
-        "77%",
+        "76%",
         "80%",
-        "84%",
-        "88%",
+        "83%",
+        "86%",
+        "89%",
         "0%"
       ],
-      "seconds": 5.0
+      "seconds": 5.3
     },
     "progress": [
       "Analysing long.mp4: 10%",
@@ -435,6 +439,16 @@
       ],
       "size": 60,
       "focus_in_dialog": true
+    },
+    "caption_handles_keyboard": {
+      "handle": {
+        "role": "slider",
+        "edge": "start",
+        "label": "Start of caption \u201cTyped with keys\u201d",
+        "valuetext": "0:00:00:00. Left and Right arrows: one frame; with Shift: one second",
+        "ring": true
+      },
+      "other_focus": true
     }
   },
   "announcements_before_reload": [
@@ -464,10 +478,6 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:18"
-    ],
-    [
-      "polite",
       "Paused"
     ],
     [
@@ -484,7 +494,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:01"
+      "Playhead 0:00:02:00"
     ],
     [
       "polite",
@@ -520,6 +530,6 @@
     ]
   ],
   "axe_blocking": [],
-  "passed": 28,
-  "total": 28
+  "passed": 29,
+  "total": 29
 }

@@ -26,7 +26,10 @@ editing flow uses only key presses, with no mouse calls:
      the import report dialog keeps focus inside, offset 10 s, "Add captions". The saved cues and size are checked.
 Focus: every Tab stop of the page shows a ring (outline or box-shadow) that no scrolling or clipping
 ancestor cuts off (inset rings are inside the element).
-axe-core 4.14.1 on each editor state (S2 adds the caption import dialog and the Captions tab with cues). Gate: 0 serious and 0 critical; the rest is listed.
+ 10. S2 UX follow-up: Tab from a selected caption reaches its start handle (a named slider with a focus ring);
+     the Language menu's "Other…" code field is reached with Tab.
+axe-core 4.14.1 on each editor state (S2 adds the caption import dialog and the Captions tab with cues; the S2 UX
+follow-up adds the caption resize handles and the Language menu with "Other…" open). Gate: 0 serious and 0 critical; the rest is listed.
 Announcements: the live-region text after a nudge, a save and analysis progress.
 
 Writes screenshots 48–52, 56 and 62 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
@@ -670,6 +673,25 @@ def main() -> int:
                          (10 * S + 500_000, 12 * S, "One"), (13 * S, 14 * S, "Two")]
                 and ct["style"].get("size") == 60 and in_dialog)
             results["announcements"] = announced(page)
+            # 10. S2 UX follow-up: a selected caption shows its resize handles (named sliders, reached with Tab,
+            #     with a visible focus ring); the Language menu with "Other…" open. Both states pass axe.
+            page.locator(".tl-cue").first.click(); page.wait_for_timeout(200)
+            page.locator(".tl-cue").first.focus(); page.keyboard.press("Tab")
+            handle = page.evaluate("""() => { const a = document.activeElement, cs = getComputedStyle(a)
+              return { role: a.getAttribute('role'), edge: a.dataset.cueHandle ?? null, label: a.getAttribute('aria-label'),
+                       valuetext: a.getAttribute('aria-valuetext'), ring: cs.boxShadow !== 'none' || cs.outlineStyle !== 'none' } }""")
+            blocking += axe(page, "caption resize handles", results["axe"])
+            page.locator("[data-testid=caption-language]").focus()
+            page.locator("[data-testid=caption-language]").select_option("__other__"); page.wait_for_timeout(200)
+            tab_to(page, "el.dataset.testid === 'caption-language-code'")
+            other_focus = page.evaluate("() => document.activeElement.dataset.testid === 'caption-language-code'")
+            blocking += axe(page, "caption language Other", results["axe"])
+            page.keyboard.press("Escape")
+            page.locator("[data-testid=caption-language]").select_option("en"); page.wait_for_timeout(200)
+            results["notes"]["caption_handles_keyboard"] = {"handle": handle, "other_focus": other_focus}
+            chk["kb_caption_handles_and_language_other"] = (
+                handle["role"] == "slider" and handle["edge"] == "start" and (handle["label"] or "").startswith("Start of caption “")
+                and handle["ring"] and other_focus)
             chk["axe_no_serious_or_critical"] = not blocking
             results["axe_blocking"] = blocking
             page.screenshot(path=str(OUT / "52-m6-keyboard-end.png"))

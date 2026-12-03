@@ -1,12 +1,12 @@
-// Caption style panel (PHASE3_M6_PLAN.md §3.3, §4): font (the three bundled
-// families), size, bold, text colour, outline colour and width, box with
+// Caption style panel (PHASE3_M6_PLAN.md §3.3, §4): font (the 12 bundled
+// families, grouped; a sample line in the chosen face, loaded on demand), size, bold, text colour, outline colour and width, box with
 // colour and opacity, position, vertical margin and characters per line.
 // Ranges are the schema's; side margins are fixed at 5% of the width. Each
 // change is one undoable command.
 import { useState } from 'react'
 import type { CaptionTrack, Timeline } from '../../types/video'
-import { type CaptionStyle, FONT_CHOICES, STYLE_RANGES, setCaptionStyle, styleOf } from './captionCommands'
-import type { CaptionFontState } from './captionFonts'
+import { type CaptionStyle, FONT_CHOICES, FONT_GROUPS, STYLE_RANGES, setCaptionStyle, styleOf } from './captionCommands'
+import { type CaptionFontState, captionFontFamily, useCaptionFaces } from './captionFonts'
 import type { EditResult } from './commands'
 
 function NumberInput({ label, value, range, step = 1, disabled, onCommit, suffix }: {
@@ -45,6 +45,7 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
 }) {
   const st = styleOf(track)
   const off = track.locked
+  const face = useCaptionFaces(fonts, [{ family: st.font, bold: st.bold }])
   const set = (patch: Partial<CaptionStyle>, group?: string) => onCommit(setCaptionStyle(doc, track.id, patch), group ? { group } : undefined)
   return (
     <details className="cap-section cap-style" open>
@@ -52,10 +53,22 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
       <div className="cs-grid">
         <label className="ci-field cs-field cs-wide">
           <span>Font</span>
-          <select className="select sm" value={st.font} disabled={off} onChange={(e) => set({ font: e.target.value as CaptionStyle['font'] })}>
-            {FONT_CHOICES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          <select className="select sm" value={st.font} disabled={off} aria-describedby="cs-font-sample" data-testid="caption-font"
+            onChange={(e) => set({ font: e.target.value as CaptionStyle['font'] })}>
+            {FONT_GROUPS.map((g) => (
+              <optgroup key={g} label={g}>
+                {FONT_CHOICES.filter((f) => f.group === g).map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </optgroup>))}
           </select>
         </label>
+        <div className="cs-sample cs-wide" id="cs-font-sample" data-testid="font-sample" data-fonts={face.status} data-font={st.font}>
+          <span className="cs-sample-text" style={{ fontFamily: captionFontFamily(st.font), fontWeight: st.bold ? 700 : 400 }} aria-hidden="true">
+            {st.font === 'Noto Sans SC' ? 'Aa 字幕预览 123' : 'Aa Caption preview 123'}</span>
+          <span className="small muted" role="status">
+            {fonts.status === 'loading' || face.status === 'loading' ? `Loading ${st.font}${st.bold ? ' Bold' : ''}…`
+              : face.status === 'failed' ? `${face.failed.join(', ')} did not load: the preview uses a fallback and is not accurate.`
+                : face.status === 'ready' ? `${st.font}${st.bold ? ' Bold' : ''} loaded` : ''}</span>
+        </div>
         <NumberInput label="Size" value={st.size} range={STYLE_RANGES.size} disabled={off} onCommit={(v) => set({ size: v })} suffix="at the sequence height" />
         <label className="check-row cs-field"><input type="checkbox" checked={st.bold} disabled={off} onChange={(e) => set({ bold: e.target.checked })} /> Bold</label>
         <ColorInput label="Text colour" value={st.color} disabled={off} onCommit={(v) => set({ color: v }, `cap-color:${track.id}`)} />

@@ -13,7 +13,11 @@ import { type FontCoverage, fontRuns } from './captionRules'
 
 /** CSS px per ASS font-size unit, measured from libass cap height
  *  (tools/build_font_manifest.py → assets/fonts/fonts.json; vitest keeps them equal). */
-export const ASS_TO_CSS: Record<CaptionStyle['font'], number> = { 'Inter': 0.8247, 'Noto Sans': 0.6583, 'Noto Sans SC': 0.6889 }
+export const ASS_TO_CSS: Record<CaptionStyle['font'], number> = {
+  'Inter': 0.8247, 'Roboto': 0.7596, 'Open Sans': 0.6934, 'Lato': 0.7048, 'Montserrat': 0.6429, 'Poppins': 0.5659,
+  'Nunito Sans': 0.695, 'Noto Sans': 0.6583, 'Oswald': 0.5864, 'Merriweather': 0.6528, 'Playfair Display': 0.8757,
+  'Noto Sans SC': 0.6889,
+}
 export const SIDE_MARGIN = 0.05
 
 function rgba(hex: string, a: number) {

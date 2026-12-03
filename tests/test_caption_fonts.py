@@ -1,6 +1,7 @@
 """M6 S2: bundled caption fonts — manifest, hashes, OFL notices, the cmap
 reader, coverage and fallback, regional forms, and the font routes
-(PHASE3_M6_PLAN.md §4, §10.2 "Fonts")."""
+(PHASE3_M6_PLAN.md §4, §10.2 "Fonts"). S2 UX follow-up: 12 families, each
+with its own Regular and Bold file and its own libass measurement."""
 import hashlib
 import json
 import shutil
@@ -12,15 +13,20 @@ from conftest import BASE
 from studio_api.video import fonts
 from studio_api.video.timeline import FONTS
 
-FILES = ["Inter-Regular.ttf", "Inter-Bold.ttf", "NotoSans-Regular.ttf", "NotoSans-Bold.ttf",
-         "NotoSansSC-Regular.otf", "NotoSansSC-Bold.otf"]
+FAMILIES = ("Inter", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Nunito Sans", "Noto Sans",
+            "Oswald", "Merriweather", "Playfair Display", "Noto Sans SC")
+STEMS = ["Inter", "Roboto", "OpenSans", "Lato", "Montserrat", "Poppins", "NunitoSans", "NotoSans", "Oswald",
+         "Merriweather", "PlayfairDisplay"]
+FILES = [f"{s}-{w}.ttf" for s in STEMS for w in ("Regular", "Bold")] + ["NotoSansSC-Regular.otf", "NotoSansSC-Bold.otf"]
+NEW_IN_UX_FOLLOW_UP = {"Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Nunito Sans", "Oswald", "Merriweather",
+                       "Playfair Display"}
 
 
 def manifest():
     return json.loads(fonts.MANIFEST.read_text(encoding="utf-8"))
 
 
-def test_manifest_lists_the_six_files_with_matching_hashes():
+def test_manifest_lists_the_24_files_with_matching_hashes():
     m = manifest()
     assert [f["file"] for f in m["files"]] == FILES
     for f in m["files"]:
@@ -29,25 +35,92 @@ def test_manifest_lists_the_six_files_with_matching_hashes():
         assert f["source_url"].startswith("https://") and f["release"] and f["version"]
         assert f["bold"] == ("Bold" in f["file"]) and f["weight"] == (700 if f["bold"] else 400)
     assert fonts.status() == {"available": True, "reason": None}
+    assert len(m["files"]) == 24 and sum(f["size"] for f in m["files"]) == 23_703_496
+
+
+def test_every_family_has_its_own_regular_and_bold_static_file():
+    m = manifest()
+    for fam in FAMILIES:
+        faces = sorted((f["weight"], f["bold"]) for f in m["files"] if f["family"] == fam)
+        assert faces == [(400, False), (700, True)], fam
+    for f in m["files"]:
+        meta = fonts.read_font((fonts.FONT_DIR / f["file"]).read_bytes())
+        assert meta["family"] == f["family"] and meta["weight"] == f["weight"], f["file"]
+        assert "fvar" not in fonts._tables((fonts.FONT_DIR / f["file"]).read_bytes()), f"{f['file']} is a variable font"
+
+
+def test_new_fonts_come_from_pinned_official_sources():
+    for f in manifest()["files"]:
+        if f["family"] in NEW_IN_UX_FOLLOW_UP:
+            url = f["source_url"]
+            assert url.startswith(("https://raw.githubusercontent.com/", "https://github.com/googlefonts/")), url
+            assert "fonts.googleapis.com" not in url and "fonts.gstatic.com" not in url
+            assert "/releases/download/" in url or len(url.split("/")[5]) == 40, url   # a release, or a full commit SHA
 
 
 def test_fonts_allow_list_equals_the_manifest_families():
-    assert FONTS == ("Inter", "Noto Sans", "Noto Sans SC")
-    assert [f["family"] for f in manifest()["families"]] == list(FONTS)
-    assert manifest()["families"][2]["menu_label"] == "Noto Sans SC (Simplified Chinese)"
+    assert FONTS == FAMILIES and FONTS[0] == "Inter"
+    m = manifest()
+    assert [f["family"] for f in m["families"]] == list(FONTS)
+    assert m["families"][-1]["menu_label"] == "Noto Sans SC (Simplified Chinese)"
+    groups = {f["family"]: f["group"] for f in m["families"]}
+    assert groups["Oswald"] == "Condensed / display" and groups["Playfair Display"] == groups["Merriweather"] == "Serif"
+    assert groups["Noto Sans SC"] == "CJK" and all(groups[f] == "Sans-serif" for f in FAMILIES[:8])
+
+
+def test_each_family_has_its_own_measurement_and_bold_agrees_within_3_percent():
+    fams = manifest()["families"]
+    assert len({f["libass_cap_px_at_200"] / f["cap_height_em"] for f in fams}) == len(fams)    # no ratio reused
+    for f in fams:
+        bold = f["libass_cap_px_at_200_bold"] / (200 * f["bold_cap_height_em"])
+        assert abs(bold / f["ass_to_css"] - 1) <= 0.03, (f["family"], f["ass_to_css"], bold)
+
+
+def test_the_s2_families_kept_their_measurements():
+    by = {f["family"]: f["ass_to_css"] for f in manifest()["families"]}
+    assert (by["Inter"], by["Noto Sans"], by["Noto Sans SC"]) == (0.8247, 0.6583, 0.6889)
+
+
+def test_default_style_font_is_inter_and_saved_fonts_are_kept():
+    from studio_api.video import timeline
+    assert timeline._caption_style({}, "s")["font"] == "Inter"                  # a new or unstyled track
+    for fam in FONTS:                                                            # an existing choice is kept as saved
+        assert timeline._caption_style({"font": fam}, "s")["font"] == fam
+    for bad in ("Arial", "inter", "Noto Sans JP", "", 3):
+        with pytest.raises(timeline.TimelineError):
+            timeline._caption_style({"font": bad}, "s")
+
+
+@pytest.mark.parametrize("code", ["en", "ms", "zh-Hans", "zh-Hant", "ta", "id", "ja", "ko", "th", "vi", "yue", "es", "fr",
+                                  "de", "pt-BR", "ar", "hi", "fil", "sw", "pt-PT", "zh-Hant-HK", "sr-Latn-RS", "es-419",
+                                  "de-CH-1996", "ZH-HANT", "en-abc", "zh"])
+def test_language_codes_accepted(code):
+    from studio_api.video import timeline
+    assert timeline.valid_language(code), code
+
+
+@pytest.mark.parametrize("code", ["", "e", "english", "en_US", "en-", "-en", "zh-Hant-HK-x", "pt-BR-", "1en", "en US",
+                                  "zh-Hans-Hant", "en-<b>", "a" * 40, "en-" + "a" * 9, None, 5])
+def test_language_codes_rejected(code):
+    from studio_api.video import timeline
+    assert not timeline.valid_language(code), code
 
 
 def test_ofl_notices_are_present_and_unchanged():
     for fam in manifest()["families"]:
         text = (fonts.FONT_DIR / fam["licence_file"]).read_text(encoding="utf-8")
-        assert "SIL OPEN FONT LICENSE Version 1.1" in text
+        assert "SIL OPEN FONT LICENSE Version 1.1" in text or "SIL Open Font License, Version 1.1" in text, fam
+        assert "Copyright" in text and ("PERMISSION & CONDITIONS" in text or "PERMISSION AND CONDITIONS" in text), fam
+    for f in manifest()["files"]:                       # each file's own licence field says OFL 1.1 too
+        names = fonts._names(fonts._tables((fonts.FONT_DIR / f["file"]).read_bytes())["name"])
+        assert "OFL" in names.get(14, "") or "Open Font License" in names.get(13, ""), f["file"]
     notice = (fonts.FONT_DIR / "FONTS.md").read_text(encoding="utf-8")
     for f in FILES:
         assert f in notice
     assert "Open Font License 1.1" in notice and "Reserved Font Names" in notice
 
 
-def test_cmap_reader_on_all_six_files():
+def test_cmap_reader_on_all_24_files():
     for name in FILES:
         meta = fonts.read_font((fonts.FONT_DIR / name).read_bytes())
         assert meta["family"] in FONTS and meta["ranges"]
@@ -57,9 +130,21 @@ def test_cmap_reader_on_all_six_files():
         if "SC" in name:
             assert fonts.covers(r, ord("中")) and fonts.covers(r, ord("あ"))
             assert meta["units_per_em"] == 1000
+        elif name.startswith("Poppins"):                           # Latin and Devanagari only
+            assert not fonts.covers(r, ord("ệ")) and not fonts.covers(r, ord("Ж"))
+            assert fonts.covers(r, ord("ह"))
         else:
             assert not fonts.covers(r, ord("中"))
-            assert fonts.covers(r, ord("ệ")) and fonts.covers(r, ord("Ж"))   # Vietnamese, Cyrillic
+            assert fonts.covers(r, ord("ệ")) and fonts.covers(r, ord("Ж")), name   # Vietnamese, Cyrillic
+
+
+def test_uncovered_text_in_a_new_font_still_warns():
+    # Poppins has no Cyrillic or Vietnamese: those letters are drawn in the Noto Sans SC fallback (a mixed look) …
+    assert fonts.runs("Hi Привет", "Poppins") == [("Hi ", "Poppins"), ("Привет", "Noto Sans SC")]
+    assert fonts.runs("ệ", "Poppins") == [("ệ", "Noto Sans SC")]
+    # … and letters no bundled font has (Armenian here) still give the "boxes" warning
+    assert fonts.uncovered("Բարեւ", "Poppins") == list("Բարեւ")
+    assert fonts.runs("Hi 你好", "Playfair Display") == [("Hi ", "Playfair Display"), ("你好", "Noto Sans SC")]
 
 
 def test_cmap_reader_rejects_non_fonts():
@@ -81,9 +166,10 @@ def test_coverage_warnings():
 
 
 def test_regional_forms_languages():
-    for lang in ("ja", "ko", "zh-TW", "zh-HK", "zh-Hant", "ja-JP"):
+    for lang in ("ja", "ko", "zh-TW", "zh-HK", "zh-MO", "zh-Hant", "ja-JP", "zh-Hant-HK", "zh-Hant-TW", "yue", "yue-HK",
+                 "yue-Hant", "JA", "zh-hant", "ko-KR"):
         assert fonts.regional(lang), lang
-    for lang in ("zh", "zh-CN", "en", "vi"):
+    for lang in ("zh", "zh-CN", "zh-Hans", "zh-Hans-HK", "yue-Hans", "en", "vi", "ms", "ta", "pt-BR", "fil"):
         assert not fonts.regional(lang), lang
 
 

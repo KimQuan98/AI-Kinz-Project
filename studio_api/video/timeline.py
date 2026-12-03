@@ -43,7 +43,9 @@ TRANSITIONS = ("fade", "fadeblack", "fadewhite", "dissolve", "wipeleft", "wiperi
                "circleclose", "radial", "smoothleft", "smoothright", "pixelize", "zoomin",
                "distance", "hblur")
 LOOKS = ("cinematic", "vintage", "bw", "warm", "cool", "vivid", "fade")   # processors.color_filter presets
-FONTS = ("Inter", "Noto Sans", "Noto Sans SC")                            # bundled OFL fonts (D3, C9; assets/fonts)
+# Bundled OFL caption fonts (D3, C9; assets/fonts), in menu order. Inter is the default.
+FONTS = ("Inter", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Nunito Sans", "Noto Sans",
+         "Oswald", "Merriweather", "Playfair Display", "Noto Sans SC")
 AUDIO_ROLES = ("dialogue", "music", "effects", "other")
 LOUDNESS = ("off", "-14", "-16", "-23")
 FITS = ("contain", "cover", "stretch")
@@ -52,7 +54,17 @@ POSITIONS = ("top", "middle", "bottom")
 _ID = re.compile(r"^[a-z]_[0-9a-z]{1,24}$")
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 _COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
-_LANG = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+# Caption track language: a BCP 47 tag (language[-Script][-REGION][-variant…]),
+# matched case-insensitively. _LANG_S2 is the S2 rule; every value it accepted
+# stays valid so older projects still load.
+_LANG_S2 = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+_LANG_BCP47 = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-(?:[A-Za-z]{2}|[0-9]{3}))?"
+                         r"(-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})){0,2}$")
+LANG_MAX = 35
+
+
+def valid_language(v) -> bool:
+    return isinstance(v, str) and len(v) <= LANG_MAX and bool(_LANG_S2.match(v) or _LANG_BCP47.match(v))
 
 
 class TimelineError(ValueError):
@@ -417,8 +429,8 @@ def validate_timeline(raw, media_lookup: MediaLookup):
               "locked": _bool(t.get("locked", False), f"{p}.locked")}
         if kind == "caption":
             lang = t.get("language", "en")
-            if not isinstance(lang, str) or not _LANG.match(lang):
-                raise TimelineError("must be a language code like 'en' or 'pt-BR'", f"{p}.language")
+            if not valid_language(lang):
+                raise TimelineError("must be a language code like 'en', 'zh-Hant' or 'pt-BR'", f"{p}.language")
             tr.update(language=lang, hidden=_bool(t.get("hidden", False), f"{p}.hidden"),
                       style=_caption_style(t.get("style", {}), f"{p}.style"),
                       cues=_cues(t.get("cues", []), f"{p}.cues", ids))

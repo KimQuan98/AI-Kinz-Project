@@ -2,6 +2,8 @@
 // The server is the authority: every save returns the normalised document,
 // which replaces the browser's copy.
 
+import type { CaptionFont, FontGroup } from '../features/video/captionCommands'
+
 export interface Fps { num: number; den: number }
 
 export interface SequenceSettings {
@@ -259,8 +261,11 @@ export interface PlanPreview { timeline: Timeline; duration_us: number; report: 
 // ── Captions without transcription (M6 S2) ─────────────────────────────────
 
 export interface FontFamilyInfo {
-  family: 'Inter' | 'Noto Sans' | 'Noto Sans SC'
+  family: CaptionFont
   menu_label: string
+  group: FontGroup
+  libass_cap_px_at_200_bold?: number
+  bold_cap_height_em?: number
   licence_file: string
   cap_height_em: number
   libass_cap_px_at_200: number

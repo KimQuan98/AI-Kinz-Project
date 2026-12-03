@@ -30,7 +30,7 @@ FONT_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 MANIFEST = FONT_DIR / "fonts.json"
 FALLBACK = "Noto Sans SC"
 # Regional-forms warning (C9): only the Simplified Chinese font is bundled.
-REGIONAL_LANGS = ("ja", "ko", "zh-TW", "zh-HK", "zh-Hant")
+REGIONAL_LANGS = ("ja", "ko", "zh-TW", "zh-HK", "zh-MO", "zh-Hant", "yue")
 REGIONAL_WARNING = "Regional glyph forms: only the Simplified Chinese font is bundled"
 MIME = {".ttf": "font/ttf", ".otf": "font/otf"}
 
@@ -264,4 +264,11 @@ def uncovered(text: str, family: str) -> list:
 
 
 def regional(language: str) -> bool:
-    return language in REGIONAL_LANGS or language.startswith(("ja-", "ko-"))
+    """Languages whose characters need glyph forms the Simplified Chinese font
+    does not have: Japanese, Korean, Traditional Chinese (any region), Cantonese."""
+    lang = language.lower()
+    if lang in (x.lower() for x in REGIONAL_LANGS):
+        return True
+    if lang.startswith("yue-"):
+        return not lang.startswith("yue-hans")          # Cantonese is written in Traditional characters unless marked Hans
+    return lang.startswith(("ja-", "ko-", "zh-hant-", "zh-tw-", "zh-hk-", "zh-mo-"))
