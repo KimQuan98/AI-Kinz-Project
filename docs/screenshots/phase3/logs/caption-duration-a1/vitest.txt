@@ -1,0 +1,9 @@
+
+ RUN  v5.1.0 C:/Users/User/GitHub/AI-Kinz-Project/Project AI Generate/video_editor/frontend
+
+
+ Test Files  11 passed (11)
+      Tests  260 passed (260)
+   Start at  21:55:33
+   Duration  331ms (import 36%, tests 31%, transform 23%, worker 9%)
+

@@ -359,7 +359,7 @@ Both are sent only to the room `user:<owner_id>`.
 - **Transitions** sit on the cut between two touching clips. The duration is at most half of each clip. If a source has no spare frames beyond the cut, the edge frame is held (`tpad=clone`), and the UI says so.
 - **Captions:**
   - cues sorted, with no overlap within a track
-  - each cue between 0.2 s and 20 s
+  - each cue at least 0.2 s (originally 0.2–20 s; the 20 s maximum was removed by M6 amendment A1, see `PHASE3_M6_PLAN.md`)
   - text at most 500 characters, with control characters removed
 - **Limits:**
   - 8 video, 8 audio and 4 caption tracks

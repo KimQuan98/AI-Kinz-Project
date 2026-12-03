@@ -1,0 +1,12 @@
+PASS manual_20_1s_30s_2min_1h_saved_exactly
+PASS long_captions_warn_but_are_not_refused
+PASS resize_long_caption_by_handles
+PASS long_caption_keyboard_and_time_field
+PASS merge_over_20s
+PASS import_srt_and_vtt_long_cues_exact
+PASS min_0_2s_still_enforced
+PASS four_hour_end_still_enforced
+PASS reload_shows_exact_times
+PASS restore_keeps_long_caption_exact
+PASS export_srt_vtt_exact_long_times
+11/11  console errors: 0

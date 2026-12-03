@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { CaptionTrack, Timeline } from '../../types/video'
-import type { EditResult } from './commands'
+import { type EditResult, MAX_DURATION_US } from './commands'
 import {
-  CAPTION_LIMITS, CUE_MAX_US, CUE_MIN_US, DEFAULT_STYLE, addCaptionTrack, addCue, addCuesAtOffset, captionTracks, cleanCueText,
+  CAPTION_LIMITS, CUE_MIN_US, DEFAULT_STYLE, addCaptionTrack, addCue, addCuesAtOffset, captionTracks, cleanCueText,
   cueAt, deleteCues, dragCue, mergeWithNext, replaceCues, setCaptionLanguage, setCaptionStyle, setCueText, setCueTimes,
   splitCue, splitText, styleOf,
 } from './captionCommands'
@@ -121,7 +121,7 @@ describe('caption commands', () => {
     expect(onGrid(t.start_us)).toBe(true)
     expect(err(setCueTimes(doc, 'q2', 500_000, 2_500_000))).toMatch(/overlap/)
     expect(err(setCueTimes(doc, 'q2', 2_000_000, 2_100_000))).toMatch(/0\.2 s/)
-    expect(err(setCueTimes(doc, 'q2', 2_000_000, 2_000_000 + CUE_MAX_US + FRAME))).toMatch(/20 s/)
+    expect(cap(ok(setCueTimes(doc, 'q2', 4_000_000, 24_100_000))).cues[1]).toMatchObject({ start_us: 4_000_000, end_us: 24_100_000 })  // no 20 s maximum (A1)
     // re-sorted after a time change
     expect(cap(ok(setCueTimes(doc, 'q2', 5_000_000, 6_000_000))).cues.map((c) => c.id)).toEqual(['q1', 'q2'])
     const swapped = cap(ok(setCueTimes(withCues([0, 1_000_000, 'a'], [2_000_000, 3_000_000, 'b']), 'q1', 4_000_000, 5_000_000))).cues
@@ -137,7 +137,7 @@ describe('caption commands', () => {
     const moved = cap(ok(dragCue(doc, 'q2', 'move', 123_456))).cues[1]!
     expect(onGrid(moved.start_us) && moved.end_us - moved.start_us === 1_000_000).toBe(true)
     const long = withCues([0, 1_000_000, 'a'])
-    expect(cap(ok(dragCue(long, 'q1', 'end', 60_000_000))).cues[0]!.end_us).toBe(CUE_MAX_US)
+    expect(cap(ok(dragCue(long, 'q1', 'end', 60_000_000))).cues[0]!.end_us).toBe(61_000_000)   // no 20 s maximum (A1)
     expect(dragCue(doc, 'q2', 'move', 0)).toEqual({ ok: true, doc })
   })
   it('split text: caret, nearest word, else nearest cluster (never inside one)', () => {
@@ -171,7 +171,8 @@ describe('caption commands', () => {
     const three = withCues([0, 1_000_000, 'a\nb'], [1_000_000, 2_000_000, 'c'])
     expect(cap(ok(mergeWithNext(three, 'q1'))).cues[0]!.text).toBe('a\nb c')
     expect(err(mergeWithNext(doc, 'q2'))).toMatch(/last caption/)
-    expect(err(mergeWithNext(withCues([0, 15_000_000, 'a'], [15_000_000, 21_000_000, 'b']), 'q1'))).toMatch(/20 s/)
+    expect(cap(ok(mergeWithNext(withCues([0, 15_000_000, 'a'], [15_000_000, 21_000_000, 'b']), 'q1'))).cues)
+      .toEqual([{ id: 'q1', start_us: 0, end_us: 21_000_000, text: 'a\nb' }])                     // over 20 s is fine (A1)
   })
   it('replace and add at an offset (import)', () => {
     const doc = withCues([0, 1_000_000, 'old'], [5_000_000, 6_000_000, 'keep'])
@@ -216,6 +217,54 @@ describe('caption commands', () => {
     expect(visibleCaptions(doc, 500_000).map((v) => v.text)).toEqual(['a'])
     cap(doc).hidden = true
     expect(visibleCaptions(doc, 500_000)).toEqual([])
+  })
+})
+
+describe('no per-caption maximum (M6 amendment A1): only 0.2 s, no overlap and 0 … 4 h', () => {
+  const S = 1_000_000, H = 3600 * S
+  const spans = (doc: Timeline) => cap(doc).cues.map((c) => [c.start_us, c.end_us])
+  it('exact times of 20.1 s, 30 s, 2 min, 1 h and the whole 4 h are accepted, exactly as typed', () => {
+    for (const len of [20.1 * S, 30 * S, 120 * S, 3600 * S, MAX_DURATION_US]) {
+      const doc = ok(setCueTimes(withCues([0, 1_000_000, 'a']), 'q1', 0, len))
+      expect(spans(doc)).toEqual([[0, len]])
+      expect(onGrid(len)).toBe(true)
+    }
+    const mid = ok(setCueTimes(withCues([0, 1_000_000, 'a'], [3 * H, 3 * H + S, 'b']), 'q1', 10 * S, 10 * S + 90 * 60 * S))
+    expect(spans(mid)).toEqual([[10 * S, 5_410 * S], [3 * H, 3 * H + S]])
+  })
+  it('the 0.2 s minimum, the 4 h limit and no overlap still refuse', () => {
+    const doc = withCues([0, 1_000_000, 'a'], [100 * S, 101 * S, 'b'])
+    expect(err(setCueTimes(doc, 'q1', 0, 166_667))).toMatch(/0\.2 s/)
+    expect(cap(ok(setCueTimes(doc, 'q1', 0, 200_000))).cues[0]!.end_us).toBe(200_000)
+    expect(err(setCueTimes(doc, 'q2', 100 * S, MAX_DURATION_US + FRAME))).toMatch(/4 hours/)
+    expect(err(setCueTimes(doc, 'q1', 0, 100 * S + FRAME))).toMatch(/overlap/)
+    expect(cap(ok(setCueTimes(doc, 'q1', 0, 100 * S))).cues[0]!.end_us).toBe(100 * S)     // touching is fine
+  })
+  it('lane drags lengthen a caption past 20 s, stopped only by a neighbour or 0 … 4 h', () => {
+    const doc = withCues([10 * S, 11 * S, 'a'], [200 * S, 201 * S, 'b'])
+    expect(spans(ok(dragCue(doc, 'q1', 'end', 59 * S)))[0]).toEqual([10 * S, 70 * S])
+    expect(spans(ok(dragCue(doc, 'q1', 'end', 500 * S)))[0]).toEqual([10 * S, 200 * S])       // the neighbour clamps
+    expect(spans(ok(dragCue(doc, 'q1', 'start', -60 * S)))[0]).toEqual([0, 11 * S])           // 0 clamps
+    expect(spans(ok(dragCue(doc, 'q2', 'end', 5 * H)))[1]).toEqual([200 * S, MAX_DURATION_US])  // 4 h clamps
+    const long = withCues([0, 30 * S, 'a'])
+    expect(spans(ok(dragCue(long, 'q1', 'move', 10 * S)))).toEqual([[10 * S, 40 * S]])           // a 30 s cue moves whole
+    expect(spans(ok(dragCue(long, 'q1', 'end', -40 * S)))).toEqual([[0, 200_000]])              // the 0.2 s minimum clamps
+  })
+  it('merging into a caption over 20 s (here 2 min) is allowed', () => {
+    const doc = withCues([0, 90 * S, 'one'], [90 * S, 120 * S, 'two'])
+    expect(cap(ok(mergeWithNext(doc, 'q1'))).cues).toEqual([{ id: 'q1', start_us: 0, end_us: 120 * S, text: 'one\ntwo' }])
+  })
+  it('imported cues over 20 s are kept exactly (replace and add at an offset); a 0.19 s or past-4 h one is refused', () => {
+    const inc = [{ start_us: 0, end_us: 20_100_000, text: 'a' }, { start_us: 20_100_000, end_us: 50_100_000, text: 'b' },
+      { start_us: 50_100_000, end_us: 3_650_100_000, text: 'c' }]
+    expect(spans(ok(replaceCues(withCues([0, S, 'x']), 't_c1', inc)))).toEqual(inc.map((c) => [c.start_us, c.end_us]))
+    expect(spans(ok(addCuesAtOffset(withCues(), 't_c1', inc, 10 * S)))).toEqual(inc.map((c) => [c.start_us + 10 * S, c.end_us + 10 * S]))
+    expect(err(replaceCues(withCues(), 't_c1', [{ start_us: 0, end_us: 190_000, text: 'a' }]))).toMatch(/0\.2 s/)
+    expect(err(replaceCues(withCues(), 't_c1', [{ start_us: 0, end_us: MAX_DURATION_US + 1, text: 'a' }]))).toMatch(/4 hours/)
+  })
+  it('a long caption is only warned about (1–7 s and 17 cps are guidance, not limits)', () => {
+    expect(captionWarnings('Long caption', 0, 30 * S, {}, 'en', null)).toEqual([{ code: 'long', message: '30.0 s on screen (at most 7 s)' }])
+    expect(captionWarnings('Long caption', 0, 2 * H, {}, 'en', null).map((w) => w.code)).toEqual(['long'])
   })
 })
 

@@ -199,3 +199,41 @@ def test_noto_sans_sc_is_an_allowed_caption_font(cap):
     assert save(cap["u"], cap["sid"], 1, t).status_code == 200
     t["tracks"][3]["style"] = {"font": "Arial"}
     assert save(cap["u"], cap["sid"], 2, t).status_code == 422
+
+
+# ── M6 amendment A1: captions over 20 s save, reload, restore and export exactly ──
+
+LONG_CUES = [{"id": "q_a", "start_us": 0, "end_us": 20_100_000, "text": "20.1 s"},
+             {"id": "q_b", "start_us": 20_100_000, "end_us": 50_100_000, "text": "30 s"},
+             {"id": "q_c", "start_us": 50_100_000, "end_us": 170_100_000, "text": "2 min"},
+             {"id": "q_d", "start_us": 170_100_000, "end_us": 3_770_100_000, "text": "1 hour"},
+             {"id": "q_e", "start_us": 7_200_000_000, "end_us": 14_400_000_000, "text": "2 hours, to the 4-hour end"}]
+
+
+def test_long_captions_save_reload_restore_and_export_exactly(cap):
+    from studio_api.video.captions import reading_warnings
+    u, sid = cap["u"], cap["sid"]
+    spans = [(c["start_us"], c["end_us"]) for c in LONG_CUES]
+    r2 = saved_with_cues(cap, LONG_CUES, reason="manual")
+    got = u.get(f"/api/v2/sequences/{sid}", base_url=BASE).get_json()
+    assert [(c["start_us"], c["end_us"]) for c in got["timeline"]["tracks"][3]["cues"]] == spans
+    assert got["sequence"]["duration_us"] == 14_400_000_000
+    for fmt in ("srt", "vtt"):
+        data = u.get(f"/api/v2/sequences/{sid}/captions/t_c1.{fmt}", base_url=BASE).data
+        assert [(c["start_us"], c["end_us"]) for c in parse(data, (30, 1))["cues"]] == spans
+    r3 = saved_with_cues(cap, [{"id": "q_z", "start_us": 0, "end_us": S, "text": "short"}], base=r2)
+    r = u.post(f"/api/v2/sequences/{sid}/restore", base_url=BASE, json={"revision": r2, "base_revision": r3})
+    assert r.status_code == 200, r.get_json()
+    back = u.get(f"/api/v2/sequences/{sid}", base_url=BASE).get_json()["timeline"]["tracks"][3]["cues"]
+    assert [(c["start_us"], c["end_us"]) for c in back] == spans
+    # Long captions are warned about, never refused.
+    assert [w["code"] for w in reading_warnings("2 min", 0, 120 * S, {}, "en")] == ["long"]
+
+
+def test_saving_still_refuses_a_caption_under_0_2_s_or_past_4_hours(cap):
+    t = json.loads(json.dumps(cap["seq"]["timeline"]))
+    for cues, part in [([{"id": "q_1", "start_us": 0, "end_us": 199_999, "text": "x"}], "0.2 s"),
+                       ([{"id": "q_1", "start_us": 0, "end_us": 14_400_000_001, "text": "x"}], "between")]:
+        t["tracks"][3]["cues"] = cues
+        r = save(cap["u"], cap["sid"], 1, t)
+        assert r.status_code == 422 and part in json.dumps(r.get_json()), r.get_json()

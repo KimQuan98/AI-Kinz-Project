@@ -362,3 +362,29 @@ def test_round_trip_on_the_frame_grid_is_exact():
                    FPS30)
     assert cues(export_vtt(snapped).encode(), FPS30) == snapped
     assert cues(export_srt(snapped)[0].encode(), FPS30) == snapped
+
+
+# ── M6 amendment A1: cues over 20 s are imported and exported exactly ────────
+
+LONG = [(0, 20_100_000), (20_100_000, 50_100_000), (50_100_000, 170_100_000), (170_100_000, 3_770_100_000),
+        (7_200_000_000, 14_400_000_000)]
+
+
+def test_long_cues_import_exactly_from_srt_and_vtt_and_export_back():
+    srt_text = srt("1", "00:00:00,000 --> 00:00:20,100", "a", "", "2", "00:00:20,100 --> 00:00:50,100", "b", "",
+                   "3", "00:00:50,100 --> 00:02:50,100", "c", "", "4", "00:02:50,100 --> 01:02:50,100", "d", "",
+                   "5", "02:00:00,000 --> 04:00:00,000", "e", "")
+    vtt_text = "\n".join(["WEBVTT", "", "00:00.000 --> 00:20.100", "a", "", "00:20.100 --> 00:50.100", "b", "",
+                          "00:50.100 --> 02:50.100", "c", "", "00:02:50.100 --> 01:02:50.100", "d", "",
+                          "02:00:00.000 --> 04:00:00.000", "e", ""])
+    for data in (srt_text, vtt_text.encode()):
+        out = parse(data, FPS30)
+        assert [(c["start_us"], c["end_us"]) for c in out["cues"]] == LONG
+        assert out["report"] == []                                   # nothing trimmed, moved or dropped
+        text, _ = export_srt(out["cues"])
+        assert [(c["start_us"], c["end_us"]) for c in cues(text.encode(), FPS30)] == LONG
+        assert [(c["start_us"], c["end_us"]) for c in cues(export_vtt(out["cues"]).encode(), FPS30)] == LONG
+
+
+def test_a_long_cue_still_stops_at_4_hours():
+    refused(srt("1", "02:00:00,000 --> 04:00:00,001", "x", ""), part="4 hours")

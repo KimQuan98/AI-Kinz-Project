@@ -34,7 +34,7 @@ LIMITS = {
     "items": 2000, "cues": 10_000, "markers": 500, "effects": 8,
     "doc_bytes": 2 * 1024 * 1024,
     "duration_us": 4 * 3600 * US,
-    "cue_text": 500, "cue_min_us": 200_000, "cue_max_us": 20 * US,
+    "cue_text": 500, "cue_min_us": 200_000,     # no per-caption maximum (M6 amendment A1): only duration_us bounds a cue
     "name": 60, "marker_label": 80,
 }
 
@@ -323,8 +323,8 @@ def _cues(v, path, ids):
         c = _obj(c, p, ("id", "start_us", "end_us", "text"), ("id", "start_us", "end_us", "text"))
         s = _int(c["start_us"], f"{p}.start_us", 0, LIMITS["duration_us"])
         e = _int(c["end_us"], f"{p}.end_us", 1, LIMITS["duration_us"])
-        if not LIMITS["cue_min_us"] <= e - s <= LIMITS["cue_max_us"]:
-            raise TimelineError("a caption lasts between 0.2 s and 20 s", p)
+        if e - s < LIMITS["cue_min_us"]:
+            raise TimelineError("a caption lasts at least 0.2 s", p)
         text = _text(c["text"], f"{p}.text", LIMITS["cue_text"], allow_newlines=True)
         if text.count("\n") > 2:
             raise TimelineError("a caption has at most 3 lines", f"{p}.text")

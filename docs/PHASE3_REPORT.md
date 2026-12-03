@@ -1876,6 +1876,123 @@ The browser test then checks interaction on the 30-minute sequence, with snappin
 
 No ASR, no `Testing123.mp4`, nothing from S3, S4, S5 or M7. S3 stays on hold.
 
+### S2 UX review 2, part 2: no 20-second maximum per caption (owner amendment A1)
+
+At the owner's request, the separate 20 s maximum per caption is removed everywhere. It is recorded as amendment A1 in `PHASE3_M6_PLAN.md`; `PHASE3_PLAN.md` has a one-line note at its caption rule.
+
+#### The rule now (frontend and backend agree)
+
+- **Enforced:**
+  - a caption lasts at least **0.2 s**;
+  - it lies within **0 … 4 h** (the existing sequence limit), so one caption may run the whole 4 hours;
+  - times sit on the **frame grid**;
+  - captions on one track **never overlap**.
+- **Unchanged limits:** ≤ 500 code points, ≤ 3 lines, ≤ 10,000 cues, 4 caption tracks, 4-hour sequences.
+- **Warnings only, not limits:**
+  - the reading guidance (1–7 s per caption and 17 characters per second) is shown as a warning;
+  - a 30 s or 2-hour caption shows "… s on screen (at most 7 s)" and is saved as typed.
+- **Generated captions:** speech captions (§3.2) keep the planned 1–7 s grouping. That code is S4 and has not been started.
+
+#### Where the 20 s limit was removed
+
+| Path | Before | Now |
+|---|---|---|
+| Server validator, `timeline.py` | `LIMITS["cue_max_us"] = 20 s`; "a caption lasts between 0.2 s and 20 s" | Key removed; "a caption lasts at least 0.2 s". The end is still bounded by `duration_us` (4 h). |
+| Typed times: `setCueTimes` via `timesError` (`captionCommands.ts`) | "A caption lasts at most 20 s." | Check removed. The 0.2 s, 0 … 4 h and overlap checks stay. |
+| Lane drags and keyboard trims: `dragCue` | Each edge clamped to `CUE_MAX_US` from the other | That clamp is removed. Edges are still clamped by neighbours, 0 … 4 h and 0.2 s. |
+| Merge: `mergeWithNext` | "The merged caption would last more than 20 s." | Check removed. Text and line limits stay. |
+| Import (replace and add at offset): `checkIncoming` | "between 0.2 s and 20 s" | "at least 0.2 s"; the 4-hour check stays. |
+| `CUE_MAX_US` constant | exported | deleted; nothing else used it |
+| SRT/VTT parser (`subtitles.py`), export, nudge | had no maximum | unchanged |
+
+After the change, a search for `cue_max`, `CUE_MAX` and "20 s" in `studio_api/` and `frontend/src/` finds no caption limit.
+
+#### Evidence
+
+**Browser: `phase3_m6_caption_duration.py` (new, port 5072).** Real Edge, real server, mouse and keyboard.
+1. **Manual captions.** Four captions are added with "Add caption at playhead" and lengthened by typing in their End field: 20.1 s, 30 s, 2 min and 1 h. Each is saved exactly, and each shows the "at most 7 s" warning with no error.
+2. **Editing a long caption.**
+   - Dragging the 2-minute caption's end handle 40 px shortens it by about 10 s.
+   - A 120 px drag lengthens it until it meets the next caption, the neighbour rule. No cap applies.
+   - Shift+→ on the 1-hour caption adds 1 s.
+   - Typing `2:00:00` in its End field gives a 1 h 57 min caption.
+   - Ctrl+S keeps this version as a checkpoint.
+3. **Merge.** Merging 15 s + 6 s gives one 21 s caption.
+4. **Import.** An SRT file (25 s, 3 min 0.5 s) and a VTT file (60 s, 1 h 30 min) are imported with "Replace track". The times are kept exactly.
+5. **Limits.**
+   - In the browser, a 0.1 s end shows "A caption lasts at least 0.2 s." and a `4:00:00.1` end shows "Captions must stay between 0 and 4 hours."; neither is saved.
+   - An end of exactly `4:00:00` is accepted.
+   - The server answers both invalid saves with 422.
+6. **Save, reload, restore, export.**
+   - After a reload, the page shows the exact saved times.
+   - Restoring the checkpoint brings back the 1 h 57 min caption exactly.
+   - The SRT and VTT downloads are byte-identical to the server's writer and parse back to the exact times.
+
+**Before and after.** The same browser test was run against the commit-1 code (`e7a5178`), which still had the 20 s rule. Results are in `e2e-m6-duration-before.json`. **8 of 10 checks failed**, and step 6 stopped on an import that had found no captions:
+- every End field over 20 s was refused with "A caption lasts at most 20 s.";
+- the merge was refused with "The merged caption would last more than 20 s.";
+- the long SRT/VTT cues were not imported;
+- the server refused with "a caption lasts between 0.2 s and 20 s".
+
+With this change: **11/11**. Screenshot: `70-m6-caption-long-durations.png`.
+
+**Unit tests (vitest, `m6s2.test.ts`).**
+- The three old "20 s" refusals became acceptances:
+  - typing 4 s → 24.1 s;
+  - an end drag to 61 s;
+  - a 21 s merge.
+- New block "no per-caption maximum (M6 amendment A1)":
+  - typed times of 20.1 s, 30 s, 2 min, 1 h and the full 4 h, kept exactly and on the frame grid, plus a 1.5-hour caption between others;
+  - the 0.2 s minimum (a 5-frame caption is refused, 0.2 s is accepted), the 4-hour end and the overlap rule still refuse;
+  - lane drags past 20 s, stopped only by a neighbour, 0, 4 h or 0.2 s; a 30 s caption moves whole;
+  - a merge into 2 minutes;
+  - imports with "replace" and "add at offset" of 20.1 s, 30 s and 1-hour cues, exact; 0.19 s and past-4-hour imports refused;
+  - a 30 s caption and a 2-hour caption get only the "long" warning.
+
+**pytest.**
+- `test_video_timeline.py`:
+  - the "caption too long" rejection became "caption ends past 4 hours";
+  - the validator accepts 20.1 s, 30 s, 2 min, 1 h and 4 h, keeps them exactly, and gives the same result when run again;
+  - 0.199999 s, overlapping long captions and an end past 4 h are refused;
+  - a 0.2 s caption next to a 2-hour caption is accepted.
+- `test_subtitles.py`:
+  - SRT and VTT cues of 20.1 s, 30 s, 2 min, 1 h and 2 h import exactly, with an empty report, and export back exactly;
+  - a long cue ending at 4:00:00.001 is still refused.
+- `test_captions_api.py`:
+  - long captions are saved, read back from the server, exported as SRT/VTT and restored from a revision exactly; the 2-hour caption also sets the sequence duration to 4 h;
+  - a long caption gets only the "long" warning;
+  - saving a 0.199999 s caption or one ending past 4 h returns 422.
+
+#### Limitations
+
+- A caption longer than the window shows as one long box on the timeline. The low-zoom layout from part 1 treats it like any other caption.
+- `PHASE3_REPORT.md` sections written for earlier commits still describe the 20 s maximum as it was then. They are history and were not rewritten.
+
+#### Tests actually run (final build)
+
+| Suite | Result |
+|---|---|
+| `phase3_m6_caption_duration.py` (new) | **11/11**, 0 console errors (on `e7a5178`, before this change: 2/10, with the step-6 error) |
+| `phase3_m6_caption_lowzoom.py` | **15/15**, 0 console errors |
+| `phase3_m6_flow.py` | **48/48**, 0 console errors |
+| `phase3_m6_keyboard_a11y.py` | **29/29**, 0 console errors |
+| `phase3_m5_ux_flow.py` | **37/37**, 0 console errors |
+| vitest | **260 passed** (was 254) |
+| pytest | **878 passed, 17 skipped** (was 868) |
+| `tsc -b`, `oxlint`, `vite build` | clean |
+
+- Logs are in `docs/screenshots/phase3/logs/caption-duration-a1/`.
+- Regenerated older screenshots and result files differed only in pixels, ids and timings, so they were restored.
+
+During development, three test runs failed because of the test itself, not the change:
+- the second import needed "Replace" to be chosen, because the dialog defaults to "Add at an offset" once a track has captions;
+- the restore step found no revision with the 2-hour caption, because autosaves coalesce; the test now presses Ctrl+S to keep a checkpoint;
+- in vitest, a typed 0.19 s end snaps to 0.2 s on the frame grid, so the minimum check now uses 5 frames.
+
+**Note for anyone testing by hand:** an app server started before this change still has the old validator loaded and refuses long captions with "a caption lasts between 0.2 s and 20 s". Restart `web_server.py` after updating.
+
+No ASR, no `Testing123.mp4`, nothing from S3, S4, S5 or M7, and `reels/plan` is untouched. S3 stays on hold until this review is accepted.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

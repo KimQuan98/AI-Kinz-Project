@@ -1,0 +1,190 @@
+{
+ "console_errors": [],
+ "checks": {
+  "manual_20_1s_30s_2min_1h_saved_exactly": false,
+  "long_captions_warn_but_are_not_refused": false,
+  "resize_long_caption_by_handles": false,
+  "long_caption_keyboard_and_time_field": false,
+  "merge_over_20s": false,
+  "import_srt_and_vtt_long_cues_exact": false,
+  "min_0_2s_still_enforced": true,
+  "four_hour_end_still_enforced": false,
+  "reload_shows_exact_times": true,
+  "restore_keeps_long_caption_exact": false
+ },
+ "notes": {
+  "manual": {
+   "ids": [
+    "q_qkzgp1c0",
+    "q_7q666rnp",
+    "q_ouru7oyw",
+    "q_gi2qg7f5"
+   ],
+   "saved": [
+    [
+     0,
+     2000000
+    ],
+    [
+     2000000,
+     4000000
+    ],
+    [
+     4000000,
+     6000000
+    ],
+    [
+     6000000,
+     8000000
+    ]
+   ],
+   "expected": [
+    [
+     0,
+     20100000
+    ],
+    [
+     20100000,
+     50100000
+    ],
+    [
+     50100000,
+     170100000
+    ],
+    [
+     170100000,
+     3770100000
+    ]
+   ],
+   "warnings": {
+    "q_qkzgp1c0": "",
+    "q_7q666rnp": "",
+    "q_ouru7oyw": "",
+    "q_gi2qg7f5": ""
+   },
+   "banner": " A caption lasts at most 20 s."
+  },
+  "edit_long": {
+   "shorter": [
+    4000000,
+    6000000
+   ],
+   "longer_to_neighbour": [
+    4000000,
+    6000000
+   ],
+   "shift_right": [
+    6000000,
+    9000000
+   ],
+   "typed": [
+    6000000,
+    9000000
+   ],
+   "banner": " A caption lasts at most 20 s."
+  },
+  "merge": {
+   "cues": [
+    {
+     "end_us": 15000000,
+     "id": "q_a",
+     "start_us": 0,
+     "text": "Fifteen seconds"
+    },
+    {
+     "end_us": 21000000,
+     "id": "q_b",
+     "start_us": 15000000,
+     "text": "six more"
+    }
+   ],
+   "banner": " The merged caption would last more than 20 s."
+  },
+  "import": {
+   ".srt": {
+    "saved": [],
+    "expected": [
+     [
+      0,
+      25000000
+     ],
+     [
+      25000000,
+      205500000
+     ]
+    ]
+   },
+   ".vtt": {
+    "saved": [],
+    "expected": [
+     [
+      0,
+      60000000
+     ],
+     [
+      3600000000,
+      9000000000
+     ]
+    ]
+   }
+  },
+  "limits": {
+   "browser_min": " A caption lasts at least 0.2 s.",
+   "browser_4h": " Captions must stay between 0 and 4 hours.",
+   "at_4h": [
+    6000000,
+    9000000
+   ],
+   "server_min": [
+    422,
+    "a caption lasts between 0.2 s and 20 s"
+   ],
+   "server_4h": [
+    422,
+    "must be between 1 and 14400000000"
+   ]
+  },
+  "save_reload_restore": {
+   "final": [
+    [
+     0,
+     2000000
+    ],
+    [
+     2000000,
+     4000000
+    ],
+    [
+     4000000,
+     6000000
+    ],
+    [
+     6000000,
+     9000000
+    ]
+   ],
+   "shown": [
+    [
+     "0:00:00:00",
+     "0:00:02:00"
+    ],
+    [
+     "0:00:02:00",
+     "0:00:04:00"
+    ],
+    [
+     "0:00:04:00",
+     "0:00:06:00"
+    ],
+    [
+     "0:00:06:00",
+     "0:00:09:00"
+    ]
+   ],
+   "restore_from": null,
+   "restore_status": 200,
+   "restored": []
+  }
+ },
+ "error": "SubtitleError('the file has no captions')"
+}

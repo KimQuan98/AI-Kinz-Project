@@ -1,0 +1,251 @@
+{
+ "console_errors": [],
+ "checks": {
+  "manual_20_1s_30s_2min_1h_saved_exactly": true,
+  "long_captions_warn_but_are_not_refused": true,
+  "resize_long_caption_by_handles": true,
+  "long_caption_keyboard_and_time_field": true,
+  "merge_over_20s": true,
+  "import_srt_and_vtt_long_cues_exact": true,
+  "min_0_2s_still_enforced": true,
+  "four_hour_end_still_enforced": true,
+  "reload_shows_exact_times": true,
+  "restore_keeps_long_caption_exact": true,
+  "export_srt_vtt_exact_long_times": true
+ },
+ "notes": {
+  "manual": {
+   "ids": [
+    "q_v4drpv0c",
+    "q_zgis5izm",
+    "q_18wpxjge",
+    "q_wvutwmx5"
+   ],
+   "saved": [
+    [
+     0,
+     20100000
+    ],
+    [
+     20100000,
+     50100000
+    ],
+    [
+     50100000,
+     170100000
+    ],
+    [
+     170100000,
+     3770100000
+    ]
+   ],
+   "expected": [
+    [
+     0,
+     20100000
+    ],
+    [
+     20100000,
+     50100000
+    ],
+    [
+     50100000,
+     170100000
+    ],
+    [
+     170100000,
+     3770100000
+    ]
+   ],
+   "warnings": {
+    "q_v4drpv0c": " 20.1 s on screen (at most 7 s)",
+    "q_zgis5izm": " 30.0 s on screen (at most 7 s)",
+    "q_18wpxjge": " 120.0 s on screen (at most 7 s)",
+    "q_wvutwmx5": " 3600.0 s on screen (at most 7 s)"
+   },
+   "banner": null
+  },
+  "edit_long": {
+   "shorter": [
+    50100000,
+    160100000
+   ],
+   "longer_to_neighbour": [
+    50100000,
+    170100000
+   ],
+   "shift_right": [
+    170100000,
+    3771100000
+   ],
+   "typed": [
+    170100000,
+    7200000000
+   ],
+   "banner": null
+  },
+  "merge": {
+   "cues": [
+    {
+     "end_us": 21000000,
+     "id": "q_a",
+     "start_us": 0,
+     "text": "Fifteen seconds\nsix more"
+    }
+   ],
+   "banner": null
+  },
+  "import": {
+   ".srt": {
+    "saved": [
+     [
+      0,
+      25000000
+     ],
+     [
+      25000000,
+      205500000
+     ]
+    ],
+    "expected": [
+     [
+      0,
+      25000000
+     ],
+     [
+      25000000,
+      205500000
+     ]
+    ]
+   },
+   ".vtt": {
+    "saved": [
+     [
+      0,
+      60000000
+     ],
+     [
+      3600000000,
+      9000000000
+     ]
+    ],
+    "expected": [
+     [
+      0,
+      60000000
+     ],
+     [
+      3600000000,
+      9000000000
+     ]
+    ]
+   }
+  },
+  "limits": {
+   "browser_min": " A caption lasts at least 0.2 s.",
+   "browser_4h": " Captions must stay between 0 and 4 hours.",
+   "at_4h": [
+    170100000,
+    14400000000
+   ],
+   "server_min": [
+    422,
+    "a caption lasts at least 0.2 s"
+   ],
+   "server_4h": [
+    422,
+    "must be between 1 and 14400000000"
+   ]
+  },
+  "save_reload_restore": {
+   "final": [
+    [
+     0,
+     20100000
+    ],
+    [
+     20100000,
+     50100000
+    ],
+    [
+     50100000,
+     170100000
+    ],
+    [
+     170100000,
+     14400000000
+    ]
+   ],
+   "shown": [
+    [
+     "0:00:00:00",
+     "0:00:20:03"
+    ],
+    [
+     "0:00:20:03",
+     "0:00:50:03"
+    ],
+    [
+     "0:00:50:03",
+     "0:02:50:03"
+    ],
+    [
+     "0:02:50:03",
+     "4:00:00:00"
+    ]
+   ],
+   "restore_from": [
+    14,
+    [
+     [
+      0,
+      20100000
+     ],
+     [
+      20100000,
+      50100000
+     ],
+     [
+      50100000,
+      170100000
+     ],
+     [
+      170100000,
+      7200000000
+     ]
+    ]
+   ],
+   "restore_status": 200,
+   "restored": [
+    [
+     0,
+     20100000
+    ],
+    [
+     20100000,
+     50100000
+    ],
+    [
+     50100000,
+     170100000
+    ],
+    [
+     170100000,
+     7200000000
+    ]
+   ]
+  },
+  "export": {
+   "srt": {
+    "status": 200,
+    "equal": true,
+    "round_trip": true
+   },
+   "vtt": {
+    "status": 200,
+    "equal": true,
+    "round_trip": true
+   }
+  }
+ }
+}

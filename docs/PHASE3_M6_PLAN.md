@@ -2,6 +2,7 @@
 
 Status: **revision 4, formally approved (2026-12-03); implementation in progress.** S1 and S2 (captions without transcription, with the `regex` core dependency) are formally accepted. An owner-requested S2 UX follow-up (caption resize handles, a Language menu, 12 bundled caption fonts) is in review; S3 is on hold until it is reviewed. S3–S5 have not started.
 - **Owner amendment (2026-12-03, S2 UX follow-up):** §4.1's font set grows from three families to 12 (Inter, Roboto, Open Sans, Lato, Montserrat, Poppins, Nunito Sans, Noto Sans, Oswald, Merriweather, Playfair Display, Noto Sans SC), all SIL OFL 1.1, Regular and Bold, each measured with libass; `FONTS` equals the manifest's 12 families and Inter stays the default. §3.3's language field becomes a menu of common languages plus "Other…" for any BCP 47 code. The ±3% overlay gate now covers all 12 families, Regular and Bold. Details: `PHASE3_REPORT.md`, "S2 UX follow-up". No speech-to-text package has been installed and no model downloaded (S4). Progress and test results: `PHASE3_REPORT.md`, "M6".
+- **Owner amendment A1 (2026-12-03, S2 UX review 2): no per-caption maximum.** The hard 20 s limit per cue is removed from the timeline validator (`timeline.py`), the caption commands (`captionCommands.ts`), this plan and the tests. A cue must last at least 0.2 s, stay inside 0 … 4 h (the sequence limit), sit on the frame grid and not overlap another cue on its track, so one cue may run up to the whole 4 hours. Typed times, lane drags and keyboard trims, merging, SRT/VTT import, saving, restoring and export all follow this rule. The text (≤ 500 code points, ≤ 3 lines), cue-count (10,000) and sequence-duration (4 h) limits are unchanged. Reading guidance stays separate from validation: 1–7 s and 17 characters per second remain warnings for typed and imported cues, and generated cues (§3.2) keep the planned 1–7 s grouping. This amendment does not start S3, S4, S5 or M7. Details: `PHASE3_REPORT.md`, "S2 UX review 2".
 - **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
   - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
 - **Revision 2** (`f8b9348`) made the requested corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates. The review accepted them and C1–C12 and Q1–Q5.
@@ -35,7 +36,7 @@ Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running c
 
 | Existing piece | Where | State | How M6 uses it |
 |---|---|---|---|
-| **Timeline schema v1, captions:** caption tracks (`language`, `hidden`, `locked`, `style`, `cues`); the full caption style (`font`, `size`, `color`, `outline`, `outline_px`, `bold`, `box`, `box_color`, `box_opacity`, `position`, `margin_v`, `max_chars_per_line`); cues of 0.2–20 s, ≤ 500 code points, ≤ 3 lines | `studio_api/video/timeline.py` | Implemented (M1) | Captions are stored here. The only schema changes are C5 (`loop`) and C9 (one more allowed font). |
+| **Timeline schema v1, captions:** caption tracks (`language`, `hidden`, `locked`, `style`, `cues`); the full caption style (`font`, `size`, `color`, `outline`, `outline_px`, `bold`, `box`, `box_color`, `box_opacity`, `position`, `margin_v`, `max_chars_per_line`); cues of at least 0.2 s (no maximum of their own since amendment A1; at most the 4 h sequence limit), ≤ 500 code points, ≤ 3 lines | `studio_api/video/timeline.py` | Implemented (M1) | Captions are stored here. The only schema changes are C5 (`loop`) and C9 (one more allowed font). |
 | **Audio items:** `gain_db` (−60…+24), `muted`, `fade_in_us`, `fade_out_us`, `effects: [{op: "denoise", params: {method, strength 1–30}}]`. They sit on the **sample grid** (`frame_of(t, sample_rate, 1)`, halves round up). | same | Implemented (M1, validator only) | Per-clip controls; the loop arithmetic uses this grid (§5.3). |
 | **Audio tracks:** `role`, `gain_db`, `muted`, `solo`, `duck {under, amount_db, attack_ms, release_ms}`; **master:** `master {gain_db, loudness_target, limiter}` | same | Implemented (M1, validator only) | Mixer settings. No UI yet. |
 | `FONTS = ("Inter", "Noto Sans")` allow-list | same | List only: **no font files in the repo** | D3 plus C9 fonts (§4). |
@@ -322,7 +323,7 @@ The candidate's **risk** is the number of possible losses + duplicates + losses.
 |---|---|---|
 | ≤ 42 characters per line (the track's `max_chars_per_line`) | Enforced | Warning |
 | ≤ 2 lines per cue | Enforced | Warning (hard limit stays 3 lines) |
-| 1–7 s per cue | Enforced where the speech and the clip allow it | Warning (hard limit stays 0.2–20 s) |
+| 1–7 s per cue | Enforced where the speech and the clip allow it | Warning (hard limit: at least 0.2 s, within the 4 h sequence; no maximum since amendment A1) |
 | ≤ 17 characters per second | Enforced where the speech allows it | Warning |
 
 Generated cues follow the rules strictly. Typed and imported cues keep the validator's hard limits, and every reading-rule breach is shown as a warning, never silently changed (C7, approved).
@@ -395,9 +396,9 @@ Generated cues follow the rules strictly. Typed and imported cues keep the valid
 | `addCue(track, at, text?)` | 2 s by default, clamped to the gap; refused if the gap is under 0.2 s |
 | `deleteCues(ids)` | |
 | `setCueText(id, text)` | Cleaned by the timeline rule; refused if empty (use Delete) |
-| `setCueTimes(id, start, end)` | Frame-snapped; 0.2–20 s; no overlap |
+| `setCueTimes(id, start, end)` | Frame-snapped; at least 0.2 s, within 0 … 4 h (no maximum since amendment A1); no overlap |
 | `splitCue(id, at, caret?)` | Time at the playhead, or at the middle. The text splits at the caret, or at the word boundary nearest the time-proportional position, **never inside a grapheme cluster**. Each part must be ≥ 0.2 s. |
-| `mergeCues(a, b)` | Neighbours only; the result must be ≤ 20 s |
+| `mergeCues(a, b)` | Neighbours only; the merged text must stay within 500 code points and 3 lines (no length limit since amendment A1) |
 | `replaceCues(track, cues, range?)` | Used by generation and import |
 | `nudge(ids, delta)` | Shared with clips (§8.1) |
 | `addTrack('caption')`, `setCaptionStyle(track, patch)` | At most 4 caption tracks |

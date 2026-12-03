@@ -1,0 +1,17 @@
+vite build exit 0
+vitest exit 0
+      Tests  260 passed (260)
+tsc exit 0
+oxlint exit 0
+phase3_m6_caption_duration exit 0
+11/11  console errors: 0
+phase3_m6_caption_lowzoom exit 0
+15/15  console errors: 0
+phase3_m6_flow exit 0
+48/48  console errors: 0
+phase3_m6_keyboard_a11y exit 0
+29/29  console errors: 0
+phase3_m5_ux_flow exit 0
+37/37  console errors: 0
+pytest exit 0
+878 passed, 17 skipped in 204.62s (0:03:24)

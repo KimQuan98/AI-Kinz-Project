@@ -262,7 +262,7 @@ REJECT = [
     ("caption size", _set(CAP + ("style",), {"size": 5}), "between"),
     ("caption colour", _set(CAP + ("style",), {"color": "#12345"}), "colour"),
     ("caption too short", _set(CAP + ("cues", 0, "end_us"), 2_100_000), "0.2 s"),
-    ("caption too long", _set(CAP + ("cues", 0, "end_us"), 30_000_000), "20 s"),
+    ("caption ends past 4 hours", _set(CAP + ("cues", 0, "end_us"), LIMITS["duration_us"] + 1), "between"),
     ("caption text empty", _set(CAP + ("cues", 0, "text"), " \x00 "), "characters"),
     ("caption text huge", _set(CAP + ("cues", 0, "text"), "x" * 501), "characters"),
     ("caption 4 lines", _set(CAP + ("cues", 0, "text"), "a\nb\nc\nd"), "3 lines"),
@@ -290,6 +290,32 @@ def test_rejected(name, mutate, expected):
     with pytest.raises(TimelineError) as ei:
         validate_timeline(raw, LOOKUP)
     assert expected in ei.value.message, (name, str(ei.value))
+
+
+# ── M6 amendment A1: no per-caption maximum ──────────────────────────────────
+
+@pytest.mark.parametrize("length", [20_100_000, 30_000_000, 120_000_000, 3600_000_000, LIMITS["duration_us"]])
+def test_a_caption_may_last_any_length_up_to_the_sequence_limit(length):
+    raw = _base()
+    raw["tracks"][2]["cues"] = [{"id": "q_1", "start_us": 0, "end_us": length, "text": "long"}]
+    doc, duration, _ = validate_timeline(raw, LOOKUP)
+    assert [(c["start_us"], c["end_us"]) for c in doc["tracks"][2]["cues"]] == [(0, length)]
+    assert duration == max(5_000_000, length)
+    again, _, _ = validate_timeline(doc, LOOKUP)
+    assert canonical_json(again) == canonical_json(doc)
+
+
+def test_long_captions_keep_the_minimum_no_overlap_and_4_hour_rules():
+    def check(cues):
+        raw = _base()
+        raw["tracks"][2]["cues"] = [{"id": f"q_{i}", "start_us": s, "end_us": e, "text": "x"} for i, (s, e) in enumerate(cues)]
+        return validate_timeline(raw, LOOKUP)
+    check([(0, 200_000), (200_000, 7_200_000_000)])                       # 0.2 s, then a 2-hour caption touching it
+    for bad, part in [([(0, 199_999)], "0.2 s"), ([(0, 60_000_000), (59_000_000, 61_000_000)], "overlap"),
+                      ([(3600_000_000, LIMITS["duration_us"] + 1)], "between")]:
+        with pytest.raises(TimelineError) as ei:
+            check(bad)
+        assert part in ei.value.message, (bad, ei.value.message)
 
 
 def test_too_many_items_and_cues():

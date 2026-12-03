@@ -2,7 +2,7 @@
 // a document in, a new document (or the reason it cannot be done) out.
 //
 // Rules mirror studio_api/video/timeline.py (the authority on every save):
-//   * cues last 0.2–20 s, never overlap on a track, end by 4 h
+//   * cues last at least 0.2 s (no maximum of their own: M6 amendment A1), never overlap on a track, end by 4 h
 //   * text: control and format characters removed, ≤ 500 code points, ≤ 3 lines,
 //     never empty (Delete removes a cue)
 //   * at most 4 caption tracks and 10,000 cues
@@ -15,7 +15,6 @@ import { clusters, nearestSplit } from './captionRules'
 import { frameOf, timeOf } from './time'
 
 export const CUE_MIN_US = 200_000
-export const CUE_MAX_US = 20_000_000
 export const CUE_DEFAULT_US = 2_000_000
 export const CAPTION_LIMITS = { tracks: 4, cues: 10_000, text: 500, lines: 3 }
 export const DEFAULT_CUE_TEXT = 'New caption'
@@ -83,7 +82,6 @@ export function cleanCueText(raw: string): { text: string } | { error: string } 
 function timesError(t: CaptionTrack, id: string | null, s: number, e: number): string | null {
   if (s < 0 || e > MAX_DURATION_US) return 'Captions must stay between 0 and 4 hours.'
   if (e - s < CUE_MIN_US) return 'A caption lasts at least 0.2 s.'
-  if (e - s > CUE_MAX_US) return 'A caption lasts at most 20 s.'
   const hit = t.cues.find((c) => c.id !== id && c.start_us < e && s < c.end_us)
   return hit ? 'Captions cannot overlap.' : null
 }
@@ -137,7 +135,7 @@ export function setCueText(doc0: Timeline, id: string, raw: string): EditResult 
   return { ok: true, doc }
 }
 
-/** Exact times (frame-snapped): 0.2–20 s, no overlap. */
+/** Exact times (frame-snapped): at least 0.2 s, within 0 … 4 h, no overlap. */
 export function setCueTimes(doc0: Timeline, id: string, startUs: number, endUs: number): EditResult {
   const f = cueTrack(doc0, id)
   if (!f) return { ok: false, error: 'Caption not found.' }
@@ -153,7 +151,7 @@ export function setCueTimes(doc0: Timeline, id: string, startUs: number, endUs: 
 }
 
 /** Lane drag: move the cue or one edge by `deltaUs`, clamped by its neighbours
- *  (cues never overlap), the 0.2–20 s limits and 0 … 4 h; frame-snapped. */
+ *  (cues never overlap), the 0.2 s minimum and 0 … 4 h; frame-snapped. */
 export function dragCue(doc0: Timeline, id: string, mode: 'move' | 'start' | 'end', deltaUs: number): EditResult {
   const f = cueTrack(doc0, id)
   if (!f) return { ok: false, error: 'Caption not found.' }
@@ -167,9 +165,9 @@ export function dragCue(doc0: Timeline, id: string, mode: 'move' | 'start' | 'en
     s = Math.min(Math.max(snap(doc0, s0 + deltaUs), lo), hi - dur)
     e = s + dur
   } else if (mode === 'start') {
-    s = Math.min(Math.max(snap(doc0, s0 + deltaUs), lo, e0 - CUE_MAX_US), e0 - CUE_MIN_US)
+    s = Math.min(Math.max(snap(doc0, s0 + deltaUs), lo), e0 - CUE_MIN_US)
   } else {
-    e = Math.max(Math.min(snap(doc0, e0 + deltaUs), hi, s0 + CUE_MAX_US), s0 + CUE_MIN_US)
+    e = Math.max(Math.min(snap(doc0, e0 + deltaUs), hi), s0 + CUE_MIN_US)
   }
   if (timesError(f.track, id, s, e)) return { ok: false, error: 'There is no room to move this caption there.' }
   if (s === s0 && e === e0) return { ok: true, doc: doc0 }
@@ -223,14 +221,13 @@ export function splitCue(doc0: Timeline, id: string, atUs: number | null, caret?
   return { ok: true, doc, select: [id, nid] }
 }
 
-/** Merge a cue with the next one on its track (≤ 20 s, ≤ 3 lines, ≤ 500 characters). */
+/** Merge a cue with the next one on its track (any length; ≤ 3 lines, ≤ 500 characters). */
 export function mergeWithNext(doc0: Timeline, id: string): EditResult {
   const f = cueTrack(doc0, id)
   if (!f) return { ok: false, error: 'Caption not found.' }
   if (f.track.locked) return locked(f.track)
   const next = f.track.cues[f.index + 1]
   if (!next) return { ok: false, error: 'This is the last caption on the track.' }
-  if (next.end_us - f.cue.start_us > CUE_MAX_US) return { ok: false, error: 'The merged caption would last more than 20 s.' }
   const la = f.cue.text.split('\n'), lb = next.text.split('\n')
   const text = la.length + lb.length <= 2 ? `${f.cue.text}\n${next.text}` : `${f.cue.text} ${next.text}`
   const clean = cleanCueText(text)
@@ -248,7 +245,7 @@ function checkIncoming(cues: NewCue[]): string | null {
   for (const c of cues) {
     const clean = cleanCueText(c.text)
     if ('error' in clean) return clean.error
-    if (c.end_us - c.start_us < CUE_MIN_US || c.end_us - c.start_us > CUE_MAX_US) return 'A caption lasts between 0.2 s and 20 s.'
+    if (c.end_us - c.start_us < CUE_MIN_US) return 'A caption lasts at least 0.2 s.'
     if (c.start_us < 0 || c.end_us > MAX_DURATION_US) return 'Captions must stay between 0 and 4 hours.'
   }
   const sorted = [...cues].sort((a, b) => a.start_us - b.start_us)
