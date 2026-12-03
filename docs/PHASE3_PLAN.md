@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 is in review; no M6 implementation has started. M7 and M8: not started. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 (`f8b9348`) was accepted apart from three final corrections, made in revision 3, which is in review; no M6 implementation has started. M7 and M8: not started. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -507,7 +507,7 @@ Audio is cheap to process and must not have joins at segment boundaries, so it i
    - `sidechaincompress`, with the music track as the main input and the dialogue track(s) as the sidechain
    - parameters: amount, attack, release
    - this is real ducking; the existing `duck_music` only lowers the music by a fixed amount (§5)
-   - **Superseded by M6 decision C6 (approved):** ducking is **analysis-based**, not a live sidechain compressor. A gain envelope is built from the M4 speech ranges of the audible dialogue clips and applied with `asendcmd` + `volume`, using the same steps as Quick Preview. If any relevant file lacks analysis, no ducking is applied. See `PHASE3_M6_PLAN.md` §6.3.
+   - **Superseded by M6 decision C6 (approved):** ducking is **analysis-based**, not a live sidechain compressor. A gain envelope is built from the M4 speech ranges of the audible dialogue clips and applied with `asendcmd` + `volume`, using the same steps as Quick Preview. If any relevant file (audible dialogue overlapping the music) lacks analysis, no ducking is applied. See `PHASE3_M6_PLAN.md` §6.3.
 4. **Master:**
    - sum of all tracks, then master gain
    - optional **two-pass loudness normalisation**: measure with `loudnorm print_format=json`, then apply `loudnorm` with `linear=true` and the measured values; more accurate than the existing single pass
@@ -761,17 +761,21 @@ Everything else is signal processing plus rule-based recommendations, and the UI
 
 ## 8. Captions and audio (M6)
 
-> **Detailed plan:** `PHASE3_M6_PLAN.md`. Revision 1 (`79f0c36`) was approved in principle; revision 2 is in review, and implementation is not yet authorised.
+> **Detailed plan:** `PHASE3_M6_PLAN.md`. Revision 1 (`79f0c36`) was approved in principle; revision 2 (`f8b9348`) was accepted apart from three final corrections, made in revision 3, which is in review. Implementation is not yet authorised.
 >
 > **Decisions recorded in the revision 1 review:**
 > - C1–C8, C10–C12: approved as recommended, with the revision 2 corrections.
 > - **C5:** an additive `loop` field on audio items, for `aloop`. Its full lifecycle is in M6 plan §5.3.
-> - **C6:** ducking is **analysis-based**: a gain envelope from the M4 speech ranges of the audible dialogue, replacing `sidechaincompress` in §4.3 below. With incomplete analysis there is no ducking at all, never a partial envelope.
+> - **C6:** ducking is **analysis-based**: a gain envelope from the M4 speech ranges of the audible dialogue, replacing `sidechaincompress` in §4.3 below. With incomplete analysis there is no ducking at all, never a partial envelope. Since revision 3, analysis is required only for **relevant** dialogue: audible and overlapping the music track.
 > - **C9:** D3 is extended with **Noto Sans SC for Simplified Chinese only**. Japanese, Traditional Chinese and Korean regional forms are flagged, not claimed.
 > - Q2: the optional ASR packages and models may be installed once M6 implementation is authorised.
 > - Q3: one commit per stage (S1–S5); M6 is accepted as one milestone.
 > - Q4: the transcription, ducking and overlay thresholds are acceptance gates.
 > - Q5: stabilisation moves to M7.
+>
+> **Recorded in the revision 2 review:**
+> - `regex==2026.11.15` becomes a **core runtime dependency** (`requirements.txt`, added and installed in S2), so captions work without the optional ASR install.
+> - The transcription block merge accounts for every discarded word; any boundary it cannot reconcile is flagged as uncertain, never reported as reliable.
 >
 > Where the text below differs from those decisions, the decisions win.
 
@@ -844,7 +848,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | M3 | Accepted |
 | M4 | Accepted (`dfa0baf`) |
 | M5 | **Formally accepted**: `c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b` |
-| M6 | **Planning**: `PHASE3_M6_PLAN.md` revision 2 in review (revision 1 approved in principle); implementation not authorised |
+| M6 | **Planning**: `PHASE3_M6_PLAN.md` revision 3 in review (revision 1 approved in principle; revision 2 accepted apart from three final corrections); implementation not authorised |
 | M7 | Not started |
 | M8 | Not started |
 

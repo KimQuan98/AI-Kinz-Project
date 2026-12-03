@@ -1,10 +1,15 @@
 # Phase 3 / M6: Captions and Audio — implementation plan and test strategy
 
-Status: **revision 2, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
+Status: **revision 3, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
 - **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
   - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
-  - It asked for corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates.
-  - This revision makes them; the change log is at the end.
+- **Revision 2** (`f8b9348`) made the requested corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates. The review accepted them and C1–C12 and Q1–Q5.
+- **Revision 3** (this one) makes the three final corrections:
+  - `regex` becomes a pinned **core** dependency, so captions never need the ASR install (§3.1, §9);
+  - the block merge checks **every** discarded word, not one matched pair (§2.4);
+  - ducking requires analysis only for dialogue that can actually be heard under the music (§6.3).
+
+  The change log is at the end.
 - **Implementation** starts only after this revision is independently reviewed and formally approved.
 - **Basis:** M5 was formally accepted at `c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f` and `d035a5b`. This plan covers the M6 scope in `PHASE3_PLAN.md` §8, the M6 row of §10 (including the additions approved after M3), and decisions D1 and D3 (§12).
 
@@ -41,7 +46,7 @@ Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running c
 | M4 speech ranges (Silero) or sound ranges (energy), in source seconds | `video_analyses` | Implemented (M4) | Ducking envelope (§6.3) |
 | Capability report: `whisper` says "Install openai-whisper"; **`video_analysis` still says "Arrives in Phase 3"** | `capabilities.py` | The second has been stale since M4 | Both corrected (§2.7) |
 | **Legacy processors:** single-pass `loudnorm`, `anlmdn`, fixed −15 dB `duck_music`, `extract_audio`, `add_subtitles` | `processors.py` | Legacy UI | Filter settings reused where stated; their behaviour is unchanged |
-| Speech-to-text packages | venv | **None installed.** Checked: `faster_whisper`, `ctranslate2`, `av`, `whisper`, `torch`, `regex` all absent. | Optional hash-locked install (§9) |
+| Speech-to-text packages | venv | **None installed.** Checked: `faster_whisper`, `ctranslate2`, `av`, `whisper`, `torch`, `regex` all absent. | Optional hash-locked install (§9). `regex` alone becomes a core dependency in S2 (§9). |
 
 ### 1.2 Frontend
 
@@ -160,7 +165,8 @@ digest = SHA-256( canonical JSON of
  "segments": [{"start": 1.30, "end": 3.92, "text": "Hello and welcome.", "avg_logprob": -0.21,
                "no_speech_prob": 0.02, "trimmed": false,
                "words": [{"start": 1.30, "end": 1.61, "word": " Hello", "p": 0.98}, …]}],
- "blocks": [{"start": 0.0, "end": 630.0, "cut_after": 614.85, "cut_method": "joint_gap"}, …],
+ "blocks": [{"start": 0.0, "end": 630.0, "cut_after": 614.85, "cut_method": "joint_gap", "reliable": true,
+             "uncertain_words": [], "edge_dropped": []}, …],
  "stats": {"wall_s": 212.0, "rtf": 0.212, "threads": 12, "peak_rss_mb": 610, "boundary_flags": 0}}
 ```
 
@@ -181,15 +187,65 @@ digest = SHA-256( canonical JSON of
 
 **Language.** Automatic detection runs **once**, on the first block that contains speech. Every block then uses that language, so one recording is never split across languages. Below a probability of 0.5, the panel suggests choosing the language.
 
-**Choosing one cut per overlap.** Each overlap `[s₁, e₀)`, between block 0 ending at e₀ and block 1 starting at s₁, gets **one cut point p**. Block 0 keeps its words that end at or before p; block 1 keeps its words that start at or after p. Candidates are restricted to the **inner** overlap `[s₁ + 5 s, e₀ − 5 s]`, away from both blocks' edges, where Whisper is least reliable. p is chosen by the first rule that succeeds:
+**Merging one overlap (revision 3: every discarded word is accounted for).** Each overlap `[s₁, e₀)`, between block 0 ending at e₀ and block 1 starting at s₁, is merged at **one cut**. Block 0's words before the cut are kept; block 1's words from the cut on are kept. A single matched pair does not prove the discarded words are duplicates, so the merge does not trust any one pair. It aligns the **whole** overlap, then classifies **every** word the cut would discard.
 
-1. **Joint gap.** Every time not covered by any word of **either** block is a candidate. p is the centre of the widest such gap, ties going to the earliest. At such a point neither transcript has a word in progress, so no word can be taken twice or dropped.
-2. **Text alignment** (continuous speech with no shared gap).
-   - Both blocks' words in the overlap are normalised: lower case, Unicode NFKC, punctuation stripped.
-   - They are aligned by longest common subsequence, where two words match only if their texts are equal and their starts are within 0.5 s.
-   - The matched pair (i in block 0, j in block 1) nearest the overlap centre is chosen. Block 0 keeps its words before i; block 1 keeps j and the words after it, using block 1's timestamps for j.
-   - The matched word is the **same spoken word** in both transcripts, so it is kept exactly once.
-3. **Fallback.** p is the overlap centre, using each word's midpoint, and the boundary is **flagged** in the transcript (`cut_method: "midpoint"`, `boundary_flags + 1`). The panel shows "possible missing or repeated word near 10:15", never a silent guess.
+*Step 1: the words.*
+- **Overlap words:** the words of each block whose midpoint lies in `[s₁, e₀)`. W0 = block 0's overlap words and W1 = block 1's, each in time order.
+- **Normalisation:** lower case, Unicode NFKC, punctuation stripped. A word that normalises to nothing (pure punctuation) stays attached to its neighbour and is never aligned on its own.
+- **Inner overlap:** `[s₁ + 5 s, e₀ − 5 s]`. Outside it, one block is near its edge, where Whisper is least reliable, so the other block is **authoritative** there:
+  - block 0 is authoritative in `[s₁, s₁ + 5 s)`;
+  - block 1 in `(e₀ − 5 s, e₀)`.
+
+*Step 2: one deterministic alignment of the whole overlap.*
+- Word a in W0 and word b in W1 **may match** only if their normalised texts are equal **and** `|start_a − start_b| ≤ 0.5 s`. The same text more than 0.5 s apart never matches. Those words stay unmatched and are handled by step 3.
+- The alignment is the monotone (order-preserving) matching chosen by dynamic programming, with this exact order of preference:
+  1. the most matched pairs;
+  2. then the smallest total `|Δstart|`, in whole milliseconds;
+  3. then the lexicographically earliest list of pairs (i, j).
+
+  So repeated words ("the the") and every other case with several possible alignments give **one** result, the same on every run. Each word has at most one partner.
+
+*Step 3: candidate cuts and what each would discard.* Every candidate is evaluated the same way:
+- **Gap candidates:** the centre of every **joint gap** (a span covered by no word of either block) inside the inner overlap. Block 0 keeps its words that end at or before p, and block 1 keeps its words that start at or after p.
+- **Anchor candidates:** every matched pair (i, j) in the inner overlap. Block 0 keeps W0 before i; block 1 keeps j and the words after it, with block 1's timestamps. To be a candidate, a pair must have:
+  - matched neighbours on **both** sides (i−1↔j−1 and i+1↔j+1), so it sits inside a run of at least three agreeing words;
+  - a word that is not repeated next to itself in either block.
+
+  The cut time is p = block 1's start of word j. If block 0's last kept word ends after p, its end is clamped to p and marked `clamped`.
+
+For a candidate, every overlap word gets one outcome:
+
+| Outcome | Meaning | Effect |
+|---|---|---|
+| Kept, partner discarded | The same spoken word survives once, from one block | Fine |
+| Discarded, partner kept | Its copy survives | Fine |
+| Kept, unmatched | Only this block heard it; it survives | Fine |
+| **Discarded, unmatched, inner overlap** | Only this block heard it, and the cut would drop it | **Possible loss** |
+| **Both partners kept** | The same word twice (a gap cut between two jittered copies) | **Duplicate** |
+| **Both partners discarded** | The word disappears | **Loss** |
+| Discarded, unmatched, outside the inner overlap | Heard only by the block that is unreliable there | Recorded in `edge_dropped`, not flagged (the authoritative block is kept) |
+
+The candidate's **risk** is the number of possible losses + duplicates + losses. For an anchor, monotone order means a pair can never be split, so its risk is just the inner-overlap unmatched words it discards.
+
+*Step 4: choosing the cut.* The candidate with the **lowest risk** wins. Ties are broken in this order:
+1. a gap candidate before an anchor;
+2. among gaps, the widest gap;
+3. among anchors, the longest run of agreeing words around it;
+4. then the candidate nearest the overlap centre;
+5. then the earliest.
+
+*Step 5: reliable or uncertain.* Each boundary records `cut_method` and `reliable`:
+- **Risk 0:** `reliable: true`, with `cut_method` `"joint_gap"` or `"aligned"`. No word was silently dropped or repeated.
+- **Risk > 0:** `reliable: false`, `cut_method` `"joint_gap_uncertain"` or `"aligned_uncertain"`, and `boundary_flags + 1`.
+  - The boundary stores `uncertain_words`: each word at risk, with its block, text, times and outcome. An example is "block 0 heard 'really' at 10:14.20; block 1 did not".
+  - The transcript text is **not** silently altered: the chosen cut stands.
+  - The panel lists those words with their times and a seek link, so the user can listen and fix the caption.
+  - A cue generated over that time carries an "uncertain join" warning in the caption editor.
+- **No candidate at all** (no joint gap and no qualifying anchor in the inner overlap): p is the overlap centre, using each word's midpoint. The result is `cut_method: "midpoint"`, `reliable: false`, every unmatched word on both sides listed, and `boundary_flags + 1`.
+
+The panel shows every unreliable boundary as "Uncertain join near 10:15: 2 words heard by only one pass". **An uncertain boundary is never reported as reliable.** A transcript with any of them says so in its summary.
+
+*Step 6: final check.* After the merge, a check runs across the cut. If the last three kept words of block 0 equal the first three kept words of block 1 (normalised), the boundary is marked unreliable as a **possible repeat**, even when the risk was 0. This catches a timing drift larger than 0.5 s.
 
 **Segments** are rebuilt from the kept words.
 - A segment cut by p is split, and its text recomputed from its kept words (`trimmed: true`).
@@ -255,7 +311,9 @@ digest = SHA-256( canonical JSON of
 Generated cues follow the rules strictly. Typed and imported cues keep the validator's hard limits, and every reading-rule breach is shown as a warning, never silently changed (C7, approved).
 
 **Character counting (correction 5): one method, defined exactly.** A "character" in the reading rules is one **extended grapheme cluster** as defined by Unicode UAX #29.
-- **Python** (cue generation): `regex` with `\X`, pinned at `regex==2026.11.15` in the ASR lock and in `requirements-dev.txt` (§9).
+- **Python** (cue generation, warnings, import reports): `regex` with `\X`, pinned at `regex==2026.11.15` as a **core runtime dependency** in `requirements.txt` (revision 3, §9.4).
+  - Captions, cue generation from a stored transcript, import, export and the ASS writer therefore work **without** the optional ASR install: no faster-whisper, no CTranslate2, no Whisper model.
+  - A test proves this from a core-only environment (§10.2).
 - **TypeScript** (warnings in the editor): `Intl.Segmenter(undefined, {granularity: "grapheme"})`.
 - **What counts:**
   - each cluster counts **1**, whatever its display width: a CJK ideograph, an emoji ZWJ sequence, a flag pair, a Hangul syllable built from jamo, a Devanagari conjunct with its marks, and a base letter with any number of combining marks are each 1;
@@ -605,19 +663,27 @@ All bodies are closed schemas: unknown fields are rejected, every number is type
 
 **Envelope inputs,** for a track T with `duck = {under: role, amount_db, attack_ms, release_ms}`:
 
-1. **Relevant clips:** every audio item on every **other** track whose role equals `under`.
-2. **Effective audibility,** the same as what the mix plays:
+1. **Candidate clips:** every audio item on every **other** track whose role equals `under`.
+2. **Effective audibility,** the same as what the mix plays. It is computed from the timeline alone, **before any analysis is read**:
    - A clip counts only where it would be **heard**: the clip is not muted, its track is not muted, and, **if any track is soloed, its track is soloed**. So soloing the music alone stops the ducking, because no dialogue is heard; the panel says so.
    - **Gain and fades:** a clip is audible at time t only where **clip gain + track gain + fade gain (dB) > −60 dB**, using the same linear fade as `gainAt`. A clip at −60 dB is silent, and so are the first and last 0.1% of a fade.
+   - The result is each clip's **audible span** on the timeline: `[start, start + L)` (with `loopSegments` for a loop), minus its silent parts.
    - T's own mute or solo does not change the envelope, only whether T is heard.
-3. **Speech ranges:**
+3. **Relevant clips (revision 3).** The **target range** of T is the union of T's own items on the timeline, `[start, start + L)` each. A candidate clip is **relevant to T** only if its audible span **overlaps T's target range**. Only relevant clips can change T's envelope, so only they are checked in steps 5–7. A clip is **not relevant**, and never blocks ducking, if it is:
+   - muted, or on a muted track;
+   - on a track excluded by effective solo;
+   - silent throughout (at or below −60 dB);
+   - audible only where T has no item.
+4. **Speech ranges:**
    - Each relevant clip's **current-version** M4 analysis gives ranges in source seconds.
    - The ranges are **clipped to `[in, out)`** and mapped to the timeline with `start + (s − in) / speed` (through `loopSegments` for a looped dialogue clip).
    - They are then intersected with that clip's audible set from step 2.
-4. **Kind.** If **every** relevant clip's analysis has Silero speech ranges, **speech** ranges are used. Otherwise the energy-based **sound** ranges are used **for all of them** (never mixed), and the panel says "follows sound, not speech" (the D2 rule).
-5. **Missing analysis.** If **any** relevant clip's file lacks a current-version analysis, the envelope's status is **`needs_analysis`**, listing the files, and **no ducking is applied anywhere**. There is no partial envelope.
+5. **Kind.** If **every relevant** clip's analysis has Silero speech ranges, **speech** ranges are used. Otherwise the energy-based **sound** ranges are used **for all of them** (never mixed), and the panel says "follows sound, not speech" (the D2 rule).
+6. **Missing analysis.** If **any relevant** clip's file lacks a current-version analysis, the envelope's status is **`needs_analysis`**, listing those files, and **no ducking is applied anywhere** in the sequence. There is no partial envelope, not even for other tracks or for the analysed clips.
    - Quick Preview plays without ducking, with a visible "Ducking off: 2 dialogue files not analysed [Analyse]".
    - M7 will refuse to render with 409 `needs_analysis` unless ducking is switched off.
+   - Files that are only candidates (not relevant) are **not** listed and do not block. The panel can still show them as "not analysed (not heard under the music now)", for information only.
+7. **Recomputed on every edit.** Relevance depends on the timeline, so unmuting a clip, changing a solo or moving a clip under the music can turn a `ready` envelope into `needs_analysis`, and the reverse. Both implementations recompute it from the same document, and the shared fixtures cover each transition.
 
 **The envelope:**
 - **Union:** the union of all relevant clips' audible speech ranges on the timeline. Gaps shorter than 300 ms are merged, so the music does not pump between words.
@@ -826,7 +892,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - every package also pinned in `requirements.txt` (numpy, onnxruntime) has the **same** version in both files;
   - the set equals the resolver's closure, through a recorded report kept in `tests/fixtures/asr_lock_report.json`.
 - **Upgrades:** an upgrade is an explicit regeneration, never a drift.
-- **`regex` for tests:** it is also added to `requirements-dev.txt` at the same version, so the cue-generation tests run without the ASR install.
+- **`regex` in this lock:** it stays listed, because the lock is a standalone closure. Since revision 3 it is also a core pin (§9.4), so `test_asr_lock.py` checks it like numpy and onnxruntime: the **same version** in both files. It is already installed by the time S4 runs, so the ASR install skips it. (Revision 2's separate `requirements-dev.txt` line is dropped: `requirements-dev.txt` starts with `-r requirements.txt` and inherits it.)
 
 ### 9.2 The tested combination and the PyAV question
 
@@ -845,7 +911,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
 | tokenizers | 0.23.3 | Apache-2.0 | Optional | No | Small | `abi3-win_amd64` |
 | huggingface_hub, hf-xet | 2.4.0, 1.8.0 | Apache-2.0 | Optional (imported) | **Never used to download** (offline) | — | wheel |
 | PyYAML, filelock, fsspec | 6.0.3, 4.2.11, 2026.9.0 | MIT, MIT, BSD-3 | Optional | No | — | wheel |
-| regex | 2026.11.15 | Apache-2.0 AND CNRI-Python | Optional (lock) and dev | No | — | `cp312-win_amd64` |
+| regex | 2026.11.15 | Apache-2.0 AND CNRI-Python | **Core runtime** (`requirements.txt`, from S2; revision 3); also listed in the ASR lock at the same version | No | Small; grapheme counting only | `cp312-win_amd64` |
 | openai-whisper | unchanged, already-installed only | MIT | Optional | Uses only verified checkpoints already on disk | Needs PyTorch | Unavailable here |
 | Whisper models | §2.2 | MIT | Optional, user-initiated | They are the downloads | 78 / 148 / 486 MB | — |
 | Inter, Noto Sans, Noto Sans SC | §4.1 | OFL 1.1 | Bundled | No | — | — |
@@ -853,6 +919,24 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
 | FFmpeg filters: `aloop`, `asendcmd`, `afftdn`, `anlmdn`, `amix`, `loudnorm`, `alimiter`, `volume`, `afade`, `atempo`, `adelay`, `apad`, `atrim`, `subtitles`, `ass` | existing FFmpeg 9.0.2 | as today | Existing | No | `aloop` budget 512 MiB (§5.3) | `ffmpeg -filters` listed them all on 2026-12-02 |
 
 **Installation timing (Q2, approved).** Installing the lock and downloading `whisper_base` (and `tiny` and `small` for the benchmark) on this machine is allowed **once M6 implementation is authorised**, at the start of S4. Nothing is installed before that.
+
+### 9.4 `regex` as a core runtime dependency (revision 3)
+
+Caption generation and editing must work without the optional transcription engine, so the grapheme counter cannot live in the ASR install.
+
+- **Decision:** `regex==2026.11.15` is added to **`requirements.txt`** (core runtime), in S2. This is the review's recommended approach; a home-made UAX #29 implementation was not chosen, because it would need its own Unicode tables kept up to date.
+- **Licence and version:** Apache-2.0 AND CNRI-Python; release 2026.11.15, older than 14 days on 2026-12-02. Wheel `cp312-win_amd64`, SHA-256 `3b896ba13443de0048e7adc18632ea04a163641a77e977a010cc178f45b2352c` (the same file as in §9.1). It has **no dependencies**.
+- **Install, at the start of S2** (after implementation is authorised; nothing before):
+
+  ```
+  pip install --require-hashes --only-binary=:all: --no-deps -r tools/regex.hash.txt
+  pip check
+  ```
+
+  `tools/regex.hash.txt` is one line: `regex==2026.11.15 --hash=sha256:<the hash above>`. So this install is hash-checked even though `requirements.txt` itself carries no hashes (as today). A test checks that the version in that file, in `requirements.txt` and in the ASR lock is the same.
+- **Where it is used:** only `studio_api/video/graphemes.py`, a small module with `count(text)` and `split_points(text)`. Captions, the import report, the generator and the ASS writer call it. Nothing in it imports any ASR package.
+- **What it changes in the stages:** S2 now has one new core dependency. S1 and S3 still need none, and S4 still installs the ASR lock.
+- **Unicode versions:** the browser's `Intl.Segmenter` and `regex` may use different Unicode versions. The shared-corpus cross-check (§3.1) fails, listing the strings, if they ever disagree.
 
 ---
 
@@ -900,10 +984,27 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - **No duplication:** no ground-truth word appears twice, checked as multisets of (normalised text, ground-truth index).
   - **A word crossing the stride boundary** (e.g. 59.8–60.4 s) is kept once, with block 1's correctly offset timestamps (±1 ms of the fake's output).
   - **Jitter:** the two blocks report the same words with ±80 ms jitter; the joint-gap cut still gives exactly one copy.
-  - **Continuous speech:** no joint gap exists in the inner overlap, so the **alignment** cut is used, with no loss or duplication.
-  - **Disagreement:** the blocks disagree in the overlap with no match, so the **midpoint** fallback is used and flagged in `boundary_flags` and the panel.
-  - **Edges:** words the fake truncates at a block's edge are never chosen (inner-overlap restriction).
+  - **Continuous speech:** no joint gap exists in the inner overlap, so an **anchor** cut is used, with no loss or duplication and `reliable: true`.
+  - **Disagreement:** the blocks disagree in the overlap with no match, so the **midpoint** fallback is used, `reliable: false`, and flagged in `boundary_flags` and the panel.
+  - **Edges:** words the fake truncates at a block's edge are never chosen as anchors, and an edge-only unmatched word goes to `edge_dropped` without a flag.
   - **Segments:** rebuilt segment texts equal the concatenation of their words; no two segments overlap.
+- **Partial disagreement in the overlap (revision 3; fake engine, each fixture with its expected `cut_method`, `reliable`, `uncertain_words` and kept words):**
+  - **Extra word in block 0** (block 1 missed it):
+    - where a cut can keep it (an anchor or gap after it) → that cut is chosen, the word is kept, `reliable: true`;
+    - where every candidate discards it → `reliable: false`, the word is listed in `uncertain_words` with block 0, and it is never reported as reliable.
+  - **Extra word in block 1** (block 0 missed it): the mirror case, both variants.
+  - **Insertions and deletions on both sides of the anchor:** an extra word in block 0 **after** the best anchor and an extra word in block 1 **before** it. An LCS match exists, but unmatched words remain on **both** discarded sides. Every candidate has risk ≥ 1, so the result is `aligned_uncertain` with both words listed.
+  - **Repeated words** ("the the", "no no no") with timestamps 100–200 ms apart, in one block or both:
+    - the alignment is the same on every run (the tie-break order);
+    - a repeated word is never an anchor;
+    - one copy missing in one block → risk 1 and flagged, unless a cut keeps it.
+  - **Several possible alignments:** two equally long matchings → the one with the smaller total `|Δstart|` is chosen; equal again → the earliest pairs. A permutation test feeds the same words in shuffled dictionary order and expects an identical result.
+  - **Same text, different times:** "okay" at 612.0 s in block 0 and 612.8 s in block 1 (Δ 0.8 s > 0.5 s) → not matched. Both are unmatched, and the result is flagged when either would be discarded.
+  - **Gap cut with a split pair:** jitter puts a matched word's copies on both sides of a joint gap. The gap candidate's risk counts the duplicate, so a risk-0 anchor wins instead; a fixture with no such anchor → flagged.
+  - **Possible repeat across the cut** (step 6): block 1's timing drifts by 0.7 s, so three words appear on both kept sides → `reliable: false` with "possible repeat".
+  - **Tie-break order:** fixtures for each rule of step 4 (gap before anchor, widest gap, longest run, nearest centre, earliest).
+  - **Exact boundary:** with an anchor cut, block 0's last kept word ending after p is clamped to p and marked `clamped`; no kept word of block 1 starts before p.
+  - **Reporting:** every unreliable boundary appears in `boundary_flags`, in the transcript summary and in the panel (checked through the API), and its `uncertain_words` match the fixture exactly.
 - **Real engine** (skipped unless the lock and a model are installed; `AIKINZ_TEST_ASR=<model>`):
   - **No PyAV decoding (correction 1):**
     - `faster_whisper.transcribe.decode_audio` and `av.open` are patched to raise, and a transcription of a `float32` array **succeeds**;
@@ -944,6 +1045,16 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
     - a looped clip repeating its words;
   - **Frames:** snapping at 30 and 30000/1001 fps;
   - **Validity:** every result passes `validate_timeline`.
+- **Captions without ASR (revision 3; `test_captions_core_only.py`):**
+  - **Always run, in a core-only child interpreter.** It starts with `-I` and an import hook that makes `faster_whisper`, `ctranslate2`, `av`, `tokenizers`, `huggingface_hub`, `whisper` and `torch` raise `ImportError`. It also gets an empty models folder. A negative control first checks the hook really blocks those imports.
+  - **Checks in that interpreter:**
+    - `graphemes.count` gives the expected counts on the shared corpus (emoji ZWJ, flags, combining marks, Hangul jamo, Devanagari, CJK);
+    - cue generation from a **stored transcript fixture** gives the golden cues;
+    - SRT/VTT import and export round-trip;
+    - the ASS writer produces its golden file;
+    - the capability report says transcription is Unavailable and captions are available.
+  - **Clean installation, once per release (S2 and S5, reported):** `tools/check_core_install.py` creates a **fresh** venv in a temporary folder and installs only `requirements.txt`, plus `regex` through its hash file. It confirms that none of the ASR packages is present, then runs the test above in that venv. The report records the result and the package list (`pip freeze`).
+  - The **browser** half of the cross-check (`Intl.Segmenter` equals Python on the shared corpus) runs in e2e step 1, also with no ASR engine (§10.5).
 - **SRT/VTT parser (≥ 50 cases):**
   - **Valid files:**
     - SRT and VTT samples;
@@ -1012,7 +1123,15 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - **Ramps:** overlapping ramps take the lower gain.
   - **Kind:** speech when all clips have Silero; sound for all when any lacks it.
   - **Missing analysis:** one relevant file without a current analysis → `needs_analysis` and **no envelope at all**; an older `ANALYZER_VERSION` counts as missing.
-  - **Equality:** Python and TS breakpoints and steps are identical on every fixture.
+  - **Which clips need analysis (revision 3):**
+    - **muted** dialogue clip (and, separately, a clip on a muted track) without analysis, everything else analysed → `ready`; the envelope ignores it;
+    - dialogue on a track **excluded by effective solo** (another dialogue track soloed), without analysis → `ready`;
+    - dialogue **outside the music's time range**, without analysis → `ready`; moving it under the music → `needs_analysis`; moving it out again → `ready`;
+    - dialogue silent throughout (−60 dB) without analysis → `ready`;
+    - **audible, overlapping** dialogue without analysis → `needs_analysis`, listing that file, and no envelope at all;
+    - **three relevant clips, only one lacking analysis** → `needs_analysis`, listing only that file, and no partial envelope for the other two or for any other ducked track;
+    - unmuting the muted clip of the first case → `needs_analysis`.
+  - **Equality:** Python and TS breakpoints, steps, **status and `missing` list** are identical on every fixture, including all of the above.
 - **Extract audio:**
   - AAC copy and PCM → FLAC;
   - no sound → 422;
@@ -1065,7 +1184,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
 ### 10.5 Browser (Edge, real worker)
 
 **`tests/e2e/phase3_m6_flow.py` (port 5069):**
-1. **No engine:** Unavailable is shown; import, edit and export still work.
+1. **No engine:** Unavailable is shown; import, edit and export still work; the grapheme cross-check (Python `\X` against `Intl.Segmenter` on the shared corpus) passes with no ASR package installed.
 2. **VTT import** with the report; undo and redo.
 3. **Lane and list editing:** drag, trim, split, merge, delete, add, nudge, time fields.
 4. **Styles:**
@@ -1082,7 +1201,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
    - faders, mute and solo change the meters;
    - master gain is within ±1 dB;
    - **ducking gate:** the music element's level drops 12 **± 1.5 dB** during speech, and the TS envelope equals `GET …/duck-envelope`;
-   - `needs_analysis` banner with a file not analysed;
+   - `needs_analysis` banner with an audible dialogue file not analysed; muting that clip clears the banner, and the other, analysed dialogue clip ducks the music;
    - Loop to fill with φ ≠ 0: the seam timing is measured and reported;
    - extract audio.
 8. **Box selection:** Shift+drag selects 3 clips on 2 tracks. A plain drag still moves the playhead. A bin drop at the playhead still works.
@@ -1117,7 +1236,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - word and segment timestamps (`word_timestamps=True`), within the gates;
   - Automatic and chosen language;
   - cancel, failure and child kill;
-  - overlapping blocks with no loss or duplication;
+  - overlapping blocks with no loss or duplication, every discarded word accounted for, and uncertain boundaries flagged, never reported as reliable;
   - flat memory;
   - CPU benchmark reported;
   - missing engine or model → Unavailable;
@@ -1136,7 +1255,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - frame-grid timing;
   - **clip-bounded cues**;
   - ownership;
-  - works with no engine.
+  - works with no engine: core-only interpreter test and the clean-venv check, with `regex` as the only new core package.
 - **Fonts:**
   - the same files for the browser and libass;
   - manifest, hashes and OFL notices;
@@ -1145,7 +1264,7 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
   - overlay ±3% per family.
 - **Audio:**
   - clip and track controls;
-  - **analysis-based ducking ±0.5 dB (graph) and ±1.5 dB (browser)**, with `needs_analysis` and no partial envelope;
+  - **analysis-based ducking ±0.5 dB (graph) and ±1.5 dB (browser)**, with `needs_analysis` only for relevant (audible, overlapping) dialogue and no partial envelope;
   - **bit-exact loop with φ ≠ 0 across boundaries**;
   - the loop lifecycle and memory budget;
   - loudness and limiter (graph);
@@ -1213,18 +1332,24 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
 | Q4 | Thresholds | **Acceptance gates:** word times (median 150 ms, p95 400 ms), WER 10%, ducking ±0.5 dB (graph) and ±1.5 dB (browser), overlay ±3%. CPU and memory are **reported honestly**, not gated. |
 | Q5 | Stabilisation | **M7** |
 
+**Revision 2 review** (`f8b9348`): the technical corrections and C1–C12, Q1–Q5 were accepted. Three final corrections were requested and are made in revision 3:
+- `regex` as a core runtime dependency (§9.4), the review's recommended option;
+- whole-overlap accounting in the block merge (§2.4);
+- analysis required only for relevant dialogue (§6.3).
+
 ## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
 | CPU transcription is slow on long files | Measured; limits derived from the measurement; Fast mode and `tiny`; real progress and cancel |
 | Whisper invents text over non-speech | VAD on by default; the music fixture test |
-| A word lost or repeated at a block boundary | Overlap, joint-gap or alignment cut, flagged fallback; dedicated tests (§2.4, §10.2) |
+| A word lost or repeated at a block boundary | Overlap; whole-overlap alignment; every discarded word classified; lowest-risk cut; any remaining risk flagged and shown, never reported as reliable; dedicated fixtures (§2.4, §10.2) |
+| Captions depending on the optional engine | `regex` is core (§9.4); core-only interpreter test and a clean-venv check |
 | The installed package versions drift | Exact-version check in `available()`; the hash lock; `pip check` |
 | libass and the browser differ | Same files; measured ratio; explicit breaks; label |
 | Missing brace escapes in libass | The test decides; recorded fallback |
 | Large CJK font files in a public repo | Region subset only (SC); size recorded; OFL permits it |
-| Ducking depends on analysis | `needs_analysis` is visible, with Analyse in place; never a partial envelope |
+| Ducking depends on analysis | Only relevant (audible, overlapping) dialogue needs it; `needs_analysis` is visible, with Analyse in place; never a partial envelope |
 | `aloop` memory | Per-item and 512 MiB aggregate limits, checked twice |
 | Keyboard conflicts | Reserved combinations avoided and tested; `?` help |
 | M6 grows into M7 | §11; the audio graph runs only in tests |
@@ -1234,12 +1359,12 @@ typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539
 | Stage | Contents | Commit includes |
 |---|---|---|
 | **S1** Keyboard, tracks, accessibility base | Key map, J/K/L, frame steps everywhere, `nudge`, box selection, TrackInspector, Clip inspector time fields, roving focus, live region, focus-ring fixes; axe-core harness; keyboard e2e skeleton | vitest; M5 UX and M3 browser flows; axe baseline |
-| **S2** Captions without transcription | Fonts (including Noto Sans SC) with the manifest and cmap; font route; caption commands, lane and list editing, style panel, overlay with measured ratios; grapheme counting; SRT/VTT parser, import, export; ASS writer with `\fn` runs and the libass test | Parser, writer and font pytest; vitest; e2e steps 1–5 |
+| **S2** Captions without transcription | **New core dependency:** `regex==2026.11.15` added to `requirements.txt` and installed hash-checked (§9.4). Fonts (including Noto Sans SC) with the manifest and cmap; font route; caption commands, lane and list editing, style panel, overlay with measured ratios; grapheme counting (`graphemes.py`); SRT/VTT parser, import, export; ASS writer with `\fn` runs and the libass test | Parser, writer and font pytest; the core-only caption test and the clean-venv check; vitest; e2e steps 1–5 |
 | **S3** Audio | `loop` schema and `loop_piece` (TS, Python, CutPlan); memory budget; mixer UI; denoise, duck and master; `duck_envelope` (both languages, shared fixtures, endpoint); Quick Preview master gain, loop and ducking; `audiograph.py` with the §10.3 tests including the bit-exact phase test; `video.extract_audio` | §10.3 table; e2e step 7 |
 | **S4** Transcription | Install the hash lock and models (Q2); `tools/lock_asr.py` and the lock test; Model Center bundles and safeguards; migration 0006 and the purge fix; `asr_worker.py` and the `procs` generalisation; overlapping blocks and merge; `video.transcribe`; API; panel; cue generation; SAPI fixtures; benchmark | §10.2 transcription, block and bundle tests; e2e step 6; benchmark in the report |
 | **S5** Closeout | Full e2e and keyboard/axe runs; all regression; capability corrections; `PHASE3_REPORT.md`, `ARCHITECTURE.md`, `SECURITY.md`; screenshots | The §10.7 checklist, every row proven |
 
-S1–S3 need no new package. S4 starts with the approved install. Each stage is pushed with its test results for review; **M6 is accepted once, as a whole**.
+S1 and S3 need no new package. S2 adds one core package, `regex` (§9.4). S4 starts with the approved ASR install. Each stage is pushed with its test results for review; **M6 is accepted once, as a whole**.
 
 ---
 
@@ -1285,3 +1410,22 @@ S1–S3 need no new package. S4 starts with the approved install. Each stage is 
 8. **Gates:**
    - M8 still repeats the keyboard-only edit and the accessibility scan;
    - the M3 zoom timing note is kept in the report and added to the M8 regression checklist.
+
+## Change log (revision 3, answering the revision 2 review)
+
+1. **Grapheme counting without ASR (§3.1, §9.4, §10.2, §14):**
+   - `regex==2026.11.15` becomes a pinned **core runtime** dependency in `requirements.txt`. The licence (Apache-2.0 AND CNRI-Python), wheel hash and 14-day age are recorded.
+   - It is installed hash-checked at the start of S2, once implementation is authorised. It stays in the ASR lock at the same version, and a test keeps the two equal.
+   - A core-only interpreter test (ASR imports blocked, no models) covers grapheme counting, cue generation from a stored transcript, import, export and the ASS writer. A clean-venv check installs only the core requirements and runs the same test.
+   - The browser `Intl.Segmenter` cross-check runs with no engine.
+   - S2 now lists this new core dependency.
+2. **Block merge (§2.4, §10.2):**
+   - The whole overlap is aligned by one deterministic dynamic programme. Matches need the same normalised text and a start within 0.5 s, with an exact tie-break order.
+   - Every candidate cut (joint gaps and anchors inside a run of three agreeing, non-repeated words) is scored by classifying **every** word it would discard: possible loss, loss or duplicate.
+   - The lowest-risk cut wins, using stated tie-breaks. The exact boundary and clamping are defined.
+   - Any remaining risk gives `reliable: false`, the words at risk listed, `boundary_flags`, a panel notice and a cue warning. Edge-only words are recorded but not flagged. A final check catches a repeat across the cut.
+   - New fake-engine fixtures cover: an extra word in either block, insertions and deletions on both sides of a match, repeated words, several equal alignments, the same text at different times, a gap splitting a pair, drift, each tie-break and the exact boundary.
+3. **Ducking analysis requirement (§6.3, §10.2, §10.5):**
+   - Only **relevant** dialogue needs analysis: audible (not muted, not excluded by solo, above −60 dB) **and** overlapping the music track's items. Audibility is computed from the timeline before any analysis is read.
+   - Any relevant clip without current analysis still gives `needs_analysis` and no partial envelope. Status changes with edits.
+   - New shared fixtures cover: muted, solo-excluded, out-of-range and silent dialogue without analysis (all `ready`); audible overlapping dialogue without analysis; three relevant clips with one missing (`needs_analysis`, only that file listed). Python and TS also agree on the status and the `missing` list.
