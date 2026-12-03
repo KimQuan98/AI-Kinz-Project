@@ -58,9 +58,12 @@ export class CheckpointQueue {
           const head = this.items[0]!
           const outcome = await this.save(head.label)
           if (outcome === 'busy') break                     // the running save calls drain() when it ends
-          if (outcome === 'ok') this.items.shift()
+          // clear() may have run while this save was awaited, and newer requests may
+          // have been queued since: only ever remove this exact request, if still present.
+          const at = this.items.indexOf(head)
+          if (outcome === 'ok' && at >= 0) this.items.splice(at, 1)
           for (const f of head.done.splice(0)) f()
-          if (outcome === 'failed') return                  // kept; retried after the retry delay, an edit, or the conflict choice
+          if (outcome === 'failed' && at >= 0) return       // kept; retried after the retry delay, an edit, or the conflict choice
         }
       } while (this.again)
     } finally {
@@ -72,6 +75,6 @@ export class CheckpointQueue {
   clear(): void {
     const items = this.items
     this.items = []
-    for (const c of items) for (const f of c.done) f()
+    for (const c of items) for (const f of c.done.splice(0)) f()
   }
 }

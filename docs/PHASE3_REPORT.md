@@ -1462,6 +1462,56 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
 
 - No backend change. No package was installed, no model was downloaded, and `Testing123.mp4` was not used. S3 has not started.
 
+### S2 follow-up 2 (review of `651e206`): clearing the queue while a save is in flight
+
+**Problem (found by the reviewer):**
+- `drain()` took `head = items[0]`, awaited its save, and on success called `items.shift()`, whatever was at the front by then.
+- If `clear()` ran during that save (another sequence was opened) and the new sequence queued a checkpoint before the old save returned, that `shift()` removed the **new** request:
+  - it was never saved;
+  - its `saveNow()` promise never resolved, because only the old request's callbacks were called.
+- The same race with a **failed** old save stalled the new request instead. The drain stopped, as it does for a failure, and left the new request waiting for a retry that might never come.
+
+**Fix** (`checkpointQueue.ts` only):
+- When a save finishes, the queue removes the exact request that was saved, found by identity, and only if it is still in the queue. A request that `clear()` already dropped never removes a newer one.
+- A failure stops the drain only if the failed request is still queued. A failed save of a cleared request lets newer requests go ahead.
+- `clear()` empties each request's callback list as it resolves it, so a cleared request's promise is never resolved a second time.
+- FIFO order, the retry of a failed manual save with its label, and pausing on conflicts are unchanged.
+
+**Tests:**
+- **vitest 216** (was 214). Two new deterministic unit tests in `checkpointQueue.test.ts`, one where the old save returns `ok` and one where it fails. In each:
+  1. Start a queue save and hold its promise.
+  2. `clear()`. The old request's promise resolves.
+  3. Queue a new request.
+  4. Settle the old save.
+  5. Check that the new request is still in the queue and was passed to the save callback, and that its promise is still pending.
+  6. Settle the new save. Its promise resolves and the queue is empty.
+- **Against the `651e206` queue both tests fail:**
+  - `ok`: the queue is `[]` (the new request was removed and never saved);
+  - `failed`: the save callback received only the old label (the new request stalled).
+- With the fix, all 10 queue tests pass. The import-during-autosave, FIFO, retry, conflict, `clear()` and drain tests are unchanged.
+
+- **Regression (final build, run in order, each with 0 console errors):**
+
+  | Browser test | Result |
+  |---|---|
+  | phase3_m6_keyboard_a11y | 28/28 (axe: 0 violations) |
+  | phase3_m6_flow | 22/22 (`s2_import_checkpoint_while_save_in_flight` passes) |
+  | phase3_m5_ux_flow | 37/37 |
+  | phase3_m5_flow | 22/22 |
+  | phase3_m4_flow | 14/14 |
+  | phase3_m3_flow | 24/24 (first run) |
+  | phase3_m3_closeout | 22/22 |
+  | phase3_m2_flow | 13/13 |
+  | phase3_m1_flow | 14/14 |
+  | phase2_image_flow | 11/11 |
+  | upload_progress_check | 6/6 |
+  | delete_flow_check | 8/8 |
+  | capture_screens | passed |
+
+  **pytest: 813 passed, 17 skipped** (the same 17). `tsc`, `oxlint` and `vite build` are clean.
+
+- No backend change. No package was installed, no model was downloaded, and `Testing123.mp4` was not used. S3 has not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

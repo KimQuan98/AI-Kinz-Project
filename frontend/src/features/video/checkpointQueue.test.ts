@@ -124,6 +124,43 @@ describe('CheckpointQueue: manual saves are queued, never dropped', () => {
   })
 })
 
+describe('CheckpointQueue: clear() while a save is in flight (S2 follow-up review)', () => {
+  /** A save callback that records each label and holds its promise until the test settles it. */
+  function held() {
+    const calls: (string | undefined)[] = []
+    const settle: ((o: SaveOutcome) => void)[] = []
+    const q = new CheckpointQueue((label) => { calls.push(label); return new Promise<SaveOutcome>((r) => settle.push(r)) }, () => false)
+    return { q, calls, settle }
+  }
+
+  for (const old of ['ok', 'failed'] as const) {
+    it(`a request queued after clear() survives the cleared save finishing (${old}), is saved, and its promise resolves`, async () => {
+      const { q, calls, settle } = held()
+      let oldDone = false
+      void q.request('Captions imported from a.vtt').then(() => { oldDone = true })   // 1. sequence A's save starts …
+      await flush()
+      expect(calls).toEqual(['Captions imported from a.vtt'])                        // … and is held
+      q.clear()                                                                      // 2. sequence B is opened
+      await flush()
+      expect(oldDone).toBe(true)
+      expect(q.size).toBe(0)
+      let newDone = false
+      void q.request('Captions imported from b.vtt').then(() => { newDone = true })  // 3. B queues its own checkpoint
+      await flush()
+      expect(q.labels).toEqual(['Captions imported from b.vtt'])
+      settle[0]!(old)                                                                // 4. A's old save returns
+      await flush()
+      expect(q.labels).toEqual(['Captions imported from b.vtt'])                     // 5. B's request is still there …
+      expect(calls).toEqual(['Captions imported from a.vtt', 'Captions imported from b.vtt'])   // … and was passed to save
+      expect(newDone).toBe(false)                                                    // its promise waits for its own save
+      settle[1]!('ok')
+      await flush()
+      expect(newDone).toBe(true)
+      expect(q.size).toBe(0)
+    })
+  }
+})
+
 describe('useSequence uses the queue for every manual save', () => {
   const src = readFileSync(join(HERE, 'useSequence.ts'), 'utf-8')
   it('saveNow queues, finished saves drain, the retry timer retries the checkpoint, Take theirs clears it', () => {
