@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done; the review's follow-ups (Ctrl+S guards, a visible shortcut guide, K+J test, report fix; then Space on focused clips, captions and ARIA controls) done and submitted for review (sections below). M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`) and its review follow-up (import checkpoint during another save, report corrections) submitted for review. S3–S5 not started. M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -36,7 +36,7 @@ A living report: each milestone adds its section with the results that were actu
 | Revision history and restore | **Implemented** (M1) |
 | Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3). Since the M5 overlay adjustment the playhead is never drawn over the track names and can be dragged by its knob in the ruler, by its line over any empty track, and with Alt over a clip (clip moves and trims keep priority without Alt). |
 | Timeline editing: drag from the bin, move (also to another track), trim, split, delete and ripple delete, link/unlink, snapping, add/remove tracks, clip controls (speed, volume, mute, fades, opacity, fit), track volume, undo/redo | **Implemented** (M3) |
-| Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks, position/crop and captions are not drawn there (rendered preview, M7), and the viewer says so. |
+| Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks and position/crop are not drawn there (rendered preview, M7), and the viewer says so. Since M6 S2, captions are drawn over it with the bundled fonts and the ASS geometry the render will use. |
 | Rendered preview | **Not implemented** (M7). The tab says so. |
 | Preview copies (540p proxies), filmstrips, waveforms, made automatically after upload | **Implemented** (M2) |
 | Player on the preview copy, with Range seeking; original one click away | **Implemented** (M2). Renders will use originals (M7). |
@@ -44,7 +44,7 @@ A living report: each milestone adds its section with the results that were actu
 | "Used in N sequences" warning when removing a file | **Implemented** (M2) |
 | Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
 | Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
-| Caption editing, transitions, effects, transform and crop editing | **Not implemented** (captions M6; transitions, effects, transform/crop M7, approved after M3); the timeline shows existing captions and keeps transitions valid |
+| Transitions, effects, transform and crop editing | **Not implemented** (M7, approved after M3); the timeline keeps existing transitions valid |
 | Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). Since the M5 UX corrections: **Cancel analysis** in the Analyze tab, **Clear analysis** (removes the cached result only), and timeline marks behind a **Show analysis marks** toggle (hidden by default, per sequence). When shown, they move with a clip while it is dragged or trimmed and are drawn **behind** the clip's filename label (overlay adjustment). |
 | Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
 | Auto Edit (M5): remove silences, trim dead air at the start and end, scene markers, short-form clip suggestions; every suggestion reviewable, toggled one by one, previewed read-only and applied only after confirmation as one pinned revision with Undo | **Implemented** (M5). Plans come from measurements and stated rules (signal analysis, Silero VAD when installed, YuNet faces for framing), not from understanding what is said or shown; short-form ranking is a heuristic and the UI says so. |
@@ -52,8 +52,10 @@ A living report: each milestone adds its section with the results that were actu
 | Short-form 9:16 framing | **Partial** (M5): one static, face-centred horizontal offset per clip (YuNet, optional download); no tracking, no keyframes. Without the model the picture is centred and the plan says so. |
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
-| Captions, audio tools, rendering, export | **Not implemented** (M6–M7). Each tab says so. |
-| Speech-to-text | **Unavailable** until faster-whisper and a model are installed (D1, M6) |
+| Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with bundled fonts (Inter, Noto Sans, Noto Sans SC), up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, in review). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
+| Audio editing and mixing (clip gain, mixer, ducking) | **Not implemented** (M6 S3). The Audio tab says so. |
+| Rendered video export | **Not implemented** (M7). |
+| Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -1283,7 +1285,7 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
 
   - `fonts.json` (written by `tools/build_font_manifest.py`) records each file's size, SHA-256, coverage and measured ASS→CSS ratio.
   - `video/fonts.py` reads the cmaps (formats 4 and 12) and builds fallback runs: the style font, then Noto Sans SC, otherwise "not covered" (warned).
-  - Files are checked against the manifest at start-up and on every manifest read. A missing or changed file makes the fonts unavailable instead of serving it.
+  - Each file's size and SHA-256 are checked against the manifest once, when the server starts (plan §4.2); the result is cached for the life of the process. A missing or changed file makes the fonts unavailable instead of serving it. *(Corrected in the S2 follow-up: this line said "and on every manifest read", which the code does not do.)*
   - `GET /api/v2/video/fonts` (signed in) and `/studio-assets/fonts/<name>` serve only the six listed files.
   - Noto Sans SC is the Simplified Chinese subset: a `ja`, `zh-Hant` or `ko` track gets a regional-forms warning.
 - **Import and export** (`video/subtitles.py`):
@@ -1386,6 +1388,79 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
 - No speech-to-text package was installed and no model was downloaded; the ASR lock and models come at the start of S4. `Testing123.mp4` was not used.
 - §10.5 steps 6, 7 and 10 (transcription, ducking or mixer, long recording) arrive with S3–S5.
 - Measured overlay ratios live in one place (`fonts.json`); vitest fails if `ASS_TO_CSS` drifts from it.
+
+### S2 follow-up (review of `c9a8846`): import checkpoint during another save
+
+**Problem (found by the reviewer):**
+- An import applies its cues and then asks for its pinned checkpoint with `seq.saveNow("Captions imported from <file>")`.
+- `runSave` returned at once if a save was already in flight, so the request was dropped. That save then saw the document had changed and left it dirty, so the imported cues reached the server only through a later unpinned autosave with no label.
+- A manual save that failed on the network was also retried as an unlabelled autosave.
+
+**Fix** (`features/video/checkpointQueue.ts`, `useSequence.ts`):
+- **Every manual save goes through a FIFO queue:** Save, Ctrl+S and an import's checkpoint.
+  - A request made while another save is in flight waits.
+  - When that save ends, the request saves the latest document as a manual, pinned revision with its own label.
+  - Several requests are saved in order, each with its own label.
+  - `saveNow` resolves when its request's first attempt has finished, as before.
+- **A failed attempt stays queued:**
+  - After a network error, the retry timer retries it as the same labelled manual save, not as an autosave.
+  - After a 422, it is retried after the next edit.
+- **Conflicts:**
+  - An open conflict (409) pauses the queue.
+  - "Keep mine" saves first, then the waiting checkpoints on top of it.
+  - "Load theirs" discards them along with the edits they would have saved. Opening another sequence also clears the queue.
+- **Base revision:** a save now updates the hook's `latest` state at once (revision, status, conflict), not only after React renders. So a queued save that starts straight after another sends the new base revision instead of colliding with its own previous save.
+- Edits made during any save still leave the document dirty, and autosave picks them up. Nothing else about saving changed.
+
+**Documentation corrections:**
+- **Font check:** the font files are checked against the manifest once, when the server starts. The result is cached for the process. The S2 section and SECURITY.md wrongly said "and on every manifest read"; both are corrected.
+- **Feature status table:**
+  - Captions (SRT/VTT import, editing, styles, overlay, export) are now listed as implemented in S2.
+  - Audio editing and mixing: S3.
+  - ASR transcription: S4.
+  - Rendered video export: M7.
+  - The Quick preview row now says that captions are drawn over it.
+
+**Tests:**
+- **vitest 214** (was 206). `checkpointQueue.test.ts` has 8 tests. It uses a fake save loop with the same one-at-a-time rule as `runSave`, with each save held until the test releases it:
+  - An import checkpoint during an autosave is saved after it, as a manual revision with its label and the imported cues.
+  - Several requests keep their order and labels.
+  - A failure stays queued and is retried with its label, while its promise still resolves.
+  - A conflict pauses the queue; Keep mine saves first, then the checkpoint.
+  - `clear()` drops requests and resolves their promises.
+  - A drain asked for during another drain is not lost.
+  - Two source checks: every manual save in `useSequence` goes through the queue, and `latest` is updated at once.
+- **Browser regression test** `s2_import_checkpoint_while_save_in_flight` in `phase3_m6_flow.py`, on its own sequence:
+  1. Add a caption. The resulting autosave (`PUT …/timeline`) is held in flight with Playwright request routing.
+  2. Upload `race.vtt` and apply it with Replace while that save is held. No second save is sent meanwhile.
+  3. Release the held save.
+  4. Check for exactly one pinned manual revision labelled "Captions imported from race.vtt", whose timeline holds the two imported cues (1–2 s "Race one", 3–4 s "Race two").
+- **Before and after the fix:**
+  - Run against the `c9a8846` build, this check **failed**. The only saves were two autosaves, and the revisions were 4 autosave (unpinned, no label), 2 manual and 1 create.
+  - With the fix it passes. The saves were the autosave, then the queued manual save "Captions imported from race.vtt", giving revision 4 pinned with the two cues.
+- **`phase3_m6_flow.py`: 22/22**, 0 console errors.
+
+- **Regression (final build, run in order, each with 0 console errors):**
+
+  | Browser test | Result |
+  |---|---|
+  | phase3_m6_keyboard_a11y | 28/28 (axe: 0 violations) |
+  | phase3_m6_flow | 22/22 |
+  | phase3_m5_ux_flow | 37/37 |
+  | phase3_m5_flow | 22/22 |
+  | phase3_m4_flow | 14/14 |
+  | phase3_m3_flow | **Failed once in the batch run, then 24/24 in three runs in a row on its own.** The batch script kept only summary lines, so which check failed was not recorded. This test has a known flaky check, `zoom_stops_at_limit`, and this follow-up does not touch zoom. |
+  | phase3_m3_closeout | 22/22 |
+  | phase3_m2_flow | passed |
+  | phase3_m1_flow | passed |
+  | phase2_image_flow | passed |
+  | upload_progress_check | passed |
+  | delete_flow_check | passed |
+  | capture_screens | passed |
+
+  **pytest: 813 passed, 17 skipped** (the same 17). `tsc`, `oxlint` and `vite build` are clean.
+
+- No backend change. No package was installed, no model was downloaded, and `Testing123.mp4` was not used. S3 has not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

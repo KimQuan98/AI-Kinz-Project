@@ -100,6 +100,7 @@ transcripts, renders                                                            
 **Browser:** `features/video/useSequence.ts` does the following:
 
 - autosaves 1.5 s after the last change, one request at a time
+- queues manual saves (Save, Ctrl+S, an import's pinned checkpoint) in order in `checkpointQueue.ts`: one asked for during another save runs after it on the latest document with its own label, a failed one is retried as itself, and a conflict pauses the queue (M6 S2 follow-up)
 - shows Saved / Unsaved / Saving / retrying
 - shows the conflict dialog
 - sends a best-effort keepalive save when the tab is hidden or closed

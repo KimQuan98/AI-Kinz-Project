@@ -6,6 +6,8 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      page's Intl.Segmenter give the same grapheme counts.
   2. VTT import through the Captions tab: the report lists every fix; Replace; undo and redo; the import is a
      pinned checkpoint.
+     2b (S2 review): with the first save held in flight at the network layer, an import's checkpoint still
+     follows as a pinned manual revision with its label and the imported cues.
   3. Lane and list editing: drag (move, trim), typed and nudged time fields, text, split, merge, delete, add.
   4. Styles: the overlay's cap height is within ±3% of libass's for each bundled family (same ASS the writer
      makes, device scale 2); a mixed Latin + 中文 cue; a style change in the panel; the regional warning on a
@@ -324,6 +326,64 @@ def main() -> int:
                                (c["start_us"], c["end_us"], c["text"]) for c in cues_now]}
             results["notes"]["export"] = ex
             chk["s5_export_srt_vtt_round_trip"] = all(v["status"] == 200 and v["equal"] and v["round_trip"] for v in ex.values())
+
+            # ── 2b. S2 review: an import's pinned checkpoint while another save is in flight ──
+            # The first save of this sequence is held at the network layer; the import is applied
+            # meanwhile; then the save is released. The checkpoint must follow as a pinned manual
+            # revision with its label and the imported cues (not only a later unpinned autosave).
+            race_sid = make_seq(page, hdr, pid, "Checkpoint race", {"t_v1": [clip("c_rv", C, 0, 0, 10)]})
+            hold = {"on": True, "routes": [], "puts": []}
+
+            def on_timeline(route, request):
+                if request.method == "PUT":
+                    body = json.loads(request.post_data or "{}")
+                    hold["puts"].append((body.get("reason"), body.get("label")))
+                    if hold["on"] and not hold["routes"]:
+                        hold["routes"].append(route)                     # kept in flight until released below
+                        return
+                route.continue_()
+
+            race_url = f"**/api/v2/sequences/{race_sid}/timeline"
+            page.route(race_url, on_timeline)
+            page.goto(f"{BASE}/studio/video?project={pid}&seq={race_sid}")
+            page.wait_for_selector(".tl-clip[data-clip=c_rv]")
+            page.get_by_role("tab", name="Captions").click()
+            page.wait_for_selector("[data-testid=add-caption]")
+            page.locator("[data-testid=add-caption]").click()                # 1. an edit; its autosave is held
+            for _ in range(100):
+                if hold["routes"]:
+                    break
+                page.wait_for_timeout(100)
+            save_held = bool(hold["routes"])
+            race = tmp / "race.vtt"
+            race.write_text("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nRace one\n\n00:00:03.000 --> 00:00:04.000\nRace two\n", encoding="utf-8")
+            page.set_input_files("input[aria-label='Upload a subtitle file']", str(race))
+            page.wait_for_selector("[data-testid=import-report]", timeout=20000)
+            page.locator("input[name=cap-mode]").first.check()               # 2. import (Replace) while the save is held
+            page.get_by_role("button", name="Replace track").click()
+            page.wait_for_function("() => document.querySelectorAll('.tl-cue').length === 2", timeout=10000)
+            page.wait_for_timeout(1000)
+            puts_while_held = list(hold["puts"])
+            hold["on"] = False
+            if hold["routes"]:
+                hold["routes"].pop().continue_()                             # 3. release the first save
+            page.wait_for_timeout(500)
+            page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+            page.wait_for_timeout(500)
+            page.unroute(race_url)
+            rrevs = page.request.get(f"{BASE}/api/v2/sequences/{race_sid}/revisions").json()["revisions"]
+            marks = [r for r in rrevs if r["pinned"] and r["reason"] == "manual" and r["label"] == "Captions imported from race.vtt"]
+            race_cues = []
+            if marks:                                                        # 4. the pinned revision holds the imported cues
+                rt = page.request.get(f"{BASE}/api/v2/sequences/{race_sid}/revisions/{marks[0]['revision']}").json()["timeline"]
+                race_cues = [(c["start_us"], c["end_us"], c["text"]) for c in next(x for x in rt["tracks"] if x["kind"] == "caption")["cues"]]
+            results["notes"]["checkpoint_race"] = {
+                "save_held": save_held, "puts_while_held": puts_while_held, "puts": hold["puts"],
+                "revisions": [(r["revision"], r["reason"], r["label"], r["pinned"]) for r in rrevs], "cues": race_cues}
+            chk["s2_import_checkpoint_while_save_in_flight"] = (
+                save_held and puts_while_held == [("autosave", None)]
+                and ("manual", "Captions imported from race.vtt") in hold["puts"]
+                and len(marks) == 1 and race_cues == [(1 * S, 2 * S, "Race one"), (3 * S, 4 * S, "Race two")])
 
             # Video 1: two pictures (0–5 s, 6–10 s); Dialogue: a tone from 3 s to 8 s, empty before it.
             sid = make_seq(page, hdr, pid, "Boxes", {"t_v1": [clip("c_v1", C, 0, 0, 5), clip("c_v2", C, 6, 0, 4)],

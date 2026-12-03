@@ -14,6 +14,7 @@
     "s4_style_panel_and_regional_warning": true,
     "s4_line_counts_match_python": true,
     "s5_export_srt_vtt_round_trip": true,
+    "s2_import_checkpoint_while_save_in_flight": true,
     "box_selects_3_clips_on_2_tracks": true,
     "box_add_with_ctrl_shift_and_escape_cancels": true,
     "plain_drag_still_moves_the_playhead": true,
@@ -119,25 +120,25 @@
       "after_drag": [
         {
           "end_us": 2000000,
-          "id": "q_b553bid1",
+          "id": "q_we0fz9yr",
           "start_us": 500000,
           "text": "Hello there & welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_zbqbgv0w",
+          "id": "q_013jn2or",
           "start_us": 2000000,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_vl2zs7hl",
+          "id": "q_69l2ivpp",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_ft2foyhy",
+          "id": "q_nragul97",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -145,25 +146,25 @@
       "after_fields": [
         {
           "end_us": 2000000,
-          "id": "q_b553bid1",
+          "id": "q_we0fz9yr",
           "start_us": 500000,
           "text": "Hello there and welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_zbqbgv0w",
+          "id": "q_013jn2or",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_vl2zs7hl",
+          "id": "q_69l2ivpp",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_ft2foyhy",
+          "id": "q_nragul97",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -174,25 +175,25 @@
       "final": [
         {
           "end_us": 2000000,
-          "id": "q_b553bid1",
+          "id": "q_we0fz9yr",
           "start_us": 500000,
           "text": "Hello there\nand welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_zbqbgv0w",
+          "id": "q_013jn2or",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 5500000,
-          "id": "q_etoht38z",
+          "id": "q_uhpjjwad",
           "start_us": 4500000,
           "text": "New caption"
         },
         {
           "end_us": 6000000,
-          "id": "q_vl2zs7hl",
+          "id": "q_69l2ivpp",
           "start_us": 5500000,
           "text": "\u4e2d\u6587 caption"
         }
@@ -267,6 +268,63 @@
         "equal": true,
         "round_trip": true
       }
+    },
+    "checkpoint_race": {
+      "save_held": true,
+      "puts_while_held": [
+        [
+          "autosave",
+          null
+        ]
+      ],
+      "puts": [
+        [
+          "autosave",
+          null
+        ],
+        [
+          "manual",
+          "Captions imported from race.vtt"
+        ]
+      ],
+      "revisions": [
+        [
+          4,
+          "manual",
+          "Captions imported from race.vtt",
+          true
+        ],
+        [
+          3,
+          "autosave",
+          null,
+          false
+        ],
+        [
+          2,
+          "manual",
+          null,
+          true
+        ],
+        [
+          1,
+          "create",
+          null,
+          true
+        ]
+      ],
+      "cues": [
+        [
+          1000000,
+          2000000,
+          "Race one"
+        ],
+        [
+          3000000,
+          4000000,
+          "Race two"
+        ]
+      ]
     },
     "box": {
       "first": [
@@ -343,6 +401,6 @@
       ]
     }
   },
-  "passed": 21,
-  "total": 21
+  "passed": 22,
+  "total": 22
 }
