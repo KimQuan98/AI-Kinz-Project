@@ -1,6 +1,6 @@
 # Reels & Shorts Editor: R0 architecture assessment and R1 proposal
 
-**Status:** R0 deliverable, **revision 5: the final revision for formal acceptance.**
+**Status:** **R0 FORMALLY ACCEPTED** by the owner. The accepted revision is **revision 5**, commit **`45e96fe`** on `reels/plan`. This note, recording the acceptance, is a documentation-only follow-up commit and changes nothing in the accepted content except the §5.3.3 wording fix listed in the change log.
 - Revision 4 made the targeted corrections of the third R0 review, which conditionally approved the architecture direction. Revision 5 adds the client-profile lifecycle clarification of the fourth review. The change log at the end lists every change since revision 1.
 - **Commit status.** At the owner's request this assessment is committed on the separate branch **`reels/plan`**:
   - the planning-only commit for revision 3 is **`f41c6a2`**;
@@ -8,12 +8,22 @@
   - each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
 - **No implementation changes.** No code, schema, route, package, database structure or test has been changed.
 - **`phase3/video-studio` is untouched** and remains at `2137e3e`.
-- **R0 is conditionally approved and not yet formally accepted. R1 is not authorised.** Nothing in this document authorises implementation.
+- **R0 acceptance is not R1 authorisation.** The following remain strictly unauthorised until the owner explicitly authorises the next stage:
+  - R1.0a (import-boundary guard);
+  - R1.0b (shared-core extraction);
+  - R1 and any other Reels implementation.
+
+  Nothing in this document authorises implementation.
+- **`reels/plan` is parked** after this acceptance record. It is not synchronised with any other branch until M8 is formally accepted and the owner authorises the branch sync (E15).
+- **Phase 3 remains the immediate priority:**
+  - the review of `2137e3e` is completed first;
+  - M6 S3 stays on hold until that review is accepted;
+  - M6 S4, S5, M7 and M8 each go through their own review and acceptance gates.
 
 **Source:**
 - *AI Kinz Studio — Claude Implementation Brief v3*: the "Phase 3 Extension — Reels & Shorts Editor" insert (pages 1–9) and the Phase 4 section;
 - checked against branch `phase3/video-studio` at `2137e3e`;
-- the owner's two R0 reviews.
+- the owner's R0 reviews (four rounds) and the formal acceptance of revision 5.
 
 **Boundaries kept:**
 - The Reels workstream is separate from M6. The `2137e3e` review is a separate activity.
@@ -256,7 +266,6 @@ These values can be **stored and validated**, but the new sequence/timeline syst
 
 | Item | When it is decided |
 |---|---|
-| Formal R0 acceptance | After the owner reviews this revision |
 | Safe-zone values (P5) | R1 planning |
 | Sticker set and its licensing and attribution (P4) | R4 planning |
 | Text block position tolerance (2 px, proposed within P2) | Confirmed with the M7 parity measurements |
@@ -454,7 +463,7 @@ New responses add a `code` field; existing responses keep today's bodies.
 | Invalid document | 422 | Unchanged: `error`, `path` |
 | `base_revision` is not current | 409 | Unchanged: `error`, `current` |
 | v1 document onto a v2 sequence | 422 | `code: "newer_schema"`, `error: "This sequence has content from a newer editor. Reload the page."`; no document |
-| Client older than the stored schema | 422 | `code: "client_outdated"`, the same message; no document |
+| The client's profile cannot support the **stored** schema **or the submitted document's** schema (save rule 3) | 422 | `code: "client_outdated"`, the same message; no document |
 | Unknown client profile | 400 | `code: "unknown_client"`, `error` |
 | Save would change protected content | 422 | `code: "would_discard"`, `error` naming the element ("This caption has word timings from Reels & Shorts…"), `path` |
 | Restore of an older-schema revision without confirmation | 422 | `code: "newer_schema"`; no document |
@@ -919,7 +928,7 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
 
 | Stage | Depends on | Delivers (🆕 unless marked) | Acceptance criteria |
 |---|---|---|---|
-| **R0** Assessment | — | This document | Owner's formal R0 acceptance (P1–P5 decided in the third review) |
+| **R0** Assessment | — | This document | ✔ **Accepted**: revision 5, commit `45e96fe` |
 | **Branch sync** | M8 formally accepted; R0 accepted | `reels/plan` updated from the final accepted M8 commit; conflicts reconciled; document facts rechecked (§5.5, E15) | Required regression suites pass on the updated branch; their counts are recorded as the baseline |
 | **R1.0a** Guard | Branch sync | Import-boundary check in its own commit (§5.5) | Passes on the real tree; fails on a fixture tree with a forbidden import; all other suites unchanged; reviewed on its own |
 | **R1.0b** Extraction | R1.0a | Module move only (§5.5) | Identical existing test counts and results to the R1.0a baseline, with logs; diff shows only renames and imports; build passes; reviewed on its own |
@@ -1015,7 +1024,7 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
 
 - **Commit status:**
   - The assessment is committed on `reels/plan` only.
-  - Revision 3 is the planning-only commit `f41c6a2`; revision 4 is `e9118f6`; revision 5 is its own documentation commit.
+  - Revision 3 is the planning-only commit `f41c6a2`; revision 4 is `e9118f6`; revision 5 is `45e96fe` (**formally accepted**); the acceptance record is its own documentation commit.
   - Each commit contains only `docs/REELS_R0_ASSESSMENT.md`.
   - `phase3/video-studio` is untouched at `2137e3e`.
 - **No implementation:** no code, schema, migration, route, package or database change. No tests were run for this document, because nothing that runs changed.
@@ -1122,3 +1131,12 @@ The order is **M6 S3–S5 → M7 → M8 → branch synchronisation → R1.0a →
   - the snapshot covers every released profile and the alias.
 - **T19 extended.**
 - **Kept consistent:** the decision register (E17), §5.3.4 read rule, §11 R1/R2 rows, §12 R1 scope item 3 and R1 pytest row, and §14.
+- Committed as `45e96fe` on `reels/plan`.
+
+**R0 formally accepted** (owner decision on revision 5, commit `45e96fe`). The acceptance record is a documentation-only commit:
+- The status changed from "conditionally approved" to **formally accepted**, with the accepted revision (5) and commit (`45e96fe`). The open item "Formal R0 acceptance" is removed from §4.3, and the R0 row in §11 is marked accepted.
+- **§5.3.3 wording fix (non-blocking note):** the save-response row for `422 client_outdated` now says that it applies when the client's profile cannot support **either** the stored schema **or** the submitted document's schema, matching save rule 3.
+- Recorded:
+  - R0 acceptance is not R1 authorisation: R1.0a, R1.0b, R1 and all Reels implementation remain unauthorised;
+  - `reels/plan` is parked and is not synchronised until M8 is formally accepted and the owner authorises it;
+  - Phase 3 (the `2137e3e` review, then M6 S3–S5, M7 and M8 through their own gates) remains the priority.
