@@ -1770,6 +1770,112 @@ During development, three intermediate flow runs failed because of the test itse
 
 No ASR package or model, no `Testing123.mp4`, and nothing from S3, S4, S5 or M7. S3 stays on hold until this follow-up is reviewed.
 
+### S2 UX review 2 (review of `2137e3e`), part 1: every caption stays visible and selectable at low zoom
+
+The review of `2137e3e` found that at low zoom, captions next to each other were drawn 0 px wide. The 1 px border then made each body overflow onto its neighbour, so short imported captions on long sequences could not be seen or pressed. `2137e3e` itself is unchanged; this is a separate follow-up commit.
+
+#### Design (`virtual.ts` `layoutCues`, `TimelinePanel.tsx`)
+
+The caption track is laid out by one pure, deterministic function. Stored times are never changed, and nothing here touches the frame grid.
+
+1. **Edges on whole pixels.** Each edge is placed within half a pixel of its time, so two captions that touch share one exact boundary.
+2. **2 px minimum.** No box is narrower than 2 px, its two 1 px borders. No two boxes overlap.
+3. **4 px floor.** A caption narrower than 4 px is widened, but only into free space after it.
+4. **Borrow.** A caption still under 2 px may take up to 2 px from the start of the next caption, but only if that caption stays at least 2 px wide. No edge moves more than 4 px from its true place.
+5. **Group.** Otherwise the following captions join it in one striped group box (`.tl-cue-cluster`) until it is 2 px wide. A group has no handles. Pressing it, clicking it or pressing Enter zooms in on its time span (a view change: no revision, no edit). After Enter, focus goes to the first caption.
+   - The group's accessible name gives its count, track, timecode span and how many are selected.
+   - Box selection marks a group as selected when it holds selected captions.
+   - Ctrl+←/→ moves focus to and from groups.
+   - Alt+drag over a group moves the playhead as elsewhere.
+6. **Dragged caption.** While a caption is dragged, it is never grouped and stays in time order in the page, so the element holding the pointer capture is not moved. During development the new test caught this: when the box was appended last, React moved it and the drag was lost.
+
+Resize handles keep the earlier rule: they sit inside a wide body, or as tabs below a narrow one. They never take another caption's body press. Widening every caption over its neighbour was not done.
+
+#### Before and after (`phase3_m6_caption_lowzoom.py`)
+
+These are caption-only sequences of 30 min, 1 h and 3 h. Each holds:
+- touching trios of 0.2 s + 1 s + 0.2 s;
+- 60 back-to-back 2 s captions;
+- a borrow case;
+- an isolated short caption.
+
+Every view is measured at fit zoom and at exactly 0.1, 0.3 and 0.6 px/s. A "problem" is any of these:
+- a body narrower than 2 px;
+- a body drawn outside its box;
+- the element at a body's centre that is not that caption;
+- two bodies overlapping.
+
+| View | Before (`2137e3e`): 0 px boxes / problems | After: 0 px boxes / problems | After: min width |
+|---|---|---|---|
+| fit 30 min (0.629 px/s) | 3 / 196 | 0 / 0 | 2 px |
+| fit 1 h (0.315 px/s) | 25 / 256 | 0 / 0 | 2 px |
+| fit 3 h (0.105 px/s) | 51 / 256 | 0 / 0 | 2 px |
+| 0.1 px/s | 52 / 256 | 0 / 0 | 2 px |
+| 0.3 px/s | 28 / 256 | 0 / 0 | 2 px |
+| 0.6 px/s | 4 / 208 | 0 / 0 | 2 px |
+
+- The "before" numbers come from `e2e-m6-lowzoom-before.json`. They were recorded with `--before` against a build of `2137e3e`.
+- Screenshots:
+  - `67-m6-caption-lowzoom-30min-{before,after}.png` (2× crop);
+  - `68-m6-caption-lowzoom-3h-{before,after}.png` (5× crop);
+  - `69-m6-caption-group-zoomed-in.png`, a group after it was pressed.
+
+The browser test then checks interaction on the 30-minute sequence, with snapping off (15/15):
+- every listed caption can be selected, directly or after one group press;
+- a group press makes no revision;
+- Ctrl+←/→ moves to and from groups;
+- Enter zooms in and focuses the first caption;
+- a body drag of a short caption keeps its duration and leaves its neighbours unchanged;
+- end-tab and start-tab trims;
+- a selected narrow caption's handles cover no other body;
+- box selection includes grouped captions;
+- a lane playhead drag;
+- Alt+drag over a group moves the playhead without zooming;
+- the saved timeline holds exactly the expected frame-aligned times.
+
+#### Unit tests (`m6s2ux.test.ts`, new block "captions at low zoom")
+
+- Touching 0.2 s and 1 s trios at 0.1, 0.3 and 0.6 px/s.
+- The borrow case at 0.63 px/s.
+- Long sequences at fit zoom: 900 × 2 s, 450 × 4 s, and 7200 × 2 s (4 h), each laid out in under 500 ms.
+- 400 seeded random tracks, checking these invariants:
+  - every caption is in exactly one box;
+  - widths are at least 2 px;
+  - no overlap;
+  - edges are within 4 px;
+  - groups only where needed;
+  - the result is deterministic and independent of input order;
+  - with a pinned caption, it stays on its own and in time order.
+- The earlier narrow-cue and normal-zoom expectations are unchanged and still pass.
+
+#### Limitations
+
+- A caption inside a group needs one press (or Enter) on the group before it can be selected or edited on the timeline. It can still be reached in the captions panel.
+- While being dragged, a caption may briefly overlap its neighbours on screen. On release it snaps back to the no-overlap layout.
+- At about 0.63 px/s, the existing 8 px snap reaches about 13 s, so the test turns snapping off, as the `2137e3e` test did. This is unchanged behaviour.
+- Tested in Edge (Chromium) at device pixel ratio 1 only.
+
+#### Tests actually run (final build)
+
+| Suite | Result |
+|---|---|
+| `phase3_m6_caption_lowzoom.py` (new) | **15/15**, 0 console errors |
+| `phase3_m6_flow.py` | **48/48**, 0 console errors |
+| `phase3_m6_keyboard_a11y.py` | **29/29**, 0 console errors |
+| `phase3_m5_ux_flow.py` | **37/37**, 0 console errors |
+| `phase3_m5_flow.py` | **22/22**, 0 console errors |
+| `phase3_m3_closeout.py` | **22/22**, 0 console errors |
+| `phase3_m3_flow.py` | passed (exit 0), 0 console errors |
+| vitest | **254 passed** (was 248) |
+| pytest | **868 passed, 17 skipped** (no backend change) |
+| `tsc -b`, `oxlint`, `vite build` | clean |
+
+- Logs are in `docs/screenshots/phase3/logs/s2-ux-review-2/`.
+- The keyboard guide fixture `m6_keyboard_help.json` was regenerated for the one new gesture row.
+- Regenerated older screenshots and result files differed only in pixels, ids and timings, so they were restored.
+
+No ASR, no `Testing123.mp4`, nothing from S3, S4, S5 or M7. S3 stays on hold.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

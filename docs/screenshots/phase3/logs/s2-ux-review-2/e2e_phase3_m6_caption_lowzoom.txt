@@ -1,0 +1,22 @@
+PASS fit_30min_1h_3h_every_caption_visible_no_overlap
+PASS fixed_0.1_0.3_0.6_every_caption_visible_no_overlap
+PASS fit_zooms_are_low
+PASS every_target_selectable_group_press_zooms_in
+PASS group_press_is_a_view_action_no_edit
+PASS ctrl_arrows_move_focus_from_and_to_a_group
+PASS enter_on_group_zooms_in_and_focuses_first_caption
+PASS low_zoom_body_drag_moves_keeping_duration
+PASS low_zoom_body_drag_neighbours_unchanged
+PASS low_zoom_selected_narrow_caption_handles_over_no_body
+PASS low_zoom_trim_end_and_start
+PASS low_zoom_box_selection_includes_grouped_captions
+PASS low_zoom_playhead_lane_drag
+PASS low_zoom_alt_drag_over_group_moves_playhead_no_zoom
+PASS low_zoom_saved_timeline_as_expected
+  fit 30 min: pps 0.6291  {'bodies': 8, 'groups': 31, 'captions_in_groups': 64, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  fit 1 h: pps 0.3146  {'bodies': 6, 'groups': 21, 'captions_in_groups': 66, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  fit 3 h: pps 0.1049  {'bodies': 4, 'groups': 10, 'captions_in_groups': 68, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.1 px/s: pps 0.1  {'bodies': 4, 'groups': 10, 'captions_in_groups': 68, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.3 px/s: pps 0.3  {'bodies': 5, 'groups': 20, 'captions_in_groups': 66, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.6 px/s: pps 0.6  {'bodies': 17, 'groups': 26, 'captions_in_groups': 54, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+15/15  console errors: 0

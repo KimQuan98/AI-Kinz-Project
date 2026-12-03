@@ -89,6 +89,7 @@ export const GESTURES: Gesture[] = [
   { label: 'Shift+click or Ctrl+click', help: 'Add a clip or caption to the selection, or take it out', group: 'Selection and keyboard focus' },
   { label: 'Ctrl+mouse wheel', help: 'Zoom around the pointer', group: 'Timeline zoom and view' },
   { label: 'Shift+mouse wheel', help: 'Scroll along the timeline', group: 'Timeline zoom and view' },
+  { label: 'Click a caption group (or Enter on it)', help: 'At low zoom, captions too close together to tell apart are drawn as one striped group: zoom in on it, then select a caption', group: 'Timeline zoom and view' },
 ]
 
 /** When the shortcuts work (shown at the top of the guide). */

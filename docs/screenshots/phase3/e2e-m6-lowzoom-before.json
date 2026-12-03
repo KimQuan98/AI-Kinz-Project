@@ -1,0 +1,733 @@
+{
+ "mode": "before",
+ "console_errors": [],
+ "checks": {
+  "fit_30min_1h_3h_every_caption_visible_no_overlap": false,
+  "fixed_0.1_0.3_0.6_every_caption_visible_no_overlap": false,
+  "fit_zooms_are_low": true
+ },
+ "notes": {
+  "geometry": {
+   "fit 30 min": {
+    "pps": 0.6291,
+    "ok": false,
+    "stats": {
+     "bodies": 72,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 3
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       63,
+       65
+      ],
+      "box": [
+       63,
+       63
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       63,
+       65
+      ],
+      "box": [
+       63,
+       63
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       126,
+       128
+      ],
+      "box": [
+       126,
+       126
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       126,
+       128
+      ],
+      "box": [
+       126,
+       127
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 196,
+    "problem_kinds": {
+     "narrow": 49,
+     "body_outside_box": 49,
+     "centre_miss": 49,
+     "overlap": 49
+    }
+   },
+   "fit 1 h": {
+    "pps": 0.3146,
+    "ok": false,
+    "stats": {
+     "bodies": 72,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 25
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       31,
+       33
+      ],
+      "box": [
+       31,
+       32
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       32,
+       34
+      ],
+      "box": [
+       32,
+       32
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       63,
+       65
+      ],
+      "box": [
+       63,
+       63
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       63,
+       65
+      ],
+      "box": [
+       63,
+       64
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 256,
+    "problem_kinds": {
+     "narrow": 64,
+     "body_outside_box": 64,
+     "centre_miss": 64,
+     "overlap": 64
+    }
+   },
+   "fit 3 h": {
+    "pps": 0.1049,
+    "ok": false,
+    "stats": {
+     "bodies": 72,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 51
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       10,
+       12
+      ],
+      "box": [
+       10,
+       11
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       11,
+       13
+      ],
+      "box": [
+       11,
+       11
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       21,
+       23
+      ],
+      "box": [
+       21,
+       21
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       21,
+       23
+      ],
+      "box": [
+       21,
+       21
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 256,
+    "problem_kinds": {
+     "narrow": 64,
+     "body_outside_box": 64,
+     "centre_miss": 64,
+     "overlap": 64
+    }
+   },
+   "0.1 px/s": {
+    "pps": 0.1,
+    "ok": false,
+    "stats": {
+     "bodies": 72,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 52
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       10,
+       12
+      ],
+      "box": [
+       10,
+       10
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       10,
+       12
+      ],
+      "box": [
+       10,
+       10
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       20,
+       22
+      ],
+      "box": [
+       20,
+       20
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       20,
+       22
+      ],
+      "box": [
+       20,
+       20
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 256,
+    "problem_kinds": {
+     "narrow": 64,
+     "body_outside_box": 64,
+     "centre_miss": 64,
+     "overlap": 64
+    }
+   },
+   "0.3 px/s": {
+    "pps": 0.3,
+    "ok": false,
+    "stats": {
+     "bodies": 71,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 28
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       30,
+       32
+      ],
+      "box": [
+       30,
+       30
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       30,
+       32
+      ],
+      "box": [
+       30,
+       30
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       60,
+       62
+      ],
+      "box": [
+       60,
+       60
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       60,
+       62
+      ],
+      "box": [
+       60,
+       61
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 256,
+    "problem_kinds": {
+     "narrow": 64,
+     "body_outside_box": 64,
+     "centre_miss": 64,
+     "overlap": 64
+    }
+   },
+   "0.6 px/s": {
+    "pps": 0.6,
+    "ok": false,
+    "stats": {
+     "bodies": 71,
+     "groups": 0,
+     "captions_in_groups": 0,
+     "min_width": 0,
+     "zero_width": 4
+    },
+    "problems": [
+     {
+      "narrow": [
+       "q_z1"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z1"
+      ],
+      "body": [
+       60,
+       62
+      ],
+      "box": [
+       60,
+       60
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_z2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_z2"
+      ],
+      "body": [
+       60,
+       62
+      ],
+      "box": [
+       60,
+       60
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_z2"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o1"
+      ],
+      "box": 1,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o1"
+      ],
+      "body": [
+       120,
+       122
+      ],
+      "box": [
+       120,
+       121
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o1"
+      ]
+     },
+     {
+      "narrow": [
+       "q_o2"
+      ],
+      "box": 0,
+      "body": 2
+     },
+     {
+      "body_outside_box": [
+       "q_o2"
+      ],
+      "body": [
+       121,
+       123
+      ],
+      "box": [
+       121,
+       121
+      ]
+     },
+     {
+      "centre_miss": [
+       "q_o2"
+      ]
+     }
+    ],
+    "n_problems": 208,
+    "problem_kinds": {
+     "narrow": 52,
+     "body_outside_box": 52,
+     "centre_miss": 52,
+     "overlap": 52
+    }
+   }
+  }
+ }
+}

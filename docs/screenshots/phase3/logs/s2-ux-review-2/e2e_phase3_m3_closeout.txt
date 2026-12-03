@@ -1,0 +1,23 @@
+PASS audio_locked_before_gesture
+PASS audio_context_running_after_play
+PASS multiple_clips_audible_together
+PASS plays_from_nonzero_in_point_and_advances
+PASS audio_clips_in_sync
+PASS picture_in_sync_with_sound
+PASS fade_in_gain_follows_time
+PASS track_mute
+PASS track_solo
+PASS clip_mute
+PASS fade_in_audible_ramp
+PASS seek_while_playing_stays_in_sync
+PASS cut_switches_picture_and_sound
+PASS seek_back_resumes_first_clips
+PASS pause_stops_all_audio
+PASS space_key_starts_sound
+PASS fit_16min_first_and_last_visible
+PASS fit_16min_wheel_zoom_anchored
+PASS fit_16min_no_revision
+PASS fit_4h_first_and_last_visible
+PASS fit_4h_wheel_zoom_anchored
+PASS fit_4h_no_revision
+22/22  console errors: 0

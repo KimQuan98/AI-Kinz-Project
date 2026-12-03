@@ -306,8 +306,11 @@ export default function VideoStudioPage() {
           if (!target?.closest('.tl-panel') && target !== document.body) return
           e.preventDefault()
           const dir = action === 'focusPrevClip' ? 'prev' : action === 'focusNextClip' ? 'next' : action === 'focusPrevTrack' ? 'up' : 'down'
-          const cur = target?.closest<HTMLElement>('[data-clip], [data-cue]')
-          const id = moveFocus(doc, cur?.dataset.clip ?? cur?.dataset.cue ?? null, dir)
+          const cur = target?.closest<HTMLElement>('[data-clip], [data-cue], [data-cue-cluster]')
+          // From a caption group (low zoom), move on from its first caption (back, up, down) or its last one (next).
+          const group = cur?.dataset.cueCluster?.split(' ')
+          const from = group ? (dir === 'next' ? group.at(-1)! : group[0]!) : (cur?.dataset.clip ?? cur?.dataset.cue ?? null)
+          const id = moveFocus(doc, from, dir)
           if (id) tlHandle.current?.focusItem(id)
           return
         }

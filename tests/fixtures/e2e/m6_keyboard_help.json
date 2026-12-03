@@ -275,6 +275,13 @@
           ],
           "help": "Scroll along the timeline",
           "mouse": true
+        },
+        {
+          "keys": [
+            "Click a caption group (or Enter on it)"
+          ],
+          "help": "At low zoom, captions too close together to tell apart are drawn as one striped group: zoom in on it, then select a caption",
+          "mouse": true
         }
       ]
     },

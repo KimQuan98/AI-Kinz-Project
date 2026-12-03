@@ -1,0 +1,48 @@
+{
+  "console_errors": [],
+  "checks": {
+    "drag_from_bin_linked": true,
+    "move_snaps_to_edge": true,
+    "trim_end_with_linked_sound": true,
+    "split_at_playhead": true,
+    "ripple_delete_closes_gap": true,
+    "undo": true,
+    "redo": true,
+    "clip_fade_in": true,
+    "clip_speed": true,
+    "add_track": true,
+    "quick_preview_plays_proxy": true,
+    "quick_preview_follows_edit": true,
+    "ctrl_wheel_zooms_around_pointer": true,
+    "fast_wheel_spin_stays_anchored": true,
+    "zoom_stops_at_limit": true,
+    "shift_wheel_scrolls_time": true,
+    "plain_wheel_does_not_zoom": true,
+    "zoom_creates_no_revision": true,
+    "zoom_to_fit": true,
+    "fit_creates_no_revision": true,
+    "reload_restores_edit": true,
+    "reload_restores_zoom": true,
+    "reload_creates_no_revision": true,
+    "keeps_working_after_reload": true
+  },
+  "broll_drop_start": 13000000,
+  "trimmed_out": 8000000,
+  "quick_preview": {
+    "src": "http://127.0.0.1:5063/api/v2/media/8ba6b494d7d34df2aa027dc506ac7a49/derivatives/proxy?v=b6b8992f46f1",
+    "t": 5.785922,
+    "paused": false,
+    "timecode": "0:00:01:23 / 0:00:20:00"
+  },
+  "quick_preview_seek": {
+    "src": "http://127.0.0.1:5063/api/v2/media/787a6e3fafb04f95a3b5afdd686638d7/derivatives/proxy?v=22c2ac9653a1",
+    "t": 2
+  },
+  "zoom_anchor_drift_px": 0,
+  "zoom_widths": [
+    209.875,
+    138
+  ],
+  "fast_spin_drift_px": 0.28,
+  "limit_drift_px": 1
+}

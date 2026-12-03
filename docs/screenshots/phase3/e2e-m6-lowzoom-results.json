@@ -1,0 +1,267 @@
+{
+ "mode": "after",
+ "console_errors": [],
+ "checks": {
+  "fit_30min_1h_3h_every_caption_visible_no_overlap": true,
+  "fixed_0.1_0.3_0.6_every_caption_visible_no_overlap": true,
+  "fit_zooms_are_low": true,
+  "every_target_selectable_group_press_zooms_in": true,
+  "group_press_is_a_view_action_no_edit": true,
+  "ctrl_arrows_move_focus_from_and_to_a_group": true,
+  "enter_on_group_zooms_in_and_focuses_first_caption": true,
+  "low_zoom_body_drag_moves_keeping_duration": true,
+  "low_zoom_body_drag_neighbours_unchanged": true,
+  "low_zoom_selected_narrow_caption_handles_over_no_body": true,
+  "low_zoom_trim_end_and_start": true,
+  "low_zoom_box_selection_includes_grouped_captions": true,
+  "low_zoom_playhead_lane_drag": true,
+  "low_zoom_alt_drag_over_group_moves_playhead_no_zoom": true,
+  "low_zoom_saved_timeline_as_expected": true
+ },
+ "notes": {
+  "geometry": {
+   "fit 30 min": {
+    "pps": 0.6291,
+    "ok": true,
+    "stats": {
+     "bodies": 8,
+     "groups": 31,
+     "captions_in_groups": 64,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   },
+   "fit 1 h": {
+    "pps": 0.3146,
+    "ok": true,
+    "stats": {
+     "bodies": 6,
+     "groups": 21,
+     "captions_in_groups": 66,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   },
+   "fit 3 h": {
+    "pps": 0.1049,
+    "ok": true,
+    "stats": {
+     "bodies": 4,
+     "groups": 10,
+     "captions_in_groups": 68,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   },
+   "0.1 px/s": {
+    "pps": 0.1,
+    "ok": true,
+    "stats": {
+     "bodies": 4,
+     "groups": 10,
+     "captions_in_groups": 68,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   },
+   "0.3 px/s": {
+    "pps": 0.3,
+    "ok": true,
+    "stats": {
+     "bodies": 5,
+     "groups": 20,
+     "captions_in_groups": 66,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   },
+   "0.6 px/s": {
+    "pps": 0.6,
+    "ok": true,
+    "stats": {
+     "bodies": 17,
+     "groups": 26,
+     "captions_in_groups": 54,
+     "min_width": 2,
+     "zero_width": 0
+    },
+    "problems": [],
+    "n_problems": 0,
+    "problem_kinds": {}
+   }
+  },
+  "select_via_groups": {
+   "q_z2": {
+    "group_presses": 1,
+    "pps": [
+     0.6291111111111111,
+     400
+    ],
+    "width": 80,
+    "selected": true
+   },
+   "q_o2": {
+    "group_presses": 1,
+    "pps": [
+     0.6291111111111111,
+     198.66666666666666
+    ],
+    "width": 199,
+    "selected": true
+   },
+   "q_r030": {
+    "group_presses": 1,
+    "pps": [
+     0.6291111111111111,
+     149
+    ],
+    "width": 298,
+    "selected": true
+   },
+   "q_m1": {
+    "group_presses": 0,
+    "pps": [
+     0.6291111111111111
+    ],
+    "width": 2,
+    "selected": true
+   },
+   "q_m4": {
+    "group_presses": 0,
+    "pps": [
+     0.6291111111111111
+    ],
+    "width": 4,
+    "selected": true
+   }
+  },
+  "keyboard_group": {
+   "group_before": 1,
+   "label": "Group of 3 captions on Captions, 0:01:40:00 to 0:01:40:18. Too close together to show one by one at this zoom; press Enter to zoom in",
+   "after_ctrl_right": "q_o1 q_o2 q_o3",
+   "after_ctrl_left": "q_z1 q_z2 q_z3",
+   "pps": [
+    0.6291111111111111,
+    400
+   ],
+   "focused": "q_z1",
+   "first": "q_z1"
+  },
+  "drag_i1": {
+   "pps": 0.6291111111111111,
+   "box": {
+    "x": 974,
+    "y": 951.75,
+    "width": 4,
+    "height": 33
+   },
+   "before": [
+    900000000,
+    900200000
+   ],
+   "after": [
+    931800000,
+    932000000
+   ],
+   "expected_start": 931790886.6125044
+  },
+  "trim_m2_start": {
+   "box": {
+    "x": 850,
+    "y": 951.75,
+    "width": 11,
+    "height": 33
+   },
+   "class": "tl-cue-wrap selected narrow",
+   "m2": [
+    700200000,
+    720200000
+   ],
+   "after_end": [
+    700200000,
+    712266667
+   ],
+   "drawn": [
+    [
+     "q_m1",
+     "tl-cue-wrap narrow",
+     "440px",
+     "2px"
+    ],
+    [
+     "q_m2",
+     "tl-cue-wrap selected narrow",
+     "442px",
+     "6px"
+    ],
+    [
+     "q_m3",
+     "tl-cue-wrap narrow",
+     "478px",
+     "13px"
+    ],
+    [
+     "q_m4",
+     "tl-cue-wrap narrow",
+     "491px",
+     "4px"
+    ]
+   ]
+  },
+  "trim_m2": {
+   "class": "tl-cue-wrap selected narrow",
+   "after_end": [
+    700200000,
+    712266667
+   ],
+   "after_start": [
+    704966667,
+    712266667
+   ],
+   "pps": 0.6291111111111111,
+   "selected_geometry_problems": []
+  },
+  "box_selection": [
+   "q_o1",
+   "q_o2",
+   "q_o3",
+   "q_z1",
+   "q_z2",
+   "q_z3"
+  ],
+  "playhead": {
+   "lane_drag_s": 348.4082479689156,
+   "alt_drag_s": 506.26986930413284,
+   "alt_expected_s": 507.8594136347581,
+   "pps": [
+    0.6291111111111111,
+    0.6291111111111111
+   ]
+  },
+  "final": {
+   "q_i1": [
+    931800000,
+    932000000
+   ],
+   "q_m2": [
+    704966667,
+    712266667
+   ]
+  }
+ }
+}

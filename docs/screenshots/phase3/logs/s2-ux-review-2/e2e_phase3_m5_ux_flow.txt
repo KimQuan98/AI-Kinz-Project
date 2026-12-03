@@ -1,0 +1,40 @@
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\e2e\phase3_m5_ux_flow.py:347: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  px = list(Image.open(BytesIO(shot)).convert("RGB").getdata())
+PASS cancel_button_shown_with_progress
+PASS cancelling_state_shown
+PASS cancelled_while_processing_nothing_stored
+PASS cancelled_status_and_analyse_offered
+PASS analyse_again_completes
+PASS analyse_again_text_fits_with_a_long_name
+PASS marks_hidden_by_default
+PASS show_toggle_draws_marks
+PASS hide_toggle_keeps_findings
+PASS setting_remembered_per_sequence_without_revision
+PASS marks_visible_and_move_with_linked_clips_while_dragging
+PASS thumbnails_waveform_outline_handles_unaffected_while_dragging
+PASS marks_stay_with_the_clip_after_release
+PASS multi_selection_marks_move_together
+PASS marks_behind_the_filename_label
+PASS marks_visible_while_trimming_and_keep_source_time
+PASS trim_saved_in_point_moved
+PASS hidden_marks_stay_hidden_during_and_after_drag
+PASS playhead_unchanged
+PASS playhead_not_drawn_over_track_names
+PASS playhead_knob_drag
+PASS playhead_line_drag_over_empty_track
+PASS playhead_timecode_updates_while_dragging
+PASS playhead_alt_drag_over_clip
+PASS playhead_drag_after_horizontal_scroll
+PASS playhead_drag_is_a_view_action
+PASS clip_drag_without_alt_moves_the_clip
+PASS trim_edge_under_the_playhead
+PASS drop_from_bin_at_the_playhead
+PASS plan_shading_unaffected_by_marks
+PASS clear_confirmation_explains
+PASS clear_removes_findings_and_marks
+PASS cleared_after_reload
+PASS clear_keeps_file_preview_and_plans
+PASS auto_edit_reports_cancellation_not_stuck
+PASS auto_edit_retry_plans_after_new_analysis
+PASS other_user_cannot_clear
+37/37  console errors: 0

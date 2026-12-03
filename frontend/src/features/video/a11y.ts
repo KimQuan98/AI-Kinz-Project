@@ -77,6 +77,14 @@ export function cueName(opts: { text: string; track: Track; start: number; end: 
     ...(opts.selected ? ['selected'] : [])].join(', ')
 }
 
+/** A caption group at low zoom (S2 UX review 2): "Group of 3 captions on Captions, 0:01:40:00 to 0:01:40:18,
+ *  1 selected. Too close together to show one by one at this zoom; press Enter to zoom in". */
+export function cueGroupName(opts: { count: number; track: Track; start: number; end: number; fps: Fps; selected?: number }): string {
+  return [`Group of ${opts.count} captions on ${opts.track.name}`, `${timecode(opts.start, opts.fps)} to ${timecode(opts.end, opts.fps)}`,
+    ...(opts.selected ? [`${opts.selected} selected`] : [])].join(', ')
+    + '. Too close together to show one by one at this zoom; press Enter to zoom in'
+}
+
 /** "3 clips and 1 caption selected", "Nothing selected". */
 export function selectionText(doc: Timeline, ids: string[]): string {
   const cues = new Set(doc.tracks.flatMap((t) => (t.kind === 'caption' ? t.cues.map((c) => c.id) : [])))

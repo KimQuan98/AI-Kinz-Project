@@ -2,7 +2,7 @@ import {
   AlertTriangle, Captions, Check, CloudOff, Eye, EyeOff, Headphones, Keyboard, Link2, Loader2, Lock, LockOpen, Magnet, Maximize2, Minus,
   Music, Plus, Redo2, Save, ScanSearch, Scissors, Trash2, Undo2, Unlink2, Video, Volume2, VolumeX,
 } from 'lucide-react'
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent,
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent,
   type RefObject } from 'react'
 import { Button } from '../../components/ui'
 import type { PrepareStatus, Timeline, Track } from '../../types/video'
@@ -11,16 +11,16 @@ import {
   type EditResult, type Item, type MediaInfo, boxSelect, itemEnd, itemLen, moveClips, sequenceEnd, snapDelta, snapPoints, trimClip,
   withLinked,
 } from './commands'
-import { clipName, cueName, rovingStops } from './a11y'
+import { clipName, cueGroupName, cueName, rovingStops } from './a11y'
 import { shortcutHint as hint } from './keymap'
 import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
-import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
+import { clampPps, fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
 import { type ClipMark, markGeometry } from './analysisMarks'
 import { loadMarksVisible, saveMarksVisible } from './analysisControls'
 import { CLICK_SLOP_PX, nearPlayhead, trackPress } from './playheadDrag'
 import { type PlanShading, shadeGeometry } from './planOverlay'
-import { cueDrawBox, nextCueStarts, visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
+import { layoutCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 import { dragCue } from './captionCommands'
 import { captionWarnings } from './captionRules'
 
@@ -34,9 +34,9 @@ const EDGE_PX = 7                 // trim handle width
 // CUE_INSIDE_MIN_PX wide (as the old edge zones). A narrower cue shows them as two tabs hanging
 // below its body, in the lane's empty bottom strip (start tab left of the cue's middle, end tab
 // right of it). No handle ever covers a caption body, so a press on any body moves that caption,
-// and both edges of a narrow cue stay reachable at any zoom (S2 UX review).
+// and both edges of a narrow cue stay reachable at any zoom (S2 UX review). Where each caption box
+// sits, and which captions are drawn as one group at low zoom, comes from layoutCues (S2 UX review 2).
 const CUE_HANDLE_PX = 8
-const CUE_FLOOR_PX = 4            // narrow cues are drawn this wide, but only into free space (cueDrawBox)
 const CUE_INSIDE_MIN_PX = 3 * EDGE_PX
 const SNAP_PX = 8
 export const MIN_TIMELINE_H = HEAD_H + RULER_H + 3 * TRACK_H + 8      // never smaller than 3 tracks
@@ -162,7 +162,8 @@ export function TimelinePanel(props: {
   const [snap, setSnap] = useState(storedSnap)
   // M4 analysis marks: hidden unless the user shows them (per sequence, this browser only).
   const [marksOn, setMarksOn] = useState(() => loadMarksVisible(sequenceId))
-  const [dragView, setDragView] = useState<{ doc: Timeline | null; error: string | null; snapAt: number | null } | null>(null)
+  // `cue`: the caption being dragged, drawn on its own until the drop (layoutCues `pinned`).
+  const [dragView, setDragView] = useState<{ doc: Timeline | null; error: string | null; snapAt: number | null; cue?: string } | null>(null)
   const [dropAt, setDropAt] = useState<{ track: string; us: number } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const cornerRef = useRef<HTMLDivElement>(null)
@@ -289,6 +290,18 @@ export function TimelinePanel(props: {
     pendingScroll.current = { left: 0, top: el.scrollTop }
     setPps(fit)
   }
+  /** Pressing a caption group (S2 UX review 2): zoom in so the group's span fills half the view, centred, and at
+   *  least ×2, so repeated presses always split it (at MAX_PPS a 0.2 s caption is 80 px). A view action only. */
+  const zoomToSpan = (startUs: number, endUs: number) => {
+    const el = scrollRef.current
+    if (!el) return
+    const viewW = el.clientWidth - headW()
+    const next = clampPps(Math.max(ppsRef.current * 2, (viewW * 0.5) / Math.max(0.2, (endUs - startUs) / 1e6)))
+    if (next === ppsRef.current) return
+    ppsRef.current = next
+    pendingScroll.current = { left: Math.max(0, ((startUs + endUs) / 2e6) * next - viewW / 2), top: el.scrollTop }
+    setPps(next)
+  }
 
   // Follow the playhead while playing.
   useEffect(() => {
@@ -331,7 +344,9 @@ export function TimelinePanel(props: {
   useLayoutEffect(() => {
     const id = pendingFocus.current
     if (!id) return
+    // A caption drawn inside a group at this zoom: focus the group (S2 UX review 2).
     const el = scrollRef.current?.querySelector<HTMLElement>(`[data-clip="${id}"], [data-cue="${id}"]`)
+      ?? scrollRef.current?.querySelector<HTMLElement>(`[data-cue-cluster~="${id}"]`)
     if (!el) return
     pendingFocus.current = null
     el.focus({ preventScroll: true })
@@ -484,7 +499,8 @@ export function TimelinePanel(props: {
       if (sd) { dt += sd.delta; snapAt = sd.at }
     }
     d.result = dragCue(d.base, d.id, d.mode, dt)
-    setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt }))
+    setDragView((v) => ({ doc: d.result?.ok ? d.result.doc : (v?.doc ?? null), error: d.result && !d.result.ok ? d.result.error : null, snapAt,
+      cue: d.id }))
   }
   /** A focused resize handle: ←/→ move that edge one frame, Shift+←/→ one second (the same rules as dragging). */
   const onCueHandleKey = (e: KeyboardEvent<HTMLSpanElement>, id: string, edge: 'start' | 'end') => {
@@ -535,6 +551,21 @@ export function TimelinePanel(props: {
   }, [])
   const shown = dragView?.doc ?? doc
   const stops = rovingStops(doc, remembered)
+  const pinnedCue = dragView?.doc ? (dragView.cue ?? null) : null
+  const cueLayouts = useMemo(() => new Map(shown.tracks.flatMap((t) => (t.kind === 'caption' ? [[t.id, layoutCues(t.cues, pps, pinnedCue)] as const] : []))),
+    [shown, pps, pinnedCue])
+  // A caption group: a press (or Enter/Space when focused) zooms in on it; Alt+drag over it moves the playhead.
+  const onGroupDown = (e: PointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0) return
+    e.stopPropagation()                                   // not a lane press: no playhead jump, no box selection
+    if (trackPress(true, e.altKey) === 'scrub') {
+      e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); clipScrub.current = true; onPlayhead(scrubTime(e.clientX))
+    }
+  }
+  const openGroup = (ids: string[], startUs: number, endUs: number, focusFirst: boolean) => {
+    zoomToSpan(startUs, endUs)
+    if (focusFirst) { pendingFocus.current = ids[0]!; setFocusTick((n) => n + 1) }
+  }
   const visibleS = Math.max(60, Math.max(props.durationUs, sequenceEnd(shown)) / 1e6 + 20)
   const width = Math.ceil(visibleS * pps)
   const step = tickStep(pps)
@@ -724,7 +755,30 @@ export function TimelinePanel(props: {
                     <span className="tl-plan-note small">Not affected by this plan</span>
                   )}
                   {t.kind === 'caption'
-                    ? (() => { const nextStart = nextCueStarts(t.cues); return [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
+                    ? (cueLayouts.get(t.id) ?? []).filter((b) => (b.endUs > win.t0 && b.cues[0]!.start_us < win.t1)
+                        || b.cues.some((c) => stops.has(c.id))).map((b) => {
+                      if (b.cues.length > 1) {
+                        // Captions too close together to tell apart at this zoom: one group box (S2 UX review 2).
+                        const ids = b.cues.map((c) => c.id), selIds = ids.filter((id) => selection.includes(id))
+                        const s0 = b.cues[0]!.start_us
+                        return (
+                          <span key={`group:${ids[0]}`} className={`tl-cue-cluster${selIds.length ? ' selected' : ''}`} role="button"
+                            data-cue-cluster={ids.join(' ')} data-selected={selIds.join(' ')}
+                            tabIndex={ids.some((id) => stops.has(id)) ? 0 : -1}
+                            aria-label={cueGroupName({ count: ids.length, track: t, start: s0, end: b.endUs, fps, selected: selIds.length })}
+                            title={`${ids.length} captions, too close together to show one by one at this zoom. Click to zoom in.`}
+                            style={{ left: b.left, width: b.width }}
+                            onFocus={() => setRemembered((r) => (ids.includes(r[t.id] ?? '') ? r : { ...r, [t.id]: ids[0]! }))}
+                            onPointerDown={onGroupDown} onPointerMove={onCueMove} onPointerUp={onCueUp} onPointerCancel={onCueUp}
+                            onClick={(e) => { if (!e.altKey) openGroup(ids, s0, b.endUs, false) }}
+                            onKeyDown={(e) => {
+                              if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                                e.preventDefault(); e.stopPropagation(); openGroup(ids, s0, b.endUs, true)
+                              }
+                            }}>{b.width >= 18 ? ids.length : null}</span>
+                        )
+                      }
+                      const c = b.cues[0]!
                       const sel = selection.includes(c.id)
                       const warn = captionWarnings(c.text, c.start_us, c.end_us, t.style, t.language, null)
                       const wPx = usToPx(c.end_us - c.start_us)
@@ -733,7 +787,7 @@ export function TimelinePanel(props: {
                       const short = c.text.length > 40 ? `${c.text.slice(0, 40)}…` : c.text
                       return (
                         <span key={c.id} className={`tl-cue-wrap${sel ? ' selected' : ''}${inside ? '' : ' narrow'}`} data-cue-wrap={c.id}
-                          style={cueDrawBox(c.start_us, c.end_us, nextStart.get(c.id) ?? Infinity, pps, CUE_FLOOR_PX)}>
+                          style={{ left: b.left, width: b.width }}>
                           <span className={`tl-cue${sel ? ' selected' : ''}${warn.length ? ' warn' : ''}${t.locked ? ' locked' : ''}`} data-cue={c.id} role="button"
                             tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
                             aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
@@ -758,7 +812,7 @@ export function TimelinePanel(props: {
                           })}
                         </span>
                       )
-                    }) })()
+                    })
                     : inView(t.items as Item[]).map((it) => {
                       const m = media.get(it.media_id)
                       const len = itemLen(it)

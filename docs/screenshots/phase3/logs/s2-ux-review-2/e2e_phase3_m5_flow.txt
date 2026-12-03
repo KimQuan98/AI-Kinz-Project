@@ -1,0 +1,23 @@
+PASS analysed_automatically_before_planning
+PASS plan_ops_with_reasons_and_evidence
+PASS blocked_by_second_dialogue_reported
+PASS cuts_shaded_on_rippled_tracks
+PASS music_lane_not_affected
+PASS toggle_updates_totals
+PASS music_tail_explained_not_called_shorter
+PASS result_is_read_only
+PASS one_picture_element_visible_at_a_time
+PASS picture_elements_muted
+PASS audio_not_restarted_during_swaps
+PASS apply_needs_confirmation
+PASS applied_as_pinned_plan_revision
+PASS music_unchanged_duration_kept
+PASS undo_restores_the_original
+PASS also_cut_music_shortens
+PASS dead_air_trimmed_at_start
+PASS scene_markers_on_the_ruler
+PASS short_form_heuristic_wording
+PASS short_form_new_sequences_source_unchanged
+PASS short_form_is_vertical_cover
+PASS other_user_gets_404
+22/22  console errors: 0

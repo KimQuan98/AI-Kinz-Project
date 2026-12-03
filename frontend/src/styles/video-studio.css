@@ -361,6 +361,17 @@
 .cue-handle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); }
 .tl-panel.alt-scrub .cue-handle { cursor: ew-resize; }
 
+/* Caption group (S2 UX review 2): captions too close together to tell apart at this zoom, drawn as one box
+   (layoutCues). It is never narrower than 2 px and never overlaps a caption; pressing it zooms in on it.
+   Solid amber with a darker stripe pattern, so it reads differently from a single caption's outlined body. */
+.tl-cue-cluster { position: absolute; top: 9px; bottom: 9px; box-sizing: border-box; min-width: 0; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, rgba(245, 184, 74, 0.95) 0 2px, rgba(245, 184, 74, 0.55) 2px 4px);
+  color: var(--bg); font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; cursor: zoom-in; touch-action: none; user-select: none; }
+.tl-cue-cluster.selected { outline: 2px solid var(--primary); z-index: 1; }
+.tl-cue-cluster:focus-visible { z-index: 5; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
+.tl-panel.alt-scrub .tl-cue-cluster { cursor: ew-resize; }
+
 /* Caption language (S2 UX follow-up) */
 .cap-lang-block { display: grid; gap: 4px; }
 .cap-lang-block .cap-lang select { min-width: 220px; }
