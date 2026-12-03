@@ -1,15 +1,18 @@
 # Phase 3 / M6: Captions and Audio — implementation plan and test strategy
 
-Status: **revision 3, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
+Status: **revision 4, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
 - **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
   - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
 - **Revision 2** (`f8b9348`) made the requested corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates. The review accepted them and C1–C12 and Q1–Q5.
-- **Revision 3** (this one) makes the three final corrections:
+- **Revision 3** (`d96e80f`) made the three final corrections, which the review accepted:
   - `regex` becomes a pinned **core** dependency, so captions never need the ASR install (§3.1, §9);
   - the block merge checks **every** discarded word, not one matched pair (§2.4);
   - ducking requires analysis only for dialogue that can actually be heard under the music (§6.3).
+- **Revision 4** (this one) closes two edge cases in the block merge (§2.4):
+  - an anchor cut can no longer produce a word with `end ≤ start`; a retained word that would start at or after the cut is discarded and counted in the risk;
+  - the midpoint fallback classifies matched pairs as well as unmatched words, so a pair it loses or duplicates is listed.
 
-  The change log is at the end.
+  The change logs are at the end.
 - **Implementation** starts only after this revision is independently reviewed and formally approved.
 - **Basis:** M5 was formally accepted at `c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f` and `d035a5b`. This plan covers the M6 scope in `PHASE3_PLAN.md` §8, the M6 row of §10 (including the additions approved after M3), and decisions D1 and D3 (§12).
 
@@ -211,7 +214,12 @@ digest = SHA-256( canonical JSON of
   - matched neighbours on **both** sides (i−1↔j−1 and i+1↔j+1), so it sits inside a run of at least three agreeing words;
   - a word that is not repeated next to itself in either block.
 
-  The cut time is p = block 1's start of word j. If block 0's last kept word ends after p, its end is clamped to p and marked `clamped`.
+  **The anchor boundary (revision 4).** The cut time is p = block 1's start of word j. With timing drift inside the 0.5 s tolerance, block 0 words before i can start **at or after** p, so block 0's kept set is settled in this order:
+  1. **Tentative keep:** W0 before i.
+  2. **Late starts discarded:** every tentatively kept block 0 word whose start is **≥ p** is **reclassified as discarded**. It then gets its outcome from the table below like any discarded word: its partner, if it has one, lies before j and is discarded too, so the result is a **loss**; without a partner it is a **possible loss**. Either way it adds to the candidate's risk.
+  3. **Clamp:** the last remaining kept block 0 word, if it ends after p, has its end set to p and is marked `clamped`. Its start is < p, so the clamped interval is valid.
+
+  So an anchor whose cut would make any retained word's interval invalid is never silently accepted: the affected words are discarded **and** counted, and such a candidate cannot have risk 0 or be `reliable: true`.
 
 For a candidate, every overlap word gets one outcome:
 
@@ -225,7 +233,9 @@ For a candidate, every overlap word gets one outcome:
 | **Both partners discarded** | The word disappears | **Loss** |
 | Discarded, unmatched, outside the inner overlap | Heard only by the block that is unreliable there | Recorded in `edge_dropped`, not flagged (the authoritative block is kept) |
 
-The candidate's **risk** is the number of possible losses + duplicates + losses. For an anchor, monotone order means a pair can never be split, so its risk is just the inner-overlap unmatched words it discards.
+The candidate's **risk** is the number of possible losses + duplicates + losses. For an anchor, monotone order keeps the pairs **after** the anchor intact, so its risk is the inner-overlap unmatched words it discards **plus** every word reclassified by the late-start rule above, with its outcome.
+
+**Output invariant (all cut kinds).** Every emitted word has `end > start`. The merge asserts this after every boundary. A violation is a bug: it fails the job with nothing stored, and it is never repaired silently. Input words with `end ≤ start` are already rejected when the child's output is validated (§2.5).
 
 *Step 4: choosing the cut.* The candidate with the **lowest risk** wins. Ties are broken in this order:
 1. a gap candidate before an anchor;
@@ -241,9 +251,14 @@ The candidate's **risk** is the number of possible losses + duplicates + losses.
   - The transcript text is **not** silently altered: the chosen cut stands.
   - The panel lists those words with their times and a seek link, so the user can listen and fix the caption.
   - A cue generated over that time carries an "uncertain join" warning in the caption editor.
-- **No candidate at all** (no joint gap and no qualifying anchor in the inner overlap): p is the overlap centre, using each word's midpoint. The result is `cut_method: "midpoint"`, `reliable: false`, every unmatched word on both sides listed, and `boundary_flags + 1`.
+- **No candidate at all: the midpoint fallback** (no joint gap and no qualifying anchor in the inner overlap; revision 4).
+  - **Cut:** p is the overlap centre. Block 0 keeps its words whose **midpoint is < p**; block 1 keeps its words whose midpoint is **≥ p**.
+  - **Clamping:** a kept block 0 word ending after p has its end set to p, and a kept block 1 word starting before p has its start set to p. Both are marked `clamped`. The intervals stay valid: a kept block 0 word starts before its midpoint, which is < p; a kept block 1 word ends after its midpoint, which is ≥ p.
+  - **Classification:** the **same outcome table** as for every candidate, applied to **every** overlap word, matched pairs included. A pair whose two copies fall on opposite sides of p is a **loss** (both discarded) or a **duplicate** (both kept).
+  - **Recorded:** `cut_method: "midpoint"` and `boundary_flags + 1`. `uncertain_words` lists every possible loss, loss and duplicate. It also lists every kept unmatched word, with the outcome `single_pass`, because with no qualifying candidate even kept words are unconfirmed.
+  - **Always unreliable:** `reliable: false` **whatever the calculated risk**, even 0, because no qualifying cut was found.
 
-The panel shows every unreliable boundary as "Uncertain join near 10:15: 2 words heard by only one pass". **An uncertain boundary is never reported as reliable.** A transcript with any of them says so in its summary.
+**Panel and summary.** The panel notice and the transcript summary report each unreliable boundary with its **counts by outcome**, taken from `uncertain_words`. For example: "Uncertain join near 10:15 (no reliable cut found): 1 word may be lost, 1 may be repeated, 2 heard by only one pass". A midpoint boundary with risk 0 still says "no reliable cut found". **An uncertain boundary is never reported as reliable.** A transcript with any of them says so in its summary, with the totals.
 
 *Step 6: final check.* After the merge, a check runs across the cut. If the last three kept words of block 0 equal the first three kept words of block 1 (normalised), the boundary is marked unreliable as a **possible repeat**, even when the risk was 0. This catches a timing drift larger than 0.5 s.
 
@@ -267,6 +282,7 @@ The panel shows every unreliable boundary as "Uncertain join near 10:15: 2 words
 - **Output:** one JSON line per segment, per block. The **parent** performs the block merge (§2.4) and validates every line:
   - closed keys;
   - finite numbers;
+  - every word and segment has `end > start` (revision 4);
   - times inside the block and in order;
   - text limits.
 
@@ -1004,6 +1020,23 @@ Caption generation and editing must work without the optional transcription engi
   - **Possible repeat across the cut** (step 6): block 1's timing drifts by 0.7 s, so three words appear on both kept sides → `reliable: false` with "possible repeat".
   - **Tie-break order:** fixtures for each rule of step 4 (gap before anchor, widest gap, longest run, nearest centre, earliest).
   - **Exact boundary:** with an anchor cut, block 0's last kept word ending after p is clamped to p and marked `clamped`; no kept word of block 1 starts before p.
+  - **Anchor with positive drift (revision 4):**
+    - **Fixture:** a qualifying run of at least three matched words. Block 0's times run 0.3–0.45 s **later** than block 1's (inside the 0.5 s tolerance), so the retained block 0 word before the anchor starts at or after p.
+    - **Expected:**
+      - that word is reclassified as discarded and listed as a loss (its partner is discarded too);
+      - the candidate's risk is ≥ 1, so it is not chosen as a zero-risk reliable cut;
+      - if it is still the lowest-risk candidate, the boundary is `aligned_uncertain` with `reliable: false`.
+    - **Every case:** every emitted word has `end > start`, checked over the whole transcript.
+    - **Variant:** drift of 0.2 s, where the retained word starts before p but ends after it. It is clamped, valid, and still risk 0.
+  - **Midpoint with a matched pair split (revision 4):** no qualifying gap or anchor exists, in each of these ways:
+    - (a) only two adjacent matches, so there is no run of three;
+    - (b) a run of three whose middle word is repeated ("no no no"), so that anchor is excluded.
+
+    In each, the midpoint cut separates a matched pair:
+    - **Loss:** block 0's copy has its midpoint at p + 0.1 s and block 1's at p − 0.2 s. Both copies are discarded, so the pair is listed as a **loss**.
+    - **Duplicate:** the mirror case. Both copies are kept, so it is listed as a **duplicate**.
+    - **Assertions:** the pair's outcome is in `uncertain_words`, with both copies' blocks and times. `reliable` is false. The panel and summary counts include it. All intervals are valid after clamping.
+  - **Midpoint with zero risk:** no qualifying candidate, and the midpoint splits no pair and drops no unmatched word. The boundary is still `reliable: false` with "no reliable cut found".
   - **Reporting:** every unreliable boundary appears in `boundary_flags`, in the transcript summary and in the panel (checked through the API), and its `uncertain_words` match the fixture exactly.
 - **Real engine** (skipped unless the lock and a model are installed; `AIKINZ_TEST_ASR=<model>`):
   - **No PyAV decoding (correction 1):**
@@ -1236,7 +1269,7 @@ Caption generation and editing must work without the optional transcription engi
   - word and segment timestamps (`word_timestamps=True`), within the gates;
   - Automatic and chosen language;
   - cancel, failure and child kill;
-  - overlapping blocks with no loss or duplication, every discarded word accounted for, and uncertain boundaries flagged, never reported as reliable;
+  - overlapping blocks with no loss or duplication, every discarded word accounted for (anchor late starts and midpoint pairs included), every emitted word with `end > start`, and uncertain boundaries flagged, never reported as reliable;
   - flat memory;
   - CPU benchmark reported;
   - missing engine or model → Unavailable;
@@ -1337,13 +1370,15 @@ Caption generation and editing must work without the optional transcription engi
 - whole-overlap accounting in the block merge (§2.4);
 - analysis required only for relevant dialogue (§6.3).
 
+**Revision 3 review** (`d96e80f`): the three corrections were accepted, and C1–C12 and Q1–Q5 remain accepted. Two edge cases in §2.4 are closed in revision 4: the anchor boundary with positive drift, and matched-pair accounting in the midpoint fallback.
+
 ## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
 | CPU transcription is slow on long files | Measured; limits derived from the measurement; Fast mode and `tiny`; real progress and cancel |
 | Whisper invents text over non-speech | VAD on by default; the music fixture test |
-| A word lost or repeated at a block boundary | Overlap; whole-overlap alignment; every discarded word classified; lowest-risk cut; any remaining risk flagged and shown, never reported as reliable; dedicated fixtures (§2.4, §10.2) |
+| A word lost or repeated at a block boundary | Overlap; whole-overlap alignment; every discarded word classified (also for drifted anchors and the midpoint fallback); lowest-risk cut; valid intervals asserted; any remaining risk flagged and shown, never reported as reliable; dedicated fixtures (§2.4, §10.2) |
 | Captions depending on the optional engine | `regex` is core (§9.4); core-only interpreter test and a clean-venv check |
 | The installed package versions drift | Exact-version check in `available()`; the hash lock; `pip check` |
 | libass and the browser differ | Same files; measured ratio; explicit breaks; label |
@@ -1429,3 +1464,20 @@ S1 and S3 need no new package. S2 adds one core package, `regex` (§9.4). S4 sta
    - Only **relevant** dialogue needs analysis: audible (not muted, not excluded by solo, above −60 dB) **and** overlapping the music track's items. Audibility is computed from the timeline before any analysis is read.
    - Any relevant clip without current analysis still gives `needs_analysis` and no partial envelope. Status changes with edits.
    - New shared fixtures cover: muted, solo-excluded, out-of-range and silent dialogue without analysis (all `ready`); audible overlapping dialogue without analysis; three relevant clips with one missing (`needs_analysis`, only that file listed). Python and TS also agree on the status and the `missing` list.
+
+## Change log (revision 4, answering the revision 3 review)
+
+Documentation only; the five stages and every approved decision are unchanged.
+
+1. **Anchor boundary (§2.4, §10.2):**
+   - After an anchor cut at p, any tentatively kept block 0 word starting at or after p is reclassified as discarded and counted in the risk: a loss with its partner, or a possible loss without one.
+   - Only then is the last kept word clamped. Its start is < p, so its interval stays valid.
+   - Such a candidate can never have risk 0 or be `reliable: true`.
+   - An output invariant (`end > start` for every emitted word) is asserted after each boundary.
+   - New fixtures: a run of three matches with 0.3–0.45 s positive block 0 drift, and a 0.2 s variant that is clamped and stays risk 0.
+2. **Midpoint fallback (§2.4, §10.2):**
+   - Words are kept by midpoint, with clamping that keeps every interval valid.
+   - The same outcome table classifies every overlap word, matched pairs included, so a pair it loses or duplicates is listed in `uncertain_words`.
+   - The boundary is always `reliable: false`, even at risk 0.
+   - The panel and summary report counts by outcome.
+   - New fixtures: two adjacent matches only, and an excluded repeated-word anchor, each with a pair lost and a pair duplicated; plus a zero-risk midpoint that is still unreliable.
