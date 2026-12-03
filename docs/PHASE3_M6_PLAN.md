@@ -1,9 +1,12 @@
 # Phase 3 / M6: Captions and Audio — implementation plan and test strategy
 
-Status: **revision 1, for review. Planning only: no M6 code, dependency, migration or package change has been made.**
-- It builds on M5, which was formally accepted at `c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f` and `d035a5b`.
-- It covers the M6 scope in `PHASE3_PLAN.md` §8, the M6 row of §10 (including the additions approved after M3), and decisions D1 and D3 (§12).
-- Three proposals change something already approved. Each is marked **Proposed change** where it appears and is listed in §12: ducking by a measured speech envelope instead of `sidechaincompress` (C6), a new `loop` field on audio clips (C5), and an optional CJK caption font (C9). Nothing else changes approved scope.
+Status: **revision 2, for review. Planning only: no M6 code, dependency, migration or package change has been made, nothing has been installed and no model has been downloaded.**
+- **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
+  - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
+  - It asked for corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates.
+  - This revision makes them; the change log is at the end.
+- **Implementation** starts only after this revision is independently reviewed and formally approved.
+- **Basis:** M5 was formally accepted at `c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f` and `d035a5b`. This plan covers the M6 scope in `PHASE3_PLAN.md` §8, the M6 row of §10 (including the additions approved after M3), and decisions D1 and D3 (§12).
 
 **What M6 is:**
 - speech-to-text as an **optional** engine;
@@ -17,44 +20,43 @@ Status: **revision 1, for review. Planning only: no M6 code, dependency, migrati
 
 ## 1. Source audit: what exists and what is missing
 
-Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running checks, not from the documents.
+Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running checks.
 
 ### 1.1 Backend
 
 | Existing piece | Where | State | How M6 uses it |
 |---|---|---|---|
-| Timeline schema v1: caption tracks (`language`, `hidden`, `locked`, `style`, `cues`), the full caption style (`font`, `size`, `color`, `outline`, `outline_px`, `bold`, `box`, `box_color`, `box_opacity`, `position`, `margin_v`, `max_chars_per_line`), cues of 0.2–20 s with at most 500 characters and 3 lines | `studio_api/video/timeline.py` | Implemented (M1) | Captions are stored here. No change, apart from C5 below. |
-| Audio clips: `gain_db` (−60…+24), `muted`, `fade_in_us`, `fade_out_us`, `effects: [{op: "denoise", params: {method: afftdn\|anlmdn, strength 1–30}}]` | same | Implemented (M1, validator only) | The per-clip controls. Denoise has no UI yet. |
-| Audio tracks: `role`, `gain_db` (−60…+12), `muted`, `solo`, `duck {under, amount_db 0–40, attack_ms, release_ms}`; `master {gain_db, loudness_target off/−14/−16/−23, limiter}` | same | Implemented (M1, validator only) | The mixer settings. Duck and master have no UI yet. |
-| `FONTS = ("Inter", "Noto Sans")` allow-list | same | List only: **no font files exist** in the repo | D3 fonts (§4). |
-| Text cleaning: control and format characters removed, including bidi overrides | `timeline._text` | Implemented | Kept. ASS escaping is added in the writer (§3.6). |
-| `transcripts` table (`engine`, `model`, `language`, `result_json`) | migration `0003` | **Empty, never written.** No request key, no version. | Stores transcripts. Needs migration 0006 (§5.2). |
-| Purge and project delete clean up `video_analyses` and `cut_plans` | `media_delete.py` | **Does not delete `transcripts`** | Fixed in M6 (§5.2). It is not a live bug today, because nothing writes transcripts yet. |
-| Job runner: two lanes, thread budgets (`LANE_THREADS`), per-job deadline and watchdog, data-only jobs with `on_commit` re-checks under the write lock, media outputs | `jobs/runner.py` | Implemented (M1) | `video.transcribe` (data, heavy) and `video.extract_audio` (media, heavy). |
-| Per-job process tracking and kill (`procs._register`, `kill_job`) | `jobs/procs.py` | FFmpeg only | Generalised so the transcription child process is killed the same way (C1). |
-| Job type list with `video.transcribe` and `video.extract_audio` reserved for M6 | `video/jobs.py` | Reserved, not registered | Registered in M6. |
-| Model Center: allow-listed, HTTPS, exact-host check including redirects, size cap, SHA-256 check, atomic rename, started only by a user click | `studio_api/models.py` | Implemented, **single file per model** | Extended to multi-file model folders (C2). |
-| Subtitle upload validation: ≤ 2 MB (`MAX_SUBTITLE_BYTES`), UTF-8, contains `-->` (SRT/VTT) or `[Script Info]` (ASS) | `media_validation.validate_subtitle` | Implemented (Phase 1). It checks the file looks like a subtitle file but does **not** parse it. | Import reads these files with the new strict parser (§3.4). |
-| Waveform peaks (100 per second) made by `video.prepare` for every audio or video file | `video/prepare.py` | Implemented (M2) | Reused for every waveform, including extracted audio, which is prepared like any upload. No second waveform system. |
-| M4 analysis: speech ranges (Silero) or sound ranges (energy), in source seconds | `video_analyses` | Implemented (M4) | The ducking envelope (C6) and transcription block boundaries (§2.4). |
-| Capability report: `whisper` says "Install openai-whisper"; **`video_analysis` still says "Arrives in Phase 3"** | `capabilities.py` | The second is stale since M4 | Both corrected in M6 (§2.7). |
-| Legacy processors: `normalize` (single-pass `loudnorm`), `anlmdn` denoise, `duck_music` (a fixed −15 dB, not real ducking), `extract_audio`, `add_subtitles` | `processors.py` | Legacy UI | Their filter settings are reused where stated. Their behaviour is not changed. |
-| Speech-to-text packages | venv | **None installed** (`faster_whisper`, `ctranslate2`, `av`, `whisper` and `torch` all absent; checked) | Optional install (§9). |
+| **Timeline schema v1, captions:** caption tracks (`language`, `hidden`, `locked`, `style`, `cues`); the full caption style (`font`, `size`, `color`, `outline`, `outline_px`, `bold`, `box`, `box_color`, `box_opacity`, `position`, `margin_v`, `max_chars_per_line`); cues of 0.2–20 s, ≤ 500 code points, ≤ 3 lines | `studio_api/video/timeline.py` | Implemented (M1) | Captions are stored here. The only schema changes are C5 (`loop`) and C9 (one more allowed font). |
+| **Audio items:** `gain_db` (−60…+24), `muted`, `fade_in_us`, `fade_out_us`, `effects: [{op: "denoise", params: {method, strength 1–30}}]`. They sit on the **sample grid** (`frame_of(t, sample_rate, 1)`, halves round up). | same | Implemented (M1, validator only) | Per-clip controls; the loop arithmetic uses this grid (§5.3). |
+| **Audio tracks:** `role`, `gain_db`, `muted`, `solo`, `duck {under, amount_db, attack_ms, release_ms}`; **master:** `master {gain_db, loudness_target, limiter}` | same | Implemented (M1, validator only) | Mixer settings. No UI yet. |
+| `FONTS = ("Inter", "Noto Sans")` allow-list | same | List only: **no font files in the repo** | D3 plus C9 fonts (§4). |
+| Text cleaning: control and format characters removed, including bidi overrides | `timeline._text` | Implemented | Kept; ASS escaping is added in the writer (§3.6). |
+| `transcripts` table | migration `0003` | **Empty, never written.** No request key, no version. | Migration 0006 (§5.2). |
+| Purge and project delete clean up `video_analyses` and `cut_plans` | `media_delete.py` | **Transcripts are not removed** | Fixed in M6 (§5.2). Not a live bug yet, because nothing writes transcripts. |
+| **Job runner:** two lanes, thread budgets, deadline and watchdog; data-only jobs with `on_commit` re-checks under the write lock; media outputs | `jobs/runner.py` | Implemented (M1) | `video.transcribe`, `video.extract_audio` |
+| Per-job process tracking and kill | `jobs/procs.py` | FFmpeg only | Generalised to the transcription child process (C1) |
+| **Model Center:** allow-list; HTTPS; exact-host check including redirects; size cap; SHA-256; atomic rename; started only by a user click | `studio_api/models.py` | **Single file per model** | Extended to verified multi-file bundles (§2.2) |
+| **Subtitle upload validation:** ≤ 2 MB, UTF-8, recognisable structure | `media_validation.validate_subtitle` | Implemented (Phase 1). It does not parse the file. | Import uses the new strict parser (§3.4). |
+| Waveform peaks (100 per second) for every audio and video file | `video/prepare.py` | Implemented (M2) | Reused for every waveform, including loops and extracted audio |
+| M4 speech ranges (Silero) or sound ranges (energy), in source seconds | `video_analyses` | Implemented (M4) | Ducking envelope (§6.3) |
+| Capability report: `whisper` says "Install openai-whisper"; **`video_analysis` still says "Arrives in Phase 3"** | `capabilities.py` | The second has been stale since M4 | Both corrected (§2.7) |
+| **Legacy processors:** single-pass `loudnorm`, `anlmdn`, fixed −15 dB `duck_music`, `extract_audio`, `add_subtitles` | `processors.py` | Legacy UI | Filter settings reused where stated; their behaviour is unchanged |
+| Speech-to-text packages | venv | **None installed.** Checked: `faster_whisper`, `ctranslate2`, `av`, `whisper`, `torch`, `regex` all absent. | Optional hash-locked install (§9) |
 
 ### 1.2 Frontend
 
 | Existing piece | Where | State | How M6 uses it |
 |---|---|---|---|
-| Edit commands: add, append, move, trim, split, lift and ripple delete, link and unlink, `setClipProps` (gain, mute, fades), `setTrackProps` (hidden, locked, muted, solo, gain, name), `addTrack` (video and audio only), `removeTrack`, snapping | `commands.ts` (vitest) | Implemented (M3) | New commands are added beside these (§7.1). The locked-track rule applies to all of them. |
-| Caption lane drawn with `visibleCues` (virtualised) | `TimelinePanel.tsx` | **Read-only:** cues cannot be selected, dragged or edited | Becomes editable (§3.3). |
-| Quick Preview: clip and track gain, mute, solo and fades on one Web Audio graph (`gainAt`, linear fades), with meters | `QuickPreview.tsx`, `playback.ts`, `audioEngine.ts` | Implemented (M3) | Adds master gain, the loop mapping, ducking and the caption overlay (§6.6). |
-| Captions and Audio tabs | `VideoStudioPage.tsx` | "Captions are not built yet" and "Audio tools are not built yet" | Become live. |
-| Clip inspector: speed, clip volume, mute, fades, track volume, opacity, "Add to timeline" | `ClipInspector.tsx` | **No start, in or out time fields:** trimming and moving need a pointer | Time fields added for keyboard-only work (§8.4). |
-| Keyboard: Ctrl+S, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, Space, S, Delete, Shift+Delete, Escape (page); ←/→, Home and End **only while the ruler has focus** | `VideoStudioPage.tsx`, `TimelinePanel.tsx` | Implemented (M3) | Extended (§8.1). Every existing key is kept. |
-| Clip selection: click; Shift or Ctrl+click toggles | `TimelinePanel.tsx` | Implemented | Kept. Box selection is added (§8.2). |
-| Empty-lane drag moves the playhead; Alt+drag on a clip moves the playhead; bin drops work at the playhead | `playheadDrag.ts` | Accepted in M5 | Unchanged. Box selection uses **Shift+drag** (§8.2). |
-| Accessibility: global `:focus-visible` ring, ruler `role="slider"` with `aria-valuetext`, resize handle with `aria-valuenow`, `aria-label`s on track buttons; clips are `role="button"` with `tabIndex={-1}` (not reachable by Tab) | various | Partial | The accessibility build (§8.4). |
-| `TrackInspector`, `CaptionEditor`, `CaptionStyle`, `TranscribePanel`, `AudioMixer` | `PHASE3_PLAN.md` §2.3 | **Planned, not created** | Created in M6. |
+| **Edit commands** (vitest): add, move, trim, split, lift and ripple delete, link and unlink, `setClipProps`, `setTrackProps`, `addTrack` (video and audio only), `removeTrack`, snapping | `commands.ts` | Implemented (M3) | New commands are added beside these (§7.1). The locked-track rule applies to all of them. |
+| Caption lane drawn with `visibleCues` | `TimelinePanel.tsx` | **Read-only** | Becomes editable (§3.3) |
+| **Quick Preview:** clip and track gain, mute, solo and linear fades on one Web Audio graph, with meters | `QuickPreview.tsx`, `playback.ts`, `audioEngine.ts` | Implemented (M3) | Adds master gain, loops, ducking and the caption overlay (§6.6) |
+| Captions and Audio tabs | `VideoStudioPage.tsx` | "not built yet" | Become live |
+| Clip inspector | `ClipInspector.tsx` | **No start, in or out time fields** (trimming is pointer-only) | Time fields added (§8.4) |
+| **Keyboard:** Ctrl+S, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, Space, S, Delete, Shift+Delete, Escape; ←/→, Home and End **only on the focused ruler** | page, timeline | Implemented (M3) | Extended (§8.1). Every existing key is kept. |
+| Click selection; Shift or Ctrl+click toggles | `TimelinePanel.tsx` | Implemented | Kept; box selection is added (§8.2) |
+| Empty-lane drag and Alt+drag on a clip move the playhead; bin drops work at the playhead | `playheadDrag.ts` | Accepted in M5 | Unchanged; box selection uses Shift+drag (§8.2) |
+| **Accessibility:** global `:focus-visible` ring; ruler `role="slider"`; resize handle; track-button labels; clips are `role="button"` with `tabIndex={-1}` | various | Partial | The accessibility build (§8.4) |
+| `TrackInspector`, `CaptionEditor`, `CaptionStyle`, `TranscribePanel`, `AudioMixer` | `PHASE3_PLAN.md` §2.3 | Planned, not created | Created in M6 |
 
 ---
 
@@ -64,345 +66,389 @@ Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running c
 
 | Engine | When it is used | Status on this machine |
 |---|---|---|
-| **faster-whisper** 1.2.1 on CTranslate2 4.9.1, CPU, `compute_type="int8"` | First choice when installed | **Unavailable** until `requirements-asr.txt` and a model are installed. Benchmarked in M6 (§2.6). |
-| **openai-whisper** | Only when the package is **already installed** and one of its checkpoints is **already on disk** (C3) | **Unavailable**: it needs PyTorch, which this machine does not have. The adapter is unit-tested with a fake module and labelled **Untested** in the report. |
-| None | | The panel shows **Unavailable**, the reason and how to install. Import, editing and export of captions keep working (§3). |
+| **faster-whisper 1.2.1** on CTranslate2 4.9.0, CPU, `compute_type="int8"` | First choice when installed **at exactly the locked versions** (§9) | **Unavailable** until the lock and a model are installed in S4 (Q2, approved for then). Benchmarked in M6. |
+| **openai-whisper** | Only when the package **and** a checkpoint are already present, the checkpoint SHA-256-verified against the hash in its own model URL; **no downloads for it** (C3) | **Unavailable**: no PyTorch. The adapter is tested with a fake module and labelled **Untested**. |
+| None | | **Unavailable**, with the reason and the install instructions. Import, editing and export still work (§3). |
 
-Both engines go through one interface, `transcribe.Engine`: `available() -> (bool, reason)`, `models() -> [...]` and `run(audio_blocks, options, on_segment)`. The job never imports an engine in the web process.
+**Version check:** `available()` compares the installed versions of `faster-whisper`, `ctranslate2`, `av`, `tokenizers`, `onnxruntime` and `numpy` (via `importlib.metadata`) with the lock. Any difference gives "Unavailable: installed versions differ from the tested set (ctranslate2 4.9.1 ≠ 4.9.0)".
+- `AIKINZ_ASR_ALLOW_UNTESTED=1` overrides this. The panel and every transcript then carry **Untested combination**.
 
-### 2.2 Models (Model Center, C2)
+### 2.2 Models and the multi-file Model Center
 
-| Name | Source (revision-pinned) | Files and SHA-256 | Total | Licence |
+| Name | Source (revision-pinned) | `model.bin` | `config.json` | Total |
 |---|---|---|---|---|
-| `whisper_tiny` | `huggingface.co/Systran/faster-whisper-tiny` @ `d90ca5fe260221311c53c58e660288d3deb8d356` | `model.bin` 75,538,270 B `dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1`; `config.json` 2,249 B `a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8` | 78.2 MB | MIT |
-| `whisper_base` (**default**) | `…/faster-whisper-base` @ `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66` | `model.bin` 145,217,532 B `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9`; `config.json` 2,309 B `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a` | 147.9 MB | MIT |
-| `whisper_small` | `…/faster-whisper-small` @ `536b0662742c02347bc0e980a01041f333bce120` | `model.bin` 483,546,902 B `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671`; `config.json` 2,370 B `b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828` | 486.2 MB | MIT |
+| `whisper_tiny` | `huggingface.co/Systran/faster-whisper-tiny` @ `d90ca5fe260221311c53c58e660288d3deb8d356` | 75,538,270 B, `dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1` | 2,249 B, `a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8` | 78,203,619 B |
+| `whisper_base` (**default**) | `…/faster-whisper-base` @ `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66` | 145,217,532 B, `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` | 2,309 B, `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a` | 147,882,941 B |
+| `whisper_small` | `…/faster-whisper-small` @ `536b0662742c02347bc0e980a01041f333bce120` | 483,546,902 B, `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | 2,370 B, `b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828` | 486,212,372 B |
 
-**Files every model also needs** (identical in all three at the pinned revisions):
+**Files every bundle also has** (identical in all three):
 - `tokenizer.json`: 2,203,239 B, `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab`
 - `vocabulary.txt`: 459,861 B, `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913`
 
-**Where the values came from:**
-- The `model.bin` hashes and all sizes come from the Hugging Face API (LFS object ids).
-- The hashes of the three small text files were computed on 2026-12-02 from the pinned revisions; the downloaded copies were then deleted.
-- Each file is downloaded from `https://huggingface.co/<repo>/resolve/<revision>/<file>`, so a later push to the repository cannot change what is installed.
+**Origin of the values and choices:**
+- The values come from the Hugging Face API (LFS ids) plus a hash of the small files at the pinned revisions on 2026-12-02. The copies were deleted afterwards; **no model was downloaded**.
+- **Licence:** MIT (the Systran conversions and the OpenAI weights).
+- **Not offered:** `.en`, `medium` and `large` models (§12 C3 note).
 
-**Choices:**
-- Only the **multilingual** models are listed: no `.en` variants, so language detection always works.
-- `medium` and `large-v3` (1.5 GB and 3 GB) are not offered. On a CPU-only machine they are too slow for long recordings. They can be added later as further allow-list rows, with no code change.
-- The OpenAI Whisper weights are MIT-licensed, and so are the converted Systran repositories (the model card's `license: mit`).
+**Bundle digest (correction 5).** Each bundle has a **canonical digest**:
+
+```
+digest = SHA-256( canonical JSON of
+  {"name": "whisper_base", "source": "Systran/faster-whisper-base",
+   "revision": "ebe41f70…",
+   "files": [{"name": "config.json", "size": 2309, "sha256": "56a6…"},
+             {"name": "model.bin", …}, {"name": "tokenizer.json", …}, {"name": "vocabulary.txt", …}]} )
+```
+
+- **Canonical JSON:** keys sorted, files sorted by name, no spaces, UTF-8.
+- **Where it is used:**
+  - it is computed from the allow-list entry;
+  - it is written into the installed folder's `bundle.json`;
+  - it is used in the transcription request key and stored in every transcript (`model_digest`).
+- **Effect:** any file changing changes the digest.
+- Single-file models get the same digest formula (one file) for reporting. Their files keep their current paths.
+
+**Model Center safeguards (correction 6):**
+
+| Rule | How |
+|---|---|
+| Only allow-listed bundles | The API takes a model **name** only. No URL, path or file name ever comes from a request. |
+| Strict manifest | Each entry is a `ModelBundle(name, source, revision, files=(ModelFile(name, url, size, sha256), …), license, hosts)`. File names must match `^[A-Za-z0-9._-]{1,64}$`, contain no `/`, `\` or `..`, and be unique. URLs are built only as `https://huggingface.co/<source>/resolve/<revision>/<name>`. |
+| Size limits | **Exact** size per file (a larger body aborts at once); bundle total = the sum of the sizes; **≤ 1 GiB per bundle**; free space must be ≥ bundle total + 10% before starting. |
+| HTTPS and hosts | The first request must be `https://huggingface.co/…`. **Redirects** (at most 4, each re-checked) may go only to `huggingface.co` or a host ending in **`.hf.co`**, matched on a label boundary (C2). There must be no user-info and no non-default port. Observed on 2026-12-02: `us.aws.cdn.hf.co`. |
+| Verify everything first | Every file is downloaded into a fresh **staging folder** `models/.staging/<name>-<pid>-<random>/`, written as `<file>.part`, and renamed inside staging only after its size and SHA-256 match. `bundle.json` (the digest and file list) is written last. Any failure deletes the whole staging folder, and nothing is installed. |
+| Atomic install on Windows | The target folder is **named by the digest**: `models/<name>@<digest[:16]>/`. |
+| | If the target **does not exist**, the staging folder is renamed to it (`os.rename`, one same-volume NTFS directory move). |
+| | If it **exists and verifies**, staging is discarded: the same digest means the same content. |
+| | If it **exists but fails verification**, it is first renamed to `models/.trash/<name>-<timestamp>/`, then staging is renamed into place. |
+| | If a rename fails because a file is in use (`PermissionError`), the install stops with "model folder in use; try again when no transcription is running". Staging is deleted, and the existing folder is left untouched. |
+| Leftovers | `.staging` and `.trash` are cleaned at startup and after each install. A folder still in use is retried later. |
+| Concurrency | One download per bundle (the existing state lock) plus a lock file `models/.locks/<name>.lock` (`msvcrt.locking`), so two processes cannot install at once. |
+| `is_installed` | The digest-named folder exists, `bundle.json` holds the expected digest, and every file's size and SHA-256 match. The result is cached by (mtime, size) per file, as today. |
+| Older digests | A folder of the same name with another digest is shown as "superseded" and is never used. The user can remove it in the Model Center. |
+| Existing single-file models | YuNet and Silero keep their spec, path and code path **unchanged**. Regression tests check that they are still detected, downloaded and verified exactly as before. |
 
 ### 2.3 Workflow
 
 1. **Captions tab → Transcribe.**
-   - **Source:** a video or audio file used in the sequence. The default is the media under the first `dialogue` track.
-   - **Language:** **Automatic** or one of Whisper's 99 language codes. The list is a constant in `transcribe.py`; a test checks it equals faster-whisper's list when the package is installed.
-   - **Engine and model:** only installed ones can be chosen. The others show "Download in Model Center (148 MB)".
-   - **Quality:** *Standard* (beam 5) or *Fast* (greedy).
-   - **Skip non-speech**, on by default (§2.4).
-2. **Queue.** `POST /media/<mid>/transcribe` creates a `video.transcribe` job (heavy lane, data-only). The same request key returns the stored transcript or the running job (§5.1).
-3. **Real progress.** Each segment the engine returns carries its end time in the source. Progress is `(block offset + segment end) / duration`, and the step reads "Transcribing 3:12 of 16:40". Decoding the audio is reported from FFmpeg's `out_time_us`. Nothing is estimated from elapsed time.
-4. **Cancel.** The existing owner-only `POST /jobs/<id>/cancel`. It kills only that job's FFmpeg and its transcription child process (C1). A cancelled job stores nothing, re-checked under the write lock as in M4.
-5. **Persist.** The result is written to `transcripts` together with the job's completion, in one transaction. Word and segment times are in **source seconds** (3 decimals, as in M4), so one transcript serves every clip and every sequence that uses the file.
-6. **Display.** The transcript viewer lists segments with their times. Each word's position on the timeline is found by mapping source time through the clips that use the file. Clicking a word moves the playhead there. Words with probability < 0.5 are underlined as "low confidence". "Clear transcript" cancels and deletes in one transaction, as Clear analysis does.
-7. **Generate captions.** §3.2.
+   - **Source:** a video or audio file used in the sequence.
+   - **Language:** Automatic, or one of Whisper's 99 codes (a constant; a test checks it against faster-whisper's list when installed).
+   - **Engine and model:** only installed ones can be chosen.
+   - **Quality:** Standard (beam 5) or Fast (greedy).
+   - **Skip non-speech:** on by default.
+2. **Queue.** `POST /media/<mid>/transcribe` creates a `video.transcribe` job (heavy lane, data-only). The same request key (§5.1) returns the stored transcript or the running job.
+3. **Engine call.** The worker calls `WhisperModel.transcribe(audio, …)` with these options:
+   - `audio` is a **NumPy `float32` 1-D array at 16 kHz** (correction 1);
+   - **`word_timestamps=True`** (explicit, since the library default is `False`);
+   - `language` (`None` only for detection, §2.4), `beam_size`;
+   - `vad_filter`;
+   - `condition_on_previous_text=True` within a block.
+4. **Real progress.** Progress is block offset + segment end over the duration. Decoding progress comes from FFmpeg's `out_time_us`. Nothing is estimated from elapsed time.
+5. **Cancel.** The owner-only job cancel kills the job's FFmpeg and its child process (C1). Nothing is stored.
+6. **Persist.** The transcript is written with the job's completion in one transaction. Times are in **source seconds** (3 decimals).
+7. **Display.** The transcript is listed with its times. Clicking a word seeks there. Low-confidence words (p < 0.5) are underlined. **Clear transcript** cancels and deletes in one transaction (§5.1).
+8. **Captions from the transcript.** §3.2.
 
-**Stored result** (`result_json`):
+**Stored result (`result_json`):**
 
 ```json
-{"engine": "faster-whisper", "engine_version": "1.2.1", "model": "whisper_base",
- "model_sha256": "d01c3014…", "compute_type": "int8", "beam_size": 5, "vad_filter": true,
+{"engine": "faster-whisper", "engine_versions": {"faster-whisper": "1.2.1", "ctranslate2": "4.9.0", "av": "19.0.2"},
+ "model": "whisper_base", "model_digest": "<64 hex>", "compute_type": "int8",
+ "beam_size": 5, "vad_filter": true, "word_timestamps": true,
  "requested_language": "auto", "language": "en", "language_probability": 0.97,
- "duration_s": 1000.4, "transcriber_version": 1,
- "segments": [{"start": 1.30, "end": 3.92, "text": "Hello and welcome.",
-               "avg_logprob": -0.21, "no_speech_prob": 0.02,
-               "words": [{"start": 1.30, "end": 1.61, "word": "Hello", "p": 0.98}, …]}],
- "stats": {"wall_s": 212.0, "rtf": 0.212, "threads": 12, "peak_rss_mb": 610, "blocks": 2}}
+ "duration_s": 1000.4, "transcriber_version": 1, "untested_combination": false,
+ "segments": [{"start": 1.30, "end": 3.92, "text": "Hello and welcome.", "avg_logprob": -0.21,
+               "no_speech_prob": 0.02, "trimmed": false,
+               "words": [{"start": 1.30, "end": 1.61, "word": " Hello", "p": 0.98}, …]}],
+ "blocks": [{"start": 0.0, "end": 630.0, "cut_after": 614.85, "cut_method": "joint_gap"}, …],
+ "stats": {"wall_s": 212.0, "rtf": 0.212, "threads": 12, "peak_rss_mb": 610, "boundary_flags": 0}}
 ```
 
-**Limits:**
-- the result is at most 8 MB of JSON, or the job fails clearly (about 4 h of dense speech is ≈ 3 MB);
-- at most 200,000 words;
-- each segment's text is at most 2,000 characters.
+**Limits:** ≤ 8 MB of JSON, ≤ 200,000 words, ≤ 2,000 characters per segment. All text is cleaned by the timeline rule.
 
-All text is cleaned by the same rule as `timeline._text` before it is stored.
+### 2.4 Long recordings: overlapping blocks and deduplication (correction 2)
 
-### 2.4 Long recordings: memory, blocks and time limits
+**Decode.** FFmpeg, tracked by the job, decodes to 16 kHz mono s16 PCM in the job's temporary folder: 1.92 MB per minute, 460 MB for 4 h.
+- The job checks first that there is free space for twice that amount.
+- The PCM is memory-mapped; each block is converted to float32 only when it is processed.
 
-1. **Decoding.** FFmpeg, tracked by the job, decodes the source to **16 kHz mono s16** PCM in the job's temporary folder: ≈ 1.9 MB per minute, 460 MB for 4 h. This is the M4 approach. Before starting, the job checks there is free disk space for twice that amount, and fails with a clear message if not.
-2. **Blocks.** The PCM is memory-mapped and processed in **blocks of about 10 minutes**, each converted to float32 (≈ 38 MB). A block ends at the quietest 50 ms window in its last 30 s, so no word is cut in half. Timestamps are offset by the block start, and the block boundaries are stored in `stats`. Memory therefore does not grow with the recording's length; the M6 perf test measures this (§10.1).
-3. **Language detection.**
-   - Automatic language is detected **once**, on the first block that contains speech, and then used for every block, so one recording is never split across languages.
-   - If its probability is below 0.5, the panel suggests choosing the language.
-4. **Context across blocks.** `condition_on_previous_text` works within a block, not across one. A test shows the effect at block edges (no lost or duplicated words).
-5. **Skip non-speech.** This is faster-whisper's `vad_filter`, using the Silero model **shipped inside the pinned faster-whisper wheel**, so there is no extra download. It is on by default, because Whisper invents text over music and silence. A test feeds 60 s of music and noise and expects no text, or only segments the engine itself flags as no-speech.
-6. **Threads.**
-   - `cpu_threads` is the heavy lane's budget (`LANE_THREADS["heavy"]`, 12 of 16 on this machine), with `num_workers=1`.
-   - The heavy lane runs one job at a time, so only one model is ever loaded.
-7. **Time limit.** 15 min, plus the measured real-time factor of the chosen model × 3 × the duration, with constants per model taken from §2.6. Before the benchmark runs, the limit is 15 min plus 2 × the duration. A watchdog kills the child process and the job **fails** with "exceeded its time limit".
+**Blocks.** The stride is S = 600 s and the overlap O = 30 s.
+- Block *k* covers `[k·S, min(D, (k+1)·S + O))`, so each consecutive pair shares 30 s of audio.
+- A block is at most 630 s of float32, which is 40 MB.
+- Each block is transcribed independently with word timestamps, offset by its start.
+- Words whose start lies outside the block's audio are discarded.
+- S and O are parameters, so the tests use S = 60 s and O = 10 s to stay fast.
 
-### 2.5 The transcription child process (C1)
+**Language.** Automatic detection runs **once**, on the first block that contains speech. Every block then uses that language, so one recording is never split across languages. Below a probability of 0.5, the panel suggests choosing the language.
 
-- **Where it runs.** The engine runs in a **separate Python process** (`studio_api/video/asr_worker.py`), not in the worker thread:
-  - It is started with the same interpreter (`sys.executable`) and a minimal environment, including `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
-  - It never touches the network: the model is loaded from its verified local folder, and faster-whisper is given that folder's path.
-- **Input.** On stdin, the parent sends one JSON object: the PCM path, block boundaries, model folder, language, beam, VAD flag and thread count.
-- **Output.** On stdout, one JSON line per segment, then a final line.
-  - The parent **validates every line**: closed keys, finite numbers, times inside the block and increasing, text length limits. Anything else fails the job.
-  - The child's stderr is kept (the last 40 lines) for the job log, as with FFmpeg.
-- **Registration.** The process is registered with `procs` under the job id, so cancel, timeout and server shutdown kill it exactly as they kill FFmpeg.
-- **Why a separate process:**
-  - CTranslate2 work cannot be interrupted from Python, but a process can be killed. This gives a real cancel and a real time limit.
-  - The model's memory (≈ 0.3–1 GB) is returned to the OS when the job ends.
-  - A crash in native code cannot take the web server down.
-  - The parent can measure the child's peak memory (`psutil` is not installed, so this uses Windows `GetProcessMemoryInfo` through `ctypes`, and `ru_maxrss` elsewhere).
+**Choosing one cut per overlap.** Each overlap `[s₁, e₀)`, between block 0 ending at e₀ and block 1 starting at s₁, gets **one cut point p**. Block 0 keeps its words that end at or before p; block 1 keeps its words that start at or after p. Candidates are restricted to the **inner** overlap `[s₁ + 5 s, e₀ − 5 s]`, away from both blocks' edges, where Whisper is least reliable. p is chosen by the first rule that succeeds:
 
-### 2.6 CPU benchmark (`tests/perf_transcribe.py`, run in M6, results in the report)
+1. **Joint gap.** Every time not covered by any word of **either** block is a candidate. p is the centre of the widest such gap, ties going to the earliest. At such a point neither transcript has a word in progress, so no word can be taken twice or dropped.
+2. **Text alignment** (continuous speech with no shared gap).
+   - Both blocks' words in the overlap are normalised: lower case, Unicode NFKC, punctuation stripped.
+   - They are aligned by longest common subsequence, where two words match only if their texts are equal and their starts are within 0.5 s.
+   - The matched pair (i in block 0, j in block 1) nearest the overlap centre is chosen. Block 0 keeps its words before i; block 1 keeps j and the words after it, using block 1's timestamps for j.
+   - The matched word is the **same spoken word** in both transcripts, so it is kept exactly once.
+3. **Fallback.** p is the overlap centre, using each word's midpoint, and the boundary is **flagged** in the transcript (`cut_method: "midpoint"`, `boundary_flags + 1`). The panel shows "possible missing or repeated word near 10:15", never a silent guess.
 
-No speed figure is claimed before it is measured on this machine. The script records:
+**Segments** are rebuilt from the kept words.
+- A segment cut by p is split, and its text recomputed from its kept words (`trimmed: true`).
+- Segments end up in time order with no overlap. The text of the whole transcript equals the concatenation of the kept words, and a test checks this.
+
+**Other settings:**
+- **Skip non-speech:** faster-whisper's `vad_filter`, using `silero_vad_v6.onnx`, which **ships inside the hash-locked wheel**, so there is no extra download. A test feeds music and noise and expects no text, or only segments the engine flags as no-speech.
+- **Threads:** `cpu_threads` = the heavy lane's budget (12 of 16 here), `num_workers=1`. One job at a time, so one model is loaded at a time.
+- **Time limit:**
+  - **Before the benchmark:** 15 min + 2 × duration.
+  - **After it:** 15 min + 3 × the measured real-time factor × duration, per model.
+  - **When it passes:** a watchdog kills the child process and the job **fails** with "exceeded its time limit".
+
+### 2.5 The transcription child process (C1: kept unchanged)
+
+- **Process:** `studio_api/video/asr_worker.py`, started with the same interpreter and a minimal environment that includes `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
+- **Model loading:** the model folder's path is passed to `WhisperModel`. No network, and no Hugging Face cache is used.
+- **Input:** one JSON object on stdin with the PCM path, blocks, model folder and digest, language, beam, VAD and threads. The child reads blocks itself from the memory-mapped PCM and passes **arrays only** to `transcribe`. It never passes a path or file object, so faster-whisper's PyAV decoder (`decode_audio`) is never reached (§10.2 proves it).
+- **Output:** one JSON line per segment, per block. The **parent** performs the block merge (§2.4) and validates every line:
+  - closed keys;
+  - finite numbers;
+  - times inside the block and in order;
+  - text limits.
+
+  Anything else fails the job.
+- **Lifecycle:** the process is registered with `procs` under the job id, so cancel, time limit and shutdown kill it. Its stderr tail goes to the job log.
+- **Memory:** the parent records the child's peak memory (`GetProcessMemoryInfo` via `ctypes` on Windows), and the model's memory goes back to the OS when the job ends.
+- **Crash isolation:** a native crash fails only that job.
+
+### 2.6 CPU benchmark (`tests/perf_transcribe.py`, reported honestly)
 
 | Measure | How |
 |---|---|
-| Real-time factor (wall ÷ audio length) | `tiny`, `base` and `small`, int8, 12 threads, Standard and Fast, on the 10-minute synthetic speech fixture (§10.1). `base` also on 60 minutes. |
-| Peak memory of the child process | Per model. Also 4 h with `tiny`, to show memory stays flat across blocks. |
-| Temporary disk | PCM size per hour. |
-| Word-time accuracy | Median and 95th percentile of \|Δstart\| and \|Δend\| against the fixture's known word times. |
-| Word error rate | Against the fixture's known text. |
-| Environment | CPU model and thread count, RAM, OS build, package versions, commit. |
+| Real-time factor | `tiny`, `base` and `small`, int8, 12 threads, Standard and Fast, on the 10-minute speech fixture. `base` also on 60 minutes. |
+| Child peak memory | Per model, plus 4 h with `tiny` (flatness across blocks) |
+| Temporary disk | PCM size per hour |
+| Word-time accuracy, WER | Against the fixture's ground truth (gates in §10.2) |
+| Boundary behaviour | Number of joint-gap, alignment and midpoint cuts on the long runs |
+| Environment | CPU, threads, RAM, OS build, package versions, commit |
 
-**Results:**
-- The results set the per-model time-limit constants (§2.4).
-- They also set what the panel shows: for example, "about 4 min per 10 min of audio with Base", taken from the measurement.
-- If `small` turns out slower than real time on 12 threads, the panel says so next to the model.
+**Use of the results:**
+- They set the per-model time-limit constants and the panel's estimate ("about N min per 10 min of audio", from the measurement).
+- Speed and memory are **reported as measured**. They are not gates (Q4).
+
+### 2.7 Capability report
+
+- **`transcription`:** available, unavailable with the reason, or untested combination, with the engine, versions and installed models.
+- **`video_analysis`:** corrected to **available** (it was implemented in M4).
 
 ---
 
 ## 3. Captions (they work without transcription)
 
-### 3.1 Reading rules (approved) and how they apply
+### 3.1 Reading rules and character counting
 
 | Rule | Generated cues (§3.2) | Imported or hand-edited cues |
 |---|---|---|
-| ≤ 42 characters per line | Enforced, using the track's `max_chars_per_line` (default 42) | A **warning** on the cue, not an error |
-| ≤ 2 lines per cue | Enforced | Warning. The validator's hard limit stays at 3 lines. |
-| 1–7 s per cue | Enforced where the speech allows it (below) | Warning. The hard limit stays at 0.2–20 s. |
+| ≤ 42 characters per line (the track's `max_chars_per_line`) | Enforced | Warning |
+| ≤ 2 lines per cue | Enforced | Warning (hard limit stays 3 lines) |
+| 1–7 s per cue | Enforced where the speech and the clip allow it | Warning (hard limit stays 0.2–20 s) |
 | ≤ 17 characters per second | Enforced where the speech allows it | Warning |
 
-Generated cues follow the rules strictly. Cues that people type or import are checked against the validator's hard limits, and every reading-rule breach is shown as a visible warning ("2.4 s, 31 cps: too fast"), never silently changed. Imported professional subtitle files often break these rules deliberately, so rejecting them would make import unusable (C7).
+Generated cues follow the rules strictly. Typed and imported cues keep the validator's hard limits, and every reading-rule breach is shown as a warning, never silently changed (C7, approved).
 
-**Counting characters:**
-- The count is of user-perceived characters: combining marks are not counted, and the line break is not a character.
-- **CJK:** the 42 default is too long for Chinese and Japanese (about 16 is usual). When the cue language is `zh`, `ja` or `ko`, the generator offers that track's `max_chars_per_line` (16–80, already in the schema) preset to 16. Line breaks then fall between characters, never before closing punctuation.
+**Character counting (correction 5): one method, defined exactly.** A "character" in the reading rules is one **extended grapheme cluster** as defined by Unicode UAX #29.
+- **Python** (cue generation): `regex` with `\X`, pinned at `regex==2026.11.15` in the ASR lock and in `requirements-dev.txt` (§9).
+- **TypeScript** (warnings in the editor): `Intl.Segmenter(undefined, {granularity: "grapheme"})`.
+- **What counts:**
+  - each cluster counts **1**, whatever its display width: a CJK ideograph, an emoji ZWJ sequence, a flag pair, a Hangul syllable built from jamo, a Devanagari conjunct with its marks, and a base letter with any number of combining marks are each 1;
+  - the line break is not counted;
+  - characters per second = clusters ÷ duration.
+- **Cross-check:** the browser test checks that the two implementations agree on a fixed corpus covering all of the above. If the two Unicode versions ever differ on that corpus, the test fails and lists the strings.
+- **Hard limits:** the validator's 500-character limit stays a **code-point** limit. It is a storage bound, not a reading rule, and is unchanged.
+- **CJK:** for tracks whose language is `zh`, `ja` or `ko`, the generator offers `max_chars_per_line` preset to 16 (the schema allows 16–80). Breaks fall between clusters, never before closing punctuation.
 
 ### 3.2 Cues from a transcript (`captions.py`, pure, server-side)
 
-**Input:**
+**Inputs:**
 - the transcript's words;
-- the sequence revision and the audio track to follow;
+- the sequence revision and the audio track whose clips use the transcribed file;
 - the target caption track;
-- the rules: `max_chars_per_line`, `max_lines` = 2, `min_s` = 1, `max_s` = 7, `max_cps` = 17, `pause_s` = 0.5. Each is range-checked, and the defaults are the approved values.
+- the rules: `max_chars_per_line`, `max_lines` = 2, `min_s` = 1, `max_s` = 7, `max_cps` = 17, `pause_s` = 0.5, each range-checked.
 
-**Steps:**
-1. **Map to the timeline.**
-   - For each clip on the chosen track whose media is the transcribed file, every word whose **centre** lies in `[in, out)` is mapped to `start + (t − in) / speed`.
-   - Words of muted clips are included, because a caption shows what was said, not what is heard.
-   - Clips on one track never overlap, so the mapped words are already in order.
-2. **Group words into cues.** Words are added one at a time until:
-   - the text no longer fits 2 lines of `max_chars_per_line` (balanced wrapping, below);
-   - the cue would pass `max_s`; or
-   - the gap to the next word is at least `pause_s`.
+1. **Clip-bounded mapping (correction 5).** For each clip on the chosen track that uses the transcribed file, with source range `[in, out)` and timeline range `[start, end)`:
+   - a word `[ws, we)` is **taken only if its midpoint is inside `[in, out)`**;
+   - its times are then **clamped** to `[in, out)` and mapped with `start + (t − in) / speed`. A looped clip maps through its loop body (§5.3), so each pass repeats its words;
+   - words of muted clips are included, because a caption shows what was said;
+   - every resulting word lies inside its clip's timeline range.
+2. **Grouping.** A cue never spans two clips: **a clip boundary always ends a cue**, because the source jumps there. Within a clip, a cue closes when the next word would:
+   - break the 2-line limit (balanced wrapping, below);
+   - pass `max_s`; or
+   - follow a pause of at least `pause_s`.
 
-   After a sentence end (`. ? ! 。 ？ ！`) the cue closes if it is ≥ `min_s`. After a comma it closes if it is over 60% full.
-3. **Fix timing**, only within the gaps between neighbouring cues, always leaving at least 2 frames between cues:
-   - too short (< `min_s`): extend the end into the following gap;
-   - too fast (> `max_cps`): extend the end, up to `max_s`;
-   - still too short: merge with a neighbour if the result fits every rule.
+   After a sentence end (`. ? ! 。 ？ ！`) the cue closes if it is ≥ `min_s`; after a comma, if it is over 60% full.
+3. **Fixing timing:**
+   - **Extension:** a cue that is too short or too fast is extended into the following gap, but never past its own **clip's timeline end**, never into the next cue (minus 2 frames), and never beyond `max_s`.
+   - **Merging:** then it may merge with a neighbour **in the same clip** if the result fits every rule.
+   - **Reporting:** anything still out of range is kept and reported, for example "cue 14: 19 cps". Nothing that was said is cut, and no cue ever extends outside its clip.
+4. **Wrapping:**
+   - Lines break at the space closest to the middle such that both lines fit, preferring a break after punctuation, and never inside a word or a grapheme cluster.
+   - CJK breaks between clusters.
+5. **Snapping** to sequence frames with `timebase` (halves round up). Snapping may move an edge by at most half a frame, and it is then clamped back inside the clip.
 
-   Anything still out of range is kept and **reported**, for example "cue 14: 19 cps, speech too fast to fit". Nothing is cut from what was said.
-4. **Wrap lines.**
-   - Break at the space closest to the middle such that both lines fit, preferring a break after punctuation.
-   - Never break inside a word.
-   - CJK: between characters, with no break before closing punctuation.
-5. **Snap.** Cue times snap to sequence frames with `timebase` (halves round up, the existing rule).
-
-**Output:** `{cues, report}`, where the report gives the count, warnings and skipped words. **Nothing is written.**
-- The browser applies the cues as **one edit command** (§3.3): replace all cues on the target track, or only those inside a chosen range.
-- The panel asks for confirmation when this replaces existing cues ("Replace 112 captions on Captions 1?").
-- The edit is followed by a **manual save checkpoint**, labelled "Captions from transcript" (pinned, as Ctrl+S is). One undo, or Restore, returns to before.
-- There is no new revision reason (C8).
-
-**Why on the server:** this keeps one implementation of the rules, as R5 did for CutPlan. The TS side only applies the returned cues; vitest covers applying them and the editing commands.
+**Output:** `{cues, report}`. **Nothing is written.**
+- The browser applies the result as one command (replace the track's cues, or only those inside a range), with confirmation if it replaces cues.
+- A labelled, pinned manual checkpoint follows: "Captions from transcript" (C8, approved).
 
 ### 3.3 Caption editor
 
-**Timeline caption lane (pointer):**
-- click to select a cue (Shift or Ctrl toggles, as for clips);
-- drag the body to move it, and drag an edge to change its start or end;
-- snapping to frames, the playhead and cue edges;
-- neighbouring cues block the drag: the cue clamps against them, so cues never overlap;
-- a locked caption track refuses every edit, by the same rule as clips.
+**Caption lane (pointer):**
+- select a cue (Shift or Ctrl toggles);
+- drag a cue's body or edges, with snapping to frames, the playhead and edges;
+- neighbours clamp the drag, so cues never overlap;
+- a locked track refuses every edit.
 
-**Cue list (the Captions tab):**
-- It is a virtualised list, because a sequence can hold 10,000 cues.
+**Cue list (virtualised; up to 10,000 cues):**
 - **Each row has:**
-  - start and end time fields, as timecode; **↑/↓ move by one frame and Shift+↑/↓ by one second**;
-  - a two-line text area with a per-line character count and the cps;
-  - the cue's warnings;
+  - start and end timecode fields (↑/↓ one frame; Shift+↑/↓ one second);
+  - a two-line text area with a per-line **grapheme** count and the cps;
+  - its warnings;
   - Split, Merge with next, Delete.
-- "Add caption at playhead" (2 s, or what fits in the gap). Selecting a row selects the cue on the lane and moves the playhead to it.
+- "Add caption at playhead".
 
-**Editing commands** (new, pure TS in `captionCommands.ts`, vitest):
+**Commands** (`captionCommands.ts`, vitest):
 
 | Command | Rule |
 |---|---|
 | `addCue(track, at, text?)` | 2 s by default, clamped to the gap; refused if the gap is under 0.2 s |
 | `deleteCues(ids)` | |
-| `setCueText(id, text)` | Cleaned by the validator's rule; refused if empty (use Delete) |
+| `setCueText(id, text)` | Cleaned by the timeline rule; refused if empty (use Delete) |
 | `setCueTimes(id, start, end)` | Frame-snapped; 0.2–20 s; no overlap |
-| `splitCue(id, at, caret?)` | Time at the playhead, or at the middle. The text is split at the caret, or at the word boundary nearest the time-proportional position. Each part must be ≥ 0.2 s. |
-| `mergeCues(a, b)` | Neighbours only: the text is joined with a line break, or a space if that would give 3 lines; the result must be ≤ 20 s |
+| `splitCue(id, at, caret?)` | Time at the playhead, or at the middle. The text splits at the caret, or at the word boundary nearest the time-proportional position, **never inside a grapheme cluster**. Each part must be ≥ 0.2 s. |
+| `mergeCues(a, b)` | Neighbours only; the result must be ≤ 20 s |
 | `replaceCues(track, cues, range?)` | Used by generation and import |
 | `nudge(ids, delta)` | Shared with clips (§8.1) |
-| `addTrack('caption')`, `setCaptionStyle(track, patch)` | At most 4 caption tracks (the validator's limit) |
+| `addTrack('caption')`, `setCaptionStyle(track, patch)` | At most 4 caption tracks |
 
-Undo, redo, autosave and the 409 conflict dialog are the M3 ones, unchanged: caption edits are timeline edits.
+Undo, redo, autosave and the 409 conflict dialog are M3's, unchanged.
 
-**Track style (`CaptionStyle`):**
-- **Fields:** font, size, bold, text colour, outline colour and width, box on/off with colour and opacity, position (top, middle, bottom), vertical margin and characters per line.
-- **Ranges** are those of the schema: size 12–200 px at the **output** height, outline 0–12, margin 0–1000.
-- **Side margins** are fixed at 5% of the output width (there is no schema field).
-- **Live preview:** a sample cue over the viewer, and the real cues in Quick Preview (§4.3).
+**Style panel (`CaptionStyle`):**
+- **Fields:** font (Inter, Noto Sans, Noto Sans SC), size, bold, text colour, outline colour and width, box with colour and opacity, position, vertical margin, characters per line.
+- **Ranges:** the schema's.
+- **Side margins:** fixed at 5% of the output width.
 
 ### 3.4 SRT/VTT import: a strict parser (`subtitles.py`, pure)
 
-**Input:** a project subtitle file (uploaded through the Phase 1 route, which already checks it is ≤ 2 MB of UTF-8 text). The parser reads the stored file. It never takes a path or text from the request body.
+**Input:** the stored project subtitle file (Phase 1 checks: ≤ 2 MB, UTF-8). No path or text ever comes from the request body.
 
-**Parsing rules:**
-- **Line handling:** UTF-8 with an optional BOM; CRLF and LF; NUL bytes rejected; each line at most 2,000 characters.
-- **No backtracking:** a line-by-line state machine and fixed-shape timestamp patterns, so hostile input cannot cause slow regular-expression backtracking.
-- **SRT:**
-  - The cue number is digits and is optional (many files skip it).
-  - The timing line is `HH:MM:SS,mmm --> HH:MM:SS,mmm`. `.` is accepted for milliseconds and reported.
-  - The text lines run up to a blank line.
-- **VTT:**
-  - The `WEBVTT` header is required.
-  - `NOTE`, `STYLE` and `REGION` blocks are skipped.
-  - Cue identifiers are optional.
-  - Timestamps can be `mm:ss.ttt` or `hh:mm:ss.ttt`.
-  - Cue settings (`position:`, `align:`, …) are **ignored and reported**.
-- **Markup:**
-  - Styling tags (`<i> <b> <u> <font> <c> <v Name> <ruby>`, inline timestamps) and SRT `{\anN}` codes are **removed, leaving the plain text**. The removal is reported ("styling removed from 37 cues").
-  - `&amp; &lt; &gt; &nbsp;` are decoded.
-  - The text is then cleaned by the timeline rule.
-- **Limits and fixes**, each one listed in the report:
-  - more than 10,000 cues → refused;
-  - an hour value > 99, or an end after 4 h → refused, with the line number;
-  - end ≤ start → that cue is refused, with the line number;
-  - a cue shorter than 0.2 s → extended to 0.2 s if there is room, otherwise dropped;
-  - more than 3 lines → the extra lines are joined with spaces;
-  - text over 500 characters → refused, with the line number;
-  - **overlapping cues** (common in VTT): the earlier cue's end is trimmed to the next start, and it is dropped if that leaves it under 0.2 s.
-- **Errors** name the line ("line 214: timing line is not valid"). The whole import is refused on a structural error; it is never partly applied.
-- **ASS import** is **not implemented**, and the import dialog says so.
+**Parsing:**
+- **Lines:** UTF-8 with an optional BOM; CRLF and LF; NUL bytes rejected; ≤ 2,000 characters per line.
+- **No backtracking:** a line-by-line state machine with fixed-shape timestamp patterns, so hostile input cannot cause slow regex backtracking.
+- **SRT:** an optional numeric index; `HH:MM:SS,mmm --> HH:MM:SS,mmm` (`.` accepted and reported); text up to a blank line.
+- **VTT:** a `WEBVTT` header is required; `NOTE`, `STYLE` and `REGION` blocks are skipped; identifiers are optional; timestamps can be `mm:ss.ttt` or `hh:mm:ss.ttt`; cue settings are ignored and reported.
+- **Markup:** tags (`<i> <b> <u> <font> <c> <v> <ruby>`, inline timestamps) and SRT `{\anN}` codes are removed, leaving the plain text; this is reported. `&amp; &lt; &gt; &nbsp;` are decoded; the timeline text rule is applied.
 
-**Applying an import:** `POST /sequences/<sid>/captions/parse` returns `{cues, report}` and writes nothing. The browser shows the report, and the user chooses:
-- **Replace track**, or
-- **Add at offset** (the playhead, or 0).
+**Limits and fixes**, each listed in the report:
 
-The result is applied with `replaceCues` as one command plus a checkpoint (as in §3.2). Cues that would overlap existing ones in "Add" mode are listed and refused, never merged silently.
+| Case | Result |
+|---|---|
+| More than 10,000 cues | Refused |
+| Hours > 99, or an end after 4 h | Refused, with the line number |
+| End ≤ start | Refused, with the line number |
+| Shorter than 0.2 s | Extended if there is room, otherwise dropped |
+| More than 3 lines | Extra lines joined with spaces |
+| Text over 500 characters | Refused, with the line number |
+| Overlap | The earlier cue's end is trimmed to the next start; dropped if that leaves it under 0.2 s |
+
+**Errors:**
+- Errors name the line.
+- A structural error refuses the whole import; it is never partly applied.
+- ASS import is **not implemented**, and the dialog says so.
+
+**Applying:** `POST /sequences/<sid>/captions/parse` returns `{cues, report}` without writing. The user chooses **Replace track** or **Add at offset**, and the result is applied with `replaceCues` plus a checkpoint. In Add mode, overlaps with existing cues are listed and refused.
 
 ### 3.5 SRT/VTT export
 
-`GET /sequences/<sid>/captions/<track_id>.srt|.vtt?revision=N` exports a **saved** revision; the browser saves first. The output:
-- **SRT:** numbered cues, `HH:MM:SS,mmm`, lines with CRLF.
-- **VTT:** a `WEBVTT` header, `HH:MM:SS.mmm`, and `& < >` escaped as entities, as the WebVTT format requires.
-- **Download headers:** `Content-Disposition: attachment` with a sanitised file name (`<sequence name> - <track name>.srt`), the right `Content-Type`, `nosniff` and `no-store`.
-- **Round trip:** export → parse gives the same cues, within 1 ms (tested).
-
-**Note on SRT and `<`:** SRT has no escaping, and many players treat `<i>` as italics. A cue whose literal text contains `<…>` is exported unchanged, and the export report warns about it.
+`GET /sequences/<sid>/captions/<track_id>.srt|.vtt?revision=N` exports a **saved** revision:
+- **SRT:** numbered cues, `HH:MM:SS,mmm`, CRLF.
+- **VTT:** a `WEBVTT` header, `HH:MM:SS.mmm`, and `& < >` escaped as entities.
+- **Headers:** `attachment` with a sanitised file name, the correct type, `nosniff` and `no-store`.
+- **Round trip:** export → parse gives identical cues (within 1 ms).
+- **Literal `<…>`:** a cue whose text contains `<…>` is exported unchanged in SRT, which has no escaping, with a warning in the export report.
 
 ### 3.6 ASS writer and sanitising (`captions.write_ass`, pure)
 
-- **Purpose.** This is the file the M7 renderer will give to libass. It is built and tested in M6. Burning captions into an exported video stays M7 (§11).
-- **Header.** `PlayResX` and `PlayResY` equal the output size; `WrapStyle: 2` (the line breaks are the cue's own); `ScaledBorderAndShadow: yes`.
-- **Style lines** come only from validated values:
-  - the font name from the allow-list;
-  - colours converted from `#RRGGBB` to `&H00BBGGRR`;
-  - the box as `BorderStyle=3` with the box colour and its alpha;
-  - `Alignment` 8, 5 or 2 for top, middle or bottom;
+- **Purpose:** this is the file M7 gives to libass. It is built and tested in M6, but burn-in stays M7.
+- **Header:** `PlayResX/Y` = the output size; `WrapStyle: 2`; `ScaledBorderAndShadow: yes`.
+- **Style lines** use only validated values:
+  - the font from the allow-list;
+  - `&H00BBGGRR` colours;
+  - the box as `BorderStyle=3`;
+  - `Alignment` 8, 5 or 2;
   - `MarginV`.
 - **Dialogue text**, in this order:
-  1. The validator's cleaning (control and bidi characters are already gone).
-  2. A backslash `\` is followed by U+2060 WORD JOINER, so no `\N`, `\h`, `\fs…` or other escape can form.
-  3. `{` and `}` use libass's literal-brace escapes `\{` and `\}`, inserted after step 2.
-  4. The cue's own line breaks become `\N`.
-  5. Commas need no escaping in the last field.
-
-  A cue's text can therefore never start an override block or change the style, size, position or font.
-- **Proof** (pytest, test-only FFmpeg, §10.2): a cue `{\fs200}Hi \N there {\pos(0,0)}` rendered by FFmpeg's `subtitles` filter with the bundled fonts.
-  - Measured result: the text appears literally, on one line, at the style's size and position.
-  - Negative control: the same text **without** sanitising produces the 200 px text.
-- **Fallback.** If this FFmpeg build's libass lacks the brace escapes, the test fails. The fallback, decided and recorded during M6, would be to show braces as U+FF5B and U+FF5D. The report would state this.
+  1. Timeline cleaning.
+  2. Every `\` is followed by U+2060 (WORD JOINER), so no escape sequence can form.
+  3. `{` and `}` become libass's literal-brace escapes `\{` and `\}`.
+  4. Line breaks become `\N`.
+  5. **Font fallback runs (C9).** Runs of characters that the style font cannot show but **Noto Sans SC** can are wrapped by the writer in `{\fnNoto Sans SC}…{\fn}`. These are the only override tags in a dialogue line, and they are generated after sanitising, from the font's cmap, never from user text.
+- **Proof** (pytest, test-only FFmpeg): `{\fs200}Hi \N there {\pos(0,0)} {\fnArial}` renders literally, on one line, at the style's size and position.
+  - **Negative control:** the same text unsanitised produces the large text.
+  - **Fallback tags:** a cue mixing Latin and 中文 shows both, and libass's `fontselect` log names the bundled Inter and Noto Sans SC files.
+  - **Fallback if unsupported:** if libass lacks the brace escapes, the test fails, and the recorded fallback shows braces as U+FF5B and U+FF5D.
 
 ---
 
-## 4. Caption typography and fonts (D3)
+## 4. Caption typography and fonts (D3 + C9)
 
 ### 4.1 Bundled files
 
-| Family | Version | Files | Licence | Source |
+| Family | Version | Files | Scripts covered (from each file's cmap at implementation) | Licence |
 |---|---|---|---|---|
-| **Inter** | 4.1 (rsms/inter release `v4.1`, 2024-11-16) | `Inter-Regular.ttf`, `Inter-Bold.ttf`: static TTFs from the release zip | SIL OFL 1.1 | `github.com/rsms/inter/releases/tag/v4.1` |
-| **Noto Sans** | 2.015 (notofonts `NotoSans-v2.015`, 2024-11-20) | `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`: static, unhinted TTFs from the release zip | SIL OFL 1.1 | `github.com/notofonts/latin-greek-cyrillic/releases/tag/NotoSans-v2.015` |
+| **Inter** | 4.1 (`rsms/inter` release `v4.1`, 2024-11-16) | `Inter-Regular.ttf`, `Inter-Bold.ttf` (static) | Latin including Vietnamese, Greek, Cyrillic | SIL OFL 1.1 |
+| **Noto Sans** | 2.015 (`notofonts/latin-greek-cyrillic` release `NotoSans-v2.015`, 2024-11-20) | `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf` (static, unhinted) | Latin including Vietnamese, Greek, Cyrillic | SIL OFL 1.1 |
+| **Noto Sans SC** (C9, approved for **Simplified Chinese only**) | `notofonts/noto-cjk` release `Sans2.004`, the region subset `Sans/SubsetOTF/SC/` at the release's pinned commit | `NotoSansSC-Regular.otf`, `NotoSansSC-Bold.otf` | Simplified Chinese | SIL OFL 1.1 |
 
-**Where they live:**
-- The files go in **`video_editor/assets/fonts/`**, with:
-  - each family's `OFL.txt`, unchanged;
-  - `FONTS.md`, the notice: family, version, copyright and licence, with the font names kept as the licence requires;
-  - a manifest, `fonts.json`, listing each file's family, weight, version, source URL, size and SHA-256.
-- Together they come to about 2 MB. Exact sizes and hashes are recorded when the files are added in M6, from the official release archives.
-- **Static** files are used, not the variable ones. libass picks the default instance of a variable font, so bold would not match between the browser and the export.
+**Where the files live:**
+- In **`video_editor/assets/fonts/`**, with each family's `OFL.txt` unchanged, a `FONTS.md` notice (family, version, copyright, licence, Reserved Font Names kept), and `fonts.json`.
+- `fonts.json` records, for each file: family name (from the font's `name` table), weight, version, source URL, size, SHA-256, and a coverage summary generated by `fonts.py`.
+- **Static** files are used: libass takes the default instance of a variable font, so bold would not match.
+- **Sizes:** Inter plus Noto Sans come to about 2 MB. The two Noto Sans SC subsets are much larger (several MB each). The exact sizes and hashes are recorded when the files are added in S2.
 
-**One folder for both.** The same folder is:
-- served to the browser (§4.3), and
-- given to libass as `fontsdir` (the M7 renderer and the M6 sanitiser test).
+**The same folder** is served to the browser and given to libass as `fontsdir`. No other font is loaded or downloaded, and no system font is used on purpose.
 
-There is no second copy, so the two can never differ.
+**What C9 does and does not provide (stated in the UI and the report):**
+- **Supported:** Simplified Chinese captions.
+- **Japanese, Traditional Chinese (Taiwan and Hong Kong) and Korean:**
+  - They are **not** claimed as supported.
+  - Characters the SC file happens to contain are drawn with **Simplified Chinese glyph shapes**, which can be wrong for those regions.
+  - Characters it does not contain (expected for most Hangul) show as boxes.
+- **How this is flagged:**
+  - **Track language:** when a caption track's language is `ja`, `ko`, `zh-TW`, `zh-HK` or `zh-Hant`, the track shows "Regional glyph forms: only the Simplified Chinese font is bundled".
+  - **Cue warnings:** cues with kana or Hangul get the same warning, plus the box warning for anything not covered.
+- **Font menu label:** "Noto Sans SC (Simplified Chinese)".
 
-**No other fonts:**
-- No other fonts are loaded or downloaded.
-- No system font is used for captions. libass is told the folder, and the M6 test checks libass's `fontselect` log line names the bundled file.
-
-### 4.2 Validation and coverage (`fonts.py`)
+### 4.2 Validation, coverage and fallback (`fonts.py`)
 
 **At startup:**
-- each manifest file must exist with the recorded SHA-256; and
-- the validator's `FONTS` must equal the families in the manifest.
+- every manifest file must exist with its SHA-256;
+- `FONTS` must equal the manifest's families (`("Inter", "Noto Sans", "Noto Sans SC")`).
 
-If either check fails, captions report **Unavailable** ("caption fonts are missing or changed"). Editing and export still work.
+If either fails, captions report **Unavailable**; editing and export still work.
 
-**Coverage.** A small, pure `cmap` reader (formats 4 and 12, about 80 lines, unit-tested on the bundled files) builds the set of code points each font covers.
-- The cue validator **warns**, but does not refuse, when a cue contains characters the chosen font cannot show: "6 characters are not in Inter and will show as boxes: 你好…".
-- Inter and Noto Sans cover Latin (including Vietnamese), Greek and Cyrillic.
-- **Not covered:** Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari, Thai and others. Those cues are flagged, and the report lists the supported scripts. For CJK, see C9.
+**Coverage.** A pure `cmap` reader (formats 4 and 12) builds each file's code-point set.
+- **Fallback order** per character: the style's font, then **Noto Sans SC**, then **not covered**.
+- **The same chain everywhere:** the ASS writer (§3.6, writer-generated `\fn` runs) and the browser (`font-family: "<style font>", "Noto Sans SC"`) follow the same chain.
+- **Characters covered by neither** produce a cue warning, "shown as boxes or as a system font: …". The browser or libass may substitute a system font for those characters; the warning says the result is not guaranteed.
 
-**Limits** are the schema's: size 12–200, outline 0–12, regular or bold. No italic: it is not in the schema and not added.
+**Limits:** the schema's: size 12–200, outline 0–12, regular or bold. No italic.
 
 ### 4.3 Browser preview
 
-- **Loading.** `GET /api/v2/video/fonts` returns the manifest. The files themselves are served from `GET /studio-assets/fonts/<file>`:
-  - only manifest names are accepted, with `font/ttf`, a long-lived `immutable` cache and `nosniff`;
-  - no login is needed, because these are public OFL files;
-  - no user data is involved.
-
-  `@font-face` rules are generated from the manifest.
-- **Overlay.** Quick Preview draws the cue at the playhead as an HTML overlay:
-  - binary search over the sorted cues;
-  - position, margin, box and outline from the style;
-  - the outline is drawn with `paint-order: stroke` and `-webkit-text-stroke`, at the width scaled to the viewer.
-- **Waiting for the font.** The overlay waits for `document.fonts.load()` of the exact face. If a face fails to load, the overlay shows "Caption font did not load: preview uses a fallback", never silently.
-- **Matching libass sizes.** libass and CSS measure font size differently. M6 measures the cap height of "H" rendered by libass at size 100 at 1080p, and compares it with the browser at a known CSS size. The **measured** ratio becomes one constant, `ASS_TO_CSS`, checked by the e2e test within ±3%.
-- **Honest label.** The browser wraps lines with its own engine, while the cue's line breaks are explicit (`WrapStyle 2`). The remaining differences are kerning and outline shape. The overlay is labelled "Caption preview: final rendering (M7) uses the same font files".
+- **Serving:**
+  - `GET /api/v2/video/fonts` returns the manifest;
+  - files are served at `GET /studio-assets/fonts/<file>`: manifest names only, `font/ttf` or `font/otf`, `immutable` caching, `nosniff`, no login (public OFL files);
+  - `@font-face` rules are generated from the manifest, and the overlay waits for `document.fonts.load()` of each face.
+- **Load failure:** a face that fails to load shows "Caption font did not load: preview uses a fallback".
+- **Size match:** the overlay's **`ASS_TO_CSS`** size ratio is measured per family, from libass cap height against browser cap height at 1080p. It is checked in the browser within **±3%** for each of the three families (a Q4 gate).
+- **Honest label:** "Caption preview: final rendering (M7) uses the same font files".
 
 ---
 
@@ -412,92 +458,116 @@ If either check fails, captions report **Unavailable** ("caption fonts are missi
 
 | Type | Lane | Output | Deduplication | Re-checks (at start, and in `on_commit` under the write lock) |
 |---|---|---|---|---|
-| `video.transcribe` | heavy | data → `transcripts` | Request key = SHA-256 of the canonical JSON of `{media_id, engine, engine_version, model, model_sha256, requested_language, beam_size, vad_filter, TRANSCRIBER_VERSION}`. The same key returns the stored transcript, or the waiting or running job; a different key makes a new job. Created atomically, as `video.analyze` is. | Owner; media live and not purged; cancel flag; the engine and model still verified |
-| `video.extract_audio` | heavy | media: a new `generated` audio file in the **same project** | One active job per source file | Owner, project, not purged; output validated by Phase 1 `validate_audio` before commit |
+| `video.transcribe` | heavy | data → `transcripts` | **Request key** = SHA-256 of the canonical JSON of `{media_id, engine, engine_versions, model, model_digest, requested_language, beam_size, vad_filter, word_timestamps: true, block_stride_s, block_overlap_s, TRANSCRIBER_VERSION}`. Same key → the stored transcript or the active job; a different key → a new job. Created atomically. | Owner; media live and not purged; **cancel flag**; bundle digest still verified |
+| `video.extract_audio` | heavy | media: a `generated` audio file in the same project | One active job per source | Owner, project, not purged; output validated by Phase 1 `validate_audio` |
+
+**Clear transcript** (`DELETE /media/<mid>/transcript`) uses the M5 analysis-clear pattern:
+- in **one `BEGIN IMMEDIATE` transaction**, it calls `cancel_in_tx` on every active transcription job of the file and deletes all of its `transcripts` rows;
+- the job's `on_commit` re-checks `cancel_requested` under the same write lock.
+
+So whichever comes first, a cleared transcript can never be written back. Tested in both orders (§10.2).
 
 **Extract audio:**
-- **Codec copy:** the first audio stream (the one M2 shows) is **copied without re-encoding** when its codec is AAC (→ `.m4a`), MP3 (→ `.mp3`), Opus (→ `.opus`) or FLAC (→ `.flac`).
-- **Re-encode:** anything else (PCM, AC-3, …) is encoded to **FLAC**, which is lossless (C10).
-- **Name:** "<original name> (audio).<ext>".
-- **The original:** it is opened read-only. A test compares its SHA-256 before and after.
-- **New file:** the file is prepared automatically, like any upload, so its waveform comes from the existing `video.prepare`.
+- **Codec copy:** the first audio stream is copied without re-encoding for AAC (→ `.m4a`), MP3, Opus and FLAC.
+- **Re-encode:** anything else is encoded to FLAC (C10, approved).
+- **The original:** opened read-only; its SHA-256 is compared before and after.
+- **New file:** prepared like any upload.
 
-**Recovery** is the Phase 1 rule:
-- a data job interrupted by a restart is marked `interrupted` and can be queued again;
-- extract-audio output is verified on disk or the job is `interrupted`;
-- a leftover child process or temporary PCM is removed by the existing tmp sweep.
+**Recovery** follows the Phase 1 rules (interrupted, verified on disk, tmp sweep).
 
-### 5.2 Database: migration `0006_transcripts.sql` (additive)
+### 5.2 Database: migration `0006_transcripts.sql` (additive; C4, approved)
 
 ```sql
-ALTER TABLE transcripts ADD COLUMN request_key TEXT;                      -- the job's dedup key (§5.1)
-ALTER TABLE transcripts ADD COLUMN params_json TEXT;                      -- requested language, beam, VAD
+ALTER TABLE transcripts ADD COLUMN request_key TEXT;
+ALTER TABLE transcripts ADD COLUMN params_json TEXT;
 ALTER TABLE transcripts ADD COLUMN transcriber_version INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE transcripts ADD COLUMN model_digest TEXT;
 CREATE UNIQUE INDEX ux_transcripts_request ON transcripts(owner_user_id, media_id, request_key);
 ```
 
-**Why it is needed:**
-- The 0003 table cannot tell a transcript made with `base`, Automatic language, from one made with `small` in French, without parsing JSON on every lookup.
-- The unique index makes "same request, same transcript" a database rule.
-- The table is empty today, so nothing needs migrating.
+**Why:**
+- The request identity and the bundle digest must be queryable and unique.
+- The table is empty today.
+- `media_delete.py` also deletes `transcripts` on purge and on project delete (tested).
 
-**`media_delete.py`:** purging a file, or deleting its project, also deletes its `transcripts`, in the same transaction as the analysis and plans (the audit gap in §1.1). A test covers both paths.
+There are no other table changes.
 
-No other table changes: captions live in the timeline, and audio settings live in the timeline.
+### 5.3 The looped audio item: complete lifecycle (C5, approved in principle; correction 3)
 
-### 5.3 Timeline schema: one additive field (C5, **Proposed change**)
-
-Audio items get an optional `loop`:
+**Fields** (audio items only, optional):
 
 ```json
-"loop": {"length_us": 180000000, "phase_us": 0}
+"loop": {"length_us": 180000000, "phase_us": 2500000}
 ```
+
+**Definitions,** all in **integer samples** at the sequence rate `R` (48,000), using the existing audio grid: `n(t) = frame_of(t_us, R, 1)` with halves rounding up, and `t(n) = time_of(n, R, 1)`.
+
+| Symbol | Meaning |
+|---|---|
+| `B = n(out_us) − n(in_us)` | The **loop body**: the source range `[in, out)`, in samples |
+| `L = n(length_us)` | The item's **total length on the timeline** |
+| `φ = n(phase_us)` | The **phase**: where in the body playback begins |
+| `S = n(start_us)` | The item's start on the timeline |
+| Output sample at timeline sample `S + k`, for `0 ≤ k < L` | `source_sample( n(in_us) + ((φ + k) mod B) )` |
+
+This is the reviewer's `source(t) = in + ((phase + t − start) mod body)`, stated exactly on the sample grid.
+
+**Validation** (`timeline.py`; mirrored in `commands.ts`):
 
 | Rule | Value |
 |---|---|
-| Meaning | The source range `[in_us, out_us)` is the **loop body**. The item lasts `length_us` on the timeline. The source time at timeline time t is `in + ((phase + (t − start)) mod body)`. |
-| Where it is allowed | Audio items with `speed` = 1 and no `link`. Any role, but the UI offers it on music tracks. |
-| Ranges | `length_us` from the body length to 4 h; `0 ≤ phase_us < body` |
-| Body | Between 1 s and 10 min, because `aloop` holds the body in memory: 10 min of 48 kHz stereo float is 230 MB |
-| Fades | Apply to the whole looped item, not to each pass |
-| Other rules | The item's end (`start + length`) takes part in the overlap, duration and 4 h checks |
+| Allowed on | Audio items with `speed == 1` and `link == null`, any role (the UI offers it on music) |
+| Body `B` | 1 s ≤ B ≤ 10 min. Inside the source: the existing `out_us ≤ duration + 1 frame`. A tail beyond the real end is padded with silence (§6.5), never read past. |
+| Phase `φ` | `0 ≤ φ < B` |
+| Length `L` | 1 video frame ≤ L ≤ 4 h. **L may be less than B − φ**: the item then plays one partial pass, a valid state reached by trimming. |
+| Timeline extent | `[start, start + t(L))`. This extent replaces `item_length_us` for looped items in the overlap check, the sequence end and duration (max end), the 4 h limit, ripple and snapping. |
+| Fades | `fade_in + fade_out ≤ t(L)`, applied once over the whole item, not per pass |
+| `transition_in` | Not allowed on a looped item (M7 crossfades; refused with a reason) |
+| Normalising | `length_us`, `phase_us`, `in_us`, `out_us` and `start_us` are snapped to the sample grid (the existing audio rule) |
+| **Memory budget** | `aloop` buffers each body in memory as 48 kHz float. For each looped item, cost = `B × channels × 4` bytes, using the media facts' channel count, or 2 if unknown. **Total across all looped items in a sequence ≤ 512 MiB** (about 23 min of stereo loop bodies). Above that, the save is refused: "looped music uses too much memory (612 MiB of 512 MiB): shorten a loop body". The graph builder checks the same total. |
 
-**Commands** (`trim`, `split`, ripple, CutPlan apply) handle it with pure arithmetic:
-- splitting at t gives a left piece of length `t − start` with the same phase, and a right piece starting at t with phase `(phase + t − start) mod body`;
-- trimming the start by d adds d to the phase.
+**Every edit reduces to one pure helper,** shared by TS and Python (`loopPiece` / `loop_piece`, with shared fixtures):
 
-These rules have fixtures shared by TS and Python, like the M3 timeline fixtures. The CutPlan applier gains the same rule, with a fixture.
+```
+loop_piece(item, a, b)  →  the part of the item covering timeline samples [a, b), S ≤ a < b ≤ S+L:
+    start = a,  L' = b − a,  φ' = (φ + (a − S)) mod B,  in/out unchanged
+```
 
-**Render (M7) and tests (M6):** `aloop=loop=-1:size=<body samples>`, then `atrim` to the length, after seeking to `in + phase`. This is the approved `aloop` approach.
+| Edit | Result |
+|---|---|
+| **Move** | `start` changes; φ is unchanged (the content moves with the item) |
+| **Trim end** by d (±) | `L' = L + d` (≥ 1 frame). Extending simply plays more passes. |
+| **Trim start** by d (±; extending to the left is allowed down to `start ≥ 0`) | `start' = S + d`, `L' = L − d`, `φ' = (φ + d) mod B`, using a non-negative `mod` for negative d |
+| **Split** at timeline sample p (S < p < S + L) | Left = `loop_piece(item, S, p)`, keeping fade in; right = `loop_piece(item, p, S+L)` with a new id, keeping fade out (the existing split rule for fades) |
+| **Lift delete** of a range [a, b) inside the item | `loop_piece(S, a)` and `loop_piece(b, S+L)`, the second unmoved |
+| **Ripple delete** of [a, b) | As lift, then the right piece's `start` = a. φ comes from `loop_piece`, so the audio after the cut continues exactly where it would have been at b. |
+| **CutPlan** `remove_range` (when the music track is in `ripple_tracks`), `split_at`, `keep_only_ranges` | The M5 applier maps every kept piece through its base-coordinate mapping `m`. Each piece is a `loop_piece` of its kept range, shifted by `m`. A fixture covers a looped music item cut by two ranges with phase ≠ 0. |
+| **Remove loop** | Allowed only when `L ≤ B − φ`; the item becomes a plain item with `in' = in + φ`, `out' = in' + L` (identical audio). Otherwise the button explains it would change the sound. |
+| **Loop to fill** | `L` = the end of the picture (the last video item's end), or the sequence end, minus `start`. "Plays 4.6 times". |
+| **Sample-grid alignment** | All derived values are integers in samples. Edit points from the video frame grid (e.g. a split at the playhead) are converted with `n(t)` once, before `loop_piece`, so no rounding accumulates. |
+| **Waveform** | `loopSegments(item, a, b)` → `[(timeline_start, timeline_end, source_start)]`, one entry per pass inside the visible range. The clip draws each pass from the existing M2 peaks (100/s), with a thin marker at each pass boundary. |
+| **Quick Preview** | §6.6: the same `loopSegments` schedule, two audio elements per looped clip swapped at each wrap (the M5 two-player approach), so the next pass is pre-seeked and paused before the seam. The seam timing is measured and reported. |
+| **Ducking and captions** | Speech ranges and transcript words inside the body repeat on every pass, through `loopSegments` (§3.2, §6.3) |
 
-**Why a field, not repeated clips:**
-- Repeating the clip would avoid the schema change, but it would not be `aloop`.
-- A 3-hour loop of a 2-minute track would become 90 items, counting against the 2,000-item limit.
-- Moving or trimming "the music" would become 90 edits.
-
-The schema number stays **1**: old documents are unchanged and still valid, as with `transform.x` in M5.
-
-**"Loop to fill"** (Audio tab, on a music clip) sets `length_us` so the item ends at the end of the picture (the last video item's end). With no video, it ends at the sequence end. A note says "loops 4.6 times".
+The schema number stays **1**: older documents are unchanged and valid.
 
 ### 5.4 API (all under `/api/v2`; login, CSRF, same Origin, owner and project checks; 404 for anything not the caller's)
 
 | Method and path | Request → response |
 |---|---|
-| `GET /video/transcription` | → `{engines: [{id, installed, version, reason}], models: [{name, engine, installed, size_bytes, licence}], languages: [{code, name}], status: "available"\|"unavailable", reason}` |
-| `POST /media/<mid>/transcribe` | `{engine, model, language: "auto"\|code, quality: "standard"\|"fast", vad_filter: bool}` → **202** `{job}`; **200** `{transcript}` (same key, stored); **422** `engine_unavailable` / `model_not_installed` / `no_audio`; **429** queue full |
-| `GET /media/<mid>/transcript` | → the latest transcript for the file (or `null`), plus `{job}` status with `cancel_requested` (as for analysis) |
-| `DELETE /media/<mid>/transcript` | Cancels active transcription jobs for the file and deletes its transcripts, in one transaction → `{cleared, cancelled_jobs}` |
-| `POST /sequences/<sid>/captions/from-transcript` | `{base_revision, audio_track_id, caption_track_id, media_id, rules, range?}` → `{cues, report}`. No write. **409** if `base_revision` is not current; **422** for a track of the wrong kind or no transcript. |
-| `POST /sequences/<sid>/captions/parse` | `{media_id}` (a subtitle file in the sequence's project) → `{cues, report}` or **422** `{line, reason}`. No write. |
-| `GET /sequences/<sid>/captions/<track_id>.srt` · `.vtt` | `?revision=N` (default: current) → the file (§3.5) |
-| `POST /media/<mid>/extract-audio` | `{}` → **202** `{job}`, or the existing active job; **422** `no_audio` |
-| `GET /video/fonts` | → the manifest (families, weights, files, licence, coverage summary) |
-| `GET /studio-assets/fonts/<file>` | Font file; manifest names only (§4.3) |
-| existing `POST /jobs/<id>/cancel` | Unchanged; now also kills the transcription child process |
-| existing `PUT /sequences/<sid>/timeline` | Unchanged; carries every caption and audio edit (409 conflict as in M3) |
-| existing Model Center routes | Unchanged; list and download the whisper bundles |
+| `GET /video/transcription` | → `{engines: [{id, installed, versions, tested_combination, reason}], models: [{name, engine, installed, size_bytes, digest, licence, superseded: [...]}], languages, status, reason}` |
+| `POST /media/<mid>/transcribe` | `{engine, model, language: "auto"\|code, quality: "standard"\|"fast", vad_filter}` → **202** `{job}`; **200** `{transcript}` (same key); **422** `engine_unavailable` / `model_not_installed` / `untested_combination` / `no_audio`; **429** |
+| `GET /media/<mid>/transcript` | → the latest transcript (or `null`), plus `{job}` with `cancel_requested` |
+| `DELETE /media/<mid>/transcript` | → `{cleared, cancelled_jobs}` (§5.1) |
+| `POST /sequences/<sid>/captions/from-transcript` | `{base_revision, audio_track_id, caption_track_id, media_id, rules, range?}` → `{cues, report}`. No write. **409** if the revision is stale; **422** for a wrong track kind or no transcript. |
+| `POST /sequences/<sid>/captions/parse` | `{media_id}` (a subtitle file in the project) → `{cues, report}` or **422** `{line, reason}`. No write. |
+| `GET /sequences/<sid>/captions/<track_id>.srt` · `.vtt` | `?revision=N` |
+| `GET /sequences/<sid>/duck-envelope` | `?revision=N` → `{status: "ready"\|"needs_analysis", kind: "speech"\|"sound", missing: [media ids], tracks: {track_id: {breakpoints, steps}}}`. Used by the tests and by M7. |
+| `POST /media/<mid>/extract-audio` | `{}` → **202** `{job}`, or the existing job; **422** `no_audio` |
+| `GET /video/fonts` · `GET /studio-assets/fonts/<file>` | §4.3 |
+| existing job cancel, timeline save, Model Center routes | Unchanged in behaviour; Model Center now lists bundles |
 
-All bodies are closed schemas: unknown fields are rejected, every number has a type and range, and booleans are not accepted as integers. Every `media_id` must be the caller's, live, and in the sequence's project.
+All bodies are closed schemas: unknown fields are rejected, every number is typed and ranged, and booleans are not accepted as integers. Every `media_id` must be the caller's, live, and in the sequence's project.
 
 ---
 
@@ -505,113 +575,118 @@ All bodies are closed schemas: unknown fields are rejected, every number has a t
 
 ### 6.1 Controls
 
-| Control | Where | Stored in | Quick Preview (M6) | Final output |
-|---|---|---|---|---|
-| Clip gain, mute | Clip inspector (exists) | item `gain_db`, `muted` | **Heard** (exists) | M7 render |
-| Clip fade in/out | Clip inspector (exists) | item `fade_in_us`, `fade_out_us` | **Heard**: linear ramps (exists) | M7, `afade curve=tri` (linear, the same shape) |
-| Clip denoise (method, strength) | Clip inspector (new) | item `effects` (exists in schema) | **Not heard**: the panel says "heard in Rendered preview (M7)" | M7 |
-| Loop to fill | Clip inspector and Audio tab (new) | item `loop` (C5) | **Heard**, approximately: the element seeks back at each pass, and the measured gap is reported (§10.3) | M7, `aloop` |
-| Track gain, mute, solo | Track header and mixer (exists, plus a mixer strip) | track fields (exist) | **Heard** (exists) | M7 |
-| Track role (dialogue, music, effects, other) | TrackInspector (new) | track `role` (exists) | Decides ducking | M7 |
-| Ducking (under, amount, attack, release) | Mixer strip of a track (new) | track `duck` (exists) | **Heard** through the shared envelope (C6) | M7, the same envelope |
-| Master gain | Mixer (new) | `master.gain_db` | **Heard**: wired to the existing master `GainNode` | M7 |
-| Loudness target (off, −14, −16, −23 LUFS) | Mixer (new) | `master.loudness_target` | **Not heard**: needs the whole mix measured first | M7, two-pass `loudnorm` |
-| Limiter (−1 dBTP) | Mixer (new) | `master.limiter` | **Not heard** | M7, `alimiter` |
-| Extract audio | Media bin item menu and Audio tab (new) | new media file | — | **Complete in M6** (a real file) |
-| Waveforms | Clips (exist) | M2 derivatives | Looped items repeat the body's waveform | — |
-| Meters | Mixer (new): per-track and master levels from the existing analysers | — | **Live** | — |
+| Control | Stored in | Quick Preview (M6) | Final output |
+|---|---|---|---|
+| Clip gain, mute | item | **Heard** (exists) | M7 |
+| Clip fades | item | **Heard**: linear amplitude ramps | M7, `afade curve=tri` (the same shape) |
+| Clip denoise | item `effects` | **Not heard**: "heard in Rendered preview (M7)" | M7 |
+| Loop to fill | item `loop` (§5.3) | **Heard**, two elements swapped at each wrap; seam measured | M7, `aloop` (§6.5) |
+| Track gain, mute, solo; role | track | **Heard** (exists) | M7 |
+| **Analysis-based ducking** | track `duck` | **Heard**: the same envelope steps (§6.3) | M7, the same steps |
+| Master gain | `master.gain_db` | **Heard** (master `GainNode`) | M7 |
+| Loudness target, limiter | `master` | **Not heard** | M7, two-pass `loudnorm`, `alimiter` |
+| Extract audio | new media | — | **Complete in M6** |
+| Meters | — | Live, per track and master | — |
 
-**Fully functional in M6** (works end to end and is tested):
-- every setting can be edited, saved, undone and validated;
-- extract audio;
-- what Quick Preview plays: gain, mute, solo, fades, master gain, the loop and ducking;
-- the audio graph builder, proven by running FFmpeg in tests (§6.5).
+- **Fully functional in M6:** every setting can be edited, saved, undone and validated; extract audio; what Quick Preview plays (above); and the audio graph proven by FFmpeg in tests.
+- **Needs M7 to be heard:** denoise, loudness, the limiter, and any exported mix. Each control says so, and the report marks them **Partial (settings saved and tested; audible from M7)**.
 
-**Needs M7 before it can be heard** in the app or an export: denoise, loudness normalisation, the limiter, and the mixed result in any file. The panel says so next to each control. The report marks them **Partial (settings saved and tested; audible from M7)**.
+### 6.2 Mixer UI (`AudioMixer.tsx`)
 
-### 6.2 Mixer UI (`AudioMixer.tsx`, the Audio tab)
+- **Track strips:** name and role; fader −60…+12 dB; mute and solo; meter.
+- **Ducking:** the section is titled **"Lower under dialogue (analysis-based)"** and holds under-role, amount 0–40 dB, attack 1–2000 ms, release 10–5000 ms, and its status ("Ready: follows analysed speech" / "Follows analysed sound (no speech model)" / "Off: 2 dialogue files not analysed [Analyse]").
+- **Master:** gain −30…+12; loudness target; limiter; meter.
+- **Source tools:** Extract audio, Loop to fill.
+- **Accessibility:** faders are labelled ranges with `aria-valuetext`; meters are `role="meter"` with text values, updated at most 4 times a second.
 
-- **One strip per audio track:**
-  - name and role;
-  - gain fader (−60…+12 dB), mute and solo;
-  - level meter;
-  - ducking settings when the role is not dialogue: under which role, amount 0–40 dB, attack 1–2000 ms, release 10–5000 ms.
-- **Master strip:** master gain (−30…+12), loudness target, limiter, master meter.
-- **Source tools:** Extract audio from a selected video; Loop to fill.
-- **Accessibility:** every fader is an `<input type="range">` with a label and `aria-valuetext` ("−6.0 dB"). Meters are `role="meter"` with a text value, updated at most 4 times a second for screen readers.
+### 6.3 Ducking: analysis-based, not a live compressor (C6, approved; correction 4)
 
-### 6.3 Ducking (C6, **Proposed change**)
+**Terminology.** The UI, the report and `SECURITY.md` say **"analysis-based ducking: the music is lowered where the M4 analysis found speech in audible dialogue"**. It is never called a sidechain compressor.
 
-**Approved text (§4.3):** `sidechaincompress` with the dialogue as the sidechain.
+**Envelope inputs,** for a track T with `duck = {under: role, amount_db, attack_ms, release_ms}`:
 
-**Problem:** a compressor's gain reduction depends on how loud the dialogue is. "Lower the music by 12 dB" would give 4 dB under quiet speech and 20 dB under loud speech. The approved M6 acceptance test ("music level drops by the set amount under speech") could only pass loosely, and Quick Preview could not play it.
+1. **Relevant clips:** every audio item on every **other** track whose role equals `under`.
+2. **Effective audibility,** the same as what the mix plays:
+   - A clip counts only where it would be **heard**: the clip is not muted, its track is not muted, and, **if any track is soloed, its track is soloed**. So soloing the music alone stops the ducking, because no dialogue is heard; the panel says so.
+   - **Gain and fades:** a clip is audible at time t only where **clip gain + track gain + fade gain (dB) > −60 dB**, using the same linear fade as `gainAt`. A clip at −60 dB is silent, and so are the first and last 0.1% of a fade.
+   - T's own mute or solo does not change the envelope, only whether T is heard.
+3. **Speech ranges:**
+   - Each relevant clip's **current-version** M4 analysis gives ranges in source seconds.
+   - The ranges are **clipped to `[in, out)`** and mapped to the timeline with `start + (s − in) / speed` (through `loopSegments` for a looped dialogue clip).
+   - They are then intersected with that clip's audible set from step 2.
+4. **Kind.** If **every** relevant clip's analysis has Silero speech ranges, **speech** ranges are used. Otherwise the energy-based **sound** ranges are used **for all of them** (never mixed), and the panel says "follows sound, not speech" (the D2 rule).
+5. **Missing analysis.** If **any** relevant clip's file lacks a current-version analysis, the envelope's status is **`needs_analysis`**, listing the files, and **no ducking is applied anywhere**. There is no partial envelope.
+   - Quick Preview plays without ducking, with a visible "Ducking off: 2 dialogue files not analysed [Analyse]".
+   - M7 will refuse to render with 409 `needs_analysis` unless ducking is switched off.
 
-**Proposed:** a **gain envelope from the measured speech**.
+**The envelope:**
+- **Union:** the union of all relevant clips' audible speech ranges on the timeline. Gaps shorter than 300 ms are merged, so the music does not pump between words.
+- **Shape:** the gain is 0 dB outside, and −`amount_db` inside each merged range. Linear ramps in dB run over `attack_ms` before each range and `release_ms` after it. Where ramps of neighbouring ranges overlap, the **lower** gain wins.
+- **Grid:** breakpoints are integers in µs on the audio sample grid.
+- **Steps:** both players apply the envelope as **steps**: `envelopeSteps(breakpoints)` gives a value every 10 ms on the ramps (on the sample grid) and the held values between ramps, with dB rounded to 0.01.
 
-1. **Speech times.** The speech ranges come from the M4 analysis of every **audible** clip on the tracks whose role matches `duck.under`. Muted clips, muted tracks and tracks silenced by solo count as silent.
-   - Silero "speech" ranges are used when every relevant clip has them.
-   - Otherwise the "sound" ranges (energy-based) are used, and the panel says "ducking follows sound, not speech" (the D2 rule).
-2. **Mapping.** The ranges are mapped through each clip's in point and speed to timeline time. Gaps under 300 ms are merged, so the music does not pump between words.
-3. **Envelope.** The music gain is 0 dB outside speech and −`amount_db` inside it. It ramps down over `attack_ms` before each range and back up over `release_ms` after it, using linear ramps in dB.
-4. **One function.** `duckEnvelope(...)` is pure and has shared fixtures, so TS (Quick Preview) and Python (render, tests) give identical breakpoints.
-5. **Render.** The envelope is compiled into an `asendcmd` script of `volume` steps, written by the server and containing numbers only, with ≤ 10 ms steps on the ramps. This avoids huge expressions on 4-hour edits.
-6. **Missing analysis.** If a relevant clip has no analysis, the Audio tab offers **Analyse** (the M4 endpoint, deduplicated) and ducking is shown as "waiting for analysis". It is never guessed.
+**One result everywhere:**
+- `duck_envelope()` (Python) and `duckEnvelope()` (TS) are pure, and must produce **identical breakpoints and steps** on the shared fixtures in `tests/fixtures/duck/`.
+- `GET /sequences/<sid>/duck-envelope` returns the Python result for a saved revision. The browser test compares it with the TS result for the same document.
+- Quick Preview uses `setValueAtTime` at the step times. The M6 graph test (and M7) applies the same steps with an `asendcmd` script of `volume` commands, written by the server and containing numbers only.
 
-**Trade-off:** ducking follows the analysed speech, not the live signal. Re-analysis is needed only if a source file changes, and source files never change.
-
-**Alternative:** keep `sidechaincompress` and accept an approximate amount; Quick Preview would then not play ducking. Not recommended.
+**What follows from this design:** ducking follows the analysed speech, not the live signal. It needs no re-analysis unless a source file changes, and source files never change.
 
 ### 6.4 Denoise
 
-- **Methods:** `afftdn` with `nr = strength` dB, or `anlmdn`, where `strength` maps to `s = 1 + (strength − 1) × 0.3`, clamped to 1–10. The existing legacy `anlmdn` setting (`s=7:p=0.002:r=0.002:m=15`) is the default for strength 21.
-- **Where it runs:** on the clip, before gain and fades. Measured in tests, not in Quick Preview.
+- **`afftdn`:** `nr = strength` (dB).
+- **`anlmdn`:** `s = 1 + (strength − 1) × 0.3`, clamped to 1–10. The legacy setting (`s=7:p=0.002:r=0.002:m=15`) is the default at strength 21.
+- **Where it runs:** per clip, before gain and fades.
 
-### 6.5 The audio graph builder (`audiograph.py`, pure; executed only by tests in M6)
+### 6.5 The audio graph builder (`audiograph.py`, pure; run only by tests in M6)
 
-**What it is:** the §4.3 audio half of the future compiler, built in M6 so the M6 settings are proven now.
+**Interface:** `build(timeline, media_facts, range, envelopes) → {inputs, filter_script, sendcmd_scripts, notes}`. Numbers are formatted by the builder, names come from allow-lists, and **no user text enters the graph**.
 
-**Interface:** `build(timeline, media_facts, range) → {inputs, filter_script, sendcmd_scripts, notes}`.
+**Per clip:**
+1. **Seek:** a coarse input seek to `max(0, in − 2 s)`; then `aresample=48000`, stereo.
+2. **Exact start:** `atrim=start_sample=<n(in) − n(seek)>:end_sample=<… + B>` (sample-exact), then `asetpts=N/SR/TB`.
+3. **Looped items only:**
+   - `apad=whole_len=B`, so the body is **exactly B samples** even when the source ends up to one frame early; the tail is silence;
+   - `aloop=loop=-1:size=B:start=0`: the input is exactly the body, so `start=0` and `size=B` make the stream `body, body, body, …`;
+   - `atrim=start_sample=φ:end_sample=φ+L`, then `asetpts=N/SR/TB`;
+   - output sample k is therefore `body[(φ + k) mod B]`, the §5.3 formula.
+4. **Every clip:** denoise, `volume` (gain), `afade` in and out (`curve=tri`), and `adelay` to the start (samples).
 
-**The graph:**
-1. **Per clip:** input seek; `atempo` chain; `aresample=48000`; stereo; denoise; `volume` (gain); `afade` in and out; loop; `adelay`.
-2. **Per track:** `amix=normalize=0`; track `volume`; mute and solo resolved at build time; the duck envelope.
-3. **Master:** the sum; master `volume`; then the loudness passes and limiter as specified for M7.
+**Per track:** `amix=inputs=N:normalize=0`, track `volume`; mute and solo resolved at build time; the ducking `volume` controlled by `asendcmd` with the envelope steps.
 
-**Rules:**
-- Numbers are formatted by the builder. Names come only from allow-lists.
-- **No user text enters the graph.** Track names and media names never appear in it.
+**Master:** the sum, master `volume`, then loudness and limiter as specified for M7.
 
-**In M6** it is run only by pytest on generated fixtures (§10.4). **M7** calls it from the render job and adds the muxing and caching. It is not wired to any route in M6.
+**Memory:** the builder sums every looped body's `aloop` buffer (`B × channels × 4` bytes) and refuses a graph over **512 MiB**, matching the validator.
+
+**Scope:** M6 runs this graph only from pytest on generated signals (§10.3). M7 calls it from the render job. It is not wired to any route in M6.
 
 ### 6.6 What Quick Preview can and cannot represent (stated in the panel and the report)
 
 | Plays accurately | Plays approximately | Does not play (M7) |
 |---|---|---|
-| Clip and track gain, mute, solo; linear fades; master gain; ducking envelope; captions overlay (same fonts) | Looped music: a short seek gap at each pass, measured and reported; caption line metrics (the `ASS_TO_CSS` ratio, ±3%) | Denoise; loudness target; limiter; transitions, looks, transforms; captions burned into a file; any exported file |
+| Clip and track gain, mute, solo; linear fades; master gain; analysis-based ducking (the same steps as the graph); caption overlay with the same fonts | Looped music: two elements swapped at each wrap, with the seam timing measured and reported; caption metrics (`ASS_TO_CSS` ±3%) | Denoise; loudness target; limiter; transitions, looks, transforms; burned-in captions; any exported file |
 
 ---
 
 ## 7. Commands, undo and conflicts
 
-### 7.1 New pure commands (TS, vitest; mirrored validator rules in Python)
+### 7.1 New pure commands (TS, vitest; the Python validator agrees on shared fixtures)
 
-`nudge`, `boxSelect` (geometry only), `moveTrack`, `renameTrack`, `setTrackRole`, `setTrackDuck`, `setMaster`, `setItemLoop`, `setItemDenoise`, `setItemTimes` (inspector time fields), and the caption commands in §3.3.
+`nudge`, `boxSelect` (geometry), `moveTrack`, `renameTrack`, `setTrackRole`, `setTrackDuck`, `setMaster`, `setItemLoop`, `removeLoop`, `loopToFill`, `setItemDenoise`, `setItemTimes`, and the caption commands (§3.3).
+
+**Changed for loops:** `trimClip`, `splitAt`, `liftDelete`, `rippleDelete`, `moveClips` and the CutPlan applier (Python) gain the `loop_piece` rules (§5.3).
 
 Every command:
-- returns `{ok, doc}` or a refusal with a reason;
-- refuses on a locked track;
-- keeps linked partners together, as `moveClips` does;
-- leaves the document valid under `validate_timeline`. Every vitest case is checked by the Python validator through the shared fixture folder, as in M3.
+- refuses on locked tracks;
+- keeps linked partners together;
+- returns a document that passes `validate_timeline`.
 
 ### 7.2 Undo, revisions and conflicts
 
-- **Undo and redo:** the M3 in-memory stack (200 steps).
-- **Grouping nudges:** consecutive nudges of the same selection within 1 s form **one** undo step, so holding `.` for 2 s undoes in one press.
-- **Revisions:** autosave, Ctrl+S checkpoints, the 409 dialog, and Restore are the M3 ones, unchanged.
-- **Large operations:** generating or importing captions applies one command and then a labelled pinned checkpoint (C8).
-- **Not timeline edits:**
-  - Transcripts and extracted audio are per-file data, so undo does not remove them. A transcript is removed with Clear transcript; an extracted file with the bin's Remove, which uses the existing safe delete.
-  - Font files and model files are never part of a revision.
+- **Undo and redo:** the M3 stack (200 steps). Consecutive nudges of the same selection within 1 s form one undo step.
+- **Revisions:** autosave, Ctrl+S checkpoints, the 409 dialog and Restore are unchanged.
+- **Generate and import:** one command plus a labelled pinned checkpoint (C8).
+- **Not timeline edits:** transcripts, extracted audio, fonts and models. Undo never removes them; they are removed with their own Clear or Remove actions.
 
 ---
 
@@ -622,202 +697,257 @@ Every command:
 | Keys | Action | Notes |
 |---|---|---|
 | Space | Play / pause | Existing |
-| **L** / **K** / **J** | Play forward (pressing L again goes 2×, then 4×) / pause / play backward (pressing J again goes 2×, then 4×) | Forward uses `playbackRate`. Backward is **stepped**: frames are seeked about every 40 ms, without sound. Browsers cannot play video backward smoothly, and the UI says "reverse: silent, stepped". K+J and K+L (with K held) step one frame. |
-| **← / →** | Playhead one frame | **Anywhere in the editor**, except in text fields, number fields and sliders, which keep their own arrow keys (the ruler slider already steps a frame) |
-| **Shift+← / →** | Playhead one second | |
-| Home / End | Start / end | Now anywhere, not only on the ruler |
-| **, / .** | **Nudge** the selected clips or cues one frame earlier or later | Shared `nudge` for clips and cues; locked and colliding moves are refused with a message, never applied partly |
-| **Shift+, / Shift+.** (`<` `>`) | Nudge one second | Matched by `e.key` (`,` `.` `<` `>`), so it works on non-US layouts |
-| **= (+) / −**, including the number pad | Zoom in / out around the playhead | **Ctrl+= / Ctrl+− / Ctrl+0 are left to the browser's page zoom** |
-| **Shift+drag** on an empty lane | **Box selection** | §8.2 |
-| **Ctrl+A** | Select every clip and cue | Only when focus is in the timeline, the cue list or the page body (not in text) |
-| **Ctrl+← / →** (focus in the timeline) | Move focus to the previous or next clip on the track | Roving focus (§8.4) |
-| **Ctrl+↑ / ↓** (focus in the timeline) | Move focus to the clip on the track above or below at the playhead | |
-| **Enter** (on a focused clip or cue) | Toggle its selection | |
-| **?** | Keyboard help dialog | |
+| **L / K / J** | Forward (L again: 2×, 4×) / pause / backward (J again: 2×, 4×) | Backward is **stepped**: a frame is seeked about every 40 ms, without sound, and the UI says so. K+J and K+L (with K held) step one frame. |
+| **← / →** | One frame | Anywhere, except in text, number and slider fields, which keep their own arrows |
+| **Shift+← / →** | One second | |
+| Home / End | Start / end | Now anywhere |
+| **, / .** | Nudge the selected clips or cues one frame | Shared `nudge`. Locked or colliding moves are refused atomically, with a message. |
+| **Shift+, / Shift+.** (`<` `>`) | Nudge one second | Matched by `e.key`, so it works on non-US layouts |
+| **= (+) / −** (also on the number pad) | Zoom around the playhead | **Ctrl+= / Ctrl+− / Ctrl+0 stay with the browser** |
+| **Shift+drag** on an empty lane | Box selection; Ctrl+Shift+drag adds | §8.2 |
+| **Ctrl+A** | Select every clip and cue | Only when focus is in the timeline, the cue list or the page body |
+| **Ctrl+← / →**, **Ctrl+↑ / ↓** (in the timeline) | Move focus between clips on a track, and between tracks | Roving focus |
+| **Enter** | Toggle the selection of the focused clip or cue | |
+| **?** | Keyboard help | |
 | S, Delete / Backspace, Shift+Delete, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, Ctrl+S, Escape | Unchanged | |
 
-**Conflicts avoided:**
-- **Alt+← / →** is browser Back and Forward, so it is not used.
-- **Alt alone** can open the browser menu in a normal window (an M5 note), so it is not used for keys; Alt+drag on a clip is kept.
-- Ctrl+± and Ctrl+0 are page zoom; Ctrl+L, Ctrl+T, Ctrl+W, F5 and F11 are untouched.
-- No key acts while the user is typing (the existing `typing(e)` guard), and none acts while a dialog is open.
-- A test lists every handled key and asserts there are no duplicates and none of the reserved browser combinations.
+**Avoided:**
+- Alt+← / → (browser Back and Forward);
+- Alt alone (it opens the browser menu; Alt+drag on a clip is kept);
+- Ctrl+± and Ctrl+0 (page zoom), Ctrl+L, Ctrl+T, Ctrl+W, F5, F11.
 
-### 8.2 Box selection (and the M5 playhead interaction)
+No key acts while the user is typing, or while a dialog is open. A test checks the key map for duplicates and reserved combinations.
+
+### 8.2 Box selection and the M5 playhead interaction
 
 | Gesture on an empty lane | Result |
 |---|---|
 | Press and drag | **Moves the playhead** (M5, unchanged) |
-| **Shift**+press and drag | **Box selection.** A rectangle selects every clip and cue it touches; Ctrl+Shift adds to the current selection. |
-| Shift+click (moves < 3 px) | Nothing; the selection is unchanged |
+| **Shift**+press and drag | **Box selection** of every clip and cue the rectangle touches; Ctrl+Shift adds |
+| Shift+click (moving < 3 px) | Nothing |
 | Plain click | Deselects on release (M5, unchanged) |
 
-**Details:**
-- **Clips** keep their M3 and M5 behaviour: drag moves or trims; Shift or Ctrl+click toggles; Alt+drag moves the playhead.
-- **Bin drops** are untouched: there is still no overlay element. The rectangle is drawn by the lane's own pointer handlers, using pointer capture as for the playhead.
-- **Edges:** the view auto-scrolls at the left and right edges, and up and down across tracks. Escape cancels.
-- **Testing:** `boxSelect` is pure geometry (rect → item ids, with virtualised items included by time, not by DOM). It is unit-tested, and the M5 e2e playhead checks run again unchanged.
+- **Clips** keep their M3 and M5 behaviour.
+- **Bin drops** are untouched: no overlay element is added; the rectangle comes from the lane's own pointer handlers with pointer capture.
+- **During the drag:** the view auto-scrolls, and Escape cancels.
+- **Tests:** `boxSelect` is pure geometry over times (so items outside the virtualised view are included). The M5 playhead e2e checks run again unchanged.
 
 ### 8.3 Track management (`TrackInspector.tsx`)
 
-**Opening it:** click or focus a track header, then Enter.
-
-**What it holds:**
-- **Name:** 1–60 characters, the validator's limit.
-- **Kind:** shown, not editable.
-- **Role** (audio).
-- **Gain, mute, solo, lock, hide.**
-- **Ducking** (audio) and **language and style** (caption).
-- **Add track and Remove track:** remove only when the track is empty, as today.
-- **Move up and Move down** buttons.
-
-**Reordering rules:**
-- Tracks reorder **within their kind**.
-- For video, the order is the stacking order: the upper track wins in the picture, so the inspector says "moves above Video 1 in the picture".
-- Pointer users can also drag the header's grip.
-- **Reordering a locked track is refused,** because it changes the picture or mix, which locking forbids. **Renaming a locked track is allowed:** a name changes no content.
-
-Every change is one undoable command and autosaves.
+- **Fields:** name (1–60), kind, role (audio), gain, mute, solo, lock, hide, ducking, caption language and style, add or remove (when the track is empty), **Move up / Move down**.
+- **Reordering** happens within a track's kind. For video, the order is the stacking order, and the inspector says so.
+- **Locked tracks:** **reordering is refused; renaming is allowed.**
+- **Edits:** each change is one undoable command.
 
 ### 8.4 Accessibility build
 
 | Area | Implementation |
 |---|---|
-| Accessible names | Every icon button gets an `aria-label`. Clips are named "Clip interview.mp4 on Video 1, 0:12.03 to 0:19.10, linked, selected" (`aria-pressed` for selection), and cues are named the same way. Track headers are `role="group"` with the track name. The cue list is a labelled list of labelled fields. |
-| Focus | One tab stop per track's clip area, with roving `tabindex`: Ctrl+arrows move between clips (§8.1). The `:focus-visible` ring is checked for ≥ 3:1 contrast in both themes and is **not clipped** by the clips' `isolation` or overflow (an outline offset inside the clip). Dialogs trap focus and return it on close (audit of `Dialog.tsx`). |
-| Keyboard-only equivalents | Add to timeline (exists); **start, in and out time fields** in the Clip inspector (new: moving and trimming without a pointer); cue time fields; track Move up and down; mixer faders; box selection's keyboard alternative is Ctrl+A, plus Enter on focused clips. |
-| Announcements | A polite live region (`announce()`) for the save state, job progress (at 10% steps), nudges ("2 clips moved 1 frame later"), the selection count and the playhead time after keyboard steps (debounced). Errors and refusals use an assertive region. |
-| Roles and states | Ruler `role="slider"` (exists); meters `role="meter"`; toggles `aria-pressed`; tabs `role="tablist"` with `aria-selected`; the resize handle `role="separator"` (exists) |
-| Contrast and motion | Text ≥ 4.5:1 and UI ≥ 3:1 in both themes; `prefers-reduced-motion` turns off animated scrolling |
+| Names | Every icon button has an `aria-label`. Clips and cues have full names ("Clip interview.mp4 on Video 1, 0:12.03 to 0:19.10, linked, selected") with `aria-pressed`. Track headers are `role="group"`. The cue list has labelled fields. |
+| Focus | Roving `tabindex` per track (Ctrl+arrows). The `:focus-visible` ring has ≥ 3:1 contrast in both themes and is **not clipped** by clip isolation or overflow. Dialogs trap focus and return it on close. |
+| Keyboard equivalents | Add to timeline (exists); **start, in and out fields** in the Clip inspector; cue time fields; track Move up/down; faders; Ctrl+A and Enter as the keyboard alternative to box selection |
+| Announcements | A polite live region for the save state, job progress at 10% steps, nudges, the selection count and the playhead after keyboard steps (debounced). Refusals and errors are announced assertively. |
+| Roles and states | `slider`, `meter`, `tablist`/`tab` with `aria-selected`, `separator`, `aria-pressed` |
+| Contrast and motion | Text ≥ 4.5:1 and UI ≥ 3:1; `prefers-reduced-motion` respected |
+
+**M8 keeps its gates.** M6 builds and tests the keyboard-only workflow and the automated accessibility scan (§10.5). **M8 repeats both as final release gates**, as approved in `PHASE3_PLAN.md` §10: the keyboard-only edit, and the automated scan over the whole integrated flow.
 
 ---
 
-## 9. Dependencies and licensing
+## 9. Dependencies and licensing (correction 1)
 
-**Nothing has been installed. No requirements or package file was changed.** Versions were resolved on 2026-12-02 with `pip install --dry-run --report` (no install) against this venv: Python 3.12.10, Windows 11 AMD64. Every package has a `win_amd64` / `cp312` or `abi3` wheel, so no compiler is needed.
+**Nothing has been installed and no dependency file was changed.** The lock below was produced on 2026-12-02 with **dry runs only**:
+
+```
+pip install --dry-run --ignore-installed --only-binary=:all: \
+    -c <pip freeze of this venv> --report <json> \
+    faster-whisper==1.2.1 av==19.0.2 tokenizers==0.23.3 hf-xet==1.8.0 fsspec==2026.9.0 \
+    ctranslate2==4.9.0 huggingface_hub==2.4.0 PyYAML==6.0.3 filelock==4.2.11
+```
+
+`--ignore-installed` makes the resolver list the **complete** closure, including packages that are already installed. The `-c` constraint holds every already-installed package at its current version.
+
+**Release age:** a package must have been released at least 14 days before 2026-12-02. That is why ctranslate2 is 4.9.0 and not 4.9.1, huggingface_hub 2.4.0 and not 2.5.0, PyYAML 6.0.3, filelock 4.2.11 and regex 2026.11.15: those are the latest releases older than 14 days.
+
+### 9.1 The hash lock: `requirements-asr.lock.txt` (to be created in S4)
+
+**What the file is:**
+- **It does not include `requirements.txt`.** It is a complete, standalone list, which is what makes `--require-hashes` work (revision 1's `-r requirements.txt` could not).
+- **Every line** is `name==version` followed by `--hash=sha256:…` for the exact wheel: `win_amd64`/`cp312`, `abi3`, or pure Python.
+- **Platform:** this machine's platform (Windows x64, Python 3.12). Other platforms are not locked, and ASR there is **Untested**.
+
+**Install:**
+
+```
+pip install --require-hashes --only-binary=:all: --no-deps -r requirements-asr.lock.txt
+pip check
+```
+
+- `--no-deps` stops pip from fetching anything **not** in the file. The file is the full closure, so nothing is missing, and `pip check` proves it.
+- Packages already installed at the locked version are skipped by pip, and pip does not re-hash files already on disk. The hash guarantee covers **every file this command downloads**, which is all 10 new packages. The report states this limit.
+
+**Lock contents** (25 packages; ★ = new to this venv, the rest are already installed at exactly this version):
+
+```
+anyio==4.16.0             --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
+av==19.0.2              ★ --hash=sha256:3ce5a1d7b916d13c16ac58f1756f0fee4af2d53f02bc1403e18550b50d375a22
+click==8.5.1              --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37
+colorama==0.4.6           --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6
+ctranslate2==4.9.0      ★ --hash=sha256:ee930e984679ad16c5fb7bc8da2eaca8c269f86d02cb9eeec087baa1837b5bd2
+faster-whisper==1.2.1   ★ --hash=sha256:79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7
+filelock==4.2.11        ★ --hash=sha256:020e229e4bb9d410fc799c07ddf45fa217cba970278f40b30751d94f309b69e2
+flatbuffers==25.12.19     --hash=sha256:7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4
+fsspec==2026.9.0        ★ --hash=sha256:8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f
+h11==0.16.0               --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
+hf-xet==1.8.0           ★ --hash=sha256:92188598dedc1e1f5609bd718d4db8687a6c89915553912571e2f587892eecec
+httpcore2==2.17.0         --hash=sha256:72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f
+httpx2==2.17.0            --hash=sha256:4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1
+huggingface_hub==2.4.0  ★ --hash=sha256:42ecfd93ede47bdd333daebbf66a32d7bfe2e18752754fe4d2d4f98a0179d801
+idna==3.20                --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+numpy==2.5.5              --hash=sha256:919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30
+onnxruntime==1.32.0       --hash=sha256:efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40
+packaging==26.4           --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+protobuf==7.36.2          --hash=sha256:a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353
+PyYAML==6.0.3           ★ --hash=sha256:5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b
+regex==2026.11.15       ★ --hash=sha256:3b896ba13443de0048e7adc18632ea04a163641a77e977a010cc178f45b2352c
+tokenizers==0.23.3      ★ --hash=sha256:1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3
+tqdm==4.70.1              --hash=sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73
+truststore==0.10.5        --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c
+typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+```
+
+(The ★ and the column alignment are for reading only. The committed file will use pip's exact syntax.)
+
+**Keeping it reproducible:**
+- `tools/lock_asr.py` (S4) re-runs the dry run above, applies the 14-day rule, and writes the file.
+- `tests/test_asr_lock.py` checks:
+  - every line has a hash;
+  - there are no `-r`, `-e` or URL lines;
+  - every package also pinned in `requirements.txt` (numpy, onnxruntime) has the **same** version in both files;
+  - the set equals the resolver's closure, through a recorded report kept in `tests/fixtures/asr_lock_report.json`.
+- **Upgrades:** an upgrade is an explicit regeneration, never a drift.
+- **`regex` for tests:** it is also added to `requirements-dev.txt` at the same version, so the cue-generation tests run without the ASR install.
+
+### 9.2 The tested combination and the PyAV question
+
+- **Exact versions.** The **tested** combination is faster-whisper 1.2.1, CTranslate2 4.9.0, PyAV 19.0.2, tokenizers 0.23.3, onnxruntime 1.32.0 and numpy 2.5.5, exactly as locked. `available()` enforces these versions (§2.1).
+- **Why PyAV is installed anyway:** faster-whisper 1.2.1 `import av` at load time (`faster_whisper/audio.py`), so PyAV must be installed and importable.
+- **Why PyAV is never used:** its `transcribe()` calls `decode_audio()`, the PyAV path, **only when the audio is not a NumPy array** (`if not isinstance(audio, np.ndarray)`, read from the v1.2.1 source on 2026-12-02). We always pass a `float32` array. §10.2 proves it at run time.
+- **Licence:** PyAV is BSD-3-Clause, but its wheel bundles FFmpeg libraries (LGPL). It is optional and not redistributed by this repository.
+
+### 9.3 Dependency table
 
 | Package | Pin | Licence | Mandatory? | Model download? | CPU / memory | Windows + Py 3.12 |
 |---|---|---|---|---|---|---|
-| **faster-whisper** | `1.2.1` | MIT | **Optional** (`requirements-asr.txt`) | Yes, through the Model Center (§2.2) | The engine; see CTranslate2 | Pure-Python wheel |
-| **ctranslate2** | `4.9.1` | MIT | Optional (faster-whisper) | No | int8 inference on CPU; uses the heavy-lane threads; model RAM ≈ 0.3–1 GB, measured in M6 | `cp312-win_amd64` wheel, 23.1 MB |
-| **av** (PyAV) | `19.0.2` | BSD-3-Clause; **the wheel bundles FFmpeg libraries (LGPL)** | Optional (a hard requirement of faster-whisper) | No | **Not used at run time:** audio is decoded by our own FFmpeg and passed as arrays | `cp312-abi3-win_amd64`, 28.2 MB |
-| **tokenizers** | `0.23.3` | Apache-2.0 | Optional | No | Small | `abi3-win_amd64`, 2.9 MB |
-| **huggingface_hub** | `2.5.0` | Apache-2.0 | Optional (imported by faster-whisper) | **Never used to download:** `HF_HUB_OFFLINE=1`, local model folders | — | Pure Python |
-| hf-xet | `1.8.0` | Apache-2.0 | Optional (huggingface_hub) | No | — | `abi3-win_amd64`, 3.9 MB |
-| PyYAML | `6.0.4` | MIT | Optional (ctranslate2) | No | — | wheel |
-| filelock | `4.3.2` | MIT | Optional | No | — | Pure Python |
-| fsspec | `2026.9.0` | BSD-3-Clause | Optional | No | — | Pure Python |
-| *already installed and satisfied:* numpy 2.5.5, onnxruntime 1.32.0 (faster-whisper's VAD), tqdm 4.70.1, click 8.5.1, httpx2 2.17.0, packaging 26.4, typing_extensions 4.16.0 | unchanged | various (in `requirements.txt` or already present) | — | — | — | — |
-| **openai-whisper** | not pinned by M6; supported only if already installed (C3) | MIT | Optional, unchanged in `requirements-ai.txt` | Uses only checkpoints already on disk, SHA-256 verified against the hash in its own model URL | Needs PyTorch | Not installable usefully here (no PyTorch) → **Unavailable** |
-| **Whisper models** tiny, base, small (Systran CTranslate2 conversions) | revisions and SHA-256 in §2.2 | MIT | Optional, downloaded by a user click | They are the downloads | 78 / 148 / 486 MB on disk | — |
-| **Inter** 4.1, **Noto Sans** 2.015 | files and SHA-256 in `fonts.json` (§4.1) | SIL OFL 1.1 | **Bundled** in the repo (D3) | No | — | — |
-| **axe-core** | `4.14.1` | MPL-2.0 | **Dev-only** npm devDependency; injected by the Playwright tests; never shipped (C11) | No | — | — |
-| libass, FFmpeg filters (`afftdn`, `anlmdn`, `aloop`, `asendcmd`, `volume`, `amix`, `loudnorm`, `alimiter`, `subtitles`) | the existing FFmpeg 9.0.2 (imageio-ffmpeg 0.8.2) | as today | Existing | No | — | All listed filters (plus `afade`, `atempo`, `adelay`, `ass`) confirmed present in this build with `ffmpeg -filters` on 2026-12-02 |
+| faster-whisper | 1.2.1 | MIT | Optional (lock) | Yes, via the Model Center (§2.2) | Engine | Pure Python |
+| ctranslate2 | 4.9.0 | MIT | Optional | No | int8 CPU inference on heavy-lane threads; model RAM measured | `cp312-win_amd64` |
+| av (PyAV) | 19.0.2 | BSD-3-Clause; bundles LGPL FFmpeg | Optional (imported by faster-whisper) | No | **Imported, never called** (§9.2) | `abi3-win_amd64` |
+| tokenizers | 0.23.3 | Apache-2.0 | Optional | No | Small | `abi3-win_amd64` |
+| huggingface_hub, hf-xet | 2.4.0, 1.8.0 | Apache-2.0 | Optional (imported) | **Never used to download** (offline) | — | wheel |
+| PyYAML, filelock, fsspec | 6.0.3, 4.2.11, 2026.9.0 | MIT, MIT, BSD-3 | Optional | No | — | wheel |
+| regex | 2026.11.15 | Apache-2.0 AND CNRI-Python | Optional (lock) and dev | No | — | `cp312-win_amd64` |
+| openai-whisper | unchanged, already-installed only | MIT | Optional | Uses only verified checkpoints already on disk | Needs PyTorch | Unavailable here |
+| Whisper models | §2.2 | MIT | Optional, user-initiated | They are the downloads | 78 / 148 / 486 MB | — |
+| Inter, Noto Sans, Noto Sans SC | §4.1 | OFL 1.1 | Bundled | No | — | — |
+| axe-core | 4.14.1 | MPL-2.0 | **Dev only** (npm), injected by the Playwright tests | No | — | — |
+| FFmpeg filters: `aloop`, `asendcmd`, `afftdn`, `anlmdn`, `amix`, `loudnorm`, `alimiter`, `volume`, `afade`, `atempo`, `adelay`, `apad`, `atrim`, `subtitles`, `ass` | existing FFmpeg 9.0.2 | as today | Existing | No | `aloop` budget 512 MiB (§5.3) | `ffmpeg -filters` listed them all on 2026-12-02 |
 
-**`requirements-asr.txt`** (new in M6, optional):
-- `-r requirements.txt` plus the pins above, with `--require-hashes`, using the wheel hashes from the same dry-run report;
-- recorded in the report, not installed automatically.
-
-**Installing on this machine** for the benchmark and the real-engine tests is an M6 implementation step that **needs your go-ahead at that time**. Without it, every transcription test that needs the real engine is skipped with a stated reason, and the fake-engine tests still run.
-
-**Licence notes for the report and `SECURITY.md`:**
-- PyAV's bundled FFmpeg is LGPL. It is an optional install and is not redistributed by this repository.
-- The OFL fonts may be bundled and redistributed in a public repo with their licence. Font names are kept unchanged and the fonts are not modified, so the Reserved Font Name rules are respected.
-- axe-core's MPL-2.0 applies only to the dev tooling.
+**Installation timing (Q2, approved).** Installing the lock and downloading `whisper_base` (and `tiny` and `small` for the benchmark) on this machine is allowed **once M6 implementation is authorised**, at the start of S4. Nothing is installed before that.
 
 ---
 
 ## 10. Test strategy and acceptance checklist
 
-### 10.1 Speech fixtures (C12)
+### 10.1 Speech fixtures (C12, approved)
 
-There is no speech fixture today. M6 generates them at test time, like `tests/videolib.py`, and **commits none**.
-
-**How they are made:**
-- **Windows SAPI** (`System.Speech`, built into Windows 11) speaks a known script into a WAV file. Its `SpeakProgress` events give each word's start time, which becomes the **ground truth** for word timestamps.
-- **Scripts** (fixed text):
-  - an English paragraph with sentence and comma pauses;
-  - inserted silences of 0.4, 0.8 and 2 s;
-  - a 10-minute assembly, and 60-minute and 4-hour assemblies for the performance runs.
-
-**Other languages:**
-- If a second SAPI voice is installed (for example zh-CN), a test checks Automatic detection on it.
-- If none is installed, the test is skipped and the report says only English detection was tested.
-
-**Other fixtures:** music-only and noise-only clips (for skip-non-speech); a TTS clip with a music bed (for ducking).
-
-**On non-Windows machines** the SAPI fixtures are skipped with a reason.
-
-**Real clip:** the user's own clip (`Testing123.mp4`, divers, confirmed speech) gets one real transcription run. Only numbers are recorded (segment count, language, real-time factor). Its words and frames are never committed.
+- **Windows SAPI** (`System.Speech`) speaks known scripts at test time. `SpeakProgress` gives the ground-truth start of every word. **Nothing is committed.**
+- **Scripts:**
+  - **10-minute:** sentences and commas with 0.4, 0.8 and 2 s pauses.
+  - **21-minute continuous-speech assembly:** speech **runs straight across** the 600 s and 1200 s block strides, with no pause within ±20 s of either.
+  - **60-minute and 4-hour** performance assemblies.
+  - **Music-only and noise-only** clips, and a speech-over-music clip.
+- **Other languages:** if a second SAPI voice is installed (e.g. zh-CN), a detection test uses it. Otherwise it is skipped, and the report says only English was tested.
+- **The user's `Testing123.mp4`:** **not** processed unless you explicitly approve it at the time (correction 5). If approved, only numbers are recorded.
 
 ### 10.2 pytest
 
 - **Engine and job (fake engine; always run):**
-  - **Unavailable:**
-    - no package → **Unavailable** with the reason;
+  - **Availability:**
+    - no package → Unavailable;
     - package but no model → `model_not_installed`;
-    - a model folder with one file changed → not installed (SHA-256).
-  - **Requests:**
-    - deduplication: same request → same transcript or job; one changed parameter → a new job;
-    - language validation: an unknown code → 422.
-  - **Progress:** increases monotonically from segment ends, and reaches 100 only on commit.
-  - **Cancel and limits:**
-    - cancel during decode and during transcription: the child process is gone (`procs.active_count` = 0), nothing is stored, and another user's job is untouched;
-    - the time limit kills the child and the job **fails** with its message.
-  - **Bad child output:** each fails the job, with nothing stored:
+    - a version different from the lock → `untested_combination`, unless the override is set, in which case it runs and is labelled.
+  - **Request key:**
+    - same request → same transcript or job;
+    - a changed parameter → new;
+    - **a changed bundle digest** (one file's hash in the spec changed) → a new key.
+  - **Progress, cancel, time limit:**
+    - progress increases monotonically and reaches 100 only on commit;
+    - cancel during decode and during transcription: the child is gone, nothing is stored, and another user's job is untouched;
+    - the time limit kills the child.
+  - **Bad child output:** each of these fails the job, with nothing stored:
     - a malformed line;
-    - a NaN time;
+    - NaN;
     - times going backwards;
     - text over the limit.
-  - **Commit and clear:**
-    - purge during the job → nothing stored;
-    - clear while running → nothing written back (the M5 clear race);
-    - purge and project delete remove transcripts.
-  - **Long files:**
-    - block boundaries at the quietest window;
-    - timestamps offset correctly across 3 blocks;
-    - memory-mapped reading, with no whole-file array.
-- **Real engine** (skipped unless `requirements-asr.txt` and a model are installed; `AIKINZ_TEST_ASR=<model>`):
-  - **Word times:** median \|Δstart\| ≤ 150 ms and the 95th percentile ≤ 400 ms against the SAPI ground truth. These thresholds are proposed, and the measured values are reported either way.
-  - **Accuracy:** WER ≤ 10% on the TTS fixture with `base`.
+  - **Purge:** purge during the job → nothing stored; purge and project delete remove transcripts.
+  - **Clear-versus-commit race** (correction 5): the fake job pauses at a barrier just before `on_commit`, and DELETE runs on another thread, in both orders:
+    - (a) clear first → the commit finds the cancel flag and stores nothing;
+    - (b) commit first → clear deletes the row.
+
+    Both end with no transcript and the job `cancelled` or `completed` respectively, as in the M5 analysis test.
+- **Block merging (fake engine with jitter; S = 60 s, O = 10 s; ground-truth word lists):**
+  - **No loss:** every ground-truth word appears in the result.
+  - **No duplication:** no ground-truth word appears twice, checked as multisets of (normalised text, ground-truth index).
+  - **A word crossing the stride boundary** (e.g. 59.8–60.4 s) is kept once, with block 1's correctly offset timestamps (±1 ms of the fake's output).
+  - **Jitter:** the two blocks report the same words with ±80 ms jitter; the joint-gap cut still gives exactly one copy.
+  - **Continuous speech:** no joint gap exists in the inner overlap, so the **alignment** cut is used, with no loss or duplication.
+  - **Disagreement:** the blocks disagree in the overlap with no match, so the **midpoint** fallback is used and flagged in `boundary_flags` and the panel.
+  - **Edges:** words the fake truncates at a block's edge are never chosen (inner-overlap restriction).
+  - **Segments:** rebuilt segment texts equal the concatenation of their words; no two segments overlap.
+- **Real engine** (skipped unless the lock and a model are installed; `AIKINZ_TEST_ASR=<model>`):
+  - **No PyAV decoding (correction 1):**
+    - `faster_whisper.transcribe.decode_audio` and `av.open` are patched to raise, and a transcription of a `float32` array **succeeds**;
+    - negative control: the same call with a file path triggers the patch, which proves it is effective;
+    - the worker asserts `dtype == float32`, `ndim == 1`, 16 kHz.
+  - **`word_timestamps=True`:** every segment with text has words, and each word lies within its segment.
+  - **Gates (Q4):** median \|Δstart\| **≤ 150 ms** and the 95th percentile **≤ 400 ms** against the SAPI times; **WER ≤ 10%** with `base`.
   - **Language:** Automatic gives `en`; a chosen language is used as given.
-  - **Non-speech:** music and noise give no text, or only segments flagged as no-speech.
-  - **Long input:** the 60-minute `base` run and the 4-hour `tiny` memory-flatness run are in `perf_transcribe.py`, not in the default suite.
+  - **Non-speech:** music and noise give no text, or only flagged segments.
+  - **Real blocks** on the 21-minute continuous assembly: no ground-truth word lost or duplicated within ±30 s of each stride (aligned against the script), and the timestamp gates hold there too.
+  - **Performance:** 60-minute and 4-hour runs in `perf_transcribe.py` (reported, not gated).
 - **Model Center bundles:**
-  - all files verified;
-  - one wrong hash → nothing installed, and the `.part` folder removed;
-  - redirects only to allowed hosts (C2);
-  - a size cap per file;
-  - a concurrent download is refused;
-  - the existing single-file models still work.
-- **Cue generation** (≥ 40 fixtures in `tests/fixtures/captions/`):
-  - **Each rule at and around its limit:**
-    - 42 and 43 characters;
-    - 2 and 3 lines;
-    - 0.9, 1, 7 and 7.1 s;
-    - 17 and 18 cps.
-  - **Where cues break:**
-    - a pause at 0.49 and 0.5 s;
-    - sentence and comma breaks;
-    - balanced wrapping;
-    - CJK at 16 characters with no break before closing punctuation.
-  - **Timing fixes:**
-    - extending into a gap;
-    - merging;
-    - an "unfixable" case reported, not cut.
-  - **Mapping words to the timeline:**
+  - all four files verified, then the digest folder created;
+  - one wrong hash, or one oversized body → nothing installed, staging removed;
+  - a bundle over 1 GiB or with too little free space → refused before downloading;
+  - redirects: `*.hf.co` and `huggingface.co` accepted; `evil.com`, `hf.co.evil.com`, `http://` and user-info URLs refused;
+  - file names with `..`, `/` or `\` rejected when the spec loads;
+  - existing valid target → staging discarded;
+  - corrupt target → moved to `.trash`, then replaced;
+  - target in use (a handle held open) → install refused, old folder intact;
+  - stale `.staging` and `.trash` cleaned at startup;
+  - two concurrent installs → one refused;
+  - a superseded digest listed and never used;
+  - **YuNet and Silero single-file models unchanged** (existing tests plus a path check).
+- **Cue generation** (≥ 45 fixtures):
+  - **Each rule at and around its limit,** measured in graphemes (including emoji ZWJ, a flag, combining marks and Hangul jamo in a line);
+  - **Breaks:** pause, sentence and comma breaks; wrapping;
+  - **CJK:** at 16 clusters;
+  - **Timing:** extension, merging, and reporting what cannot be fixed;
+  - **Clip-bounded mapping:**
+    - a word straddling `in` with its midpoint inside → clamped to `in`;
+    - midpoint outside → dropped;
+    - a word straddling `out` → clamped;
+    - **no cue starts before or ends after its clip**, even when extension would want to;
+    - **a clip boundary always ends a cue**;
     - speed 2;
-    - a clip that uses part of the source;
     - two clips of the same file;
-    - muted clips included;
-    - words outside every clip skipped.
-  - **Frames:** snapping at 30 and 30000/1001 fps.
+    - a looped clip repeating its words;
+  - **Frames:** snapping at 30 and 30000/1001 fps;
   - **Validity:** every result passes `validate_timeline`.
-- **SRT/VTT parser** (≥ 50 cases):
+- **SRT/VTT parser (≥ 50 cases):**
   - **Valid files:**
     - SRT and VTT samples;
-    - BOM; CRLF and LF; missing cue numbers;
+    - BOM; CRLF and LF; missing indices;
     - `.` milliseconds in SRT;
     - VTT `NOTE`, `STYLE` and `REGION` blocks, and cue settings;
     - every tag type removed;
@@ -832,193 +962,215 @@ There is no speech fixture today. M6 generates them at test time, like `tests/vi
     - NUL bytes;
     - deeply nested tags;
     - a 2 MB single line;
-    - Unicode bidi overrides (removed);
+    - Unicode bidi overrides;
     - an ASS file given as SRT.
-  - **Pathological input:** a timing-line flood finishes in < 1 s (no backtracking).
-  - **Overlaps:** trimmed; dropped when left under 0.2 s.
-  - **Ownership:** a file from another user or project → 404 / 422.
-  - **Round trip:** export → parse gives identical cues for SRT and VTT, including `& < >` in VTT.
+  - **Pathological input:** a timing-line flood finishes in under 1 s (no backtracking).
+  - **Overlaps:** trimmed, or dropped.
+  - **Ownership:** another user's or project's file → 404 / 422.
+  - **Round trip:** export → parse gives identical cues.
 - **ASS writer:**
-  - golden files for each style option;
+  - golden files;
   - colour conversion;
-  - `{` `}` `\` escaping;
-  - newlines → `\N`.
-  - **libass test** (test-only FFmpeg): `{\fs200}Hi \N there {\pos(0,0)}` renders literally:
-    - text height within ±10% of the style size;
-    - one line;
-    - centred at the bottom margin;
-    - the negative control renders large.
-  - libass's log shows that the bundled Inter and Noto Sans files were selected.
+  - `{ } \` escaping;
+  - `\N` line breaks;
+  - writer-generated `\fn` runs only where a character is not covered and Noto Sans SC covers it;
+  - user text containing `{\fnArial}` stays literal.
+  - **libass test:** literal rendering, the negative control, and the `fontselect` log naming the bundled files.
 - **Fonts:**
   - manifest hashes;
   - a missing or changed file → captions Unavailable;
   - `FONTS` equals the manifest;
-  - the cmap reader on all four files (known code points in and out);
-  - the coverage warning for 你好 and Arabic;
-  - font route: manifest names only, path traversal and unknown names → 404, headers checked.
-- **Timeline schema (C5):**
-  - `loop` validation: body limits, phase range, speed 1 only, no link, overlap with the loop's end, the 4 h limit;
-  - shared TS/Python fixtures for split and trim-start phase arithmetic;
-  - the CutPlan applier with a looped music item.
+  - the cmap reader on all six files;
+  - coverage warnings for 你好 in Inter (covered by the SC fallback), Hangul (boxes) and Arabic (boxes);
+  - the regional-forms warning for a `ja` or `ko` track;
+  - the font route: names only, traversal → 404, headers.
+- **Loop schema and lifecycle (correction 3)**, with fixtures shared by vitest and pytest:
+  - **Validation:**
+    - B at 1 s and 10 min, ± 1 sample;
+    - φ = B rejected;
+    - speed ≠ 1 and link rejected;
+    - L less than B − φ allowed;
+    - overlap at the looped end;
+    - the 4 h limit with L;
+    - **the 512 MiB aggregate** (stereo and mono facts) at the limit, ±1 item.
+  - **`loop_piece` fixtures:** move; trim end ±; trim start ± (including negative d wrapping φ); split at a pass boundary and inside a pass; lift; ripple; Remove loop allowed and refused; Loop to fill. Every result is checked by evaluating the §5.3 formula on all samples of a short fixture (the edited item sounds identical to the original over the kept ranges).
+  - **CutPlan:** a looped music item, φ ≠ 0, cut by two ranges with music listed.
+  - **Sample grid:** frame-grid edit points at 30000/1001 fps convert once, with no drift after 100 alternating splits and trims.
+- **Ducking envelope (correction 4)**, with fixtures shared by vitest and pytest, `tests/fixtures/duck/`:
+  - **Union and mapping:**
+    - the union across two dialogue tracks;
+    - mapping with speed 2 and a partial `[in, out)` (a speech range outside it ignored);
+    - a looped dialogue clip;
+    - gaps under 300 ms merged.
+  - **Audibility:**
+    - a muted clip → excluded;
+    - a muted track → excluded;
+    - solo on the music only → no ducking;
+    - solo on dialogue → ducking;
+    - clip + track gain = −60 dB → excluded;
+    - during a fade, the < −60 dB portion excluded.
+  - **Ramps:** overlapping ramps take the lower gain.
+  - **Kind:** speech when all clips have Silero; sound for all when any lacks it.
+  - **Missing analysis:** one relevant file without a current analysis → `needs_analysis` and **no envelope at all**; an older `ANALYZER_VERSION` counts as missing.
+  - **Equality:** Python and TS breakpoints and steps are identical on every fixture.
 - **Extract audio:**
-  - AAC → `.m4a` copy (same codec, duration within 1 frame);
-  - PCM → FLAC;
-  - a video without sound → 422;
+  - AAC copy and PCM → FLAC;
+  - no sound → 422;
   - the original's SHA-256 unchanged;
-  - the output prepared (waveform present);
-  - same project, `generated` role;
+  - the new file prepared;
+  - same project;
   - cancel and recovery;
   - owner checks.
 - **API and security:** every new route:
   - another user → 404;
   - anonymous refused;
   - CSRF and Origin required;
-  - closed bodies (unknown fields, bool-as-int, NaN);
-  - `base_revision` 409 on from-transcript;
-  - export of another user's sequence → 404.
+  - closed bodies;
+  - a stale revision → 409;
+  - export and duck-envelope of another user's sequence → 404.
+- **Dependency lock:** `test_asr_lock.py` (§9.1).
 
-### 10.3 Audio (pytest running `audiograph` through FFmpeg on generated signals)
+### 10.3 Audio graph (pytest running `audiograph` through FFmpeg on generated signals)
 
 | Check | Fixture | Pass |
 |---|---|---|
-| Clip gain | 1 kHz tone at −20 dBFS, +6 dB | −14 dBFS ± 0.1 |
-| Clip mute; track mute; solo | Two tones on two tracks | The muted or un-soloed tone's band is ≤ −90 dBFS |
-| Track gain | −6 dB track | Level −6 ± 0.1 dB |
-| Fades | 2 s fade in and out | Envelope at 25/50/75% matches linear amplitude within 0.5 dB, the same curve as Quick Preview's `gainAt` |
-| **Ducking** | TTS dialogue (A1) and a 300 Hz music bed (A2), amount 12 dB | The music band, measured by FFT, is −12 ± 0.5 dB at the steady state under speech and 0 ± 0.5 dB away from it; ramp lengths equal attack and release ± 10 ms; a muted dialogue clip → no ducking |
-| Music loop | 7 s body, 30 s item, phase 2 s | Sample-exact repeat: cross-correlation peaks at the expected offsets; length within 1 sample; no click above −60 dBFS at the joins (body edges chosen at zero crossings in the fixture) |
-| Master loudness | Mixed fixture, target −16 | Integrated −16 ± 1 LU, true peak ≤ −1 dBTP (as specified for M7) |
-| Limiter | Fixture with +3 dBFS peaks | True peak ≤ −1 dBTP |
-| Denoise | 1 kHz tone with white noise at −40 dBFS | Noise floor reduced by ≥ 6 dB (afftdn, strength 12); tone level changed ≤ 1 dB |
-| No user text in graphs | A track named `[a]volume=9;` and a media file named with `'` | The graph contains neither |
-
-**Quick Preview (vitest, plus the e2e meters):**
-- `duckEnvelope` breakpoints equal the Python ones on the shared fixtures;
-- the loop mapping `sourceTimeLooped`;
-- master gain applied once;
-- the loop-seek gap is measured in the browser and reported.
+| Clip gain | 1 kHz at −20 dBFS, +6 dB | −14 ± 0.1 dBFS |
+| Mute, track mute, solo | Two tones on two tracks | The muted or un-soloed band ≤ −90 dBFS |
+| Track gain | −6 dB | −6 ± 0.1 dB |
+| Fades | 2 s in and out | Within 0.5 dB of linear amplitude at 25/50/75% |
+| **Loop, phase ≠ 0** (correction 3) | A **sample-index-coded** 48 kHz s16 stereo WAV: left = `(n mod 65536) − 32768`, right = `⌊n/65536⌋ − 32768`, so every source sample is uniquely identifiable. Item: `in` = 3.000 s, `out` = 10.000 s (B = 336,000), **φ = 2.5 s (120,000)**, L = 30 s, start = 1 s; gain 0 dB, no fades, no denoise, loudness off, limiter off; output s16 WAV. | **Every** output sample k in [0, L) decodes to source index `n(in) + ((φ + k) mod B)`, exactly (bit-exact s16 → float → s16), **across all four loop boundaries**. The samples before `start` are exactly 0, and the output length is exact. |
+| Loop, phase 0 and tail padding | The same source with `out` set 1 frame past the real end | The padded tail is silence; the period is still exactly B |
+| Loop after edits | The split and trim-start fixtures from §10.2 rendered | Bit-exact against the formula over the kept ranges |
+| Loop memory budget | Bodies totalling 513 MiB | The builder refuses |
+| **Ducking** (Q4 gate) | TTS dialogue (A1), a 300 Hz music bed (A2), 12 dB | The music band is −12 **± 0.5 dB** under speech and 0 ± 0.5 dB away from it; ramps match attack and release ± 10 ms; a muted dialogue clip → no ducking; `needs_analysis` → the builder refuses |
+| Master loudness | Target −16 | −16 ± 1 LU, true peak ≤ −1 dBTP |
+| Limiter | +3 dBFS peaks | ≤ −1 dBTP |
+| Denoise | Tone plus noise at −40 dBFS | Noise floor −6 dB or better; tone ± 1 dB |
+| No user text in graphs | Hostile track and file names | Absent from the graph and scripts |
 
 ### 10.4 vitest
 
-- `nudge` by frame and by second, for clips and cues, mixed selections, collisions refused atomically, locked tracks, linked partners, the 30000/1001 frame grid, and grouping of repeated nudges;
-- `boxSelect` geometry, including virtualised items off-screen and Ctrl+Shift adding;
+- `nudge` (frames, seconds, clips, cues, mixed, atomic refusal, locks, links, 30000/1001, undo grouping);
+- `boxSelect`;
 - `moveTrack` and `renameTrack` (locked reorder refused, rename allowed);
-- every caption command (§3.3);
-- the key map: no duplicates and no reserved browser combinations;
-- J/K/L state machine and rate steps;
-- `ASS_TO_CSS` overlay geometry;
-- the cue lookup by binary search;
-- the CSS tests for the focus ring not being clipped (reading the stylesheet, as the M5 layer tests do).
+- caption commands, with grapheme-safe split;
+- `loopPiece`, `loopSegments` and the loop scheduler (shared fixtures);
+- `duckEnvelope` and `envelopeSteps` (shared fixtures);
+- the key map (no duplicates or reserved combinations);
+- J/K/L;
+- overlay geometry and the `ASS_TO_CSS` table;
+- cue lookup;
+- the focus-ring CSS rules.
 
 ### 10.5 Browser (Edge, real worker)
 
 **`tests/e2e/phase3_m6_flow.py` (port 5069):**
-1. **No engine installed** (the test server hides the package): the Captions tab shows **Unavailable** with the install text. Import of SRT, editing and export still work.
-2. **Import:** a VTT with styling, overlaps and settings. The report is listed, the cues appear on the lane, and the result is undone and redone.
-3. **Editing on the lane:**
-   - drag a cue, trim its edge, split it at the playhead, merge it, delete it, add one at the playhead;
-   - nudge it with `.` and `,`;
-   - edit its times in the list with ↑/↓.
-4. **Style:** change the font to Noto Sans, the size, box, position and margin. The Quick Preview overlay changes, and its measured cap height is within ±3% of the libass reference.
-5. **Export:** SRT and VTT downloads equal the server's round trip.
-6. **Transcription** (only when `AIKINZ_TEST_ASR` is set):
-   - transcribe the TTS clip: real progress steps increase, and the transcript appears;
-   - generate captions: they obey the rules, and the warnings are shown;
-   - cancel a second run mid-way: the job is cancelled and the child process is gone.
+1. **No engine:** Unavailable is shown; import, edit and export still work.
+2. **VTT import** with the report; undo and redo.
+3. **Lane and list editing:** drag, trim, split, merge, delete, add, nudge, time fields.
+4. **Styles:**
+   - Inter, Noto Sans and Noto Sans SC, with a mixed Latin and 中文 cue: overlay cap height within **±3%** of libass for each family (gate);
+   - the regional-forms warning on a `ja` track;
+   - **grapheme cross-check:** Python `\X` equals `Intl.Segmenter` on the corpus.
+5. **Export:** SRT and VTT equal the server's round trip.
+6. **Transcription** (only with `AIKINZ_TEST_ASR`):
+   - real progress, then the transcript;
+   - captions generated within the rules, every cue inside its clip;
+   - cancel mid-run: the child is gone;
+   - Clear transcript during a run: nothing appears afterwards.
 7. **Audio:**
-   - mixer faders, mute and solo change the Quick Preview meters;
-   - master gain changes the master meter by the set dB ± 1;
-   - duck 12 dB: during speech, the music element's measured level drops by 12 ± 1.5 dB;
-   - Loop to fill: the music plays past its body, and the seek gap is recorded;
-   - extract audio: a new file appears in the bin, is prepared, shows a waveform, and the original is unchanged.
-8. **Box selection:** Shift+drag selects 3 clips across 2 tracks. A plain drag on the same spot still moves the playhead. A bin drop at the playhead still adds a clip there.
-9. **Tracks:** rename and reorder from the TrackInspector. A locked track refuses the reorder. Reload, and everything is restored.
-10. **Revisions:** a two-tab caption edit conflict gives 409 and the M3 dialog.
-11. **Checks:** another user gets 404 on the transcript, export and extract routes; 0 console errors; screenshots.
+   - faders, mute and solo change the meters;
+   - master gain is within ±1 dB;
+   - **ducking gate:** the music element's level drops 12 **± 1.5 dB** during speech, and the TS envelope equals `GET …/duck-envelope`;
+   - `needs_analysis` banner with a file not analysed;
+   - Loop to fill with φ ≠ 0: the seam timing is measured and reported;
+   - extract audio.
+8. **Box selection:** Shift+drag selects 3 clips on 2 tracks. A plain drag still moves the playhead. A bin drop at the playhead still works.
+9. **Tracks:** rename and reorder; a locked reorder is refused; reload restores everything.
+10. **Revisions:** the two-tab 409 conflict on a caption edit.
+11. **Checks:** another user → 404; 0 console errors; screenshots.
 
 **`tests/e2e/phase3_m6_keyboard_a11y.py` (port 5070):**
-- **Keyboard only** (no mouse calls at all): build an edit by keyboard alone:
-  - pick a bin file and add it to the timeline;
-  - J/K/L, ←/→, Shift+←/→, =/−;
-  - focus a clip with Ctrl+→ and select it with Enter;
-  - nudge it; trim it with the inspector time fields;
-  - add a caption at the playhead and type its text;
-  - rename a track and move it;
-  - change a mixer fader; save with Ctrl+S.
+- **Keyboard only, no pointer calls:**
+  - add a clip from the bin;
+  - J/K/L, the arrows, =/−;
+  - focus and select a clip; nudge it; trim it with the time fields;
+  - add and type a caption;
+  - rename and move a track;
+  - change a fader; Ctrl+S.
 
   The resulting document is checked against an expected fixture.
-- **Focus:** on every Tab stop, the focused element has a visible, unclipped focus ring (computed style and a screenshot crop).
-- **axe-core 4.14.1** scans these states:
-  - an empty editor;
-  - with clips;
-  - each tab (Inspector, Analyze, Auto Edit, Captions, Audio);
-  - the TrackInspector;
-  - the import report;
-  - the keyboard help dialog;
-  - each confirm dialog.
-
-  Gate: **0 serious and 0 critical violations**. Moderate and minor ones are listed in the report with a decision for each.
-- **Announcements:** the live region text after a nudge, a save and a job's progress.
+- **Focus:** every Tab stop shows a visible, unclipped ring.
+- **axe-core 4.14.1** on every editor state (empty, with clips, each tab, the TrackInspector, the import report, the help dialog, each confirm dialog). Gate: **0 serious and 0 critical**; moderate and minor ones are listed with a decision each.
+- **Announcements:** the live-region text after a nudge, a save and job progress.
 
 ### 10.6 Regression
 
-- **Automated suites:** full pytest, with and without Silero, YuNet and the ASR engine; vitest; tsc; oxlint with 0 warnings; the frontend build.
-- **Every earlier browser test:** the M1–M5 flows, M3 closeout, M5 UX (37 checks: playhead, marks, analyse controls), Phase 1 and Phase 2, upload and delete.
-- **Process:** the server is restarted after every frontend rebuild, and nothing is rebuilt while a browser run is in progress (lessons from M5).
-- **Known flaky test:** `phase3_m3_flow`'s timing-sensitive zoom check is re-run before anything is called a regression, as documented.
+- **Suites:** full pytest (with and without Silero, YuNet and ASR), vitest, tsc, oxlint with 0 warnings, the build.
+- **Every earlier browser test:** M1–M5, M3 closeout, M5 UX (37 checks), Phase 1 and 2, upload and delete.
+- **Process:** restart the server after every rebuild, and never rebuild during a browser run.
+- **Known timing sensitivity, kept in view:** `phase3_m3_flow`'s `zoom_stops_at_limit` can fail under load (a 300 ms gesture window; recorded in `PHASE3_REPORT.md`). It is re-run before anything is called a regression. The same note is carried into the **M8 regression checklist** (`PHASE3_PLAN.md` §10).
 
 ### 10.7 Acceptance checklist (one row each, each with its test, in the report)
 
 - **Transcription:**
-  - word and segment timestamps;
+  - word and segment timestamps (`word_timestamps=True`), within the gates;
   - Automatic and chosen language;
-  - cancel and failure;
-  - the child process killed;
-  - long media blocks and flat memory;
-  - CPU benchmark recorded;
-  - missing engine and model → Unavailable.
+  - cancel, failure and child kill;
+  - overlapping blocks with no loss or duplication;
+  - flat memory;
+  - CPU benchmark reported;
+  - missing engine or model → Unavailable;
+  - untested versions → refused or labelled;
+  - **no PyAV decoding**;
+  - hash-locked install with `pip check` clean;
+  - bundle digest in the key and the result;
+  - clear-versus-commit race.
 - **Captions:**
-  - the four reading rules;
-  - text edit, nudge, split, merge, delete, add;
-  - SRT/VTT import and export with round trip;
-  - malformed and hostile files;
-  - multilingual coverage warnings;
-  - ASS injection proven inert in libass;
-  - cue timing on the frame grid;
-  - track and file ownership;
+  - the four rules in graphemes;
+  - editing commands;
+  - import and export with round trip;
+  - hostile files;
+  - multilingual coverage, including Simplified Chinese and the regional-forms warning;
+  - ASS injection inert;
+  - frame-grid timing;
+  - **clip-bounded cues**;
+  - ownership;
   - works with no engine.
 - **Fonts:**
   - the same files for the browser and libass;
   - manifest, hashes and OFL notices;
-  - fallback is visible;
-  - no external font.
+  - visible fallbacks;
+  - no external font;
+  - overlay ±3% per family.
 - **Audio:**
-  - clip gain, mute and fades;
-  - track gain, mute and solo;
-  - ducking amount;
-  - loop;
-  - master loudness and limiter (graph-tested);
+  - clip and track controls;
+  - **analysis-based ducking ±0.5 dB (graph) and ±1.5 dB (browser)**, with `needs_analysis` and no partial envelope;
+  - **bit-exact loop with φ ≠ 0 across boundaries**;
+  - the loop lifecycle and memory budget;
+  - loudness and limiter (graph);
   - denoise;
-  - extract audio with the original byte-identical;
-  - Quick Preview's scope stated in the UI.
+  - extract audio with the original unchanged;
+  - Quick Preview's scope stated.
 - **Timeline:**
-  - frame and second nudges;
-  - cue nudges;
+  - nudges;
   - box selection;
   - J/K/L;
-  - arrow frame steps anywhere;
-  - +/− zoom;
+  - arrows;
+  - +/−;
   - track rename and reorder;
-  - linked clips;
-  - locked tracks;
-  - undo, redo, autosave and 409.
+  - links;
+  - locks;
+  - undo, redo, autosave and 409;
+  - keyboard-only.
 - **Accessibility:**
   - the axe gate;
   - the keyboard-only flow;
-  - visible focus;
-  - names, roles and announcements.
-- **Regression:** all earlier suites and browser tests pass.
-- **Labels:** every M7 item still labelled as not yet available (§6.6, §11).
+  - focus;
+  - names and announcements. M8 repeats the keyboard-only edit and the scan as release gates.
+- **Model Center:** bundle safeguards; single-file models unchanged.
+- **Regression:** all suites, with the M3 timing note.
+- **Labels:** every M7 item is still labelled.
 
 ---
 
@@ -1026,61 +1178,110 @@ There is no speech fixture today. M6 generates them at test time, like `tests/vi
 
 | Item | Where it goes |
 |---|---|
-| Rendering any file with the mix, captions burned in, or soft subtitle tracks muxed in; Rendered preview; the compiler's video half; segment cache | **M7** |
-| Hearing denoise, loudness normalisation and the limiter | **M7**: the M6 settings are saved and graph-tested |
-| Manual transitions (TransitionInspector), effect and look controls, transform, crop and position editing | **M7** |
-| Stabilisation (`video.stabilize`) | M6/M7 in `jobs.py`. **Not in this plan:** it is not in the §8 scope. Proposed for M7 with the other picture tools (Q5). |
-| The whole-flow E2E, the security sweep, the 4 h / 2,000-clip release gate, `npm audit` and `pip-audit` | **M8** |
-| Caption translation, speaker diarisation, karaoke or word-by-word styling, per-cue position or style, italic, ASS import | Not in Phase 3 (§11 of the Phase 3 plan), or "not implemented" |
-| Smooth reverse playback with sound (J) | Not possible with browser video elements; J is stepped and silent (§8.1) |
+| Any rendered file: mix, burned-in or muxed captions; Rendered preview; the compiler's video half; segment cache | **M7** |
+| Hearing denoise, loudness and the limiter | **M7** (settings saved and graph-tested in M6) |
+| Manual transitions, effects and looks, transform, crop and position editing | **M7** |
+| **Video stabilisation** (`video.stabilize`) | **M7** (Q5, approved). `jobs.py`'s comment will read M7 when it is next touched. |
+| The whole-flow E2E, the security sweep, the 4 h / 2,000-clip gate, `npm audit` and `pip-audit`; **the final keyboard-only edit and accessibility scan** | **M8** |
+| Caption translation, diarisation, karaoke styling, per-cue style or position, italic, ASS import; full Japanese, Traditional Chinese and Korean typography | Not in Phase 3, or "not implemented" |
+| Smooth reverse playback with sound | Not possible with browser video elements; J is stepped and silent |
 
 ---
 
-## 12. Decisions for approval
+## 12. Decisions (status after the revision 1 review)
 
-| # | Decision | Recommendation | Why |
-|---|---|---|---|
-| **C1** | Run transcription in a separate child process | **Yes** | A real cancel and time limit (CTranslate2 cannot be interrupted in-thread), model memory released after each job, and crash isolation. It uses the existing per-job process tracking. |
-| **C2** | Model Center: multi-file model folders (all files verified, then one atomic rename), and Hugging Face's CDN | **Yes.** The **first** URL must be `https://huggingface.co/...` with a pinned revision. **Redirects** may go to `huggingface.co` or any `*.hf.co` host (the CDN host is regional: `us.aws.cdn.hf.co` was observed on 2026-12-02). | A fixed list of CDN hosts would break downloads in other regions. Integrity rests on the size and SHA-256 of every file, which are checked before anything is installed. |
-| **C3** | openai-whisper compatibility | Use it only if the package **and** a checkpoint are already present, verifying the checkpoint's SHA-256 against the hash in its own model URL; **no downloads for it** | Keeps D1's compatibility without a second download path. It is untestable here (no PyTorch), so it is labelled **Untested**. |
-| **C4** | Migration 0006 (three columns and a unique index on `transcripts`) | **Yes** | Needed for request identity and deduplication (§5.2). The table is empty. |
-| **C5** | **Proposed change:** an additive `loop` field on audio items | **Yes** | It is the only way to use the approved `aloop` without turning a loop into dozens of clips (§5.3). Schema number unchanged. |
-| **C6** | **Proposed change:** ducking by a measured-speech gain envelope instead of `sidechaincompress` | **Yes** | An exact, testable amount, and identical in Quick Preview and the render (§6.3). The cost is that it needs the M4 analysis of the dialogue clips. |
-| **C7** | Reading rules: enforced on generated cues; warnings (not errors) on imported and typed cues; the validator's hard limits unchanged | **Yes** | Professional files break the rules on purpose; refusing them would make import useless (§3.1). |
-| **C8** | Generate and import apply as one edit, followed by a pinned, labelled manual checkpoint; no new revision reason | **Yes** | Reuses M3's undo, autosave and conflict handling; no schema change. |
-| **C9** | **Proposed addition:** a CJK caption font | **Ask.** Options: (a) none: CJK is flagged as unsupported (the default if not approved); (b) **Noto Sans SC** (OFL), Regular and Bold, Simplified Chinese with basic Japanese kana, roughly 8–10 MB per weight even as a subset; size measured before adding | D3 approved Inter and Noto Sans only, and neither covers CJK. Adding it changes D3, so it needs your decision. |
-| **C10** | Extract audio: codec copy for AAC, MP3, Opus and FLAC; FLAC otherwise | **Yes** | No quality loss and fast; lossless when it must re-encode. |
-| **C11** | axe-core 4.14.1 as an npm **dev** dependency for the accessibility scan | **Yes** | The standard automated checker. MPL-2.0, dev-only, not shipped. |
-| **C12** | Speech fixtures from Windows SAPI at test time (none committed) | **Yes** | Known text and known word times give real accuracy numbers, with no downloaded or recorded speech in a public repo. |
+| # | Decision | Status |
+|---|---|---|
+| C1 | Transcription in a child process (cancel, time limit, memory, crash isolation) | **Approved**; unchanged (§2.5) |
+| C2 | Multi-file Model Center bundles; `huggingface.co` first, redirects to `huggingface.co` or `*.hf.co` | **Approved**, with the safeguards in §2.2 |
+| C3 | openai-whisper only with already-present, verified checkpoints; no downloads for it | **Approved** |
+| C4 | Migration 0006 | **Approved**; now includes `model_digest` (§5.2) |
+| C5 | Additive `loop` field | **Approved in principle**; the full lifecycle in §5.3 and §6.5 |
+| C6 | Ducking from a measured-speech envelope | **Approved as analysis-based ducking, not a live sidechain compressor**; defined in §6.3 |
+| C7 | Rules enforced on generated cues, warnings on typed and imported ones | **Approved** |
+| C8 | Generate and import as one edit plus a pinned checkpoint | **Approved** |
+| C9 | **Noto Sans SC** | **Approved for Simplified Chinese only.** No complete CJK claim; Japanese, Traditional Chinese and Korean regional forms are flagged (§4.1) |
+| C10 | Extract audio: copy, or FLAC | **Approved** |
+| C11 | axe-core 4.14.1, dev-only | **Approved** |
+| C12 | SAPI speech fixtures, none committed | **Approved** |
 
-**Questions:**
-- **Q1:** C9: add a CJK font, or leave CJK flagged as unsupported?
-- **Q2:** may I install `requirements-asr.txt` and download `whisper_base` (and `tiny`/`small` for the benchmark) on this machine when M6 implementation starts? Without it, the real-engine tests are skipped and transcription stays labelled Untested.
-- **Q3:** commits: one closeout commit as in M5, or **one commit per stage (§13)**, each with its own test results? I recommend per stage, because M6 is about twice M5's size; M6 would still be accepted as a whole.
-- **Q4:** the proposed test thresholds (word times: median 150 ms, 95th percentile 400 ms; WER 10% on TTS; ducking ±0.5 dB in the graph and ±1.5 dB in the browser; overlay ±3%). Are these acceptable as gates, or should they be reported only?
-- **Q5:** confirm that `video.stabilize` moves to M7 (it is listed "M6/M7" in `jobs.py`, but is not in the §8 scope).
+| # | Question | Answer |
+|---|---|---|
+| Q1 | CJK font | Noto Sans SC, Simplified Chinese only (C9) |
+| Q2 | Install the ASR packages and models | **Approved, once M6 implementation is authorised** (start of S4). Nothing before. |
+| Q3 | Commits | **Separate commits for S1, S2, S3, S4 and S5**, each with its test results. M6 is accepted as one complete milestone. |
+| Q4 | Thresholds | **Acceptance gates:** word times (median 150 ms, p95 400 ms), WER 10%, ducking ±0.5 dB (graph) and ±1.5 dB (browser), overlay ±3%. CPU and memory are **reported honestly**, not gated. |
+| Q5 | Stabilisation | **M7** |
 
 ## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
-| CPU transcription is slower than expected on long files | Measured first (§2.6); time limits derived from the measurement; Fast mode and the `tiny` model; real progress, so users can see it moving and cancel |
-| Whisper invents text over music or silence | VAD filter on by default; no-speech segments flagged; the music fixture test |
-| libass and browser text differ | The same files; a measured size ratio; explicit line breaks; the honest label (§4.3) |
-| The brace escapes are not supported by this libass | The test decides; a recorded fallback (§3.6) |
-| The PyAV wheel bundles LGPL FFmpeg | Optional install, not redistributed, documented |
-| Ducking depends on analysis | The Analyse action is offered in place; "waiting for analysis" is shown, never guessed |
-| Keyboard shortcuts conflict with the browser or with screen readers | Reserved combinations are avoided and tested; nothing acts while typing; `?` help |
-| M6 grows into M7 | §11's table; the audio graph runs only in tests; every M7 item is labelled |
+| CPU transcription is slow on long files | Measured; limits derived from the measurement; Fast mode and `tiny`; real progress and cancel |
+| Whisper invents text over non-speech | VAD on by default; the music fixture test |
+| A word lost or repeated at a block boundary | Overlap, joint-gap or alignment cut, flagged fallback; dedicated tests (§2.4, §10.2) |
+| The installed package versions drift | Exact-version check in `available()`; the hash lock; `pip check` |
+| libass and the browser differ | Same files; measured ratio; explicit breaks; label |
+| Missing brace escapes in libass | The test decides; recorded fallback |
+| Large CJK font files in a public repo | Region subset only (SC); size recorded; OFL permits it |
+| Ducking depends on analysis | `needs_analysis` is visible, with Analyse in place; never a partial envelope |
+| `aloop` memory | Per-item and 512 MiB aggregate limits, checked twice |
+| Keyboard conflicts | Reserved combinations avoided and tested; `?` help |
+| M6 grows into M7 | §11; the audio graph runs only in tests |
 
-## 14. Order of work (stages)
+## 14. Order of work (one commit per stage; Q3)
 
-| Stage | Contents | Ends with |
+| Stage | Contents | Commit includes |
 |---|---|---|
-| **S1** Keyboard, tracks, accessibility base | Key map, J/K/L, frame steps everywhere, `nudge` (clips), box selection, TrackInspector (rename, reorder, role), Clip inspector time fields, roving focus, live region, focus-ring fixes; axe-core harness; keyboard e2e skeleton | vitest; e2e: M5 UX and M3 flows unchanged; axe baseline |
-| **S2** Captions without transcription | Bundled fonts and manifest, `fonts.py` with cmap coverage, the font route; caption commands, lane editing, cue list, style panel, Quick Preview overlay with the measured ratio; SRT/VTT parser, import and export; ASS writer and the libass test | pytest (parser, writer, fonts); vitest; e2e steps 1–5 |
-| **S3** Audio | `loop` schema (C5) and phase arithmetic; mixer UI; denoise, duck and master controls; `duckEnvelope` (C6) in TS and Python; Quick Preview master gain, loop and ducking; `audiograph.py` with the FFmpeg-measured tests; `video.extract_audio` | §10.3 table; e2e step 7 |
-| **S4** Transcription | Model Center folders and redirect rule (C2); migration 0006 and the purge fix; `asr_worker.py` and `procs` generalisation; `video.transcribe`; API; Transcribe panel; cue generation; SAPI fixtures; benchmark (with Q2) | §10.2 transcription and cue tests; e2e step 6; benchmark in the report |
-| **S5** Closeout | Full e2e and keyboard/axe runs, all regression, capability report corrections, `PHASE3_REPORT.md`, `ARCHITECTURE.md`, `SECURITY.md`, screenshots | The §10.7 checklist, with every row proven |
+| **S1** Keyboard, tracks, accessibility base | Key map, J/K/L, frame steps everywhere, `nudge`, box selection, TrackInspector, Clip inspector time fields, roving focus, live region, focus-ring fixes; axe-core harness; keyboard e2e skeleton | vitest; M5 UX and M3 browser flows; axe baseline |
+| **S2** Captions without transcription | Fonts (including Noto Sans SC) with the manifest and cmap; font route; caption commands, lane and list editing, style panel, overlay with measured ratios; grapheme counting; SRT/VTT parser, import, export; ASS writer with `\fn` runs and the libass test | Parser, writer and font pytest; vitest; e2e steps 1–5 |
+| **S3** Audio | `loop` schema and `loop_piece` (TS, Python, CutPlan); memory budget; mixer UI; denoise, duck and master; `duck_envelope` (both languages, shared fixtures, endpoint); Quick Preview master gain, loop and ducking; `audiograph.py` with the §10.3 tests including the bit-exact phase test; `video.extract_audio` | §10.3 table; e2e step 7 |
+| **S4** Transcription | Install the hash lock and models (Q2); `tools/lock_asr.py` and the lock test; Model Center bundles and safeguards; migration 0006 and the purge fix; `asr_worker.py` and the `procs` generalisation; overlapping blocks and merge; `video.transcribe`; API; panel; cue generation; SAPI fixtures; benchmark | §10.2 transcription, block and bundle tests; e2e step 6; benchmark in the report |
+| **S5** Closeout | Full e2e and keyboard/axe runs; all regression; capability corrections; `PHASE3_REPORT.md`, `ARCHITECTURE.md`, `SECURITY.md`; screenshots | The §10.7 checklist, every row proven |
 
-S1 and S2 do not depend on any new package, so they can start as soon as the plan is approved. S4 waits for Q2.
+S1–S3 need no new package. S4 starts with the approved install. Each stage is pushed with its test results for review; **M6 is accepted once, as a whole**.
+
+---
+
+## Change log (revision 2, answering the revision 1 review)
+
+1. **Dependencies and ASR:**
+   - The lock is now a **standalone, fully hash-locked** `requirements-asr.lock.txt` of the complete 25-package closure. It is resolved with `--ignore-installed` against this venv, and **does not include `requirements.txt`**.
+   - It installs with `--require-hashes --only-binary=:all: --no-deps`, followed by `pip check`, and is regenerated by a script with a consistency test (§9.1).
+   - Packages under 14 days old were replaced with older releases (ctranslate2 4.9.0, huggingface_hub 2.4.0, PyYAML 6.0.3, filelock 4.2.11).
+   - The tested combination (faster-whisper 1.2.1 + PyAV 19.0.2 + CTranslate2 4.9.0 …) is enforced at run time.
+   - The NumPy-array path is verified in the v1.2.1 source and proven by a patched-decoder test with a negative control.
+   - **`word_timestamps=True`** is explicit.
+   - The child-process design (C1) is unchanged.
+2. **Long recordings:**
+   - Overlapping blocks (600 s stride, 30 s overlap) with **one cut per overlap**: a joint gap, then text alignment, then a flagged midpoint.
+   - Tests for no loss, no duplication, a word crossing the boundary, jitter, continuous speech and disagreement, plus a real-engine continuous-speech assembly (§2.4, §10.2).
+3. **Loop:**
+   - The complete lifecycle in integer samples (§5.3): body, total length, phase, every edit through one `loop_piece` helper, ripple and CutPlan, sample grid, validation, waveform and Quick Preview.
+   - A **512 MiB aggregate `aloop` budget**.
+   - Exact `aloop` semantics (`size = B`, `start = 0`, then `atrim` from φ) with tail padding (§6.5).
+   - A **bit-exact, sample-index-coded fixture with φ = 2.5 s** checked across every loop boundary (§10.3).
+4. **Ducking:**
+   - Renamed and defined as **analysis-based ducking**.
+   - Defined exactly: the union of audible dialogue speech, mapping through in/out and speed, mute, effective solo, the gain and fade floor, one range kind for all clips, and **`needs_analysis` with no partial envelope**.
+   - Identical Python and TS envelopes on shared fixtures, plus a server endpoint for comparison (§6.3).
+5. **Transcripts and captions:**
+   - A canonical **bundle digest** over all files, used in the key and the metadata.
+   - Word mapping **clipped** to the clip's source range, with cues never crossing or leaving a clip.
+   - Characters are **extended grapheme clusters** (Python `regex` `\X`, TS `Intl.Segmenter`, cross-checked).
+   - A clear-versus-commit race test.
+   - `Testing123.mp4` processed only with your explicit approval.
+6. **Model Center:**
+   - strict manifest with per-file hashes;
+   - exact sizes and a 1 GiB bundle cap;
+   - free-space check;
+   - validated hosts, with no user URLs or paths;
+   - staging plus a digest-named folder, with a Windows-safe rename, trash for corrupt folders, and in-use handling;
+   - single-file models unchanged (§2.2).
+7. **Decisions recorded:**
+   - C1–C12 and Q1–Q5 as reviewed (§12);
+   - C9 is limited to Simplified Chinese, with the regional limits stated (§4.1);
+   - one commit per stage (§14).
+8. **Gates:**
+   - M8 still repeats the keyboard-only edit and the accessibility scan;
+   - the M3 zoom timing note is kept in the report and added to the M8 regression checklist.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` (revision 1) is in review, and no M6 implementation has started. M7 and M8: not started. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 is in review; no M6 implementation has started. M7 and M8: not started. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -221,7 +221,7 @@ The design follows the Phase 1 rules: composite `(id, owner_user_id)` foreign ke
 | `video.transcribe` | one video/audio | `transcripts` row (data) | heavy |
 | `video.render` | a sequence revision | export media + `renders` row | heavy |
 | `video.extract_audio` | one video | generated audio media | heavy |
-| `video.stabilize` | one video | a version of it (`versions` row) | heavy |
+| `video.stabilize` | one video | a version of it (`versions` row) | heavy (M7, M6 decision Q5) |
 
 **Runner changes:** small, backward compatible, and each one tested.
 
@@ -507,6 +507,7 @@ Audio is cheap to process and must not have joins at segment boundaries, so it i
    - `sidechaincompress`, with the music track as the main input and the dialogue track(s) as the sidechain
    - parameters: amount, attack, release
    - this is real ducking; the existing `duck_music` only lowers the music by a fixed amount (§5)
+   - **Superseded by M6 decision C6 (approved):** ducking is **analysis-based**, not a live sidechain compressor. A gain envelope is built from the M4 speech ranges of the audible dialogue clips and applied with `asendcmd` + `volume`, using the same steps as Quick Preview. If any relevant file lacks analysis, no ducking is applied. See `PHASE3_M6_PLAN.md` §6.3.
 4. **Master:**
    - sum of all tracks, then master gain
    - optional **two-pass loudness normalisation**: measure with `loudnorm print_format=json`, then apply `loudnorm` with `linear=true` and the measured values; more accurate than the existing single pass
@@ -760,12 +761,19 @@ Everything else is signal processing plus rule-based recommendations, and the UI
 
 ## 8. Captions and audio (M6)
 
-> **Detailed plan:** `PHASE3_M6_PLAN.md` (revision 1, in review; planning only). It proposes three changes to what this section and §4.3 approved, each awaiting a decision there:
-> - **C5:** an additive `loop` field on audio clips, for `aloop`.
-> - **C6:** ducking by a measured-speech gain envelope instead of `sidechaincompress`.
-> - **C9:** an optional CJK caption font beyond D3.
+> **Detailed plan:** `PHASE3_M6_PLAN.md`. Revision 1 (`79f0c36`) was approved in principle; revision 2 is in review, and implementation is not yet authorised.
 >
-> Until they are approved, the text below stands unchanged.
+> **Decisions recorded in the revision 1 review:**
+> - C1–C8, C10–C12: approved as recommended, with the revision 2 corrections.
+> - **C5:** an additive `loop` field on audio items, for `aloop`. Its full lifecycle is in M6 plan §5.3.
+> - **C6:** ducking is **analysis-based**: a gain envelope from the M4 speech ranges of the audible dialogue, replacing `sidechaincompress` in §4.3 below. With incomplete analysis there is no ducking at all, never a partial envelope.
+> - **C9:** D3 is extended with **Noto Sans SC for Simplified Chinese only**. Japanese, Traditional Chinese and Korean regional forms are flagged, not claimed.
+> - Q2: the optional ASR packages and models may be installed once M6 implementation is authorised.
+> - Q3: one commit per stage (S1–S5); M6 is accepted as one milestone.
+> - Q4: the transcription, ducking and overlay thresholds are acceptance gates.
+> - Q5: stabilisation moves to M7.
+>
+> Where the text below differs from those decisions, the decisions win.
 
 - **Transcription:**
   - `video.transcribe` job → words and segments with timestamps
@@ -825,7 +833,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | **M5** AI-assisted editing | §7: CutPlan, planner, review on the timeline, apply as a revision, short-clip suggestions as new sequences. **Added after M3 (approved):** timeline virtualisation (only clips in view are drawn; the 80-tile filmstrip cap goes with it); gap-free Quick preview at cuts (two players swapped, §4.6); the CutPlan states which tracks `remove_range` ripples (linked tracks; music unchanged unless asked). | Plan validator abuse tests. Applying the silence plan removes exactly the detected ranges (checked by re-analysing the render). Undo and restore. Scroll/zoom frame times measured on a long many-clip sequence. |
 | **M6** Captions and audio | §8. Transcription if an engine is approved and installed. Caption lane and editor, styles, SRT/VTT, ASS writer, audio mixer, ducking, music loop, extract audio. **Added after M3 (approved):** keyboard movement of clips (nudge by frame or second, shared with caption-cue nudging), box selection, the §2.3 keys (J/K/L shuttle, ←/→ frame step anywhere, +/− zoom), track renaming and reordering (TrackInspector), and the accessibility build (accessible names, visible focus). | Sanitiser test (`{\fs200}` stays literal). Cue rules. Ducking measured: music level drops by the set amount under speech. Fades checked on the samples. |
 | **M7** Rendering and export | §4: compiler, segments, cache, audio pass, mux, all formats, output checks, progress, cancel, recovery, render history, saved into the project. **Added after M3 (approved):** the editing controls rendering needs — manual transition editing (TransitionInspector), effect/look controls, and transform, crop and position controls. Rendering alone does not provide them. | Compiler unit tests. Renders checked by measurement: frame-exact cuts using frame-number test patterns, transition placement, track stacking, audio sync (beep and flash), loudness within ±1 LU, caption burn-in present. Cancel during a render doesn't touch another user's FFmpeg. Restart mid-render → retry reuses segments. |
-| **M8** Integration | Browser E2E of the whole flow: upload → arrange → captions → audio → render → reload → re-render. Security sweep over every new route. Image Studio, old UI and desktop regression. `PHASE3_REPORT.md`, screenshots, ARCHITECTURE and SECURITY. | The acceptance list in the brief, one row each, with the test that proves it. **Release gates added after M3 (approved):** (1) a keyboard-only edit in the browser plus an automated accessibility scan; (2) measured performance on a 4-hour, 2,000-clip sequence; (3) render tests for compositing, transitions, effects and transforms; (4) the old `remove_silence` regression test; (5) `npm audit` and `pip-audit` clean or every advisory documented; (6) every out-of-scope item still labelled not implemented. |
+| **M8** Integration | Browser E2E of the whole flow: upload → arrange → captions → audio → render → reload → re-render. Security sweep over every new route. Image Studio, old UI and desktop regression. `PHASE3_REPORT.md`, screenshots, ARCHITECTURE and SECURITY. | The acceptance list in the brief, one row each, with the test that proves it. **Release gates added after M3 (approved):** (1) a keyboard-only edit in the browser plus an automated accessibility scan; (2) measured performance on a 4-hour, 2,000-clip sequence; (3) render tests for compositing, transitions, effects and transforms; (4) the old `remove_silence` regression test; (5) `npm audit` and `pip-audit` clean or every advisory documented; (6) every out-of-scope item still labelled not implemented. **Regression checklist note:** `phase3_m3_flow`'s `zoom_stops_at_limit` is timing-sensitive under load (a 300 ms gesture window, recorded in `PHASE3_REPORT.md`). Re-run it before calling it a regression. **M6 builds and tests the keyboard-only workflow and the accessibility scan; M8 repeats both as final release gates.** |
 
 **Milestone status (2026-12-02, matches `PHASE3_REPORT.md`):**
 
@@ -836,7 +844,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | M3 | Accepted |
 | M4 | Accepted (`dfa0baf`) |
 | M5 | **Formally accepted**: `c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b` |
-| M6 | **Planning**: `PHASE3_M6_PLAN.md` in review; implementation not authorised |
+| M6 | **Planning**: `PHASE3_M6_PLAN.md` revision 2 in review (revision 1 approved in principle); implementation not authorised |
 | M7 | Not started |
 | M8 | Not started |
 
@@ -866,7 +874,7 @@ The review's conditions:
 
 - **D1:** pin the versions, keep it **Unavailable** until both the package and a model are installed, keep `openai-whisper` compatibility, and benchmark CPU speed on this machine.
 - **D2:** pin the model revision and check its SHA-256. Without it, label the result "energy-based", never "speech".
-- **D3:** **Inter** and **Noto Sans**, with their OFL notices. The **same files** are used by the browser and by libass.
+- **D3:** **Inter** and **Noto Sans**, with their OFL notices. The **same files** are used by the browser and by libass. *Extended by M6 decision C9 (approved): **Noto Sans SC** (OFL) for **Simplified Chinese only**. Japanese, Traditional Chinese and Korean regional glyph forms are flagged, not claimed as supported.*
 - **D4:** see §2.5: limits, fairness, one lock.
 - **D5:** dev-only. The timeline JSON fixtures are shared by vitest and pytest.
 - **D6:** fixes only, with regression tests. Desktop compatibility is kept.

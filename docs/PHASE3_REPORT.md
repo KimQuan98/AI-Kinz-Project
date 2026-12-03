@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **Planning**: `PHASE3_M6_PLAN.md` (revision 1) is in review. No M6 implementation has started. |
+| M6 | Captions and audio editing | **Planning**: `PHASE3_M6_PLAN.md` revision 1 (`79f0c36`) was approved in principle, with the C1–C12 and Q1–Q5 answers recorded in the plan's §12. Revision 2 is in review. No M6 implementation has started, nothing has been installed, and no model has been downloaded. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
