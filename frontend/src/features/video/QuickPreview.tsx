@@ -7,6 +7,7 @@ import { audioGraph, level, newMeter, setAudioProbe, unlockAudio } from './audio
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
 import { type Slot, decide, nextCut, objectPositionX } from './twoPlayer'
 import { timecode } from './time'
+import { shortcutHint as hint } from './keymap'
 
 const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts more than this while playing
 const AUDIO_TOLERANCE_S = 0.15
@@ -276,8 +277,8 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         {end === 0 && <span className="qp-empty small muted">The timeline is empty.</span>}
       </div>
       <div className="qp-bar">
-        <Button size="sm" icon aria-label="Go to start" title="Go to start (Home)" onClick={() => onTime(0)}><SkipBack size={14} /></Button>
-        <Button size="sm" variant="primary" icon aria-label={playing ? 'Pause' : 'Play'} title="Play / pause (Space)"
+        <Button size="sm" icon aria-label="Go to start" title={`Go to start (${hint('home')})`} onClick={() => onTime(0)}><SkipBack size={14} /></Button>
+        <Button size="sm" variant="primary" icon aria-label={playing ? 'Pause' : 'Play'} title={`Play / pause (${hint('playPause')})`}
           disabled={end === 0} onClick={() => (playing ? onPlaying(false) : start())}>
           {playing ? <Pause size={15} /> : <Play size={15} />}
         </Button>

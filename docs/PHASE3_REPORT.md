@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done and submitted for review (section below). M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done; the review's follow-up (Ctrl+S guards, a visible shortcut guide, K+J test, report fix) done and submitted for review (sections below). M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -1120,7 +1120,7 @@ M6 is built in five stages (PHASE3_M6_PLAN §14), one commit each, each reviewed
 **What was built** (plan §7.2, §8.1, §8.3, §8.4):
 
 - **Keys** (`features/video/keymap.ts`, one table that also drives the help dialog):
-  - Space; J/K/L shuttle (1×/2×/4×/8× forward; backward is silent frame stepping, since browsers cannot play video backwards); K held + J/L steps one frame.
+  - Space; J/K/L shuttle (L: 1×, 2× and 4× forward, the cap; J: the same rates backward as silent frame stepping, since browsers cannot play video backwards); K held + L steps one frame forward, K held + J one frame back. *(Corrected in the S1 follow-up: this line said 8×; the code and tests cap the rate at 4×.)*
   - ←/→ one frame and Shift+←/→ one second, from anywhere except text, number, select and slider fields; Home/End.
   - `,` `.` nudge the selection one frame, `<` `>` one second (matched on `e.key`, so other keyboard layouts work).
   - `=`/`+`/`−` zoom around the playhead; Ctrl+A selects every clip and caption (only from the timeline or the page itself); Ctrl+arrows move focus between clips and tracks; Enter toggles the focused clip; `?` opens the shortcut list.
@@ -1191,6 +1191,51 @@ M6 is built in five stages (PHASE3_M6_PLAN §14), one commit each, each reviewed
 - The playhead keys stop at the end of the sequence (existing behaviour): on an empty sequence they cannot move it. The keyboard test adds a file first and uses End.
 - Clip volume faders and the mixer are S3; the keyboard test uses the TrackInspector's track volume.
 - New dependency: **axe-core 4.14.1** (dev only, MPL-2.0, exact pin, C11). No Python package was installed; `regex` is installed at the start of S2 and the ASR lock and models at the start of S4, as approved.
+
+### S1 follow-up (review of `ec30a84`)
+
+The reviewer asked for four fixes and the owner added a requirement: the shortcuts must be discoverable inside the app itself.
+
+**Changes:**
+
+- **Ctrl+S obeys the same guards as every other shortcut** (`VideoStudioPage.tsx`). It used to be handled before the dialog and typing checks.
+  - While a modal dialog is open, or while you type in a text, number, time, select or slider field, Ctrl+S does nothing. It only stops the browser's own "Save page" box.
+  - From the timeline or the page, Ctrl+S still saves and announces "Saved, revision N".
+- **A visible "Keyboard shortcuts (?)" button** at the end of the timeline toolbar opens the existing `KeyboardHelp` dialog (the same component the `?` key opens).
+  - Its accessible name comes from its visible text; its tooltip says what the guide contains.
+  - The focus trap keeps Tab inside the dialog. Escape or the new Close button returns focus to the button.
+- **The guide is built only from `keymap.ts`**, so it cannot list a key that does not work:
+  - Six groups: Playback, Playhead navigation, Clip and caption editing, Selection and keyboard focus, Timeline zoom and view, General actions.
+  - Bindings of one action share a row (for example "Delete or Backspace").
+  - It also shows the mouse gestures the timeline handles (`GESTURES`: Alt+drag, Shift+drag, Ctrl+Shift+drag, Shift/Ctrl+click, Ctrl/Shift+wheel).
+  - "When shortcuts work" (`KEY_CONDITIONS`): editor focus, not while typing, not in a dialog, Space/Enter on buttons and boxes, the read-only Auto Edit result, ⌘ on a Mac.
+  - "Similar shortcuts" (`KEY_NOTES`): arrows move the playhead; comma and period nudge the selection; Ctrl+arrows only move keyboard focus; Shift+drag versus Ctrl+Shift+drag.
+- **Tooltips from the key map:** `shortcutHint(action)` writes the keys into the tooltips of Play/pause (Space), Go to start (Home), Undo, Redo, Split (S), Delete, Ripple, Zoom in (= or +), Zoom out (−) and Save. No key name is typed by hand in those tooltips any more. The full list stays in the guide only, so the toolbar is not cluttered.
+- **Future M6 keys** (captions, audio) are added to the same `KEYMAP`; the guide, tooltips and tests pick them up. There is no second shortcut table.
+- **Report:** the shuttle line above said 8×; it is 1×, 2× and 4×.
+
+**Tests:**
+
+- **vitest 134** (was 127; `m6s1.test.ts` 35). New:
+  - Every binding appears in the guide exactly once, in the six groups in order.
+  - Bindings of one action share one description and group.
+  - Every listed action has a branch in the key handler and the handler acts on no unlisted action.
+  - The notes and conditions are present.
+  - Tooltips come from `shortcutHint` (no hand-written key names left).
+  - The dialog and typing guards come before the Ctrl+S save.
+  - `tests/fixtures/e2e/m6_keyboard_help.json` equals the guide built from the key map.
+- **`phase3_m6_keyboard_a11y.py`: 23/23, 0 console errors, axe 0 violations.** New checks:
+  - `kb_k_held_l_and_j_step_exactly_one_frame`: K+L 0:00:02:18 → 0:00:02:19, then K+J → 0:00:02:18.
+  - `ctrl_s_while_typing_does_not_save_or_touch_draft`: with "0:00:3" typed in the Start field, Ctrl+S left the revision at 3, announced no save, and the draft and focus stayed.
+  - `ctrl_s_in_open_dialog_does_not_save`: revision stayed at 4 with the guide open.
+  - `help_button_named_opens_same_dialog_focus_returns`: exactly one button named "Keyboard shortcuts (?)", in the toolbar, with a tooltip. Enter and a mouse click open the same single modal; Shift+Tab stays inside; Escape and Close both return focus to the button.
+  - `help_guide_matches_keymap_fixture`: the dialog's conditions, notes, groups and rows read from the page equal the fixture.
+  - `announce_after_save`: Ctrl+S from a clip makes exactly one new revision and announces it.
+  - `?` still opens the dialog (`help_dialog_traps_tab_escape_returns_focus`).
+  - The focus scan now has 72 Tab stops (the new button included), all with an unclipped ring.
+  - Screenshot `56-m6-shortcut-guide.png`.
+- **Regression (final build, 0 console errors each):** m6_keyboard_a11y 23/23, m6_flow 8/8, m5_ux 37/37, m5 22/22, m4 14/14, m3 passed, m3_closeout 22/22, m2, m1, phase2_image, upload_progress, delete_flow and capture_screens passed. **pytest 673 passed, 17 skipped** (the same 17). `tsc`, `oxlint` and `vite build` are clean.
+- No package was installed, no model was downloaded, and `Testing123.mp4` was not used.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

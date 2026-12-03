@@ -225,10 +225,12 @@ export default function VideoStudioPage() {
     const onBlur = () => { kHeld.current = false }
     const onKey = (e: KeyboardEvent) => {
       const action = matchKey(e)
-      if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow(); return }
-      if (!action || dialogOpen() || !doc) return
+      if (!action) return
       const target = e.target as HTMLElement | null
-      if (ownsKeys(target)) return                    // text, number, select and slider fields keep their keys
+      // No shortcut acts while a dialog is open or while typing in a text, number, time, select or slider field
+      // (PHASE3_M6_PLAN §8.1). Ctrl+S there only stops the browser's own "Save page" box; it never saves.
+      if (dialogOpen() || ownsKeys(target) || !doc) { if (action === 'save') e.preventDefault(); return }
+      if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow(); return }
       // Buttons, links, checkboxes and radios keep Space and Enter (they press or tick them).
       const onButton = target?.tagName === 'BUTTON' || target?.tagName === 'A' || target?.tagName === 'INPUT'
       const onItem = !!target?.closest('[data-clip], [data-cue]')
@@ -499,7 +501,7 @@ export default function VideoStudioPage() {
               durationUs={previewing ? autoEdit.preview!.duration_us : Math.max(s.duration_us, sequenceEnd(doc))}
               status={seq.status} revision={seq.revision} message={seq.message}
               playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
-              selection={liveSelection} onSelect={setSelection} onCommit={(r) => { commit(r) }} onSave={() => void seq.saveNow()}
+              selection={liveSelection} onSelect={setSelection} onCommit={(r) => { commit(r) }} onSave={() => void seq.saveNow()} onHelp={() => setHelpOpen(true)}
               marks={marks} plan={planView} readOnly={previewing}
               selectedTrack={selectedTrack} handleRef={tlHandle}
               onSelectTrack={(id) => { setSelectedTrack(id); if (id) { setSelection([]); setTab('inspector') } }}

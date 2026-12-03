@@ -4,12 +4,18 @@ Phase 3 / M6 keyboard and accessibility checks in a real browser (not part of py
 Keyboard only: after the set-up (sign-in, file upload and an empty sequence made through the API), the
 editing flow uses only key presses, with no mouse calls:
   1. add a file from the media bin at the playhead and another at the end;
-  2. the arrows, Shift+arrows, Home/End; J/K/L (K held + L steps one frame); = and − zoom;
+  2. the arrows, Shift+arrows, Home/End; J/K/L (K held + L steps one frame forward, K held + J one frame back);
+     = and − zoom;
   3. Tab to a clip, Ctrl+arrows between clips and tracks, Enter selects;
   4. nudge with . , > and undo/redo the group in one step (Ctrl+Z / Ctrl+Y);
-  5. trim with the Clip inspector time fields (Out, then Start);
+  5. trim with the Clip inspector time fields (Out, then Start); Ctrl+S while typing in a time field does not save
+     and keeps the draft;
   6. add a track, rename it, move it, lock it (moving refused), unlock it; change a track fader;
-  7. Ctrl+A; the ? help dialog keeps Tab inside and Escape returns focus; Ctrl+S.
+  7. Ctrl+A; the ? help dialog keeps Tab inside and Escape returns focus; Ctrl+S inside the dialog does not save;
+     the visible "Keyboard shortcuts (?)" button opens the same dialog (accessible name, focus trap, focus returns
+     to the button after Escape or Close); the guide's groups, rows, conditions and notes equal
+     tests/fixtures/e2e/m6_keyboard_help.json, which vitest checks against keymap.ts; Ctrl+S from the
+     timeline saves a new revision and announces it.
   The saved document is compared with tests/fixtures/e2e/m6_keyboard_expected.json.
   (Captions are added in S2: step "add and type a caption" joins this test then.)
 Focus: every Tab stop of the page shows a ring (outline or box-shadow) that no scrolling or clipping
@@ -17,7 +23,7 @@ ancestor cuts off (inset rings are inside the element).
 axe-core 4.14.1 on each editor state. Gate: 0 serious and 0 critical; the rest is listed.
 Announcements: the live-region text after a nudge, a save and analysis progress.
 
-Writes screenshots 48–52 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
+Writes screenshots 48–52 and 56 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_keyboard_a11y.py
 """
 import json
@@ -33,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 OUT = ROOT / "docs" / "screenshots" / "phase3"
 EXPECTED = ROOT / "tests" / "fixtures" / "e2e" / "m6_keyboard_expected.json"
+HELP_FIXTURE = ROOT / "tests" / "fixtures" / "e2e" / "m6_keyboard_help.json"   # written by vitest from keymap.ts
 AXE = ROOT / "frontend" / "node_modules" / "axe-core" / "axe.min.js"
 PORT = 5070
 BASE = f"http://127.0.0.1:{PORT}"
@@ -127,6 +134,30 @@ def timecode(page):
 
 def clip_label(page, cid):
     return page.locator(f".tl-clip[data-clip={cid}]").get_attribute("aria-label") or ""
+
+
+def revision(page, sid):
+    return page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["sequence"]["revision"]
+
+
+def saved_announcements(page):
+    return [t for _, t in announced(page) if t.startswith("Saved, revision")]
+
+
+# The shortcut guide as the user sees it, in the fixture's shape.
+READ_GUIDE = """() => {
+  const d = document.querySelector('.kbd-help')
+  const items = (id) => [...d.querySelectorAll(`[data-testid=${id}] li`)].map((li) => li.textContent.trim())
+  const groups = [...d.querySelectorAll('[data-testid=kbd-table] tbody')].map((tb) => ({
+    group: tb.querySelector('th').textContent.trim(),
+    rows: [...tb.querySelectorAll('tr')].slice(1).map((tr) => ({
+      keys: [...tr.querySelectorAll('kbd')].map((k) => k.textContent),
+      help: tr.cells[1].textContent.trim(),
+      mouse: tr.dataset.mouse === 'true',
+    })),
+  }))
+  return { conditions: items('kbd-conditions'), notes: items('kbd-notes'), groups }
+}"""
 
 
 def announced(page):
@@ -245,6 +276,8 @@ def main() -> int:
             p0 = timecode(page); page.wait_for_timeout(400); still = timecode(page) == p0
             page.keyboard.down("k"); page.keyboard.press("l"); page.keyboard.up("k")
             stepped = timecode(page)
+            page.keyboard.down("k"); page.keyboard.press("j"); page.keyboard.up("k")
+            stepped_back = timecode(page)
             page.keyboard.press("j"); page.wait_for_timeout(700)
             back = timecode(page)
             page.keyboard.press("k"); page.wait_for_timeout(200)
@@ -253,8 +286,11 @@ def main() -> int:
                 h, m, s_, f = map(int, t.split(":"))
                 return ((h * 3600 + m * 60 + s_) * round(fps["num"] / fps["den"]) + f)
             chk["kb_jkl_shuttle"] = (playing1 and badge.strip().startswith("2") and still
-                                     and us_of(stepped) == us_of(p0) + 1 and us_of(back) < us_of(stepped))
-            results["notes"]["jkl"] = {"badge": badge, "paused_at": p0, "k_plus_l": stepped, "after_j": back}
+                                     and us_of(stepped) == us_of(p0) + 1 and us_of(back) < us_of(stepped_back))
+            chk["kb_k_held_l_and_j_step_exactly_one_frame"] = (us_of(stepped) == us_of(p0) + 1
+                                                               and us_of(stepped_back) == us_of(stepped) - 1)
+            results["notes"]["jkl"] = {"badge": badge, "paused_at": p0, "k_plus_l": stepped, "k_plus_j": stepped_back,
+                                       "after_j": back}
             w0 = page.locator(f".tl-clip[data-clip={vid}]").bounding_box()["width"]
             page.keyboard.press("="); page.wait_for_timeout(200)
             w1 = page.locator(f".tl-clip[data-clip={vid}]").bounding_box()["width"]
@@ -308,6 +344,22 @@ def main() -> int:
             still_in = page.evaluate("() => document.activeElement.closest('label')?.textContent.startsWith('Start on the timeline') ?? false")
             results["notes"]["focus_after_start_enter"] = page.evaluate("() => document.activeElement.outerHTML.slice(0, 120)")
             invalid = None
+            typing_save = {}
+            if still_in:
+                # Ctrl+S while typing in a time field: no save, the draft and the focus stay.
+                page.wait_for_timeout(2500)                 # let the autosave of the trims finish
+                r0, n0 = revision(page, sid), len(saved_announcements(page))
+                page.keyboard.press("Control+a"); page.keyboard.type("0:00:3")
+                page.keyboard.press("Control+s"); page.wait_for_timeout(2500)
+                typing_save = {"rev_before": r0, "rev_after": revision(page, sid),
+                               "new_saved_announcements": saved_announcements(page)[n0:],
+                               "draft": page.evaluate("() => document.activeElement.value"),
+                               "still_in_field": page.evaluate("() => document.activeElement.closest('label')?.textContent.startsWith('Start on the timeline') ?? false")}
+                page.keyboard.press("Escape")               # drop the draft
+            chk["ctrl_s_while_typing_does_not_save_or_touch_draft"] = bool(typing_save) and (
+                typing_save["rev_after"] == typing_save["rev_before"] and not typing_save["new_saved_announcements"]
+                and typing_save["draft"] == "0:00:3" and typing_save["still_in_field"])
+            results["notes"]["ctrl_s_typing"] = typing_save
             if still_in:                                    # never type letters into the page itself (S splits)
                 page.keyboard.press("Control+a"); page.keyboard.type("nonsense"); page.keyboard.press("Enter")
                 invalid = page.evaluate("() => document.activeElement.getAttribute('aria-invalid')")
@@ -371,12 +423,59 @@ def main() -> int:
             for _ in range(6):
                 page.keyboard.press("Tab")
                 inside.append(page.evaluate("() => !!document.activeElement.closest('[aria-modal=true]')"))
+            # Ctrl+S with the dialog open does nothing.
+            page.wait_for_timeout(2000)
+            r0, n0 = revision(page, sid), len(saved_announcements(page))
+            page.keyboard.press("Control+s"); page.wait_for_timeout(2500)
+            dialog_save = {"rev_before": r0, "rev_after": revision(page, sid), "new": saved_announcements(page)[n0:],
+                           "dialog_still_open": page.locator(".kbd-help").count() == 1}
+            chk["ctrl_s_in_open_dialog_does_not_save"] = (dialog_save["rev_after"] == r0 and not dialog_save["new"]
+                                                          and dialog_save["dialog_still_open"])
+            results["notes"]["ctrl_s_dialog"] = dialog_save
             page.keyboard.press("Escape"); page.wait_for_timeout(200)
             chk["help_dialog_traps_tab_escape_returns_focus"] = (all(inside) and page.locator(".kbd-help").count() == 0
                                                                 and focus() == opener)
+
+            # The visible button opens the same guide; focus returns to it.
+            by_name = page.get_by_role("button", name="Keyboard shortcuts (?)", exact=True)
+            btn_info = {"count": by_name.count(), "title": by_name.first.get_attribute("title") if by_name.count() else None,
+                        "in_toolbar": page.evaluate("() => [...document.querySelectorAll('.tl-tools button')].some((b) => b.textContent.trim() === 'Keyboard shortcuts (?)')")}
+            tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Keyboard shortcuts (?)'")
+            on_btn = lambda: page.evaluate("() => document.activeElement.textContent.trim() === 'Keyboard shortcuts (?)'")
+            page.keyboard.press("Enter")
+            page.wait_for_selector(".kbd-help")
+            same = page.evaluate("() => { const d = document.querySelectorAll('[aria-modal=true]'); return d.length === 1 && d[0].classList.contains('kbd-help') && d[0].getAttribute('aria-label') === 'Keyboard shortcuts' }")
+            guide = page.evaluate(READ_GUIDE)
+            page.screenshot(path=str(OUT / "56-m6-shortcut-guide.png"))
+            inside2 = []
+            for _ in range(5):
+                page.keyboard.press("Shift+Tab")
+                inside2.append(page.evaluate("() => !!document.activeElement.closest('[aria-modal=true]')"))
+            page.keyboard.press("Escape"); page.wait_for_timeout(200)
+            esc_back = page.locator(".kbd-help").count() == 0 and on_btn()
+            page.keyboard.press("Enter"); page.wait_for_selector(".kbd-help")   # again, closed with its Close button
+            tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Close' && el.closest('.kbd-help')")
+            page.keyboard.press("Enter"); page.wait_for_timeout(200)
+            close_back = page.locator(".kbd-help").count() == 0 and on_btn()
+            by_name.click(); page.wait_for_selector(".kbd-help")                 # and with the mouse
+            clicked = page.locator(".kbd-help").count() == 1
+            page.keyboard.press("Escape"); page.wait_for_timeout(200)
+            chk["help_button_named_opens_same_dialog_focus_returns"] = (btn_info["count"] == 1 and btn_info["in_toolbar"]
+                and bool(btn_info["title"]) and same and all(inside2) and esc_back and close_back and clicked)
+            results["notes"]["help_button"] = {**btn_info, "same_dialog": same, "esc_back": esc_back,
+                                               "close_back": close_back, "clicked": clicked}
+            want_guide = json.loads(HELP_FIXTURE.read_text(encoding="utf-8"))
+            chk["help_guide_matches_keymap_fixture"] = guide == want_guide
+            if guide != want_guide:
+                results["notes"]["guide_shown"] = guide
+
+            # Ctrl+S from the timeline saves a new revision and announces it.
+            tab_to(page, "el.dataset.clip")
+            page.wait_for_timeout(2000)
+            r0 = revision(page, sid)
             page.keyboard.press("Control+s")
-            page.wait_for_function("() => window.__ann.some(([, t]) => t.trim().startsWith('Saved, revision'))", timeout=15000)
-            chk["announce_after_save"] = True
+            page.wait_for_function(f"() => window.__ann.some(([, t]) => t.trim() === 'Saved, revision {r0 + 1}')", timeout=15000)
+            chk["announce_after_save"] = revision(page, sid) == r0 + 1
             saved = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["timeline"]
             got = normalise(saved, names)
             results["notes"]["saved_document"] = got

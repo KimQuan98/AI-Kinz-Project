@@ -4,15 +4,20 @@
     "kb_add_from_bin_at_playhead_and_end": true,
     "kb_playhead_keys": true,
     "kb_jkl_shuttle": true,
+    "kb_k_held_l_and_j_step_exactly_one_frame": true,
     "kb_zoom_keys": true,
     "kb_roving_focus_and_enter_selects": true,
     "kb_nudge_frames_and_second_one_undo_step": true,
     "announce_after_nudge": true,
+    "ctrl_s_while_typing_does_not_save_or_touch_draft": true,
     "kb_time_fields_trim_and_move": true,
     "kb_track_rename_move_locked_refused": true,
     "kb_track_fader": true,
     "kb_select_all": true,
+    "ctrl_s_in_open_dialog_does_not_save": true,
     "help_dialog_traps_tab_escape_returns_focus": true,
+    "help_button_named_opens_same_dialog_focus_returns": true,
+    "help_guide_matches_keymap_fixture": true,
     "announce_after_save": true,
     "kb_saved_document_matches_fixture": true,
     "kb_reload_restores": true,
@@ -33,7 +38,7 @@
     "clear-analysis confirm": []
   },
   "focus": {
-    "stops": 71,
+    "stops": 72,
     "problems": []
   },
   "announcements": [
@@ -98,15 +103,16 @@
       "badge": "2\u00d7",
       "paused_at": "0:00:02:17",
       "k_plus_l": "0:00:02:18",
-      "after_j": "0:00:02:01"
+      "k_plus_j": "0:00:02:17",
+      "after_j": "0:00:02:00"
     },
     "roving": {
       "seen": [
-        "c_nm6ijwwp",
-        "c_jur2634x",
-        "c_387bwlm5",
-        "c_jur2634x",
-        "c_nm6ijwwp"
+        "c_0hr0mee8",
+        "c_r2prcerz",
+        "c_8xodv4cd",
+        "c_r2prcerz",
+        "c_0hr0mee8"
       ],
       "tab_stops": 2
     },
@@ -122,6 +128,13 @@
     },
     "after_second_undo": "Clip clean.mp4 on Video 1, 0:00:20:00 to 0:00:40:00, linked, selected",
     "focus_after_start_enter": "<input class=\"input sm\" inputmode=\"decimal\" spellcheck=\"false\" aria-describedby=\"_r_3_-h\" value=\"0:00:30:00\">",
+    "ctrl_s_typing": {
+      "rev_before": 3,
+      "rev_after": 3,
+      "new_saved_announcements": [],
+      "draft": "0:00:3",
+      "still_in_field": true
+    },
     "tracks": {
       "before": [
         "B-roll, video track",
@@ -157,6 +170,21 @@
       "after_out": "Clip clean.mp4 on Video 1, 0:00:20:00 to 0:00:25:00, linked, selected",
       "after_start": "Clip clean.mp4 on Video 1, 0:00:30:00 to 0:00:35:00, linked, selected",
       "invalid": "true"
+    },
+    "ctrl_s_dialog": {
+      "rev_before": 4,
+      "rev_after": 4,
+      "new": [],
+      "dialog_still_open": true
+    },
+    "help_button": {
+      "count": 1,
+      "title": "Keyboard shortcuts (?): every key and mouse gesture of the editor and what it does",
+      "in_toolbar": true,
+      "same_dialog": true,
+      "esc_back": true,
+      "close_back": true,
+      "clicked": true
     },
     "saved_document": [
       {
@@ -220,32 +248,34 @@
         "0%",
         "1%",
         "5%",
-        "9%",
+        "7%",
         "11%",
+        "12%",
         "14%",
-        "16%",
+        "18%",
         "20%",
-        "22%",
+        "23%",
         "25%",
-        "27%",
+        "29%",
         "31%",
         "34%",
         "36%",
         "40%",
         "42%",
         "45%",
-        "49%",
+        "47%",
         "51%",
-        "54%",
-        "56%",
+        "53%",
+        "55%",
+        "57%",
         "60%",
         "64%",
         "68%",
-        "72%",
-        "76%",
-        "80%",
-        "83%",
-        "87%",
+        "71%",
+        "74%",
+        "79%",
+        "82%",
+        "85%",
         "89%",
         "0%"
       ],
@@ -290,6 +320,14 @@
     ],
     [
       "polite",
+      "Playhead 0:00:02:17"
+    ],
+    [
+      "polite",
+      "Paused"
+    ],
+    [
+      "polite",
       "Paused"
     ],
     [
@@ -302,7 +340,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:01"
+      "Playhead 0:00:02:00"
     ],
     [
       "polite",
@@ -322,6 +360,10 @@
     ],
     [
       "polite",
+      "Saved, revision 3"
+    ],
+    [
+      "polite",
       "Nothing selected"
     ],
     [
@@ -334,6 +376,6 @@
     ]
   ],
   "axe_blocking": [],
-  "passed": 18,
-  "total": 18
+  "passed": 23,
+  "total": 23
 }

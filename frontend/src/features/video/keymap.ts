@@ -1,6 +1,7 @@
 // The Video Studio key map (PHASE3_M6_PLAN §8.1). One table drives the key
-// handler, the ? help dialog and the tests (no duplicates, no reserved
-// browser combinations).
+// handler, the shortcut guide (KeyboardHelp), the controls' tooltips and the
+// tests (no duplicates, no reserved browser combinations). New M6 shortcuts
+// (captions, audio) are added here, never in a second table.
 
 export type KeyAction =
   | 'playPause' | 'shuttleBack' | 'shuttleStop' | 'shuttleForward'
@@ -10,6 +11,14 @@ export type KeyAction =
   | 'focusPrevClip' | 'focusNextClip' | 'focusPrevTrack' | 'focusNextTrack' | 'toggleSelect'
   | 'help' | 'split' | 'lift' | 'ripple' | 'undo' | 'redo' | 'save' | 'deselect'
 
+export type KeyGroup =
+  | 'Playback' | 'Playhead navigation' | 'Clip and caption editing' | 'Selection and keyboard focus'
+  | 'Timeline zoom and view' | 'General actions'
+
+/** The order of the groups in the shortcut guide. */
+export const KEY_GROUPS: KeyGroup[] = ['Playback', 'Playhead navigation', 'Clip and caption editing',
+  'Selection and keyboard focus', 'Timeline zoom and view', 'General actions']
+
 export interface KeyBinding {
   action: KeyAction
   /** `KeyboardEvent.key`, lower-cased for letters. */
@@ -18,49 +27,107 @@ export interface KeyBinding {
   /** true / false must match; 'any' ignores Shift (symbol keys whose shifted form differs by layout). */
   shift?: boolean | 'any'
   label: string
+  /** What the key does, in the words the guide shows. Bindings of one action share it. */
   help: string
-  group: 'Playback' | 'Playhead' | 'Editing' | 'Selection and focus' | 'View' | 'General'
+  group: KeyGroup
 }
 
-const B = (action: KeyAction, key: string, label: string, help: string, group: KeyBinding['group'],
+const B = (action: KeyAction, key: string, label: string, help: string, group: KeyGroup,
   o: Partial<Pick<KeyBinding, 'ctrl' | 'shift'>> = {}): KeyBinding => ({ action, key, label, help, group, ctrl: false, shift: false, ...o })
+
+const ZOOM_IN = 'Zoom in around the playhead (the number-pad + works too)'
+const ZOOM_OUT = 'Zoom out around the playhead (the number-pad − works too)'
+const LIFT = 'Delete the selected clips or captions and leave the gap'
+const RIPPLE = 'Delete the selected clips or captions and close the gap'
 
 export const KEYMAP: KeyBinding[] = [
   B('playPause', ' ', 'Space', 'Play or pause', 'Playback'),
-  B('shuttleForward', 'l', 'L', 'Play forward; press again for 2× and 4×', 'Playback'),
-  B('shuttleStop', 'k', 'K', 'Pause. Hold K and press J or L to step one frame', 'Playback'),
-  B('shuttleBack', 'j', 'J', 'Step backward (no sound); press again for 2× and 4×', 'Playback'),
-  B('frameBack', 'arrowleft', '←', 'Back one frame', 'Playhead'),
-  B('frameForward', 'arrowright', '→', 'Forward one frame', 'Playhead'),
-  B('secondBack', 'arrowleft', 'Shift+←', 'Back one second', 'Playhead', { shift: true }),
-  B('secondForward', 'arrowright', 'Shift+→', 'Forward one second', 'Playhead', { shift: true }),
-  B('home', 'home', 'Home', 'Go to the start', 'Playhead'),
-  B('end', 'end', 'End', 'Go to the end', 'Playhead'),
-  B('nudgeFrameBack', ',', ',', 'Move the selected clips or captions one frame earlier', 'Editing'),
-  B('nudgeFrameForward', '.', '.', 'Move the selected clips or captions one frame later', 'Editing'),
-  B('nudgeSecondBack', '<', 'Shift+, (<)', 'Move the selection one second earlier', 'Editing', { shift: 'any' }),
-  B('nudgeSecondForward', '>', 'Shift+. (>)', 'Move the selection one second later', 'Editing', { shift: 'any' }),
-  B('split', 's', 'S', 'Split at the playhead', 'Editing'),
-  B('lift', 'delete', 'Delete', 'Delete and leave the gap', 'Editing'),
-  B('lift', 'backspace', 'Backspace', 'Delete and leave the gap', 'Editing'),
-  B('ripple', 'delete', 'Shift+Delete', 'Delete and close the gap', 'Editing', { shift: true }),
-  B('ripple', 'backspace', 'Shift+Backspace', 'Delete and close the gap', 'Editing', { shift: true }),
-  B('undo', 'z', 'Ctrl+Z', 'Undo', 'Editing', { ctrl: true }),
-  B('redo', 'z', 'Ctrl+Shift+Z', 'Redo', 'Editing', { ctrl: true, shift: true }),
-  B('redo', 'y', 'Ctrl+Y', 'Redo', 'Editing', { ctrl: true }),
-  B('selectAll', 'a', 'Ctrl+A', 'Select every clip and caption', 'Selection and focus', { ctrl: true }),
-  B('focusPrevClip', 'arrowleft', 'Ctrl+←', 'Focus the previous clip on the track', 'Selection and focus', { ctrl: true }),
-  B('focusNextClip', 'arrowright', 'Ctrl+→', 'Focus the next clip on the track', 'Selection and focus', { ctrl: true }),
-  B('focusPrevTrack', 'arrowup', 'Ctrl+↑', 'Focus a clip on the track above', 'Selection and focus', { ctrl: true }),
-  B('focusNextTrack', 'arrowdown', 'Ctrl+↓', 'Focus a clip on the track below', 'Selection and focus', { ctrl: true }),
-  B('toggleSelect', 'enter', 'Enter', 'Select or deselect the focused clip or caption', 'Selection and focus'),
-  B('deselect', 'escape', 'Escape', 'Clear the selection', 'Selection and focus'),
-  B('zoomIn', '=', '= or +', 'Zoom in around the playhead', 'View', { shift: 'any' }),
-  B('zoomIn', '+', '+', 'Zoom in around the playhead (also on the number pad)', 'View', { shift: 'any' }),
-  B('zoomOut', '-', '−', 'Zoom out around the playhead (also on the number pad)', 'View', { shift: 'any' }),
-  B('help', '?', '?', 'Show this list', 'General', { shift: 'any' }),
-  B('save', 's', 'Ctrl+S', 'Save now and keep this point in the history', 'General', { ctrl: true }),
+  B('shuttleForward', 'l', 'L', 'Play forward. Press again for 2×, then 4×', 'Playback'),
+  B('shuttleStop', 'k', 'K', 'Pause. Hold K and tap L or J to step one frame forward or back', 'Playback'),
+  B('shuttleBack', 'j', 'J', 'Step backward, without sound. Press again for 2×, then 4×', 'Playback'),
+  B('frameBack', 'arrowleft', '←', 'Move the playhead back one frame', 'Playhead navigation'),
+  B('frameForward', 'arrowright', '→', 'Move the playhead forward one frame', 'Playhead navigation'),
+  B('secondBack', 'arrowleft', 'Shift+←', 'Move the playhead back one second', 'Playhead navigation', { shift: true }),
+  B('secondForward', 'arrowright', 'Shift+→', 'Move the playhead forward one second', 'Playhead navigation', { shift: true }),
+  B('home', 'home', 'Home', 'Go to the start of the sequence', 'Playhead navigation'),
+  B('end', 'end', 'End', 'Go to the end of the sequence', 'Playhead navigation'),
+  B('nudgeFrameBack', ',', ',', 'Nudge the selected clips or captions one frame earlier', 'Clip and caption editing'),
+  B('nudgeFrameForward', '.', '.', 'Nudge the selected clips or captions one frame later', 'Clip and caption editing'),
+  B('nudgeSecondBack', '<', 'Shift+, (<)', 'Nudge the selected clips or captions one second earlier', 'Clip and caption editing', { shift: 'any' }),
+  B('nudgeSecondForward', '>', 'Shift+. (>)', 'Nudge the selected clips or captions one second later', 'Clip and caption editing', { shift: 'any' }),
+  B('split', 's', 'S', 'Split the clips under the playhead', 'Clip and caption editing'),
+  B('lift', 'delete', 'Delete', LIFT, 'Clip and caption editing'),
+  B('lift', 'backspace', 'Backspace', LIFT, 'Clip and caption editing'),
+  B('ripple', 'delete', 'Shift+Delete', RIPPLE, 'Clip and caption editing', { shift: true }),
+  B('ripple', 'backspace', 'Shift+Backspace', RIPPLE, 'Clip and caption editing', { shift: true }),
+  B('undo', 'z', 'Ctrl+Z', 'Undo the last edit', 'Clip and caption editing', { ctrl: true }),
+  B('redo', 'z', 'Ctrl+Shift+Z', 'Redo the edit you undid', 'Clip and caption editing', { ctrl: true, shift: true }),
+  B('redo', 'y', 'Ctrl+Y', 'Redo the edit you undid', 'Clip and caption editing', { ctrl: true }),
+  B('selectAll', 'a', 'Ctrl+A', 'Select every clip and caption (from the timeline)', 'Selection and keyboard focus', { ctrl: true }),
+  B('focusPrevClip', 'arrowleft', 'Ctrl+←', 'Move keyboard focus to the previous clip on the track', 'Selection and keyboard focus', { ctrl: true }),
+  B('focusNextClip', 'arrowright', 'Ctrl+→', 'Move keyboard focus to the next clip on the track', 'Selection and keyboard focus', { ctrl: true }),
+  B('focusPrevTrack', 'arrowup', 'Ctrl+↑', 'Move keyboard focus to a clip on the track above', 'Selection and keyboard focus', { ctrl: true }),
+  B('focusNextTrack', 'arrowdown', 'Ctrl+↓', 'Move keyboard focus to a clip on the track below', 'Selection and keyboard focus', { ctrl: true }),
+  B('toggleSelect', 'enter', 'Enter', 'Select or deselect the focused clip or caption', 'Selection and keyboard focus'),
+  B('deselect', 'escape', 'Escape', 'Clear the selection', 'Selection and keyboard focus'),
+  B('zoomIn', '=', '=', ZOOM_IN, 'Timeline zoom and view', { shift: 'any' }),
+  B('zoomIn', '+', '+', ZOOM_IN, 'Timeline zoom and view', { shift: 'any' }),
+  B('zoomOut', '-', '−', ZOOM_OUT, 'Timeline zoom and view', { shift: 'any' }),
+  B('help', '?', '?', 'Open this keyboard shortcut guide', 'General actions', { shift: 'any' }),
+  B('save', 's', 'Ctrl+S', 'Save now and keep this point in the history', 'General actions', { ctrl: true }),
 ]
+
+/**
+ * Mouse and trackpad gestures, shown in the same guide. They are handled by
+ * the timeline itself (TimelinePanel), not by the key handler.
+ */
+export interface Gesture { label: string; help: string; group: KeyGroup }
+export const GESTURES: Gesture[] = [
+  { label: 'Alt+drag on a clip', help: 'Move the playhead instead of the clip', group: 'Playhead navigation' },
+  { label: 'Shift+drag', help: 'On an empty part of a track: select the clips and captions inside a box', group: 'Selection and keyboard focus' },
+  { label: 'Ctrl+Shift+drag', help: 'Add the clips and captions inside the box to the current selection', group: 'Selection and keyboard focus' },
+  { label: 'Shift+click or Ctrl+click', help: 'Add a clip or caption to the selection, or take it out', group: 'Selection and keyboard focus' },
+  { label: 'Ctrl+mouse wheel', help: 'Zoom around the pointer', group: 'Timeline zoom and view' },
+  { label: 'Shift+mouse wheel', help: 'Scroll along the timeline', group: 'Timeline zoom and view' },
+]
+
+/** When the shortcuts work (shown at the top of the guide). */
+export const KEY_CONDITIONS: string[] = [
+  'Shortcuts work while the Video Studio editor has focus: the timeline, the media bin, the preview or the page itself.',
+  'They are off while you type in a text, number or time field, and while a dialog (such as this guide) is open.',
+  'Space and Enter press a focused button or tick a focused box instead of playing or selecting.',
+  'While an Auto Edit result is shown it is read-only: only playback, the playhead, zoom and this guide work.',
+  'On a Mac, ⌘ works wherever Ctrl is listed.',
+]
+
+/** Shortcuts that are easy to confuse. */
+export const KEY_NOTES: string[] = [
+  'The arrow keys move the playhead. Comma and period (, .) nudge the selected clips or captions. Ctrl+arrow keys only move keyboard focus between clips and tracks; they change neither the playhead nor the selection (press Enter to select).',
+  'Shift+drag selects the clips in a box and replaces the selection; Ctrl+Shift+drag adds them to what is already selected. Escape cancels a box while you drag.',
+]
+
+export interface HelpRow { keys: string[]; help: string; mouse: boolean }
+
+/** The guide's rows, group by group: the bindings of one action share a row, then the gestures. */
+export function helpRows(): { group: KeyGroup; rows: HelpRow[] }[] {
+  return KEY_GROUPS.map((group) => {
+    const rows: HelpRow[] = []
+    const byAction = new Map<KeyAction, HelpRow>()
+    for (const b of KEYMAP.filter((x) => x.group === group)) {
+      const row = byAction.get(b.action)
+      if (row) { row.keys.push(b.label); continue }
+      const r = { keys: [b.label], help: b.help, mouse: false }
+      byAction.set(b.action, r); rows.push(r)
+    }
+    for (const g of GESTURES.filter((x) => x.group === group)) rows.push({ keys: [g.label], help: g.help, mouse: true })
+    return { group, rows }
+  })
+}
+
+/** The keys of an action for a control's tooltip, e.g. "= or +". */
+export function shortcutHint(action: KeyAction): string {
+  return KEYMAP.filter((b) => b.action === action).map((b) => b.label).join(' or ')
+}
 
 /** Combinations the browser or the system owns; the map must never use them. */
 export const RESERVED: { key: string; ctrl?: boolean; alt?: boolean; shift?: boolean }[] = [

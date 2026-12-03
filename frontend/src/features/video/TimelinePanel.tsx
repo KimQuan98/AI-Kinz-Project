@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, Captions, Check, CloudOff, Eye, EyeOff, Headphones, Link2, Loader2, Lock, LockOpen, Magnet, Maximize2, Minus,
+  AlertTriangle, Captions, Check, CloudOff, Eye, EyeOff, Headphones, Keyboard, Link2, Loader2, Lock, LockOpen, Magnet, Maximize2, Minus,
   Music, Plus, Redo2, Save, ScanSearch, Scissors, Trash2, Undo2, Unlink2, Video, Volume2, VolumeX,
 } from 'lucide-react'
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent,
@@ -12,6 +12,7 @@ import {
   withLinked,
 } from './commands'
 import { clipName, cueName, rovingStops } from './a11y'
+import { shortcutHint as hint } from './keymap'
 import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
@@ -126,6 +127,8 @@ export function TimelinePanel(props: {
   onSelect: (ids: string[]) => void
   onCommit: (r: EditResult) => void
   onSave: () => void
+  /** Opens the keyboard shortcut guide (the same dialog as the ? key). */
+  onHelp: () => void
   undo: () => void
   redo: () => void
   canUndo: boolean
@@ -497,12 +500,12 @@ export function TimelinePanel(props: {
           <span className="small muted">{doc.settings.width} × {doc.settings.height} · {fpsLabel(fps)} · {timecode(props.durationUs, fps)}</span>
         </div>
         <div className="tl-tools" role="toolbar" aria-label="Timeline tools">
-          <Button size="sm" icon aria-label="Undo" title="Undo (Ctrl+Z). Undo history is kept for this session only; saved versions are in History." disabled={!props.canUndo || readOnly} onClick={props.undo}><Undo2 size={14} /></Button>
-          <Button size="sm" icon aria-label="Redo" title="Redo (Ctrl+Shift+Z). Undo history is kept for this session only." disabled={!props.canRedo || readOnly} onClick={props.redo}><Redo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Undo" title={`Undo (${hint('undo')}). Undo history is kept for this session only; saved versions are in History.`} disabled={!props.canUndo || readOnly} onClick={props.undo}><Undo2 size={14} /></Button>
+          <Button size="sm" icon aria-label="Redo" title={`Redo (${hint('redo')}). Undo history is kept for this session only.`} disabled={!props.canRedo || readOnly} onClick={props.redo}><Redo2 size={14} /></Button>
           <span className="tl-sep" />
-          <Button size="sm" icon aria-label="Split at playhead" title="Split at the playhead (S)" disabled={readOnly} onClick={actions.split}><Scissors size={14} /></Button>
-          <Button size="sm" icon aria-label="Delete clip" title="Delete, leave the gap (Delete)" disabled={!hasSel || readOnly} onClick={actions.lift}><Trash2 size={14} /></Button>
-          <Button size="sm" aria-label="Ripple delete" title="Delete and close the gap (Shift+Delete)" disabled={!hasSel || readOnly} onClick={actions.ripple}>Ripple</Button>
+          <Button size="sm" icon aria-label="Split at playhead" title={`Split at the playhead (${hint('split')})`} disabled={readOnly} onClick={actions.split}><Scissors size={14} /></Button>
+          <Button size="sm" icon aria-label="Delete clip" title={`Delete, leave the gap (${hint('lift')})`} disabled={!hasSel || readOnly} onClick={actions.lift}><Trash2 size={14} /></Button>
+          <Button size="sm" aria-label="Ripple delete" title={`Delete and close the gap (${hint('ripple')})`} disabled={!hasSel || readOnly} onClick={actions.ripple}>Ripple</Button>
           {selLinked
             ? <Button size="sm" icon aria-label="Unlink" title="Unlink picture and sound" onClick={actions.unlink}><Unlink2 size={14} /></Button>
             : <Button size="sm" icon aria-label="Link" title="Link one video and one audio clip of the same file" disabled={selection.length !== 2} onClick={actions.link}><Link2 size={14} /></Button>}
@@ -516,13 +519,17 @@ export function TimelinePanel(props: {
             <ScanSearch size={14} /> {marksOn ? 'Hide analysis marks' : 'Show analysis marks'}
           </Button>
           <span className="tl-sep" />
-          <Button size="sm" icon aria-label="Zoom out" title="Zoom out (Ctrl+wheel)" onClick={() => zoomButton(1 / 1.5)}><Minus size={14} /></Button>
-          <Button size="sm" icon aria-label="Zoom in" title="Zoom in (Ctrl+wheel)" onClick={() => zoomButton(1.5)}><Plus size={14} /></Button>
+          <Button size="sm" icon aria-label="Zoom out" title={`Zoom out (${hint('zoomOut')}, or Ctrl+mouse wheel)`} onClick={() => zoomButton(1 / 1.5)}><Minus size={14} /></Button>
+          <Button size="sm" icon aria-label="Zoom in" title={`Zoom in (${hint('zoomIn')}, or Ctrl+mouse wheel)`} onClick={() => zoomButton(1.5)}><Plus size={14} /></Button>
           <Button size="sm" icon aria-label="Zoom to fit" title="Zoom to fit the whole sequence" onClick={zoomFit}><Maximize2 size={14} /></Button>
           <span className="tl-timecode" aria-label="Playhead position">{timecode(playheadUs, fps)}</span>
           <SaveIndicator status={props.status} revision={props.revision} message={props.message} />
-          <Button size="sm" onClick={props.onSave} disabled={readOnly || props.status === 'saving' || props.status === 'conflict'} title="Save now and keep this point in the history (Ctrl+S)">
+          <Button size="sm" onClick={props.onSave} disabled={readOnly || props.status === 'saving' || props.status === 'conflict'} title={`Save now and keep this point in the history (${hint('save')})`}>
             <Save size={14} /> Save
+          </Button>
+          <Button size="sm" className="tl-help-btn" onClick={props.onHelp}
+            title={`Keyboard shortcuts (${hint('help')}): every key and mouse gesture of the editor and what it does`}>
+            <Keyboard size={14} aria-hidden="true" /> Keyboard shortcuts ({hint('help')})
           </Button>
         </div>
       </header>

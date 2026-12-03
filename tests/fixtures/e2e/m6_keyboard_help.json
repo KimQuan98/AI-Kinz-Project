@@ -1,0 +1,301 @@
+{
+  "conditions": [
+    "Shortcuts work while the Video Studio editor has focus: the timeline, the media bin, the preview or the page itself.",
+    "They are off while you type in a text, number or time field, and while a dialog (such as this guide) is open.",
+    "Space and Enter press a focused button or tick a focused box instead of playing or selecting.",
+    "While an Auto Edit result is shown it is read-only: only playback, the playhead, zoom and this guide work.",
+    "On a Mac, ⌘ works wherever Ctrl is listed."
+  ],
+  "notes": [
+    "The arrow keys move the playhead. Comma and period (, .) nudge the selected clips or captions. Ctrl+arrow keys only move keyboard focus between clips and tracks; they change neither the playhead nor the selection (press Enter to select).",
+    "Shift+drag selects the clips in a box and replaces the selection; Ctrl+Shift+drag adds them to what is already selected. Escape cancels a box while you drag."
+  ],
+  "groups": [
+    {
+      "group": "Playback",
+      "rows": [
+        {
+          "keys": [
+            "Space"
+          ],
+          "help": "Play or pause",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "L"
+          ],
+          "help": "Play forward. Press again for 2×, then 4×",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "K"
+          ],
+          "help": "Pause. Hold K and tap L or J to step one frame forward or back",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "J"
+          ],
+          "help": "Step backward, without sound. Press again for 2×, then 4×",
+          "mouse": false
+        }
+      ]
+    },
+    {
+      "group": "Playhead navigation",
+      "rows": [
+        {
+          "keys": [
+            "←"
+          ],
+          "help": "Move the playhead back one frame",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "→"
+          ],
+          "help": "Move the playhead forward one frame",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+←"
+          ],
+          "help": "Move the playhead back one second",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+→"
+          ],
+          "help": "Move the playhead forward one second",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Home"
+          ],
+          "help": "Go to the start of the sequence",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "End"
+          ],
+          "help": "Go to the end of the sequence",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Alt+drag on a clip"
+          ],
+          "help": "Move the playhead instead of the clip",
+          "mouse": true
+        }
+      ]
+    },
+    {
+      "group": "Clip and caption editing",
+      "rows": [
+        {
+          "keys": [
+            ","
+          ],
+          "help": "Nudge the selected clips or captions one frame earlier",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "."
+          ],
+          "help": "Nudge the selected clips or captions one frame later",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+, (<)"
+          ],
+          "help": "Nudge the selected clips or captions one second earlier",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+. (>)"
+          ],
+          "help": "Nudge the selected clips or captions one second later",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "S"
+          ],
+          "help": "Split the clips under the playhead",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Delete",
+            "Backspace"
+          ],
+          "help": "Delete the selected clips or captions and leave the gap",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+Delete",
+            "Shift+Backspace"
+          ],
+          "help": "Delete the selected clips or captions and close the gap",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+Z"
+          ],
+          "help": "Undo the last edit",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+Shift+Z",
+            "Ctrl+Y"
+          ],
+          "help": "Redo the edit you undid",
+          "mouse": false
+        }
+      ]
+    },
+    {
+      "group": "Selection and keyboard focus",
+      "rows": [
+        {
+          "keys": [
+            "Ctrl+A"
+          ],
+          "help": "Select every clip and caption (from the timeline)",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+←"
+          ],
+          "help": "Move keyboard focus to the previous clip on the track",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+→"
+          ],
+          "help": "Move keyboard focus to the next clip on the track",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+↑"
+          ],
+          "help": "Move keyboard focus to a clip on the track above",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+↓"
+          ],
+          "help": "Move keyboard focus to a clip on the track below",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Enter"
+          ],
+          "help": "Select or deselect the focused clip or caption",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Escape"
+          ],
+          "help": "Clear the selection",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Shift+drag"
+          ],
+          "help": "On an empty part of a track: select the clips and captions inside a box",
+          "mouse": true
+        },
+        {
+          "keys": [
+            "Ctrl+Shift+drag"
+          ],
+          "help": "Add the clips and captions inside the box to the current selection",
+          "mouse": true
+        },
+        {
+          "keys": [
+            "Shift+click or Ctrl+click"
+          ],
+          "help": "Add a clip or caption to the selection, or take it out",
+          "mouse": true
+        }
+      ]
+    },
+    {
+      "group": "Timeline zoom and view",
+      "rows": [
+        {
+          "keys": [
+            "=",
+            "+"
+          ],
+          "help": "Zoom in around the playhead (the number-pad + works too)",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "−"
+          ],
+          "help": "Zoom out around the playhead (the number-pad − works too)",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+mouse wheel"
+          ],
+          "help": "Zoom around the pointer",
+          "mouse": true
+        },
+        {
+          "keys": [
+            "Shift+mouse wheel"
+          ],
+          "help": "Scroll along the timeline",
+          "mouse": true
+        }
+      ]
+    },
+    {
+      "group": "General actions",
+      "rows": [
+        {
+          "keys": [
+            "?"
+          ],
+          "help": "Open this keyboard shortcut guide",
+          "mouse": false
+        },
+        {
+          "keys": [
+            "Ctrl+S"
+          ],
+          "help": "Save now and keep this point in the history",
+          "mouse": false
+        }
+      ]
+    }
+  ]
+}

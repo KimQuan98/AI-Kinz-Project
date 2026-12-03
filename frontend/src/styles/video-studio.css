@@ -294,8 +294,11 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
   white-space: nowrap; border: 0; }
 /* Keyboard help */
-.kbd-help { max-width: 640px; max-height: min(80vh, 720px); overflow: auto; }
-.kbd-help table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.kbd-help { max-width: 720px; max-height: min(85vh, 760px); overflow: auto; }
+.kbd-help-sub { font-size: 12.5px; font-weight: 600; margin: 10px 0 4px; color: var(--ink-2); }
+.kbd-help-list { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 3px; font-size: 12.5px; }
+.kbd-help td.kbd-keys { width: 34%; }
+.kbd-help tr[data-mouse] kbd { border-style: dashed; }.kbd-help table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .kbd-help th { text-align: left; color: var(--ink-3); font-weight: 600; padding: 10px 0 4px; }
 .kbd-help td { padding: 3px 8px 3px 0; color: var(--ink-2); vertical-align: top; }
 .kbd-help kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--ink); background: var(--panel);

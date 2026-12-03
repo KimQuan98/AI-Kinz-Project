@@ -1,7 +1,7 @@
 // M6 / S1: keyboard nudges, exact clip times, track management, box selection,
 // the key map, J/K/L, roving focus, accessible names, time fields, undo
 // grouping and the focus-ring CSS rules (PHASE3_M6_PLAN §7.1, §8, §10.4).
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,10 @@ import {
   itemEnd, moveTrack, nudge, renameTrack, setItemTimes, setTrackProps, setTrackRole, splitAt, unlinkClips,
 } from './commands'
 import { clipName, cueName, moveFocus, rovingStops, selectionText } from './a11y'
-import { KEYMAP, RESERVED, duplicateBindings, matchKey, nextShuttle, reservedBindings } from './keymap'
+import {
+  GESTURES, KEYMAP, KEY_CONDITIONS, KEY_GROUPS, KEY_NOTES, RESERVED, duplicateBindings, helpRows, matchKey, nextShuttle,
+  reservedBindings, shortcutHint,
+} from './keymap'
 import { mergesWith } from './history'
 import { frameOf, parseTime, timeOf, timecode } from './time'
 
@@ -321,5 +324,75 @@ describe('quick preview wiring', () => {
     const page = readFileSync(fileURLToPath(new URL('../../pages/VideoStudio/VideoStudioPage.tsx', import.meta.url)), 'utf-8')
     const tag = page.slice(page.indexOf('<QuickPreview'), page.indexOf('/>', page.indexOf('<QuickPreview')))
     expect(tag).not.toMatch(/on(Time|Playing)=\{\s*\(/)
+  })
+})
+
+describe('keyboard shortcut guide (S1 follow-up)', () => {
+  const src = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8')
+  const page = src('../../pages/VideoStudio/VideoStudioPage.tsx')
+  const HELP_FIXTURE = fileURLToPath(new URL('../../../../tests/fixtures/e2e/m6_keyboard_help.json', import.meta.url))
+
+  it('shows every binding of the key map exactly once, in the six groups, in order', () => {
+    const groups = helpRows()
+    expect(groups.map((g) => g.group)).toEqual(KEY_GROUPS)
+    expect(KEY_GROUPS).toEqual(['Playback', 'Playhead navigation', 'Clip and caption editing',
+      'Selection and keyboard focus', 'Timeline zoom and view', 'General actions'])
+    for (const g of groups) expect(g.rows.length).toBeGreaterThan(0)
+    const shown = groups.flatMap((g) => g.rows.filter((r) => !r.mouse).flatMap((r) => r.keys.map((k) => `${g.group}|${k}`)))
+    expect(shown.sort()).toEqual(KEYMAP.map((b) => `${b.group}|${b.label}`).sort())
+    expect(new Set(shown).size).toBe(shown.length)
+    expect(groups.flatMap((g) => g.rows.filter((r) => r.mouse)).length).toBe(GESTURES.length)
+  })
+
+  it('gives the bindings of one action one description and one group (the row they share)', () => {
+    for (const b of KEYMAP) {
+      const same = KEYMAP.filter((x) => x.action === b.action)
+      expect(new Set(same.map((x) => x.help)).size, b.action).toBe(1)
+      expect(new Set(same.map((x) => x.group)).size, b.action).toBe(1)
+      expect(b.help.length, b.action).toBeGreaterThan(8)
+    }
+  })
+
+  it('lists only shortcuts the key handler implements, and the handler acts only on listed ones', () => {
+    const handled = new Set([...page.matchAll(/case '(\w+)'/g)].map((x) => x[1]))
+    if (/action === 'save'\) \{ e\.preventDefault\(\); if \(!previewing\) void saveNow\(\)/.test(page)) handled.add('save')
+    const listed = new Set(KEYMAP.map((b) => b.action))
+    expect([...listed].filter((a) => !handled.has(a))).toEqual([])
+    expect([...handled].filter((a) => !listed.has(a as never))).toEqual([])
+  })
+
+  it('explains the similar shortcuts and when shortcuts work', () => {
+    const notes = KEY_NOTES.join(' ')
+    for (const s of ['arrow keys move the playhead', 'Comma and period', 'Ctrl+arrow keys only move keyboard focus',
+      'Shift+drag selects', 'Ctrl+Shift+drag adds']) expect(notes).toContain(s)
+    const when = KEY_CONDITIONS.join(' ')
+    for (const s of ['editor has focus', 'type in a text, number or time field', 'dialog']) expect(when).toContain(s)
+  })
+
+  it('builds tooltips from the key map', () => {
+    expect(shortcutHint('playPause')).toBe('Space')
+    expect(shortcutHint('split')).toBe('S')
+    expect(shortcutHint('zoomIn')).toBe('= or +')
+    expect(shortcutHint('zoomOut')).toBe('−')
+    expect(shortcutHint('help')).toBe('?')
+    expect(shortcutHint('redo')).toBe('Ctrl+Shift+Z or Ctrl+Y')
+    // No hand-written key names left in the timeline and preview tooltips.
+    for (const f of ['./TimelinePanel.tsx', './QuickPreview.tsx'])
+      expect(src(f), f).not.toMatch(/title="[^"]*\((Ctrl\+|Shift\+|Space|Home|S|Delete)[^"]*\)"/)
+    expect(src('./TimelinePanel.tsx')).toContain("Keyboard shortcuts ({hint('help')})")
+  })
+
+  it('checks the dialog and typing guards before Ctrl+S', () => {
+    const guard = page.indexOf('if (dialogOpen() || ownsKeys(target) || !doc)')
+    const save = page.indexOf("if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow()")
+    expect(guard).toBeGreaterThan(0)
+    expect(save).toBeGreaterThan(guard)
+    expect(page.indexOf('void saveNow()')).toBe(save + "if (action === 'save') { e.preventDefault(); if (!previewing) ".length)
+  })
+
+  it('matches the guide fixture the browser test compares the dialog with', () => {
+    const body = { conditions: KEY_CONDITIONS, notes: KEY_NOTES, groups: helpRows() }
+    if (process.env.UPDATE_FIXTURES === '1') writeFileSync(HELP_FIXTURE, `${JSON.stringify(body, null, 2)}\n`)
+    expect(JSON.parse(readFileSync(HELP_FIXTURE, 'utf-8'))).toEqual(body)
   })
 })
