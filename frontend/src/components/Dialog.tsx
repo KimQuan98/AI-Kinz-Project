@@ -1,19 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useFocusTrap } from './focusTrap'
 import { Button } from './ui'
 
 export function DialogFrame({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
-  // Latest onClose without re-running the focus effect on every render
-  // (an inline onClose would otherwise steal focus back to the first field).
-  const close = useRef(onClose)
-  useEffect(() => { close.current = onClose })
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null
-    ref.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey); prev?.focus() }
-  }, [])
+  // Focus moves in, Tab stays inside, Escape closes, focus returns on close (M6).
+  useFocusTrap(ref, onClose, 'input, select, textarea, button')
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
@@ -68,5 +60,18 @@ export function FormDialog({ title, submitLabel, onSubmit, onClose, children, ca
         </div>
       </form>
     </DialogFrame>
+  )
+}
+
+/** A modal (alert)dialog with a focus trap, for dialogs with their own layout. */
+export function ModalDialog({ label, role = 'dialog', onEscape, className = '', children }: {
+  label: string; role?: 'dialog' | 'alertdialog'; onEscape?: () => void; className?: string; children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(ref, onEscape)
+  return (
+    <div className="dialog-backdrop">
+      <div className={`dialog ${className}`} role={role} aria-modal="true" aria-label={label} ref={ref}>{children}</div>
+    </div>
   )
 }

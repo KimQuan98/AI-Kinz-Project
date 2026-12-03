@@ -1,0 +1,56 @@
+[
+  {
+    "kind": "video",
+    "name": "Video 1",
+    "locked": false,
+    "items": [
+      {
+        "file": "clean.mp4",
+        "start_us": 30000000,
+        "in_us": 0,
+        "out_us": 5000000,
+        "linked": true
+      }
+    ]
+  },
+  {
+    "kind": "video",
+    "name": "B-roll",
+    "locked": false,
+    "items": []
+  },
+  {
+    "kind": "audio",
+    "name": "Dialogue",
+    "locked": false,
+    "gain_db": -2.0,
+    "items": [
+      {
+        "file": "tone_wav.wav",
+        "start_us": 0,
+        "in_us": 0,
+        "out_us": 20000000,
+        "linked": false
+      },
+      {
+        "file": "clean.mp4",
+        "start_us": 30000000,
+        "in_us": 0,
+        "out_us": 5000000,
+        "linked": true
+      }
+    ]
+  },
+  {
+    "kind": "audio",
+    "name": "Music",
+    "locked": false,
+    "gain_db": 0.0,
+    "items": []
+  },
+  {
+    "kind": "caption",
+    "name": "Captions",
+    "locked": false
+  }
+]

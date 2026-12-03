@@ -267,3 +267,43 @@
 .tl-plan-tick.split::after { background: var(--error); }
 .tl-marker { border-left: 1px solid var(--warning); }
 .tl-plan-tick { border-left: 1px dashed var(--primary); }
+
+/* ── M6 / S1: keyboard, track management, accessibility ─────────────────── */
+/* The track name opens the Track inspector. */
+.tl-track-name { background: none; border: 0; padding: 2px 4px; margin-left: -4px; border-radius: 5px; color: inherit; font: inherit;
+  cursor: pointer; min-width: 0; text-align: left; }
+.tl-track-name:hover { background: var(--panel); color: var(--ink); }
+.tl-track-name[aria-pressed='true'] { background: var(--primary-soft); color: var(--ink); }
+.tl-track-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-track-head.current { background: color-mix(in srgb, var(--primary) 10%, var(--sidebar)); }
+/* Keyboard focus on clips and captions: a ring outside the clip, drawn above its neighbours and never clipped
+   (the clip's own overflow does not clip its box-shadow; z-index lifts it over the next clip). */
+.tl-clip:focus-visible, .tl-cue:focus-visible { z-index: 5; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
+.tl-cue { cursor: pointer; }
+.tl-cue.selected { outline: 2px solid var(--primary); z-index: 1; }
+.tl-ruler:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); outline: none; }
+.tl-resize:focus-visible::after { background: var(--focus-ring); height: 5px; top: 2px; }
+/* At the edges of the timeline's scrolling area: the ring is drawn inside. */
+.tl-add:focus-visible, .tl-resize:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); border-radius: 4px; }
+/* Box selection rectangle (drawn only; it never takes the pointer, so drops and moves are unaffected). */
+.tl-box { position: absolute; z-index: 4; pointer-events: none; border: 1px solid var(--primary); background: rgba(146, 124, 255, 0.12); }
+/* Track inspector */
+.track-inspector .ci-actions { margin-top: 2px; }
+.ti-note { margin: 0; }
+/* Screen-reader-only live regions */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0; }
+/* Keyboard help */
+.kbd-help { max-width: 640px; max-height: min(80vh, 720px); overflow: auto; }
+.kbd-help table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.kbd-help th { text-align: left; color: var(--ink-3); font-weight: 600; padding: 10px 0 4px; }
+.kbd-help td { padding: 3px 8px 3px 0; color: var(--ink-2); vertical-align: top; }
+.kbd-help kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line-strong); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+.shuttle-badge { font-size: 11.5px; color: var(--warning); background: var(--warning-soft); border-radius: 999px; padding: 2px 8px; }
+/* Focus inside containers that clip their children: draw the ring inside the element. */
+.view-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); border-radius: 0; }
+/* Focus inside containers that clip their children: draw the ring inside the element. */
+.ci-times { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; width: 100%; }
+.ci-times legend { padding: 0; margin-bottom: 2px; }
+.ci-field .input[aria-invalid='true'] { border-color: var(--error); }

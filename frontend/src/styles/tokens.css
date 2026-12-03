@@ -14,7 +14,7 @@
   /* text */
   --ink: #eef0f6;
   --ink-2: #b4bacb;
-  --ink-3: #7d859a;
+  --ink-3: #8a92a7;
 
   /* accents */
   --primary: #927cff;
@@ -44,5 +44,7 @@
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
+  /* keyboard focus ring (WCAG 1.4.11 needs 3:1 against what is around it; measured in the M6 tests) */
+  --focus-ring: #927cff;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring);
 }

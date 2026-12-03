@@ -111,6 +111,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
 
   return (
     <div className={`studio${renderBottom ? ' with-bottom' : ''}`}>
+      <h1 className="sr-only">{kind === 'image' ? 'Image Studio' : 'Video Studio'}</h1>
       <aside className="rail" aria-label="Media">
         <div className="field">
           <label htmlFor="ws-project">Project</label>
@@ -158,7 +159,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
                   {media.map((m) => (
                     <div key={m.id} style={{ display: 'grid', gap: 4 }}>
                       <button type="button" className="thumb" aria-pressed={selected?.id === m.id}
-                        aria-label={`Select ${m.filename ?? 'media'}`} onClick={() => setSelectedId(m.id)}
+                        onClick={() => setSelectedId(m.id)}
                         draggable={draggableMedia || undefined}
                         onDragStart={draggableMedia ? (e) => {
                           e.dataTransfer.setData('application/x-aikinz-media', m.id)
@@ -166,6 +167,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
                           e.dataTransfer.effectAllowed = 'copy'
                         } : undefined}
                         title={draggableMedia ? 'Drag onto the timeline' : undefined}>
+                        {/* The name comes from the content, so it contains the visible duration and badges (WCAG 2.5.3). */}
+                        <span className="sr-only">Select {m.filename ?? 'media'}</span>
                         {renderThumb?.(m) ?? (m.media_type === 'image' ? <img src={m.url} alt="" loading="lazy" />
                           : m.media_type === 'video' ? <video src={`${m.url}#t=0.5`} preload="metadata" muted />
                           : <span className="small">Audio</span>)}

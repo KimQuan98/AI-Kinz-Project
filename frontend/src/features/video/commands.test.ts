@@ -6,7 +6,8 @@ import type { AudioItem, Timeline, VideoItem } from '../../types/video'
 import {
   type EditResult, type Item, type MediaInfo, addClip, addTrack, appendClip, check, findItem, itemEnd, itemFrames, itemLen,
   liftDelete, linkClips, moveClips, removeTrack, rippleDelete, roundHalfEven, sequenceDurationUs, setClipProps,
-  setTrackProps, snapDelta, snapPoints, splitAt, splitTransition, toFrame, trimClip, unlinkClips,
+  setTrackProps, snapDelta, snapPoints, splitAt, splitTransition, toFrame, trimClip, unlinkClips, nudge, setItemTimes, moveTrack,
+  renameTrack, setTrackRole,
 } from './commands'
 import { frameOf } from './time'
 
@@ -404,6 +405,34 @@ const SCENARIOS: Record<string, { description: string; run: () => Timeline }> = 
   unlink_move: { description: 'unlink, then move only the picture', run: () => {
     let d = ok(addClip(fresh(), m(A), 0, MEDIA)); const v = items(d, 't_v1')[0]!.id
     d = ok(unlinkClips(d, [v], MEDIA)); return ok(moveClips(d, [v], 1_000_000, MEDIA))
+  } },
+  // M6 / S1
+  m6_nudge_mixed: { description: '29.97 fps: nudge a linked pair and two captions +7 frames, then −1 s', run: () => {
+    const d0 = fresh(); d0.settings.fps = { num: 30000, den: 1001 }
+    let d = ok(addClip(d0, m(A), 2_000_000, MEDIA)); const v = items(d, 't_v1')[0]!.id
+    const c = d.tracks.find((t) => t.kind === 'caption')!
+    if (c.kind === 'caption') c.cues = [{ id: 'q_1', start_us: 2_002_000, end_us: 4_004_000, text: 'Hello' },
+      { id: 'q_2', start_us: 5_005_000, end_us: 7_007_000, text: 'World' }]
+    for (let i = 0; i < 7; i++) d = ok(nudge(d, [v, 'q_1', 'q_2'], { frames: 1 }, MEDIA))
+    return ok(nudge(d, [v, 'q_1', 'q_2'], { seconds: -1 }, MEDIA))
+  } },
+  m6_item_times: { description: 'time fields: start 3.5 s, in 1.25 s, out 8 s on a linked pair; a still image 2 s long', run: () => {
+    let d = ok(addClip(fresh(), m(A), 0, MEDIA)); const v = items(d, 't_v1')[0]!.id
+    d = ok(setItemTimes(d, v, { start_us: 3_500_000 }, MEDIA))
+    d = ok(setItemTimes(d, v, { in_us: 1_250_000 }, MEDIA))
+    d = ok(setItemTimes(d, v, { out_us: 8_000_000 }, MEDIA))
+    d = ok(appendClip(d, m(D), MEDIA))
+    return ok(setItemTimes(d, items(d, 't_v1')[1]!.id, { out_us: 2_000_000 }, MEDIA))
+  } },
+  m6_tracks: { description: 'track management: add a video track, move it down, rename both, swap the audio tracks, set roles', run: () => {
+    let d = ok(addTrack(ok(addClip(fresh(), m(A), 0, MEDIA)), 'video'))
+    const top = d.tracks[0]!.id
+    d = ok(moveTrack(d, top, 1))
+    d = ok(renameTrack(d, top, '  Titles ‮ '))
+    d = ok(renameTrack(d, 't_v1', 'Main picture'))
+    const audio = d.tracks.filter((t) => t.kind === 'audio').map((t) => t.id)
+    d = ok(moveTrack(d, audio[1]!, -1))
+    return ok(setTrackRole(d, audio[0]!, 'effects'))
   } },
 }
 

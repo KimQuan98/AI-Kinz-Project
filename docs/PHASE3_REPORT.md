@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **Planning**: `PHASE3_M6_PLAN.md` revision 1 (`79f0c36`) was approved in principle, with the C1–C12 and Q1–Q5 answers recorded in the plan's §12. Revision 2 (`f8b9348`) was accepted apart from three final corrections (core `regex`, block-merge accounting, ducking relevance), which revision 3 (`d96e80f`) made and the review accepted. Revision 4 closes two block-merge edge cases (anchor boundary with timing drift; midpoint matched-pair accounting) and is in review. No M6 implementation has started, nothing has been installed, and no model has been downloaded. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done and submitted for review (section below). M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -1110,3 +1110,84 @@ With a long file name (for example `Screen_Recording_2026-01-10_125423.mp4`), th
   - Negative control: without the rule, the check fails at 91 > 89 px.
   - Screenshot: `47-analyse-again-long-name.png`.
 - `phase3_m4_flow` 14/14 and `phase3_m5_flow` 22/22 (the tests that use the Analyze panel), both with 0 console errors.
+
+## M6: Captions and audio editing
+
+M6 is built in five stages (PHASE3_M6_PLAN §14), one commit each, each reviewed on its own. **M6 is not complete or accepted until S5 and the full acceptance checklist (§10.7) have been reviewed.**
+
+### S1: Keyboard, tracks and accessibility base
+
+**What was built** (plan §7.2, §8.1, §8.3, §8.4):
+
+- **Keys** (`features/video/keymap.ts`, one table that also drives the help dialog):
+  - Space; J/K/L shuttle (1×/2×/4×/8× forward; backward is silent frame stepping, since browsers cannot play video backwards); K held + J/L steps one frame.
+  - ←/→ one frame and Shift+←/→ one second, from anywhere except text, number, select and slider fields; Home/End.
+  - `,` `.` nudge the selection one frame, `<` `>` one second (matched on `e.key`, so other keyboard layouts work).
+  - `=`/`+`/`−` zoom around the playhead; Ctrl+A selects every clip and caption (only from the timeline or the page itself); Ctrl+arrows move focus between clips and tracks; Enter toggles the focused clip; `?` opens the shortcut list.
+  - Reserved and never bound: Alt+←/→, Ctrl+±/0, Ctrl+L/T/W, F5, F11 (a unit test checks the table against this list and for duplicates).
+- **Nudge** (`nudge` in `commands.ts`): one frame-snapped delta for clips (with their linked partners) and captions together; refused as a whole for a locked track, before 0 or on an overlap. Consecutive nudges of the same selection within 1 s are one undo step (`history.ts`).
+- **Exact times in the Clip inspector:** Start on the timeline, In and Out (Duration for a still), as h:mm:ss:ff or seconds (`parseTime`); an invalid entry is marked (`aria-invalid`) with a hint and changes nothing.
+- **TrackInspector** (click or Enter on a track name): rename (1–60 characters, control and format characters removed, also allowed on a locked track), role, volume, mute/solo or hide, lock, Move up/down among tracks of the same kind (refused for a locked track or a locked neighbour, with a message), Remove an empty track.
+- **Box selection:** Shift+drag from an empty spot on a lane selects every clip and caption the box touches (Ctrl+Shift adds; Escape cancels; the view scrolls at the edges). A plain drag still moves the playhead and bin drops are unchanged.
+- **Accessibility:**
+  - Clips and captions have full names ("Clip interview.mp4 on Video 1, 0:00:12:03 to 0:00:19:10, linked, selected").
+  - Roving tabindex: one Tab stop per track (the last clip focused there).
+  - Focus ring at least 3:1 on every surface, drawn inside where a scrolling container would cut it off.
+  - Dialogs keep Tab inside, close on Escape and give focus back.
+  - Polite and assertive live regions announce selection, playhead (after keyboard moves), nudges, saves and job progress in 10% steps.
+  - `prefers-reduced-motion` is respected.
+  - There is only one (dark) theme, so "both themes" in the plan means this one.
+
+**Bugs the new tests found (all fixed in this commit):**
+
+| Found by | Problem | Fix |
+|---|---|---|
+| keyboard e2e (Space on the Lock checkbox) | Space and Enter on a checkbox or radio started playback instead of ticking it, so Lock, Mute, Solo and Hide could not be changed from the keyboard | The editor's keys leave Space and Enter to every `INPUT`, as for buttons and links |
+| keyboard e2e (focus after Enter in the Start field) | Changing Start selected the linked partner too; the inspector switched to the two-clip view and keyboard focus fell to the page | `setItemTimes` no longer changes the selection (unit test added) |
+| keyboard e2e (no progress announced) | The progress announcer waited for status `running`, but jobs report `processing`, so only "done" was ever said | Checks `processing`; the test now sees 10%…80% and "done" on a 10-minute file |
+| axe `label-content-name-mismatch` (serious) | Media-bin buttons were named "Select clip.mp4" while showing the duration, which the name did not contain | The name now comes from the content: a visually hidden "Select clip.mp4" followed by the visible duration and badges. Earlier tests find the button the same way |
+| axe `color-contrast` (serious) | Muted text (`--ink-3` #7d859a) was 4.47:1 on cards and 4.42:1 on hovered cards | `--ink-3` is now #8a92a7: at least 4.84:1 on every surface (unit test). This makes muted text slightly lighter in both studios |
+| focus scan (13 Tab stops) | The ring was cut off on the assistant tabs, the "+ Video/+ Audio" buttons, the timeline resize handle, the sidebar add buttons and the last track's buttons | Inset rings where the container clips; `scroll-margin: 8px` on focusable elements so focus scrolling leaves room for the ring |
+| axe `page-has-heading-one` (moderate) | No `h1` on the studio pages | A visually hidden `h1` ("Video Studio" / "Image Studio") |
+| earlier e2e `phase3_m3_closeout` (regression run; failed twice) | An S1 change passed Quick Preview a new `onPlaying` function on every render. Its playback effect depends on that callback, so any edit during playback (here, ticking "Mute this clip") restarted the effect and paused every clip | A stable `useCallback`; a unit test fails if `onTime`/`onPlaying` are written inline again |
+
+**Tests:**
+
+- **vitest 127** (was 96): `m6s1.test.ts` (28) covers nudge (frame grid at 30000/1001, linked partners, captions, refusals, undo grouping), the time fields, track rename/move/role rules, box selection, the key table (no duplicates, nothing reserved), shuttle, roving focus and names, the CSS (ring contrast, inset rings, muted-text contrast) and the Quick Preview wiring. Three new command scenarios (`m6_nudge_mixed`, `m6_item_times`, `m6_tracks`; 3 tests) are written to the shared fixtures; **`tests/test_video_commands_fixtures.py` 11 passed** (the server accepts each result unchanged).
+- **`tests/e2e/phase3_m6_keyboard_a11y.py` (port 5070): 18/18, 0 console errors.**
+  - Keyboard only after set-up (sign-in and upload use the mouse and form filling; the editing does not): add from the bin at the end and at the playhead; End/Home/arrows/Shift+arrows; J/K/L (2× badge, K held + L = exactly one frame, J steps back); =/− zoom; Ctrl+arrows across clips and tracks; Enter selects; `. . >` nudges, Ctrl+Z undoes all three at once, Ctrl+Y redoes; Out and Start fields (and an invalid entry); add, rename, move, lock (move refused), unlock a track; the Dialogue fader −2 dB with arrow keys; Ctrl+A; `?` (Tab stays in the dialog, Escape returns focus); Ctrl+S.
+  - The saved document equals `tests/fixtures/e2e/m6_keyboard_expected.json`, and again after a reload. Captions join this flow in S2.
+  - **Focus:** all 71 Tab stops of the editor show a ring that no scrolling or clipping container cuts off.
+  - **axe-core 4.14.1** on 10 states (empty sequence, with clips, TrackInspector, help dialog, each of the 5 assistant tabs, the Clear-analysis confirmation): **0 violations of any impact.** The import report and the caption dialogs are added in S2.
+  - **Announcements:** "1 clip moved 1 frame later" (and one second), "Saved, revision N", "Analysing long.mp4: 10%" … "80%", "done".
+- **`tests/e2e/phase3_m6_flow.py` (port 5069): 8/8, 0 console errors** (steps 8, 9 and 11 of §10.5; the other steps arrive with S2–S4):
+  - Shift+drag selects 3 clips on 2 tracks and the announcement says so; Ctrl+Shift adds; empty boxes select nothing; Escape cancels mid-drag.
+  - A plain drag over an empty track still moves the playhead (to 2.0 s); a bin drop at the playhead still lands there (±1 frame).
+  - Tracks renamed (a pasted name with spaces and a zero-width space is cleaned to "Score"), reordered (video and audio), role changed; a locked track's move is refused with "…is locked, so it cannot be moved. Unlock it first." and nothing changes; a reload restores names, order, role and lock.
+  - Another user gets 404.
+
+- **Regression (final build, run in order, each with 0 console errors):**
+
+  | Browser test | Result |
+  |---|---|
+  | phase3_m6_keyboard_a11y | 18/18 |
+  | phase3_m6_flow | 8/8 |
+  | phase3_m5_ux_flow | 37/37 |
+  | phase3_m5_flow | 22/22 |
+  | phase3_m4_flow | 14/14 |
+  | phase3_m3_flow | 24/24 |
+  | phase3_m3_closeout | 22/22 (failed on the first run; the bug above, fixed) |
+  | phase3_m2_flow | 13/13 |
+  | phase3_m1_flow | 14/14 |
+  | phase2_image_flow | 11/11 |
+  | upload_progress_check | 6/6 |
+  | delete_flow_check | 8/8 |
+  | capture_screens | passed |
+
+  **pytest: 704 passed, 17 skipped** (the same 17 as at M5 acceptance: they need the optional Silero/YuNet model paths in `AIKINZ_TEST_SILERO`/`AIKINZ_TEST_YUNET`, or a machine with PyTorch or the Haar detector). `tsc`, `oxlint` and `vite build` are clean.
+
+**Notes for the reviewer:**
+
+- The playhead keys stop at the end of the sequence (existing behaviour): on an empty sequence they cannot move it. The keyboard test adds a file first and uses End.
+- Clip volume faders and the mixer are S3; the keyboard test uses the TrackInspector's track volume.
+- New dependency: **axe-core 4.14.1** (dev only, MPL-2.0, exact pin, C11). No Python package was installed; `regex` is installed at the start of S2 and the ASR lock and models at the start of S4, as approved.

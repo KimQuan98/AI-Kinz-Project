@@ -39,12 +39,14 @@ type Url = (mediaId: string) => string
  * resumes it and starts the clips under the playhead inside the click itself,
  * so browser autoplay rules never leave the preview silent.
  */
-export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, onPlaying }: {
+export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, onTime, onPlaying }: {
   doc: Timeline
   media: Map<string, MediaInfo & { url?: string }>
   prep: Record<string, PrepareStatus>
   playheadUs: number
   playing: boolean
+  /** Forward playback speed (L pressed again: 2×, 4×). Backward play is stepped by the page, not played here. */
+  rate?: number
   onTime: (us: number) => void
   onPlaying: (p: boolean) => void
 }) {
@@ -57,8 +59,8 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
   const late = useRef({ swaps: 0, lateSwaps: 0, since: 0, totalMs: 0, maxMs: 0 })
   const pool = useRef(new Map<string, { el: HTMLAudioElement; nodes: AudioNode[]; gain: GainNode | null; meter: AnalyserNode | null }>())
   const clock = useRef({ t0: playheadUs, n0: 0 })
-  const latest = useRef({ doc, playheadUs, playing })
-  useEffect(() => { latest.current = { doc, playheadUs, playing } })
+  const latest = useRef({ doc, playheadUs, playing, rate })
+  useEffect(() => { latest.current = { doc, playheadUs, playing, rate } })
 
   const url: Url = (mid) => prep[mid]?.derivatives.proxy?.url ?? media.get(mid)?.url ?? `/api/v2/media/${mid}/file`
   const audioUrl: Url = (mid) => (media.get(mid)?.media_type === 'video' ? url(mid) : (media.get(mid)?.url ?? `/api/v2/media/${mid}/file`))
@@ -111,7 +113,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       el.style.visibility = shown ? 'visible' : 'hidden'
       if (isPlaying && r.preroll === i) {                            // hidden pre-roll into the coming cut
         const nx = nextCut(d, t)
-        if (el.paused && nx?.item) { el.playbackRate = nx.item.speed; void el.play().catch(() => { /* not ready */ }) }
+        if (el.paused && nx?.item) { el.playbackRate = nx.item.speed * latest.current.rate; void el.play().catch(() => { /* not ready */ }) }
         return
       }
       if (!shown || r.late) { if (!el.paused) el.pause() }          // hidden, or holding its last frame
@@ -122,7 +124,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       if (!isPlaying || Math.abs(v.currentTime - want) > PICTURE_TOLERANCE_S) {
         if (v.readyState >= 1) v.currentTime = want
       }
-      v.playbackRate = cur.speed
+      v.playbackRate = cur.speed * latest.current.rate
       v.style.objectFit = cur.fit === 'stretch' ? 'fill' : cur.fit
       const box = frameRef.current
       v.style.objectPosition = cur.fit === 'cover' && cur.transform?.x && box
@@ -169,7 +171,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
       if (!isPlaying || Math.abs(a.el.currentTime - want) > AUDIO_TOLERANCE_S) {
         if (a.el.readyState >= 1) a.el.currentTime = want
       }
-      a.el.playbackRate = item.speed
+      a.el.playbackRate = item.speed * latest.current.rate
       const g = gainAt(item, track, t)
       if (a.gain) a.gain.gain.value = g
       else a.el.volume = Math.min(1, g)
@@ -193,7 +195,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
     clock.current = { t0: startT, n0: performance.now() }
     let raf = 0, lastReport = 0
     const tick = (now: number) => {
-      const t = clock.current.t0 + (now - clock.current.n0) * 1000
+      const t = clock.current.t0 + (now - clock.current.n0) * 1000 * latest.current.rate
       if (t >= sequenceEnd(latest.current.doc)) {
         onTime(sequenceEnd(latest.current.doc))
         onPlaying(false)
@@ -212,10 +214,19 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
     }
   }, [playing, end, onTime, onPlaying])
 
+  // A speed change while playing continues from where the playhead is now.
+  const lastRate = useRef(rate)
+  useEffect(() => {
+    if (lastRate.current === rate) return
+    const now = performance.now()
+    if (latest.current.playing) clock.current = { t0: clock.current.t0 + (now - clock.current.n0) * 1000 * lastRate.current, n0: now }
+    lastRate.current = rate
+  }, [rate])
+
   // A seek while playing restarts the clock from the new position.
   useEffect(() => {
     if (!latest.current.playing) return
-    const tNow = clock.current.t0 + (performance.now() - clock.current.n0) * 1000
+    const tNow = clock.current.t0 + (performance.now() - clock.current.n0) * 1000 * latest.current.rate
     if (Math.abs(tNow - playheadUs) > 250_000) clock.current = { t0: playheadUs, n0: performance.now() }
   }, [playheadUs])
 
@@ -271,6 +282,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, onTime, on
           {playing ? <Pause size={15} /> : <Play size={15} />}
         </Button>
         <span className="tl-timecode">{timecode(playheadUs, fps)} / {timecode(end, fps)}</span>
+        {playing && rate !== 1 && <span className="shuttle-badge">{rate}×</span>}
       </div>
       <p className="small muted qp-note">
         Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo and fades.

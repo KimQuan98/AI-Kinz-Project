@@ -644,3 +644,166 @@ export function sequenceDurationUs(doc: Timeline): number {
   if (timeOf(f, fps) < end) f += 1
   return timeOf(f, fps)
 }
+
+// ── M6 / S1: keyboard nudges, exact times, track management, box selection ─
+
+/** Caption cues among `ids`, with their track. */
+function findCues(doc: Timeline, ids: Set<string>) {
+  const out: { track: Extract<Track, { kind: 'caption' }>; cue: Extract<Track, { kind: 'caption' }>['cues'][number] }[] = []
+  for (const t of doc.tracks) if (t.kind === 'caption') for (const c of t.cues) if (ids.has(c.id)) out.push({ track: t, cue: c })
+  return out
+}
+
+export type NudgeStep = { frames: number } | { seconds: number }
+
+/**
+ * Move the selected clips (with their linked clips) and captions by whole
+ * frames or seconds. One delta is applied to everything, so their relative
+ * positions never change. Refused as a whole (nothing moves) when anything is
+ * on a locked track, would start before 0, or would overlap.
+ */
+export function nudge(doc0: Timeline, ids: string[], step: NudgeStep, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const fps = doc.settings.fps
+  const clipIds = withLinked(doc, ids.filter((id) => findItem(doc, id)))
+  const cues = findCues(doc, new Set(ids))
+  if (!clipIds.size && !cues.length) return { ok: false, error: 'Select clips or captions to nudge.' }
+  const refused = refuseLocked(doc, clipIds, ids)
+  if (refused) return refused
+  const lockedCue = cues.find((c) => c.track.locked)
+  if (lockedCue) return { ok: false, error: `“${lockedCue.track.name}” is locked.` }
+  const starts = [...[...clipIds].map((id) => findItem(doc, id)!.item.start_us), ...cues.map((c) => c.cue.start_us)]
+  const minStart = Math.min(...starts)
+  const d = 'frames' in step
+    ? timeOf(frameOf(minStart, fps) + step.frames, fps) - minStart
+    : toFrame(minStart + step.seconds * 1_000_000, fps) - minStart
+  if (minStart + d < 0) return { ok: false, error: 'Nothing can move before the start of the sequence.' }
+  if (d === 0) return { ok: false, error: 'Nothing to move.' }
+  for (const id of clipIds) findItem(doc, id)!.item.start_us += d
+  for (const { cue } of cues) { cue.start_us += d; cue.end_us += d }
+  editTracks(doc).forEach(sortItems)
+  for (const t of doc.tracks) if (t.kind === 'caption') t.cues.sort((a, b) => a.start_us - b.start_us || a.end_us - b.end_us)
+  return finish(doc, media, ids)
+}
+
+/**
+ * Set a clip's exact timeline start, or its in or out point in the file
+ * (Clip inspector time fields: the keyboard alternative to dragging). Linked
+ * clips change by the same amount. Start keeps the length; in and out keep the
+ * start and change the length. Times land on the sequence frame grid.
+ */
+export function setItemTimes(doc0: Timeline, id: string, t: { start_us?: number; in_us?: number; out_us?: number },
+  media: Map<string, MediaInfo>): EditResult {
+  const found = findItem(doc0, id)
+  if (!found) return { ok: false, error: 'Clip not found.' }
+  const fps = doc0.settings.fps
+  if (t.start_us != null) {
+    if (!(t.start_us >= 0)) return { ok: false, error: 'A clip cannot start before 0.' }
+    const d = toFrame(t.start_us, fps) - found.item.start_us
+    if (d === 0) return { ok: false, error: 'The clip already starts there.' }
+    // The selection stays as it is (moveClips would select the linked partner too, which swaps the
+    // inspector for the multi-clip view and drops the keyboard focus out of the time field).
+    const r = moveClips(doc0, [id], d, media)
+    return r.ok ? { ...r, select: undefined } : r
+  }
+  const doc = clone(doc0)
+  const group = withLinked(doc, [id])
+  const refused = refuseLocked(doc, group, [id])
+  if (refused) return refused
+  const main = findItem(doc, id)!.item
+  if (media.get(main.media_id)?.media_type === 'image' && t.in_us != null) return { ok: false, error: 'A still image always starts at 0.' }
+  const edge: 'in_us' | 'out_us' = t.in_us != null ? 'in_us' : 'out_us'
+  const want = t[edge]
+  if (want == null || !Number.isFinite(want)) return { ok: false, error: 'Enter a time.' }
+  if (want < 0) return { ok: false, error: 'A time in the file cannot be negative.' }
+  const d = toFrame(want, fps) - main[edge]
+  if (d === 0) return { ok: false, error: 'Nothing changed.' }
+  for (const gid of group) {
+    const { item } = findItem(doc, gid)!
+    item[edge] += d
+    if (item.out_us - item.in_us <= 0) return { ok: false, error: 'The in point must be before the out point.' }
+    if ('fade_in_us' in item) clampFades(item)
+  }
+  return finish(doc, media)
+}
+
+/** Same-kind neighbour of a track in the given direction (−1 = up). */
+function neighbourOf(doc: Timeline, trackId: string, dir: -1 | 1): number | null {
+  const i = doc.tracks.findIndex((t) => t.id === trackId)
+  if (i < 0) return null
+  const kind = doc.tracks[i]!.kind
+  for (let j = i + dir; j >= 0 && j < doc.tracks.length; j += dir) if (doc.tracks[j]!.kind === kind) return j
+  return null
+}
+
+/**
+ * Move a track up or down among the tracks of its kind (for video, up = drawn
+ * on top). A locked track is never reordered, and neither is a locked
+ * neighbour it would swap with.
+ */
+export function moveTrack(doc0: Timeline, trackId: string, dir: -1 | 1): EditResult {
+  const i = doc0.tracks.findIndex((t) => t.id === trackId)
+  const t = doc0.tracks[i]
+  if (!t) return { ok: false, error: 'Track not found.' }
+  if (t.locked) return { ok: false, error: `“${t.name}” is locked, so it cannot be moved. Unlock it first.` }
+  const j = neighbourOf(doc0, trackId, dir)
+  if (j == null) return { ok: false, error: `“${t.name}” is already the ${dir < 0 ? 'top' : 'bottom'} ${t.kind} track.` }
+  const other = doc0.tracks[j]!
+  if (other.locked) return { ok: false, error: `“${other.name}” is locked, so the tracks cannot swap places.` }
+  const doc = clone(doc0)
+  ;[doc.tracks[i], doc.tracks[j]] = [doc.tracks[j]!, doc.tracks[i]!]
+  return { ok: true, doc }
+}
+
+/** Track names follow the server's text rule: control and format characters
+ *  removed, trimmed, 1–60 characters (code points). Allowed on locked tracks. */
+export function cleanName(raw: string): string {
+  return raw.replace(/\r\n/g, '\n').replace(/\p{C}/gu, '').trim()
+}
+
+export function renameTrack(doc0: Timeline, trackId: string, raw: string): EditResult {
+  const t = doc0.tracks.find((x) => x.id === trackId)
+  if (!t) return { ok: false, error: 'Track not found.' }
+  const name = cleanName(raw)
+  const n = [...name].length
+  if (n < 1 || n > 60) return { ok: false, error: 'A track name has 1 to 60 characters.' }
+  if (name === t.name) return { ok: false, error: 'The name is unchanged.' }
+  const doc = clone(doc0)
+  doc.tracks = doc.tracks.map((x) => (x.id === trackId ? { ...x, name } : x))
+  return { ok: true, doc }
+}
+
+export const AUDIO_ROLES = ['dialogue', 'music', 'effects', 'other'] as const
+
+export function setTrackRole(doc0: Timeline, trackId: string, role: AudioTrack['role']): EditResult {
+  const t = doc0.tracks.find((x) => x.id === trackId)
+  if (!t || t.kind !== 'audio') return { ok: false, error: 'Only an audio track has a role.' }
+  if (!AUDIO_ROLES.includes(role)) return { ok: false, error: 'Unknown role.' }
+  if (t.role === role) return { ok: false, error: 'The role is unchanged.' }
+  if (t.duck?.under === role) return { ok: false, error: 'A track cannot be lowered under its own role. Change its ducking first.' }
+  const doc = clone(doc0)
+  doc.tracks = doc.tracks.map((x) => (x.id === trackId ? { ...x, role } as Track : x))
+  return { ok: true, doc }
+}
+
+/**
+ * Box selection (pure geometry over times, so clips scrolled out of view or
+ * not drawn by the virtualised timeline are included): every clip and cue on
+ * the given tracks whose span touches [t0, t1].
+ */
+export function boxSelect(doc: Timeline, t0: number, t1: number, trackIds: string[]): string[] {
+  const a = Math.min(t0, t1), b = Math.max(t0, t1)
+  const want = new Set(trackIds)
+  const out: string[] = []
+  for (const t of doc.tracks) {
+    if (!want.has(t.id)) continue
+    if (t.kind === 'caption') { for (const c of t.cues) if (c.start_us <= b && c.end_us >= a) out.push(c.id) }
+    else for (const i of t.items as Item[]) if (i.start_us <= b && itemEnd(i) >= a) out.push(i.id)
+  }
+  return out
+}
+
+/** Every clip and cue (Ctrl+A). */
+export function allSelectable(doc: Timeline): string[] {
+  return doc.tracks.flatMap((t) => (t.kind === 'caption' ? t.cues.map((c) => c.id) : (t.items as Item[]).map((i) => i.id)))
+}

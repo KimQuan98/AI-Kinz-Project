@@ -1,8 +1,9 @@
 import { AlertTriangle, Clapperboard, Download, Film, ListPlus, Plus, Sparkles, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
+import { ModalDialog } from '../../components/Dialog'
 import { Button, Tabs } from '../../components/ui'
 import { ClipInspector } from '../../features/video/ClipInspector'
 import { AnalysisPanel } from '../../features/video/AnalysisPanel'
@@ -13,15 +14,19 @@ import { type ClipMark, marksFromAnalysis } from '../../features/video/analysisM
 import { useAnalysis } from '../../features/video/useAnalysis'
 import { unlockAudio } from '../../features/video/audioEngine'
 import {
-  type EditResult, type Item, type MediaInfo, addClip, findItem, addTrack, appendClip, liftDelete, linkClips, removeTrack, rippleDelete,
-  sequenceEnd, setTrackProps, splitAt, unlinkClips,
+  type EditResult, type Item, type MediaInfo, type NudgeStep, addClip, allSelectable, findItem, addTrack, appendClip, liftDelete, linkClips,
+  nudge, removeTrack, rippleDelete, sequenceEnd, setTrackProps, splitAt, toFrame, unlinkClips,
 } from '../../features/video/commands'
+import { moveFocus, selectionText } from '../../features/video/a11y'
+import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys } from '../../features/video/keymap'
+import { KeyboardHelp } from '../../features/video/KeyboardHelp'
+import { TrackInspector } from '../../features/video/TrackInspector'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
 import { RevisionHistory } from '../../features/video/RevisionHistory'
 import { SequenceList } from '../../features/video/SequenceList'
 import { fpsLabel, timecode } from '../../features/video/time'
-import { MIN_TIMELINE_H, TimelinePanel } from '../../features/video/TimelinePanel'
+import { MIN_TIMELINE_H, type TimelineHandle, TimelinePanel } from '../../features/video/TimelinePanel'
 import { usePrepareStatuses } from '../../features/video/usePrepare'
 import { TAB_ID, useSequence } from '../../features/video/useSequence'
 import { api } from '../../services/api'
@@ -40,9 +45,25 @@ function infoOf(m: Media): MediaInfo & { url: string } {
   }
 }
 
-function typing(e: KeyboardEvent): boolean {
-  const el = e.target as HTMLElement | null
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+/** Polite and assertive live regions (M6): the save state, nudges, the selection,
+ *  the playhead after keyboard steps and job progress are announced politely;
+ *  refusals and errors assertively. */
+function useAnnouncer() {
+  const [msg, setMsg] = useState({ polite: '', assertive: '' })
+  const flip = useRef(false)
+  const announce = useCallback((text: string, assertive = false) => {
+    // The same text twice in a row is still read: alternate an invisible suffix.
+    flip.current = !flip.current
+    const t = flip.current ? text : `${text}\u00a0`
+    setMsg((m) => (assertive ? { ...m, assertive: t } : { ...m, polite: t }))
+  }, [])
+  const regions = (
+    <>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="announce-polite">{msg.polite}</div>
+      <div className="sr-only" role="alert" aria-live="assertive" aria-atomic="true" data-testid="announce-assertive">{msg.assertive}</div>
+    </>
+  )
+  return { announce, regions }
 }
 
 export default function VideoStudioPage() {
@@ -63,10 +84,23 @@ export default function VideoStudioPage() {
   const analysis = useAnalysis()
   const [sourceSeek, setSourceSeek] = useState<{ t: number; n: number } | null>(null)
   const [notice, setNotice] = useState<{ text: string; err: boolean; action?: { label: string; run: () => void } } | null>(null)
+  // M6 S1: keyboard shuttle (J/K/L), the Track inspector, the ? dialog, announcements, the timeline handle.
+  const [rate, setRate] = useState(1)                // forward speed while playing (1, 2, 4)
+  const [reverse, setReverse] = useState(0)          // backward stepped speed (0 = off, else 1, 2, 4)
+  // Stable, so the preview's playback effect does not restart (and pause every clip) on each render.
+  const onPreviewPlaying = useCallback((p: boolean) => { setPlaying(p); if (p) setReverse(0); else setRate(1) }, [])
+  const kHeld = useRef(false)
+  const [selectedTrack, setSelectedTrack] = useState<string | null>(null)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const tlHandle = useRef<TimelineHandle | null>(null)
+  const { announce, regions } = useAnnouncer()
 
   // Switching sequences starts at 0 with nothing selected.
   const [lastSeq, setLastSeq] = useState(seqId)
-  if (lastSeq !== seqId) { setLastSeq(seqId); setPlayheadUs(0); setPlaying(false); setSelection([]); setNotice(null) }
+  if (lastSeq !== seqId) {
+    setLastSeq(seqId); setPlayheadUs(0); setPlaying(false); setSelection([]); setNotice(null)
+    setSelectedTrack(null); setRate(1); setReverse(0)
+  }
 
   const select = (id: string | null) => setParams((p) => {
     const n = new URLSearchParams(p)
@@ -122,12 +156,14 @@ export default function VideoStudioPage() {
     return out
   }, [usedIds, analysis.byId])
   const edit = seq.edit
-  const commit = useCallback((r: EditResult) => {
-    if (!r.ok) { setNotice({ text: r.error, err: true }); return }
-    edit(() => r.doc)
+  const commit = useCallback((r: EditResult, opts?: { group?: string; say?: string }) => {
+    if (!r.ok) { setNotice({ text: r.error, err: true }); return false }
+    edit(() => r.doc, opts?.group ? { group: opts.group } : undefined)
     if (r.select) setSelection(r.select)
     setNotice(r.note ? { text: r.note, err: false } : null)
-  }, [edit])
+    if (opts?.say) announce(opts.say)
+    return true
+  }, [edit, announce])
 
   // Adding a video with sound when every audio track is locked is refused;
   // the picture alone is only added when the user explicitly chooses it.
@@ -159,36 +195,172 @@ export default function VideoStudioPage() {
     },
   }), [doc, playheadUs, selection, media, commit, edit, addMedia])
 
-  // Keyboard: Ctrl+S save, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo/redo, Space
-  // play, S split, Delete lift, Shift+Delete ripple, Escape deselect.
-  const { saveNow, undo, redo } = seq
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase()
-      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); if (!previewing) void saveNow(); return }
-      if (typing(e) || !doc) return
-      if (previewing && k !== ' ') return              // the Auto Edit result is read-only
-      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
-      if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return }
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (k === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') {
-        // Resume audio inside the keydown itself (browser autoplay rules).
-        e.preventDefault(); unlockAudio(); setView('quick'); setPlaying((p) => !p)
-      }
-      else if (k === 's') { e.preventDefault(); actions.split() }
-      else if (k === 'delete' || k === 'backspace') { e.preventDefault(); if (e.shiftKey) actions.ripple(); else actions.lift() }
-      else if (k === 'escape') setSelection([])
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [saveNow, undo, redo, doc, actions, previewing])
-
-  // Selection only keeps clips that still exist (after undo, delete, reload).
+  // Selection only keeps clips and captions that still exist (after undo, delete, reload).
   const liveSelection = useMemo(() => {
     if (!doc) return []
-    const ids = new Set(doc.tracks.flatMap((t) => (t.kind === 'caption' ? [] : t.items.map((i) => i.id))))
+    const ids = new Set(allSelectable(doc))
     return selection.filter((id) => ids.has(id))
   }, [doc, selection])
+
+  // ── Keyboard (PHASE3_M6_PLAN §8.1; the table is keymap.ts, also shown by ?) ──
+  const { saveNow, undo, redo } = seq
+  const fpsNow = doc?.settings.fps
+  const frameUs = fpsNow ? (1e6 * fpsNow.den) / fpsNow.num : 33_333
+  const stepPlayhead = useCallback((us: number) => {
+    if (!doc) return
+    setPlaying(false); setReverse(0); setRate(1)
+    const t = Math.max(0, Math.min(sequenceEnd(doc), toFrame(us, doc.settings.fps)))
+    setPlayheadUs(t); setView('quick')
+  }, [doc])
+  const doNudge = useCallback((step: NudgeStep) => {
+    if (!doc || !liveSelection.length) { announce('Select clips or captions to nudge.', true); return }
+    const ids = liveSelection
+    const n = 'frames' in step ? step.frames : step.seconds
+    const unit = 'frames' in step ? 'frame' : 'second'
+    commit(nudge(doc, ids, step, media), { group: `nudge:${[...ids].sort().join(',')}`,
+      say: `${selectionText(doc, ids).replace(' selected', '')} moved ${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'earlier' : 'later'}` })
+  }, [doc, media, commit, announce, liveSelection])
+  useEffect(() => {
+    const onUp = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'k') kHeld.current = false }
+    const onBlur = () => { kHeld.current = false }
+    const onKey = (e: KeyboardEvent) => {
+      const action = matchKey(e)
+      if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow(); return }
+      if (!action || dialogOpen() || !doc) return
+      const target = e.target as HTMLElement | null
+      if (ownsKeys(target)) return                    // text, number, select and slider fields keep their keys
+      // Buttons, links, checkboxes and radios keep Space and Enter (they press or tick them).
+      const onButton = target?.tagName === 'BUTTON' || target?.tagName === 'A' || target?.tagName === 'INPUT'
+      const onItem = !!target?.closest('[data-clip], [data-cue]')
+      if (onButton && (action === 'playPause' || action === 'toggleSelect')) return   // Space / Enter press the button
+      if (previewing && !['playPause', 'shuttleForward', 'shuttleBack', 'shuttleStop', 'frameBack', 'frameForward', 'secondBack',
+        'secondForward', 'home', 'end', 'zoomIn', 'zoomOut', 'help'].includes(action)) return   // the Auto Edit result is read-only
+      const k = e.key.toLowerCase()
+      switch (action) {
+        case 'playPause':
+          // Resume audio inside the keydown itself (browser autoplay rules).
+          e.preventDefault(); unlockAudio(); setView('quick'); setReverse(0); setRate(1); setPlaying((p) => !p); return
+        case 'shuttleForward':
+        case 'shuttleBack':
+        case 'shuttleStop': {
+          e.preventDefault()
+          if (k === 'k') { kHeld.current = true; setPlaying(false); setReverse(0); setRate(1); announce('Paused'); return }
+          if (kHeld.current) { stepPlayhead(playheadUs + (k === 'l' ? frameUs : -frameUs)); return }   // K held: one frame
+          const cur = playing ? rate : reverse ? -reverse : 0
+          const next = nextShuttle(cur, k as 'j' | 'l')
+          if (next > 0) {
+            unlockAudio(); setView('quick'); setReverse(0); setRate(next); setPlaying(true)
+            announce(next === 1 ? 'Playing' : `Playing at ${next}×`)
+          } else {
+            setPlaying(false); setRate(1); setReverse(-next); setView('quick')
+            announce(`Stepping backward${-next > 1 ? ` at ${-next}×` : ''}, without sound`)
+          }
+          return
+        }
+        case 'frameBack': e.preventDefault(); stepPlayhead(playheadUs - frameUs); return
+        case 'frameForward': e.preventDefault(); stepPlayhead(playheadUs + frameUs); return
+        case 'secondBack': e.preventDefault(); stepPlayhead(playheadUs - 1e6); return
+        case 'secondForward': e.preventDefault(); stepPlayhead(playheadUs + 1e6); return
+        case 'home': e.preventDefault(); stepPlayhead(0); return
+        case 'end': e.preventDefault(); stepPlayhead(sequenceEnd(doc)); return
+        case 'nudgeFrameBack': e.preventDefault(); doNudge({ frames: -1 }); return
+        case 'nudgeFrameForward': e.preventDefault(); doNudge({ frames: 1 }); return
+        case 'nudgeSecondBack': e.preventDefault(); doNudge({ seconds: -1 }); return
+        case 'nudgeSecondForward': e.preventDefault(); doNudge({ seconds: 1 }); return
+        case 'zoomIn': e.preventDefault(); tlHandle.current?.zoom(1); return
+        case 'zoomOut': e.preventDefault(); tlHandle.current?.zoom(-1); return
+        case 'selectAll': {
+          // Only from the timeline, the caption list or the page itself (Ctrl+A in other places stays the browser's).
+          const inTimeline = !!target?.closest('.tl-panel, .cue-list') || target === document.body || !target
+          if (!inTimeline) return
+          e.preventDefault(); setSelection(allSelectable(doc)); return
+        }
+        case 'focusPrevClip': case 'focusNextClip': case 'focusPrevTrack': case 'focusNextTrack': {
+          if (!target?.closest('.tl-panel') && target !== document.body) return
+          e.preventDefault()
+          const dir = action === 'focusPrevClip' ? 'prev' : action === 'focusNextClip' ? 'next' : action === 'focusPrevTrack' ? 'up' : 'down'
+          const cur = target?.closest<HTMLElement>('[data-clip], [data-cue]')
+          const id = moveFocus(doc, cur?.dataset.clip ?? cur?.dataset.cue ?? null, dir)
+          if (id) tlHandle.current?.focusItem(id)
+          return
+        }
+        case 'toggleSelect': {
+          if (!onItem) return
+          e.preventDefault()
+          const el = target!.closest<HTMLElement>('[data-clip], [data-cue]')!
+          const id = el.dataset.clip ?? el.dataset.cue!
+          setSelection((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]))
+          return
+        }
+        case 'help': e.preventDefault(); setHelpOpen(true); return
+        case 'undo': e.preventDefault(); undo(); return
+        case 'redo': e.preventDefault(); redo(); return
+        case 'split': e.preventDefault(); actions.split(); return
+        case 'lift': e.preventDefault(); actions.lift(); return
+        case 'ripple': e.preventDefault(); actions.ripple(); return
+        case 'deselect': setSelection([]); return
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onUp)
+    window.addEventListener('blur', onBlur)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', onBlur) }
+  }, [saveNow, undo, redo, doc, actions, previewing, playheadUs, playing, rate, reverse, frameUs, stepPlayhead, doNudge, announce])
+
+  // J: backward play is stepped and silent (browser media cannot play backwards with sound).
+  useEffect(() => {
+    if (!reverse || !doc) return
+    const fps = doc.settings.fps
+    const id = window.setInterval(() => {
+      setPlayheadUs((p) => {
+        const next = Math.max(0, toFrame(p - REVERSE_STEP_MS * 1000 * reverse, fps))
+        if (next === 0) setReverse(0)
+        return next
+      })
+    }, REVERSE_STEP_MS)
+    return () => window.clearInterval(id)
+  }, [reverse, doc])
+
+  const liveClips = useMemo(() => (doc ? liveSelection.filter((id) => findItem(doc, id)) : []), [doc, liveSelection])
+
+  // Announcements: the selection (debounced), the playhead after keyboard steps, job progress at 10 % steps.
+  const selText = doc ? selectionText(doc, liveSelection) : ''
+  const firstSel = useRef(true)
+  useEffect(() => {
+    if (firstSel.current) { firstSel.current = false; return }
+    const t = window.setTimeout(() => announce(selText), 300)
+    return () => window.clearTimeout(t)
+  }, [selText, announce])
+  useEffect(() => {
+    if (playing || !doc) return
+    const t = window.setTimeout(() => {
+      if (document.activeElement?.closest('.tl-panel') || document.activeElement === document.body) announce(`Playhead ${timecode(playheadUs, doc.settings.fps)}`)
+    }, 600)
+    return () => window.clearTimeout(t)
+  }, [playheadUs, playing, doc, announce])
+  const jobBuckets = useRef(new Map<string, number>())
+  useEffect(() => {
+    const jobs: { id: string; label: string; status: string; progress: number }[] = []
+    for (const [mid, st] of Object.entries(analysis.byId)) {
+      const j = st?.job
+      if (j) jobs.push({ id: j.id, label: `Analysing ${media.get(mid)?.filename ?? 'a file'}`, status: j.status, progress: j.progress })
+    }
+    if (autoEdit.job) jobs.push({ id: autoEdit.job.id, label: 'Auto Edit plan', status: autoEdit.job.status, progress: autoEdit.job.progress })
+    for (const j of jobs) {
+      const bucket = j.status === 'completed' ? 100 : Math.floor(j.progress / 10) * 10
+      const last = jobBuckets.current.get(j.id)
+      // Jobs report 'processing' while they run (JobStatus); waiting, failed and cancelled jobs say nothing here.
+      if (last === bucket || (j.status !== 'processing' && j.status !== 'completed')) continue
+      jobBuckets.current.set(j.id, bucket)
+      if (last !== undefined || bucket > 0) announce(j.status === 'completed' ? `${j.label}: done` : `${j.label}: ${bucket}%`)
+    }
+  }, [analysis.byId, autoEdit.job, media, announce])
+
+  const announceSave = seq.status
+  useEffect(() => {
+    if (announceSave === 'saved' && seq.revision > 1) announce(`Saved, revision ${seq.revision}`)
+    if (announceSave === 'conflict' || announceSave === 'invalid') announce('Not saved', true)
+  }, [announceSave, seq.revision, announce])
 
   const clipCount = doc ? doc.tracks.reduce((n, t) => n + (t.kind === 'caption' ? t.cues.length : t.items.length), 0) : 0
 
@@ -256,8 +428,8 @@ export default function VideoStudioPage() {
                 rendered again.
               </UnavailableNotice>
             ) : view === 'quick' && doc ? (
-              <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing}
-                onTime={setPlayheadUs} onPlaying={setPlaying} />
+              <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing} rate={rate}
+                onTime={setPlayheadUs} onPlaying={onPreviewPlaying} />
             ) : view === 'quick' ? (
               <EmptyState icon={<Film size={22} />} title="Open a sequence to preview it">
                 Quick preview plays the timeline. Create a sequence with “New” under Sequences, then drag files onto it.
@@ -299,6 +471,8 @@ export default function VideoStudioPage() {
         }
         return (
           <>
+            {regions}
+            {helpOpen && <KeyboardHelp onClose={() => setHelpOpen(false)} />}
             {seq.otherTabSaved && seq.status === 'saved' && (
               <div className="tl-banner" role="status">
                 This sequence was changed in another tab or window.
@@ -325,12 +499,13 @@ export default function VideoStudioPage() {
               durationUs={previewing ? autoEdit.preview!.duration_us : Math.max(s.duration_us, sequenceEnd(doc))}
               status={seq.status} revision={seq.revision} message={seq.message}
               playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
-              selection={liveSelection} onSelect={setSelection} onCommit={commit} onSave={() => void seq.saveNow()}
+              selection={liveSelection} onSelect={setSelection} onCommit={(r) => { commit(r) }} onSave={() => void seq.saveNow()}
               marks={marks} plan={planView} readOnly={previewing}
+              selectedTrack={selectedTrack} handleRef={tlHandle}
+              onSelectTrack={(id) => { setSelectedTrack(id); if (id) { setSelection([]); setTab('inspector') } }}
               undo={seq.undo} redo={seq.redo} canUndo={seq.canUndo} canRedo={seq.canRedo} actions={actions} />
             {seq.conflict && (
-              <div className="dialog-backdrop">
-                <div className="dialog" role="alertdialog" aria-modal="true" aria-label="Sequence changed elsewhere">
+              <ModalDialog role="alertdialog" label="Sequence changed elsewhere">
                   <h2>Changed in another tab</h2>
                   <p className="muted">
                     “{s.name}” was saved somewhere else (revision {seq.conflict.sequence.revision}) after this tab
@@ -343,8 +518,7 @@ export default function VideoStudioPage() {
                     <Button onClick={() => void saveMineAsCopy(project.id)}>Save mine as a copy</Button>
                     <Button variant="primary" onClick={() => void seq.resolveConflict('mine')}>Keep mine</Button>
                   </div>
-                </div>
-              </div>
+              </ModalDialog>
             )}
           </>
         )
@@ -361,12 +535,16 @@ export default function VideoStudioPage() {
           <div className="assist-body">
             {tab === 'inspector' && (
               <>
-                {doc && liveSelection.length > 0 && (
-                  <ClipInspector doc={doc} selection={liveSelection} media={media} onCommit={commit}
+                {doc && liveClips.length === 0 && selectedTrack && doc.tracks.some((t) => t.id === selectedTrack) && (
+                  <TrackInspector doc={doc} trackId={selectedTrack} onCommit={(r) => { commit(r) }}
+                    onProps={(patch) => edit((d) => setTrackProps(d, selectedTrack, patch))} />
+                )}
+                {doc && liveClips.length > 0 && (
+                  <ClipInspector doc={doc} selection={liveClips} media={media} onCommit={(r) => { commit(r) }}
                     onTrackGain={(id, db) => edit((d) => setTrackProps(d, id, { gain_db: db }))}
                     onLink={actions.link} onUnlink={actions.unlink} onDelete={actions.lift} />
                 )}
-                {doc && s && liveSelection.length === 0 && (
+                {doc && s && liveClips.length === 0 && !(selectedTrack && doc.tracks.some((t) => t.id === selectedTrack)) && (
                   <>
                     <dl className="meta-list" aria-label="Sequence details">
                       <dt>Sequence</dt><dd>{s.name}</dd>

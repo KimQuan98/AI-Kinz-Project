@@ -1,0 +1,91 @@
+{
+  "console_errors": [],
+  "checks": {
+    "box_selects_3_clips_on_2_tracks": true,
+    "box_add_with_ctrl_shift_and_escape_cancels": true,
+    "plain_drag_still_moves_the_playhead": true,
+    "bin_drop_at_the_playhead_still_works": true,
+    "tracks_rename_and_reorder": true,
+    "locked_reorder_refused": true,
+    "reload_restores_tracks": true,
+    "other_user_gets_404": true
+  },
+  "notes": {
+    "box": {
+      "first": [
+        "c_t",
+        "c_v1",
+        "c_v2"
+      ],
+      "empty": [],
+      "added": [
+        "c_t",
+        "c_v2"
+      ],
+      "after_cancel": [
+        "c_t",
+        "c_v2"
+      ]
+    },
+    "tracks": {
+      "before_refused": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "after_refused": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "refused": " \u201cOverlay\u201d is locked, so it cannot be moved. Unlock it first.",
+      "heads": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Score, audio track",
+        "Dialogue, audio track",
+        "Captions, caption track"
+      ],
+      "heads_after_reload": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Score, audio track",
+        "Dialogue, audio track",
+        "Captions, caption track"
+      ],
+      "saved": [
+        [
+          "video",
+          "Video 1",
+          false
+        ],
+        [
+          "video",
+          "Overlay",
+          true
+        ],
+        [
+          "audio",
+          "Score",
+          false
+        ],
+        [
+          "audio",
+          "Dialogue",
+          false
+        ],
+        [
+          "caption",
+          "Captions",
+          false
+        ]
+      ]
+    }
+  },
+  "passed": 8,
+  "total": 8
+}

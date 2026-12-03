@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Clapperboard, Eye, EyeOff, Info, Loader2, Scissors, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react'
 import { useState } from 'react'
+import { ModalDialog } from '../../components/Dialog'
 import { Button } from '../../components/ui'
 import type { MediaInfo } from './commands'
 import type { PlanGoal, PlanOp, PlanRecord, Timeline } from '../../types/video'
@@ -278,8 +279,7 @@ export function AutoEditPanel({ ae, doc, revision, saved, media, speechInstalled
       )}
 
       {confirm && plan && totals && (
-        <div className="dialog-backdrop">
-          <div className="dialog" role="alertdialog" aria-modal="true" aria-label="Apply Auto Edit">
+        <ModalDialog role="alertdialog" label="Apply Auto Edit" onEscape={() => setConfirm(false)}>
             <h2>Apply {totals.enabled} change{totals.enabled === 1 ? '' : 's'}?</h2>
             <p className="muted">
               {totals.removedUs ? `Removes ${clock(totals.removedUs)} on ${plan.plan.ripple_tracks.map(trackName).join(', ')}. ` : ''}
@@ -291,8 +291,7 @@ export function AutoEditPanel({ ae, doc, revision, saved, media, speechInstalled
               <Button onClick={() => setConfirm(false)}>Cancel</Button>
               <Button variant="primary" onClick={() => { setConfirm(false); void ae.apply() }}>Apply</Button>
             </div>
-          </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   )

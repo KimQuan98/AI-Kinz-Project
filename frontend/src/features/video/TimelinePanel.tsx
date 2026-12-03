@@ -2,13 +2,16 @@ import {
   AlertTriangle, Captions, Check, CloudOff, Eye, EyeOff, Headphones, Link2, Loader2, Lock, LockOpen, Magnet, Maximize2, Minus,
   Music, Plus, Redo2, Save, ScanSearch, Scissors, Trash2, Undo2, Unlink2, Video, Volume2, VolumeX,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent,
+  type RefObject } from 'react'
 import { Button } from '../../components/ui'
 import type { PrepareStatus, Timeline, Track } from '../../types/video'
 import { ClipFilmstrip, ClipWaveform } from './ClipVisuals'
 import {
-  type EditResult, type Item, type MediaInfo, itemEnd, itemLen, moveClips, sequenceEnd, snapDelta, snapPoints, trimClip, withLinked,
+  type EditResult, type Item, type MediaInfo, boxSelect, itemEnd, itemLen, moveClips, sequenceEnd, snapDelta, snapPoints, trimClip,
+  withLinked,
 } from './commands'
+import { clipName, cueName, rovingStops } from './a11y'
 import { fpsLabel, rulerLabel, tickStep, timecode } from './time'
 import type { SaveStatus } from './useSequence'
 import { fitPps, loadView, saveView, wheelFactor, zoomAt } from './zoom'
@@ -74,6 +77,18 @@ export interface TimelineActions {
   dropMedia: (mediaId: string, trackId: string | null, timeUs: number) => void
 }
 
+/** What the page's keyboard handler can ask the timeline to do (M6 S1). */
+export interface TimelineHandle {
+  /** Zoom one step in (+1) or out (−1) around the playhead. */
+  zoom: (dir: 1 | -1) => void
+  /** Scroll a clip or caption into view and give it keyboard focus. */
+  focusItem: (id: string) => void
+}
+
+/** Box selection in progress: times and track rows of the two corners. */
+interface Box { t0: number; t1: number; r0: number; r1: number; add: boolean; base: string[]; x0: number; y0: number; moved: boolean }
+const AUTO_SCROLL_PX = 36
+
 interface Drag {
   mode: 'move' | 'start' | 'end'
   id: string
@@ -122,6 +137,10 @@ export function TimelinePanel(props: {
   plan?: { shading: PlanShading; highlight?: [number, number] | null } | null
   /** Showing a plan's result: nothing can be edited until the user goes back. */
   readOnly?: boolean
+  /** The track shown in the Track inspector (M6). */
+  selectedTrack?: string | null
+  onSelectTrack?: (id: string | null) => void
+  handleRef?: RefObject<TimelineHandle | null>
 }) {
   const { sequenceId, doc, media, prep, playheadUs, selection, onSelect, onCommit, onPlayhead, actions } = props
   const fps = doc.settings.fps
@@ -140,6 +159,11 @@ export function TimelinePanel(props: {
   const ppsRef = useRef(pps)
   useEffect(() => { ppsRef.current = pps })
   const readOnly = !!props.readOnly
+  // Roving focus (M6): one tab stop per track, the clip last focused there.
+  const [remembered, setRemembered] = useState<Record<string, string>>({})
+  const pendingFocus = useRef<string | null>(null)
+  const [box, setBox] = useState<Box | null>(null)
+  const boxRef = useRef<Box | null>(null)
   // The visible part of the timeline (virtualisation, M5): updated on scroll and resize.
   const [viewport, setViewport] = useState({ left: 0, w: 1600 })
   const vpFrame = useRef(0)
@@ -262,6 +286,89 @@ export function TimelinePanel(props: {
     if (px > viewW - 30 || px < 0) el.scrollLeft = Math.max(0, (playheadUs / 1e6) * pps - viewW * 0.1)
   }, [playheadUs, props.playing, pps])
 
+  // ── keyboard: zoom around the playhead, move focus to a clip (M6) ──
+  const scrollToTime = useCallback((startUs: number, endUs: number) => {
+    const el = scrollRef.current
+    if (!el) return
+    const viewW = el.clientWidth - headW()
+    const a = (startUs / 1e6) * ppsRef.current, b = (endUs / 1e6) * ppsRef.current
+    if (a >= el.scrollLeft && b <= el.scrollLeft + viewW) return            // already fully in view
+    // Show its start; if it fits, scroll only as far as needed to show its end too.
+    const fits = b - a <= viewW - 48
+    el.scrollLeft = Math.max(0, fits && a > el.scrollLeft ? b - viewW + 24 : a - 24)
+  }, [])
+  const latestDoc = useRef(doc)
+  useEffect(() => { latestDoc.current = doc })
+  const [focusTick, setFocusTick] = useState(0)
+  useImperativeHandle(props.handleRef, () => ({
+      zoom: (dir: 1 | -1) => zoomButton(dir > 0 ? 1.5 : 1 / 1.5),
+      focusItem: (id: string) => {
+        const d = latestDoc.current
+        for (const t of d.tracks) {
+          const hit = t.kind === 'caption' ? t.cues.find((c) => c.id === id) : (t.items as Item[]).find((i) => i.id === id)
+          if (!hit) continue
+          scrollToTime(hit.start_us, 'end_us' in hit ? hit.end_us : itemEnd(hit))
+          setRemembered((r) => ({ ...r, [t.id]: id }))
+          pendingFocus.current = id
+          setFocusTick((n) => n + 1)
+          return
+        }
+      },
+  }))
+  useLayoutEffect(() => {
+    const id = pendingFocus.current
+    if (!id) return
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-clip="${id}"], [data-cue="${id}"]`)
+    if (!el) return
+    pendingFocus.current = null
+    el.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+  void focusTick
+
+  // ── box selection: Shift+drag on an empty lane (Ctrl+Shift adds) ──
+  const rowOf = (clientY: number) => {
+    const g = scrollRef.current?.querySelector<HTMLElement>('.tl-grid')
+    if (!g) return 0
+    const y = clientY - g.getBoundingClientRect().top - RULER_H
+    return Math.max(0, Math.min(latestDoc.current.tracks.length - 1, Math.floor(y / TRACK_H)))
+  }
+  const boxIds = (b: Box) => {
+    const d = latestDoc.current
+    const [r0, r1] = [Math.min(b.r0, b.r1), Math.max(b.r0, b.r1)]
+    const hits = boxSelect(d, b.t0, b.t1, d.tracks.slice(r0, r1 + 1).map((t) => t.id))
+    return b.add ? [...new Set([...b.base, ...hits])] : hits
+  }
+  const autoScroll = useRef<number | null>(null)
+  const lastPointer = useRef({ x: 0, y: 0 })
+  const updateBox = (clientX: number, clientY: number) => {
+    const b = boxRef.current
+    const ruler = rulerRef.current
+    if (!b || !ruler) return
+    lastPointer.current = { x: clientX, y: clientY }
+    if (Math.abs(clientX - b.x0) >= CLICK_SLOP_PX || Math.abs(clientY - b.y0) >= CLICK_SLOP_PX) b.moved = true
+    if (!b.moved) return
+    b.t1 = timeAt(clientX, ruler)
+    b.r1 = rowOf(clientY)
+    setBox({ ...b })
+    onSelect(boxIds(b))
+  }
+  const stopAutoScroll = () => { if (autoScroll.current) { window.clearInterval(autoScroll.current); autoScroll.current = null } }
+  const endBox = (cancel: boolean) => {
+    const b = boxRef.current
+    boxRef.current = null
+    setBox(null)
+    stopAutoScroll()
+    if (b && cancel) onSelect(b.base)
+  }
+  useEffect(() => {
+    if (!box) return
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endBox(true) } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  })
+  useEffect(() => stopAutoScroll, [])
+
   // ── panel resize (unchanged from M1) ──
   const persistH = (h: number) => { try { window.localStorage.setItem(HEIGHT_KEY, String(Math.round(h))) } catch { /* ignore */ } }
   const clampH = (h: number) => Math.max(MIN_TIMELINE_H, Math.min(Math.round(window.innerHeight * 0.75), h))
@@ -356,13 +463,19 @@ export function TimelinePanel(props: {
     return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); window.removeEventListener('blur', off) }
   }, [])
   const shown = dragView?.doc ?? doc
+  const stops = rovingStops(doc, remembered)
   const visibleS = Math.max(60, Math.max(props.durationUs, sequenceEnd(shown)) / 1e6 + 20)
   const width = Math.ceil(visibleS * pps)
   const step = tickStep(pps)
   const win = visibleWindow(Math.max(0, viewport.left), Math.max(1, viewport.w), pps)
   const ticks = visibleTicks(step, win, visibleS)
   const dragging = !!dragView?.doc
-  const inView = (items: Item[]) => (dragging ? items.filter((i) => itemEnd(i) > win.t0 && i.start_us < win.t1) : visibleItems(items, win))
+  // The roving tab stop of each track is always rendered, so Tab can reach every track.
+  const inView = (items: Item[]) => {
+    const vis = dragging ? items.filter((i) => itemEnd(i) > win.t0 && i.start_us < win.t1) : visibleItems(items, win)
+    const extra = items.filter((i) => stops.has(i.id) && !vis.includes(i))
+    return extra.length ? [...vis, ...extra] : vis
+  }
   const shade = props.plan?.shading
   const shadeSpans = shade ? shadeGeometry(shade.ranges.filter(([a, b]) => b > win.t0 && a < win.t1), pps) : []
   const linkedSel = withLinked(doc, selection)
@@ -426,13 +539,7 @@ export function TimelinePanel(props: {
             onPointerDown={(e) => { scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId); onPlayhead(timeAt(e.clientX, e.currentTarget)) }}
             onPointerMove={(e) => { if (scrubbing.current) onPlayhead(timeAt(e.clientX, e.currentTarget)) }}
             onPointerUp={() => { scrubbing.current = false }}
-            onKeyDown={(e) => {
-              const frame = 1e6 * fps.den / fps.num
-              if (e.key === 'ArrowRight') { e.preventDefault(); onPlayhead(playheadUs + frame) }
-              if (e.key === 'ArrowLeft') { e.preventDefault(); onPlayhead(Math.max(0, playheadUs - frame)) }
-              if (e.key === 'Home') onPlayhead(0)
-              if (e.key === 'End') onPlayhead(sequenceEnd(doc))
-            }}>
+            data-global-keys="true">
             {ticks.map((s) => (
               <span key={s} className="tl-tick" style={{ left: s * pps }}>{rulerLabel(s, step)}</span>
             ))}
@@ -448,8 +555,13 @@ export function TimelinePanel(props: {
             const canRemove = t.kind !== 'caption' && t.items.length === 0 && kindCount > 1
             return (
               <div className="tl-row" key={t.id}>
-                <div className={`tl-track-head ${t.kind}`}>
-                  <span className="tl-track-name" title={t.name}>{trackIcon(t)} {t.name}</span>
+                <div className={`tl-track-head ${t.kind}${props.selectedTrack === t.id ? ' current' : ''}`} role="group"
+                  aria-label={`${t.name}, ${t.kind} track${t.locked ? ', locked' : ''}`}>
+                  <button type="button" className="tl-track-name" title={`${t.name}: track settings`}
+                    aria-label={`Track settings: ${t.name}`} aria-pressed={props.selectedTrack === t.id}
+                    onClick={() => props.onSelectTrack?.(props.selectedTrack === t.id ? null : t.id)}>
+                    {trackIcon(t)} <span className="tl-track-label">{t.name}</span>
+                  </button>
                   <span className="tl-track-btns" inert={readOnly || undefined}>
                     {t.kind === 'audio' ? (
                       <>
@@ -481,10 +593,25 @@ export function TimelinePanel(props: {
                   onPointerDown={(e) => {
                     if (e.button !== 0) return
                     e.currentTarget.setPointerCapture(e.pointerId)
+                    if (e.shiftKey) {                        // box selection; the playhead stays where it is
+                      const t0 = timeAt(e.clientX, e.currentTarget), r = rowOf(e.clientY)
+                      boxRef.current = { t0, t1: t0, r0: r, r1: r, add: e.ctrlKey || e.metaKey, base: selection,
+                        x0: e.clientX, y0: e.clientY, moved: false }
+                      const sc = scrollRef.current
+                      autoScroll.current = window.setInterval(() => {
+                        if (!sc || !boxRef.current?.moved) return
+                        const r2 = sc.getBoundingClientRect(), { x, y } = lastPointer.current
+                        const dx = x > r2.right - AUTO_SCROLL_PX ? 24 : x < r2.left + headW() + AUTO_SCROLL_PX ? -24 : 0
+                        const dy = y > r2.bottom - AUTO_SCROLL_PX ? 16 : y < r2.top + RULER_H + AUTO_SCROLL_PX ? -16 : 0
+                        if (dx || dy) { sc.scrollLeft += dx; sc.scrollTop += dy; updateBox(x, y) }
+                      }, 50)
+                      return
+                    }
                     laneScrub.current = { x0: e.clientX, moved: false }
                     onPlayhead(timeAt(e.clientX, e.currentTarget))
                   }}
                   onPointerMove={(e) => {
+                    if (boxRef.current) { updateBox(e.clientX, e.clientY); return }
                     const s = laneScrub.current
                     if (s) {
                       if (Math.abs(e.clientX - s.x0) >= CLICK_SLOP_PX) s.moved = true
@@ -494,9 +621,9 @@ export function TimelinePanel(props: {
                       e.currentTarget.style.cursor = nearPlayhead(x, usToPx(playheadUs)) ? 'ew-resize' : ''
                     }
                   }}
-                  onPointerUp={endLaneScrub}
-                  onPointerCancel={() => { laneScrub.current = null }}
-                  onLostPointerCapture={() => { laneScrub.current = null }}
+                  onPointerUp={() => { if (boxRef.current) endBox(false); else endLaneScrub() }}
+                  onPointerCancel={() => { laneScrub.current = null; if (boxRef.current) endBox(true) }}
+                  onLostPointerCapture={() => { laneScrub.current = null; if (boxRef.current) endBox(false) }}
                   onDragOver={(e) => {
                     if (readOnly || t.kind === 'caption' || !e.dataTransfer.types.includes('application/x-aikinz-media')) return
                     e.preventDefault(); e.dataTransfer.dropEffect = 'copy'
@@ -522,10 +649,23 @@ export function TimelinePanel(props: {
                     <span className="tl-plan-note small">Not affected by this plan</span>
                   )}
                   {t.kind === 'caption'
-                    ? visibleCues(t.cues, win).map((c) => (
-                      <span key={c.id} className="tl-cue" style={{ left: usToPx(c.start_us), width: Math.max(4, usToPx(c.end_us - c.start_us)) }}
-                        title={c.text}>{c.text}</span>
-                    ))
+                    ? [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
+                      const sel = selection.includes(c.id)
+                      return (
+                        <span key={c.id} className={`tl-cue${sel ? ' selected' : ''}`} data-cue={c.id} role="button"
+                          tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
+                          aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
+                          style={{ left: usToPx(c.start_us), width: Math.max(4, usToPx(c.end_us - c.start_us)) }}
+                          title={c.text}
+                          onFocus={() => setRemembered((r) => (r[t.id] === c.id ? r : { ...r, [t.id]: c.id }))}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return
+                            e.stopPropagation()
+                            if (e.shiftKey || e.ctrlKey || e.metaKey) onSelect(sel ? selection.filter((x) => x !== c.id) : [...selection, c.id])
+                            else onSelect([c.id])
+                          }}>{c.text}</span>
+                      )
+                    })
                     : inView(t.items as Item[]).map((it) => {
                       const m = media.get(it.media_id)
                       const len = itemLen(it)
@@ -535,8 +675,10 @@ export function TimelinePanel(props: {
                       const muted = 'muted' in it && it.muted
                       return (
                         <span key={it.id} className={`tl-clip ${t.kind}${m?.removed ? ' missing' : ''}${sel ? ' selected' : ''}${lsel ? ' linked-sel' : ''}${t.locked ? ' locked' : ''}`}
-                          style={{ left: usToPx(it.start_us), width: w }} data-clip={it.id} role="button" tabIndex={-1}
-                          aria-pressed={sel} aria-label={`${m?.filename ?? 'Missing media'} at ${timecode(it.start_us, fps)}`}
+                          style={{ left: usToPx(it.start_us), width: w }} data-clip={it.id} role="button" tabIndex={stops.has(it.id) ? 0 : -1}
+                          aria-pressed={sel} aria-label={clipName({ filename: m?.filename, track: t, start: it.start_us, end: itemEnd(it), fps,
+                            linked: !!it.link, selected: sel, muted: !!muted, locked: t.locked, speed: it.speed })}
+                          onFocus={() => setRemembered((r) => (r[t.id] === it.id ? r : { ...r, [t.id]: it.id }))}
                           title={`${m?.filename ?? 'Missing media'} · ${timecode(len, fps)}${it.speed !== 1 ? ` · ${it.speed}×` : ''}`}
                           onPointerDown={(e) => onClipDown(e, it, t)} onPointerMove={onClipMove} onPointerUp={onClipUp}
                           onPointerCancel={onClipUp}>
@@ -565,6 +707,11 @@ export function TimelinePanel(props: {
               </div>
             )
           })}
+          {box?.moved && (
+            <div className="tl-box" aria-hidden="true" style={{
+              left: `calc(var(--tl-head-w) + ${usToPx(Math.min(box.t0, box.t1))}px)`, width: Math.max(1, usToPx(Math.abs(box.t1 - box.t0))),
+              top: RULER_H + Math.min(box.r0, box.r1) * TRACK_H, height: (Math.abs(box.r1 - box.r0) + 1) * TRACK_H }} />
+          )}
           {dragView?.snapAt != null && <div className="tl-snapline" style={{ left: `calc(var(--tl-head-w) + ${usToPx(dragView.snapAt)}px)` }} aria-hidden="true" />}
           <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true">
             {/* Grab the playhead by its knob in the ruler and drag it, like scrubbing the ruler. Only the knob

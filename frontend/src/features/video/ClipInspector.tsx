@@ -1,9 +1,42 @@
 import { Link2, Trash2, Unlink2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '../../components/ui'
-import type { AudioItem, AudioTrack, Timeline, VideoItem } from '../../types/video'
-import { type ClipPatch, type EditResult, type MediaInfo, findItem, itemLen, setClipProps, withLinked } from './commands'
-import { timecode } from './time'
+import type { AudioItem, AudioTrack, Fps, Timeline, VideoItem } from '../../types/video'
+import { type ClipPatch, type EditResult, type MediaInfo, findItem, itemEnd, itemLen, setClipProps, setItemTimes, withLinked } from './commands'
+import { parseTime, timecode } from './time'
+
+/**
+ * A time field (M6 S1): the keyboard alternative to dragging a clip or its
+ * edges. Shows the timecode; accepts h:mm:ss:ff or seconds; commits on Enter
+ * or when it loses focus; Escape restores the value.
+ */
+function TimeField({ label, valueUs, fps, onCommit, disabled, help }: {
+  label: string; valueUs: number; fps: Fps; onCommit: (us: number) => void; disabled?: boolean; help: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [bad, setBad] = useState(false)
+  const id = useId()
+  const commit = () => {
+    if (draft == null) return
+    const v = parseTime(draft, fps)
+    if (v == null) { setBad(true); return }
+    setDraft(null); setBad(false)
+    if (v !== valueUs) onCommit(v)
+  }
+  return (
+    <label className="ci-field">
+      <span>{label}</span>
+      <input className="input sm" inputMode="decimal" spellCheck={false} disabled={disabled} value={draft ?? timecode(valueUs, fps)}
+        aria-invalid={bad || undefined} aria-describedby={`${id}-h`}
+        onChange={(e) => { setDraft(e.target.value); setBad(false) }} onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); commit() }
+          if (e.key === 'Escape') { e.preventDefault(); setDraft(null); setBad(false) }
+        }} />
+      <span id={`${id}-h`} className={`small ${bad ? 'form-error' : 'muted'}`}>{bad ? 'Use h:mm:ss:ff, or seconds such as 12.5.' : help}</span>
+    </label>
+  )
+}
 
 /** A number field that commits on Enter or when it loses focus (one undo step). */
 function NumberField({ label, value, min, max, step, unit, onCommit, disabled }: {
@@ -90,9 +123,23 @@ export function ClipInspector({ doc, selection, media, onCommit, onTrackGain, on
         <dt>Track</dt><dd>{track.name}{locked ? ' (locked)' : ''}</dd>
         <dt>Starts at</dt><dd>{timecode(item.start_us, fps)}</dd>
         <dt>Length</dt><dd>{timecode(itemLen(item), fps)}</dd>
+        <dt>Ends at</dt><dd>{timecode(itemEnd(item), fps)}</dd>
         {!still && <><dt>From the file</dt><dd>{timecode(item.in_us, fps)} → {timecode(item.out_us, fps)}</dd></>}
         <dt>Linked</dt><dd>{linked ? `Yes (picture and sound move together)` : 'No'}</dd>
       </dl>
+      <fieldset className="ci-times">
+        <legend className="small muted">Times{linked ? ' (the linked clip changes too)' : ''}</legend>
+        <TimeField label="Start on the timeline" valueUs={item.start_us} fps={fps} disabled={locked}
+          help="Moves the clip; its length stays the same." onCommit={(v) => onCommit(setItemTimes(doc, item.id, { start_us: v }, media))} />
+        {!still && (
+          <TimeField label="In (time in the file)" valueUs={item.in_us} fps={fps} disabled={locked}
+            help="Where the clip starts in its file; the clip stays in place and its length changes."
+            onCommit={(v) => onCommit(setItemTimes(doc, item.id, { in_us: v }, media))} />
+        )}
+        <TimeField label={still ? 'Duration' : 'Out (time in the file)'} valueUs={item.out_us} fps={fps} disabled={locked}
+          help={still ? 'How long the image is shown.' : 'Where the clip ends in its file.'}
+          onCommit={(v) => onCommit(setItemTimes(doc, item.id, { out_us: v }, media))} />
+      </fieldset>
       {!still && (
         <NumberField label="Speed" value={item.speed} min={0.25} max={4} step={0.25} unit="×" disabled={locked}
           onCommit={(v) => patch({ speed: v })} />

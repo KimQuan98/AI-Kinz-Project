@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api, saveTimelineOnExit } from '../../services/api'
 import { onSequenceSaved } from '../../services/socket'
 import type { SequenceFull, Timeline, TimelineWarning } from '../../types/video'
+import { type LastEdit, mergesWith } from './history'
 
 /** One id per page load, so this tab can ignore its own save events. */
 export const TAB_ID = Math.random().toString(36).slice(2, 12).padEnd(8, '0')
@@ -19,7 +20,7 @@ export interface SequenceState {
   warnings: TimelineWarning[]
   conflict: SequenceFull | null      // the newer server copy, when a save was refused
   otherTabSaved: boolean             // another tab saved while this one had no unsaved changes
-  edit: (fn: (doc: Timeline) => Timeline) => void
+  edit: (fn: (doc: Timeline) => Timeline, opts?: { group?: string }) => void
   undo: () => void
   redo: () => void
   canUndo: boolean
@@ -150,13 +151,21 @@ export function useSequence(sid: string | null): SequenceState {
     setSt((x) => ({ ...x, doc: next, status: x.status === 'saving' ? 'saving' : 'dirty', ...depths }))
   }, [])
 
-  const edit = useCallback((fn: (doc: Timeline) => Timeline) => {
+  // The last edit's undo group (keyboard nudges of one selection within 1 s merge).
+  const lastEdit = useRef<LastEdit | null>(null)
+
+  const edit = useCallback((fn: (doc: Timeline) => Timeline, opts?: { group?: string }) => {
     const x = latest.current
     if (!x.doc || x.status === 'conflict') return
     const next = fn(x.doc)
     if (next === x.doc) return
-    past.current.push(x.doc)
-    if (past.current.length > HISTORY_MAX) past.current.shift()
+    const now = performance.now()
+    // A merged edit keeps the document from before the first edit of the group as the undo point.
+    if (!mergesWith(lastEdit.current, opts?.group, now) || !past.current.length) {
+      past.current.push(x.doc)
+      if (past.current.length > HISTORY_MAX) past.current.shift()
+    }
+    lastEdit.current = { group: opts?.group ?? null, at: now }
     future.current = []
     apply(next, { undoDepth: past.current.length, redoDepth: 0 })
   }, [apply])
@@ -164,6 +173,7 @@ export function useSequence(sid: string | null): SequenceState {
   const undo = useCallback(() => {
     const x = latest.current
     if (!x.doc || x.status === 'conflict' || !past.current.length) return
+    lastEdit.current = null
     future.current.push(x.doc)
     apply(past.current.pop()!, { undoDepth: past.current.length, redoDepth: future.current.length })
   }, [apply])
@@ -171,6 +181,7 @@ export function useSequence(sid: string | null): SequenceState {
   const redo = useCallback(() => {
     const x = latest.current
     if (!x.doc || x.status === 'conflict' || !future.current.length) return
+    lastEdit.current = null
     past.current.push(x.doc)
     apply(future.current.pop()!, { undoDepth: past.current.length, redoDepth: future.current.length })
   }, [apply])

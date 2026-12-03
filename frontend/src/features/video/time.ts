@@ -48,3 +48,28 @@ export function tickStep(pxPerSecond: number): number {
   }
   return 7200
 }
+
+/**
+ * A typed time (Clip inspector time fields), in µs, or null if it cannot be
+ * read. Accepted: the displayed timecode h:mm:ss:ff (frames at the nominal
+ * rate, like `timecode`), or seconds as h:mm:ss.sss, m:ss.sss or s.sss.
+ */
+export function parseTime(text: string, fps: Fps): number | null {
+  const s = text.trim()
+  if (!s) return null
+  const nominal = Math.max(1, Math.round(fps.num / fps.den))
+  const parts = s.split(':')
+  if (parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return null
+  if (parts.length === 4) {
+    if (parts.some((p) => p.includes('.'))) return null
+    const [h, m, sec, ff] = parts.map(Number) as [number, number, number, number]
+    if (m >= 60 || sec >= 60 || ff >= nominal) return null
+    return timeOf((h * 3600 + m * 60 + sec) * nominal + ff, fps)
+  }
+  if (parts.length > 3) return null
+  if (parts.slice(0, -1).some((p) => p.includes('.'))) return null
+  const nums = parts.map(Number)
+  if (nums.slice(1).some((v) => v >= 60)) return null
+  const secs = nums.reduce((acc, v) => acc * 60 + v, 0)
+  return Number.isFinite(secs) ? Math.round(secs * 1e6) : null
+}

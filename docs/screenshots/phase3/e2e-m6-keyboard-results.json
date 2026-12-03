@@ -1,0 +1,341 @@
+{
+  "console_errors": [],
+  "checks": {
+    "kb_add_from_bin_at_playhead_and_end": true,
+    "kb_playhead_keys": true,
+    "kb_jkl_shuttle": true,
+    "kb_zoom_keys": true,
+    "kb_roving_focus_and_enter_selects": true,
+    "kb_nudge_frames_and_second_one_undo_step": true,
+    "announce_after_nudge": true,
+    "kb_time_fields_trim_and_move": true,
+    "kb_track_rename_move_locked_refused": true,
+    "kb_track_fader": true,
+    "kb_select_all": true,
+    "help_dialog_traps_tab_escape_returns_focus": true,
+    "announce_after_save": true,
+    "kb_saved_document_matches_fixture": true,
+    "kb_reload_restores": true,
+    "focus_ring_on_every_tab_stop_unclipped": true,
+    "announce_analysis_progress": true,
+    "axe_no_serious_or_critical": true
+  },
+  "axe": {
+    "empty sequence": [],
+    "with clips": [],
+    "track inspector": [],
+    "help dialog": [],
+    "Inspector tab": [],
+    "Auto Edit tab": [],
+    "Captions tab": [],
+    "Audio tab": [],
+    "Analyze tab": [],
+    "clear-analysis confirm": []
+  },
+  "focus": {
+    "stops": 71,
+    "problems": []
+  },
+  "announcements": [
+    [
+      "polite",
+      "1 clip selected"
+    ],
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 10%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 20%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 30%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 40%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 50%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 60%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 70%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: 80%"
+    ],
+    [
+      "polite",
+      "Analysing long.mp4: done"
+    ]
+  ],
+  "notes": {
+    "playhead": [
+      "0:00:40:00",
+      "0:00:00:00",
+      "0:00:00:03",
+      "0:00:01:03",
+      "0:00:01:02"
+    ],
+    "jkl": {
+      "badge": "2\u00d7",
+      "paused_at": "0:00:02:17",
+      "k_plus_l": "0:00:02:18",
+      "after_j": "0:00:02:01"
+    },
+    "roving": {
+      "seen": [
+        "c_3gd024fx",
+        "c_1iexfnn3",
+        "c_t0jggs8e",
+        "c_1iexfnn3",
+        "c_3gd024fx"
+      ],
+      "tab_stops": 2
+    },
+    "nudge": {
+      "moved": "Clip clean.mp4 on Video 1, 0:00:21:02 to 0:00:41:02, linked, selected",
+      "undone": "Clip clean.mp4 on Video 1, 0:00:20:00 to 0:00:40:00, linked, selected",
+      "redone": "Clip clean.mp4 on Video 1, 0:00:21:02 to 0:00:41:02, linked, selected",
+      "said": [
+        "1 clip moved 1 frame later",
+        "1 clip moved 1 frame later",
+        "1 clip moved 1 second later"
+      ]
+    },
+    "after_second_undo": "Clip clean.mp4 on Video 1, 0:00:20:00 to 0:00:40:00, linked, selected",
+    "focus_after_start_enter": "<input class=\"input sm\" inputmode=\"decimal\" spellcheck=\"false\" aria-describedby=\"_r_3_-h\" value=\"0:00:30:00\">",
+    "tracks": {
+      "before": [
+        "B-roll, video track",
+        "Video 1, video track",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "after": [
+        "Video 1, video track",
+        "B-roll, video track",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "refused": " \u201cB-roll\u201d is locked, so it cannot be moved. Unlock it first.",
+      "locked": [
+        "Video 1, video track",
+        "B-roll, video track, locked",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "final": [
+        "Video 1, video track",
+        "B-roll, video track",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ]
+    },
+    "time_fields": {
+      "after_out": "Clip clean.mp4 on Video 1, 0:00:20:00 to 0:00:25:00, linked, selected",
+      "after_start": "Clip clean.mp4 on Video 1, 0:00:30:00 to 0:00:35:00, linked, selected",
+      "invalid": "true"
+    },
+    "saved_document": [
+      {
+        "kind": "video",
+        "name": "Video 1",
+        "locked": false,
+        "items": [
+          {
+            "file": "clean.mp4",
+            "start_us": 30000000,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true
+          }
+        ]
+      },
+      {
+        "kind": "video",
+        "name": "B-roll",
+        "locked": false,
+        "items": []
+      },
+      {
+        "kind": "audio",
+        "name": "Dialogue",
+        "locked": false,
+        "gain_db": -2.0,
+        "items": [
+          {
+            "file": "tone_wav.wav",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 20000000,
+            "linked": false
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 30000000,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "name": "Music",
+        "locked": false,
+        "gain_db": 0.0,
+        "items": []
+      },
+      {
+        "kind": "caption",
+        "name": "Captions",
+        "locked": false
+      }
+    ],
+    "analyse_button": "<button type=\"button\" class=\"btn primary sm\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round",
+    "analysis_shown": {
+      "percent_seen": [
+        "0%",
+        "3%",
+        "5%",
+        "7%",
+        "11%",
+        "12%",
+        "16%",
+        "18%",
+        "22%",
+        "23%",
+        "27%",
+        "29%",
+        "33%",
+        "34%",
+        "36%",
+        "40%",
+        "42%",
+        "45%",
+        "47%",
+        "51%",
+        "53%",
+        "55%",
+        "57%",
+        "60%",
+        "65%",
+        "68%",
+        "72%",
+        "76%",
+        "80%",
+        "83%",
+        "87%",
+        "89%",
+        "0%"
+      ],
+      "seconds": 5.3
+    },
+    "progress": [
+      "Analysing long.mp4: 10%",
+      "Analysing long.mp4: 20%",
+      "Analysing long.mp4: 30%",
+      "Analysing long.mp4: 40%",
+      "Analysing long.mp4: 50%",
+      "Analysing long.mp4: 60%",
+      "Analysing long.mp4: 70%",
+      "Analysing long.mp4: 80%",
+      "Analysing long.mp4: done"
+    ]
+  },
+  "announcements_before_reload": [
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "Playing"
+    ],
+    [
+      "polite",
+      "2 clips selected"
+    ],
+    [
+      "polite",
+      "Playing at 2\u00d7"
+    ],
+    [
+      "polite",
+      "Paused"
+    ],
+    [
+      "polite",
+      "Saved, revision 2"
+    ],
+    [
+      "polite",
+      "Playhead 0:00:02:17"
+    ],
+    [
+      "polite",
+      "Paused"
+    ],
+    [
+      "polite",
+      "Stepping backward, without sound"
+    ],
+    [
+      "polite",
+      "Paused"
+    ],
+    [
+      "polite",
+      "Playhead 0:00:02:01"
+    ],
+    [
+      "polite",
+      "1 clip moved 1 frame later"
+    ],
+    [
+      "polite",
+      "1 clip moved 1 frame later"
+    ],
+    [
+      "polite",
+      "1 clip moved 1 second later"
+    ],
+    [
+      "polite",
+      "1 clip selected"
+    ],
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "3 clips selected"
+    ],
+    [
+      "polite",
+      "Playhead 0:00:00:00"
+    ]
+  ],
+  "axe_blocking": [],
+  "passed": 18,
+  "total": 18
+}

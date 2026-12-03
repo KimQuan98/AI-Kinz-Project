@@ -16,6 +16,8 @@ a { color: var(--secondary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--radius-sm); }
+/* Focus scrolling leaves room for the ring, so a scrolling panel never cuts it off. */
+:where(a, button, input, select, textarea, [tabindex]) { scroll-margin: 8px; }
 .muted { color: var(--ink-3); }
 .small { font-size: var(--fs-small); }
 .nowrap { white-space: nowrap; }
@@ -122,6 +124,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-bottom: 2px solid transparent; white-space: nowrap;
 }
 .tab:hover { color: var(--ink); }
+/* The tab strip scrolls sideways (so it clips): the ring is drawn inside the tab. */
+.tab:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); border-radius: 0; }
 .tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--primary); }
 .tab .count { margin-left: 6px; color: var(--ink-3); font-weight: 500; }
 
@@ -345,3 +349,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .removed-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .removed-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .rail-note { font-size: 12px; color: var(--ink-2); background: var(--card); border-radius: 10px; padding: 8px 10px; display: flex; gap: 8px; justify-content: space-between; align-items: flex-start; }
+
+/* Respect the system's reduced-motion setting (M6 accessibility). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
