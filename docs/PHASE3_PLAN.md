@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (`823e13c`) was formally approved on 2026-12-03 and M6 implementation authorised. **M6: in progress** (five stages, one commit each): S1 formally accepted (`ec30a84`, `39c65fe`, `e33480d`); S2 (captions without transcription) formally accepted (`c9a8846`, `651e206`, `d13f139`); an owner-requested S2 UX follow-up in review, S3 on hold until then; M6 is accepted only after S5. M7 and M8: not started. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (`823e13c`) was formally approved on 2026-12-03 and M6 implementation authorised. **M6: in progress** (five stages, one commit each): S1 formally accepted (`ec30a84`, `39c65fe`, `e33480d`); S2 (captions without transcription) formally accepted (`c9a8846`, `651e206`, `d13f139`); the owner-requested S2 UX follow-up formally accepted (`85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`), including M6 amendment A1 (no per-caption maximum); **S3 (audio) authorised and in progress**; S4 locked until S3 is accepted; M6 is accepted only after S5. M7 and M8: not started. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -761,7 +761,7 @@ Everything else is signal processing plus rule-based recommendations, and the UI
 
 ## 8. Captions and audio (M6)
 
-> **Detailed plan:** `PHASE3_M6_PLAN.md`. Revision 1 (`79f0c36`) was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (two block-merge edge cases) is in review. Implementation is not yet authorised.
+> **Detailed plan:** `PHASE3_M6_PLAN.md`. Revision 1 (`79f0c36`) was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (`823e13c`, two block-merge edge cases) was formally approved on 2026-12-03 and implementation authorised, stage by stage (S1–S5).
 >
 > **Decisions recorded in the revision 1 review:**
 > - C1–C8, C10–C12: approved as recommended, with the revision 2 corrections.
@@ -850,7 +850,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | M3 | Accepted |
 | M4 | Accepted (`dfa0baf`) |
 | M5 | **Formally accepted**: `c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b` |
-| M6 | **In progress**: `PHASE3_M6_PLAN.md` revision 4 formally approved (2026-12-03). S1 (keyboard, tracks, accessibility) and S2 (captions without transcription) formally accepted; the owner-requested S2 UX follow-up in review; S3–S5 not started (S3 on hold until the follow-up is reviewed). Accepted only after S5 and the full checklist |
+| M6 | **In progress**: `PHASE3_M6_PLAN.md` revision 4 formally approved (2026-12-03). S1 (keyboard, tracks, accessibility) and S2 (captions without transcription) formally accepted; the owner-requested S2 UX follow-up formally accepted (`85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`; amendment A1 included); S3 (audio) authorised and in progress; S4 and S5 not started. Accepted only after S5 and the full checklist |
 | M7 | Not started |
 | M8 | Not started |
 

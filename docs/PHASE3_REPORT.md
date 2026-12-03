@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. An owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts) submitted for review; S3 is on hold until it is reviewed. S3–S5 not started. M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio) authorised and in progress.** S4 and S5 not started; S4 is locked until S3 is accepted. M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -52,8 +52,8 @@ A living report: each milestone adds its section with the results that were actu
 | Short-form 9:16 framing | **Partial** (M5): one static, face-centred horizontal offset per clip (YuNet, optional download); no tracking, no keyframes. Without the model the picture is centred and the plan says so. |
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
-| Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts in review). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
-| Audio editing and mixing (clip gain, mixer, ducking) | **Not implemented** (M6 S3). The Audio tab says so. |
+| Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
+| Audio editing and mixing (clip gain, mixer, ducking) | **Not implemented** (M6 S3, authorised and in progress). The Audio tab says so. |
 | Rendered video export | **Not implemented** (M7). |
 | Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
@@ -2035,6 +2035,20 @@ Screenshots: `71-m6-caption-drag-live-after-40s.png` and `71-m6-caption-drag-liv
 The test uses disposable accounts named `zzcapcheck…` and deletes its project at the end (soft delete). There is no account-delete route, so the three disposable accounts remain in `aikinz_users.db`.
 
 **Lesson:** after any backend change, restart the app server. A server started before the change keeps the old rules.
+
+### S2 UX follow-up: formally accepted (2026-12-03)
+
+The owner formally accepted the S2 UX follow-up, including the three commits of S2 UX review 2:
+
+| Commit | What it did |
+|---|---|
+| `e7a5178` | Low-zoom caption visibility and selection (caption groups, 2 px minimum) |
+| `af1e813` | Removed the 20-second per-caption maximum (owner amendment A1) |
+| `e979e92` | Verified long caption drags on the owner's running app server; the stale-server cause was resolved |
+
+- Owner amendment **A1** (no per-caption maximum; at least 0.2 s, at most the 4 h sequence; 1–7 s and 17 characters per second stay warnings) is **part of the accepted caption behaviour**.
+- The earlier S2 UX statements above that say "S3 stays on hold" describe the state at the time of each review. They are superseded by this acceptance.
+- **M6 S3 (audio) is authorised and in progress.** S4 is locked until S3 is independently reviewed and accepted. M6 is not complete.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
