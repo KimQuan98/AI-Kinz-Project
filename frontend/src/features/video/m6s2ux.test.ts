@@ -15,6 +15,7 @@ import {
 } from './captionLanguages'
 import type { FontCoverage } from './captionRules'
 import { ASS_TO_CSS } from './overlayGeometry'
+import { cueDrawBox, nextCueStarts } from './virtual'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -64,11 +65,26 @@ describe('caption language menu', () => {
     expect(languageLabel('fil')).toBe('fil')
   })
 
-  it('accepts standard (BCP 47) tags and every value the S2 rule accepted; rejects anything else', () => {
+  it('accepts the supported BCP 47 subset (language[-Script][-REGION][-variant]{0,2}) and every value the S2 rule accepted; rejects anything else', () => {
     for (const ok of ['fil', 'sw', 'pt-PT', 'zh-Hant-HK', 'sr-Latn-RS', 'es-419', 'de-CH-1996', 'ZH-HANT', 'en-abc', 'zh', 'yue-HK'])
       expect(validLanguage(ok), ok).toBe(true)
     for (const bad of ['', 'e', 'english', 'en_US', 'en-', '-en', 'zh-Hant-HK-x', '1en', 'en US', 'zh-Hans-Hant', 'en-<b>', 'a'.repeat(40)])
       expect(validLanguage(bad), bad).toBe(false)
+    // Outside the supported subset: extensions, private use and irregular tags.
+    for (const bad of ['en-u-ca-gregory', 'x-klingon', 'en-x-private', 'i-klingon', 'de-DE-u-co-phonebk'])
+      expect(validLanguage(bad), bad).toBe(false)
+  })
+
+  it('underscores: the stored value never has one, but a typed en_US is accepted as en-US', () => {
+    // validLanguage checks a stored value, so it refuses "en_US"; the typed field and
+    // setCaptionLanguage first normalise "_" to "-" (canonicalLanguage), then validate.
+    expect(validLanguage('en_US')).toBe(false)
+    expect(canonicalLanguage('en_US')).toBe('en-US')
+    expect(validLanguage(canonicalLanguage('en_US'))).toBe(true)
+    const { doc, track } = withCaptions()
+    const r = setCaptionLanguage(doc, track.id, 'en_US')
+    expect(r.ok && captionTracks(r.doc).at(-1)!.language).toBe('en-US')
+    expect(src('CaptionEditor.tsx')).toContain('const code = canonicalLanguage(draft)')
   })
 
   it('a typed code gets conventional casing', () => {
@@ -183,11 +199,33 @@ describe('caption resize handles (source contract)', () => {
     expect(tl).not.toContain('rect.width > 3 * EDGE_PX')
     expect(tl).toContain('cueDrag.current = { id, mode: edge, x0: e.clientX, base: doc, moved: false, result: null }')
   })
-  it('narrow cues put the handles outside the edges; their exact width is kept', () => {
+  it('narrow cues show the handles as tabs below the body, never beside it over a neighbour (S2 UX review)', () => {
     const css = readFileSync(join(HERE, '../../styles/video-studio.css'), 'utf-8')
-    expect(css).toContain('.tl-cue-wrap.narrow .cue-handle.l { left: auto; right: 100%; }')
-    expect(css).toContain('.tl-cue-wrap.narrow .cue-handle.r { right: auto; left: 100%; }')
+    expect(css).toContain('.tl-cue-wrap.narrow .cue-handle { top: 100%; bottom: auto; height: 9px; }')
+    expect(css).toContain('.tl-cue-wrap.narrow .cue-handle.l { left: auto; right: 50%;')
+    expect(css).toContain('.tl-cue-wrap.narrow .cue-handle.r { right: auto; left: 50%;')
+    expect(css).not.toContain('right: 100%')
+    expect(css).not.toContain('left: 100%')
+    expect(css).toMatch(/\.tl-cue-wrap \{ position: absolute; top: 9px; bottom: 9px; \}/)   // the tabs fit the 9 px strip
     expect(css).toMatch(/\.cue-handle \{[^}]*cursor: ew-resize;/)
-    expect(tl).toContain('style={{ left: usToPx(c.start_us), width: Math.max(4, wPx) }}')
+    expect(tl).toContain('style={cueDrawBox(c.start_us, c.end_us, nextStart.get(c.id) ?? Infinity, pps, CUE_FLOOR_PX)}')
+  })
+  it('cues are drawn on whole pixels; the 4 px floor only widens a cue into free space', () => {
+    const S = 1e6, pps = 2                                                  // 2 px per second
+    expect(cueDrawBox(0, 1 * S, Infinity, pps, 4)).toEqual({ left: 0, width: 4 })        // alone: floored
+    expect(cueDrawBox(0, 1 * S, 1 * S, pps, 4)).toEqual({ left: 0, width: 2 })           // touching: true width
+    expect(cueDrawBox(0, 1 * S, 1.5 * S, pps, 4)).toEqual({ left: 0, width: 3 })         // a 1 px gap: up to the neighbour
+    expect(cueDrawBox(0, 10 * S, 10 * S, pps, 4)).toEqual({ left: 0, width: 20 })        // wide: true width
+    // fractional px (12.58 px/s): touching cues share one whole-pixel edge, each within 0.5 px of its true time
+    const p = 12.5828125, a = cueDrawBox(60 * S, 61 * S, 61 * S, p, 4), b = cueDrawBox(61 * S, 62 * S, 62 * S, p, 4)
+    expect(a.left + a.width).toBe(b.left)
+    for (const [x, us] of [[a.left, 60 * S], [b.left, 61 * S], [b.left + b.width, 62 * S]] as const) expect(Math.abs(x - (us / S) * p)).toBeLessThanOrEqual(0.5)
+    const d = cueDrawBox(70 * S, 70.2 * S, 70.2 * S, p, 4), e = cueDrawBox(70.2 * S, 70.4 * S, 70.4 * S, p, 4)
+    expect(d.left + d.width).toBe(e.left)                                   // 0.2 s cues (~2.5 px) touching
+    expect(Number.isInteger(d.left) && Number.isInteger(d.width) && Number.isInteger(e.width)).toBe(true)
+    const cues = [{ id: 'c', start_us: 2 * S, end_us: 3 * S }, { id: 'a', start_us: 0, end_us: 1 * S },
+                  { id: 'b', start_us: 1 * S, end_us: 2 * S }, { id: 'd', start_us: 5 * S, end_us: 6 * S }]
+    const next = nextCueStarts(cues)
+    expect(Object.fromEntries(next)).toEqual({ a: 1 * S, b: 2 * S, c: 5 * S, d: Infinity })
   })
 })

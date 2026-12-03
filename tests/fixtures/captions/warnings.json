@@ -876,6 +876,30 @@
     243
    ],
    [
+    2340,
+    2340
+   ],
+   [
+    2344,
+    2344
+   ],
+   [
+    2350,
+    2350
+   ],
+   [
+    2360,
+    2360
+   ],
+   [
+    2375,
+    2375
+   ],
+   [
+    2381,
+    2381
+   ],
+   [
     8205,
     8205
    ]
@@ -2221,6 +2245,52 @@
      "message": "shown as boxes or as a system font: م ر ح ب ا"
     }
    ]
+  },
+  {
+   "name": "Arabic on an Arabic track is shown as boxes",
+   "text": "مرحبا",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "ar",
+   "warnings": [
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: م ر ح ب ا"
+    }
+   ]
+  },
+  {
+   "name": "Hindi on a Hindi track is shown as boxes",
+   "text": "नमस्ते",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Inter",
+    "max_chars_per_line": 42
+   },
+   "language": "hi",
+   "warnings": [
+    {
+     "code": "boxes",
+     "message": "shown as boxes or as a system font: न म स्ते"
+    }
+   ]
+  },
+  {
+   "name": "Hindi in Poppins",
+   "text": "नमस्ते",
+   "start_us": 0,
+   "end_us": 2000000,
+   "style": {
+    "font": "Poppins",
+    "max_chars_per_line": 42
+   },
+   "language": "hi",
+   "warnings": []
   },
   {
    "name": "Vietnamese is covered",

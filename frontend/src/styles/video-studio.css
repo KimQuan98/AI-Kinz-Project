@@ -339,8 +339,10 @@
 
 /* Caption resize handles (S2 UX follow-up). The wrapper holds the cue's exact position and width;
    the body (.tl-cue) fills it and moves the cue; the handles trim it. On a cue narrower than 21 px
-   the handles sit just outside its edges and take the pointer only while the cue is hovered or
-   selected, so they never cover a neighbour's body otherwise. */
+   the handles are two tabs hanging below the body, in the lane's empty bottom strip (the wrapper's
+   9 px bottom inset): start tab left of the cue's middle, end tab right of it. They take the pointer
+   only while the cue is hovered or selected, and they never overlap any caption body, so a press on
+   a neighbour's body always moves that neighbour (S2 UX review). */
 .tl-cue-wrap { position: absolute; top: 9px; bottom: 9px; }
 .tl-cue-wrap > .tl-cue { top: 0; bottom: 0; left: 0; right: 0; }
 .tl-cue-wrap.selected { z-index: 1; }
@@ -351,8 +353,9 @@
   border-radius: 1px; background: var(--ink); }
 .cue-handle.l { left: 0; background: rgba(245, 184, 74, 0.55); }
 .cue-handle.r { right: 0; background: rgba(245, 184, 74, 0.55); }
-.tl-cue-wrap.narrow .cue-handle.l { left: auto; right: 100%; }
-.tl-cue-wrap.narrow .cue-handle.r { right: auto; left: 100%; }
+.tl-cue-wrap.narrow .cue-handle { top: 100%; bottom: auto; height: 9px; }
+.tl-cue-wrap.narrow .cue-handle.l { left: auto; right: 50%; border-radius: 0 0 0 3px; }
+.tl-cue-wrap.narrow .cue-handle.r { right: auto; left: 50%; border-radius: 0 0 3px 0; }
 .tl-cue-wrap.narrow .cue-handle { pointer-events: none; }
 .tl-cue-wrap:hover .cue-handle, .tl-cue-wrap.selected .cue-handle, .cue-handle:focus-visible { opacity: 1; pointer-events: auto; }
 .cue-handle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); }

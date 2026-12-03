@@ -17,7 +17,7 @@
     "s5_export_srt_vtt_round_trip": true,
     "s2_import_checkpoint_while_save_in_flight": true,
     "ux_handles_cue_below_old_threshold": true,
-    "ux_handles_visible_outside_with_resize_cursor": true,
+    "ux_handles_visible_below_body_with_resize_cursor": true,
     "ux_handle_right_changes_end": true,
     "ux_handle_left_changes_start": true,
     "ux_body_moves_keeping_duration": true,
@@ -25,6 +25,16 @@
     "ux_handles_keyboard_named_slider": true,
     "ux_handles_saved": true,
     "ux_locked_track_not_editable": true,
+    "ux_touching_setup_low_zoom": true,
+    "ux_touching_no_handle_over_a_neighbour_body": true,
+    "ux_touching_press_on_b_is_b": true,
+    "ux_touching_c_moves_with_b_selected": true,
+    "ux_touching_b_moves_keeping_duration": true,
+    "ux_touching_b_handles_work": true,
+    "ux_very_narrow_floor_only_into_free_space": true,
+    "ux_very_narrow_press_on_e_is_e": true,
+    "ux_very_narrow_e_moves_and_handles_work": true,
+    "ux_touching_saved_timeline_as_expected": true,
     "ux_language_dropdown_names_and_other_last": true,
     "ux_language_listed_stores_code_and_regional_warning": true,
     "ux_language_other_custom_code": true,
@@ -136,25 +146,25 @@
       "after_drag": [
         {
           "end_us": 2000000,
-          "id": "q_1tx80w6d",
+          "id": "q_2alkqv4x",
           "start_us": 500000,
           "text": "Hello there & welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_mrsfj5we",
+          "id": "q_6acndnf8",
           "start_us": 2000000,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_9ian0iuk",
+          "id": "q_f07ufwwr",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_1qeid7xi",
+          "id": "q_ltelhil7",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -162,25 +172,25 @@
       "after_fields": [
         {
           "end_us": 2000000,
-          "id": "q_1tx80w6d",
+          "id": "q_2alkqv4x",
           "start_us": 500000,
           "text": "Hello there and welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_mrsfj5we",
+          "id": "q_6acndnf8",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_9ian0iuk",
+          "id": "q_f07ufwwr",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_1qeid7xi",
+          "id": "q_ltelhil7",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -191,25 +201,25 @@
       "final": [
         {
           "end_us": 2000000,
-          "id": "q_1tx80w6d",
+          "id": "q_2alkqv4x",
           "start_us": 500000,
           "text": "Hello there\nand welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_mrsfj5we",
+          "id": "q_6acndnf8",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 5500000,
-          "id": "q_3j0ijlvk",
+          "id": "q_9bu7xybq",
           "start_us": 4500000,
           "text": "New caption"
         },
         {
           "end_us": 6000000,
-          "id": "q_9ian0iuk",
+          "id": "q_f07ufwwr",
           "start_us": 5500000,
           "text": "\u4e2d\u6587 caption"
         }
@@ -616,21 +626,23 @@
       ]
     },
     "caption_handles": {
-      "narrow_px": 12.578125,
-      "pps": 12.58203125,
+      "narrow_px": 13,
+      "pps": 12.55,
       "handles": [
         {
           "edge": "start",
           "opacity": "1",
           "cursor": "ew-resize",
-          "outside": true,
+          "below": true,
+          "side": true,
           "w": 8
         },
         {
           "edge": "end",
           "opacity": "1",
           "cursor": "ew-resize",
-          "outside": true,
+          "below": true,
+          "side": true,
           "w": 8
         }
       ],
@@ -675,6 +687,557 @@
           51000000
         ]
       }
+    },
+    "caption_handles_touching": {
+      "pps": 12.6,
+      "drawn_widths": {
+        "t_a": 13,
+        "t_b": 12,
+        "t_c": 13,
+        "n_d": 2,
+        "n_e": 3,
+        "n_f": 4
+      },
+      "hit_with_a": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 12,
+            "handle_hits": [],
+            "foreign": [
+              "1187:t_c"
+            ],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_a_again": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 12,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_b": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_d": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 25,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_e": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 25,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "a_handles_pointer_events": [
+        "auto",
+        "auto"
+      ],
+      "steps": {
+        "0": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            62000000,
+            63000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "1_b_boxed": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            62000000,
+            63000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "2_c_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "3_b_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            62000000,
+            63000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "4_b_start": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "5_b_end": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "6_e_boxed": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "7_f_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "8_e_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70700000,
+            70900000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "9_e_end": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70700000,
+            71300000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "10_e_start": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70300000,
+            71300000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        }
+      },
+      "expected_final": {
+        "t_a": [
+          60000000,
+          61000000
+        ],
+        "t_b": [
+          61500000,
+          63500000
+        ],
+        "t_c": [
+          64000000,
+          65000000
+        ],
+        "n_d": [
+          70000000,
+          70200000
+        ],
+        "n_e": [
+          70300000,
+          71300000
+        ],
+        "n_f": [
+          71400000,
+          71600000
+        ]
+      },
+      "tolerance_us": 112699.07936507936
     },
     "language": {
       "options": [
@@ -826,6 +1389,6 @@
       ]
     }
   },
-  "passed": 38,
-  "total": 38
+  "passed": 48,
+  "total": 48
 }

@@ -32,7 +32,11 @@ export const LANG_MAX = 35
 
 // S2's rule: every value it accepted stays valid, so older projects still load.
 const LANG_S2 = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
-// BCP 47: language[-Script][-REGION][-variant]{0,2}, case-insensitive.
+// A defined subset of BCP 47 (not every valid tag): a 2–3 letter language, an optional 4-letter
+// Script, an optional REGION (2 letters or 3 digits) and at most two variants, case-insensitive.
+// Extended language subtags, extensions (-u-, -t-), private use (-x-) and irregular tags are refused.
+// validLanguage checks a stored value; typed input goes through canonicalLanguage first, which turns
+// "_" into "-", so "en_US" typed in the field is stored as "en-US".
 const LANG_BCP47 = /^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-(?:[A-Za-z]{2}|[0-9]{3}))?(-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})){0,2}$/
 
 export const validLanguage = (v: string) => v.length <= LANG_MAX && (LANG_S2.test(v) || LANG_BCP47.test(v))

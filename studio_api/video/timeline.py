@@ -54,9 +54,11 @@ POSITIONS = ("top", "middle", "bottom")
 _ID = re.compile(r"^[a-z]_[0-9a-z]{1,24}$")
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 _COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
-# Caption track language: a BCP 47 tag (language[-Script][-REGION][-variant…]),
-# matched case-insensitively. _LANG_S2 is the S2 rule; every value it accepted
-# stays valid so older projects still load.
+# Caption track language: a defined subset of BCP 47 (language[-Script][-REGION]
+# [-variant]{0,2}), matched case-insensitively; extensions (-u-, -t-), private use
+# (-x-) and irregular tags are refused. _LANG_S2 is the S2 rule; every value it
+# accepted stays valid so older projects still load. fullmatch, so a trailing
+# newline is refused as in the browser ("$" alone would allow "en\n").
 _LANG_S2 = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
 _LANG_BCP47 = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-(?:[A-Za-z]{2}|[0-9]{3}))?"
                          r"(-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})){0,2}$")
@@ -64,7 +66,7 @@ LANG_MAX = 35
 
 
 def valid_language(v) -> bool:
-    return isinstance(v, str) and len(v) <= LANG_MAX and bool(_LANG_S2.match(v) or _LANG_BCP47.match(v))
+    return isinstance(v, str) and len(v) <= LANG_MAX and bool(_LANG_S2.fullmatch(v) or _LANG_BCP47.fullmatch(v))
 
 
 class TimelineError(ValueError):

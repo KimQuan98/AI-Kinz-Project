@@ -1,0 +1,44 @@
+
+> frontend@0.0.0 lint
+> oxlint
+
+
+> frontend@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2317 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/studio/index.html                                              0.53 kB │ gzip:   0.32 kB
+../static/studio/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+../static/studio/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+../static/studio/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+../static/studio/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+../static/studio/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+../static/studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+../static/studio/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+../static/studio/assets/ImageStudioPage-BybLJdkT.css                     7.44 kB │ gzip:   2.04 kB
+../static/studio/assets/VideoStudioPage-Wddeefuh.css                    23.23 kB │ gzip:   5.06 kB
+../static/studio/assets/index-_c4n3DSH.css                              23.73 kB │ gzip:   5.65 kB
+../static/studio/assets/square-BdrZVWpj.js                               0.17 kB │ gzip:   0.17 kB
+../static/studio/assets/rotate-ccw-DGQ2BNxx.js                           0.22 kB │ gzip:   0.20 kB
+../static/studio/assets/circle-check-CegsmZVL.js                         0.23 kB │ gzip:   0.20 kB
+../static/studio/assets/download-DX7cwqov.js                             0.26 kB │ gzip:   0.21 kB
+../static/studio/assets/film-KzBIAMve.js                                 0.43 kB │ gzip:   0.26 kB
+../static/studio/assets/wand-sparkles-BISgNrc6.js                        0.56 kB │ gzip:   0.32 kB
+../static/studio/assets/NotFoundPage-BX1K7Ojz.js                         0.56 kB │ gzip:   0.38 kB
+../static/studio/assets/cpu-5sbjHXWa.js                                  0.67 kB │ gzip:   0.31 kB
+../static/studio/assets/ProjectsPage-C4KQFwE8.js                         2.38 kB │ gzip:   1.17 kB
+../static/studio/assets/GeneratorPage-CJcx5kyX.js                        3.14 kB │ gzip:   1.45 kB
+../static/studio/assets/QueuePage-D-Rwa-Ti.js                            3.26 kB │ gzip:   1.46 kB
+../static/studio/assets/ModelCenterPage-B-i2yl-0.js                      5.01 kB │ gzip:   1.88 kB
+../static/studio/assets/SettingsPage-DJxHUaoG.js                         5.19 kB │ gzip:   1.76 kB
+../static/studio/assets/DeleteDialogs-vOrjUPSn.js                        6.13 kB │ gzip:   2.27 kB
+../static/studio/assets/StudioWorkspace-DGla3-Tf.js                     10.36 kB │ gzip:   4.17 kB
+../static/studio/assets/ImageStudioPage-BbriPXmK.js                     32.82 kB │ gzip:  10.12 kB
+../static/studio/assets/VideoStudioPage-BPk-muwa.js                    186.14 kB │ gzip:  58.97 kB
+../static/studio/assets/index-DASFRth0.js                              341.16 kB │ gzip: 108.63 kB
+
+[32m✓ built in 448ms[39m

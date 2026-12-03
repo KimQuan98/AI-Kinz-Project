@@ -20,7 +20,12 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      - caption resize handles on a cue narrower than the old 21 px threshold (fit zoom on a 90 s sequence): the left
        handle changes the start, the right handle the end, the body moves without changing the duration; frame grid,
        neighbour clamp, saving, locked track (no handles, no change); the handles are named sliders, reached with Tab,
-       and ←/→ trim one frame;
+       and ←/→ trim one frame; a narrow cue's handles are tabs below its body;
+     - S2 UX review: three touching 1 s cues and three touching 0.2 s cues (under the 4 px floor) at fit zoom: with a
+       neighbour selected and hovered, every pixel of each body hits that body and no active handle overlaps another
+       body; a press on the middle body selects and drags the middle cue (boxed in: nothing changes; with room: it
+       moves keeping its duration, neighbours unchanged); its start and end handles then work; the saved timeline
+       matches the expected values; the floor only widens a cue into free space;
      - the Language dropdown: listed languages store their code, Other… reveals the code field, an invalid code is
        refused, an old custom value shows as Other with its code; the regional warning for ja, ko and zh-Hant;
      - fonts: the overlay is within ±3% of libass for all 12 families, Regular and Bold; a fresh page fetches only the
@@ -30,7 +35,7 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
 Added later: 6, 7 and 10 (S3–S5).
 
-Writes screenshots 53–55, 57–61 and 63–65 + e2e-m6-results.json to docs/screenshots/phase3/.
+Writes screenshots 53–55, 57–61 and 63–66 + e2e-m6-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_flow.py
 """
 import json
@@ -450,7 +455,8 @@ def main() -> int:
             handles_shown = page.evaluate("""() => [...document.querySelectorAll('[data-cue-wrap=q_b] .cue-handle')].map((h) => {
                 const r = h.getBoundingClientRect(), b = h.parentElement.querySelector('.tl-cue').getBoundingClientRect()
                 return { edge: h.dataset.cueHandle, opacity: getComputedStyle(h).opacity, cursor: getComputedStyle(h).cursor,
-                         outside: h.dataset.cueHandle === 'start' ? r.right <= b.left + 0.5 : r.left >= b.right - 0.5, w: r.width } })""")
+                         below: r.top >= b.bottom - 0.5, side: h.dataset.cueHandle === 'start' ? r.right <= (b.left + b.right) / 2 + 0.5
+                         : r.left >= (b.left + b.right) / 2 - 0.5, w: r.width } })""")
             page.screenshot(path=str(OUT / "63-m6-caption-handles-narrow.png"), clip={"x": 0, "y": bb["y"] - 60, "width": 1600, "height": 140})
             h0 = hcues()
             drag_handle("[data-cue-wrap=q_b] .cue-handle.r", 2)                                  # 1. right handle: end +2 s
@@ -488,8 +494,9 @@ def main() -> int:
                                                    "h2": h2["q_b"], "h3": h3["q_b"], "h4": h4["q_b"], "h5": h5["q_b"], "kb_focus": kb_focus,
                                                    "names": names, "locked_handles": locked_handles, "locked_after": locked_after}
             chk["ux_handles_cue_below_old_threshold"] = narrow_px < 21 and abs(narrow_px - pps) <= 1 and h0["q_b"] == (30 * S, 31 * S)   # drawn at its true width
-            chk["ux_handles_visible_outside_with_resize_cursor"] = (
-                len(handles_shown) == 2 and all(h["opacity"] == "1" and h["cursor"] == "ew-resize" and h["outside"] and h["w"] >= 7 for h in handles_shown))
+            chk["ux_handles_visible_below_body_with_resize_cursor"] = (     # S2 UX review: tabs below the body, start left of its middle
+                len(handles_shown) == 2 and all(h["opacity"] == "1" and h["cursor"] == "ew-resize" and h["below"] and h["side"] and h["w"] >= 7
+                                                for h in handles_shown))
             chk["ux_handle_right_changes_end"] = h1["q_b"][0] == 30 * S and abs(h1["q_b"][1] - 33 * S) <= 0.2 * S
             chk["ux_handle_left_changes_start"] = h2["q_b"][1] == h1["q_b"][1] and abs(h2["q_b"][0] - 27 * S) <= 0.2 * S
             chk["ux_body_moves_keeping_duration"] = dur(h3) == dur(h2) and abs(h3["q_b"][0] - (h2["q_b"][0] + S)) <= 0.2 * S
@@ -502,6 +509,173 @@ def main() -> int:
                 and names == ["Start of caption “Short one”", "End of caption “Short one”"] and frame1 > 0)
             chk["ux_handles_saved"] = h5["q_b"] != (30 * S, 31 * S)          # every step above read the saved document from the server
             chk["ux_locked_track_not_editable"] = locked_handles == 0 and locked_after == {"q_l": (50 * S, 51 * S)}
+
+            # ── S2 UX review: touching narrow cues at low zoom; no handle may take a press on a neighbour's body ──
+            # Trio 1: three touching 1 s cues (~15 px, under the 21 px threshold). Trio 2: three touching 0.2 s cues
+            # (the 0.2 s minimum, ~3 px, under the 4 px display floor). Edge snapping is off so each expected value is
+            # just the drag distance on the frame grid; the frame grid and neighbour clamp still apply.
+            T_ = lambda sec: frame_t(round(sec * fps_h["num"] / fps_h["den"]))              # seconds → µs on the frame grid
+            tcue = lambda i, a, b, txt: {"id": i, "start_us": T_(a), "end_us": T_(b), "text": txt}
+            ts = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": "Touching captions"}).json()
+            ttl, tsid = ts["timeline"], ts["sequence"]["id"]
+            for t in ttl["tracks"]:
+                if t["id"] == "t_v1":
+                    t["items"] = [clip("c_t1", C, 0, 0, 10), clip("c_t2", C, 80, 0, 10)]
+            next(t for t in ttl["tracks"] if t["kind"] == "caption")["cues"] = [
+                tcue("t_a", 60, 61, "Alpha"), tcue("t_b", 61, 62, "Bravo"), tcue("t_c", 62, 63, "Charlie"),
+                tcue("n_d", 70, 70.2, "D"), tcue("n_e", 70.2, 70.4, "E"), tcue("n_f", 70.4, 70.6, "F")]
+            r = page.request.put(f"{BASE}/api/v2/sequences/{tsid}/timeline", headers=hdr,
+                                 data={"base_revision": 1, "timeline": ttl, "reason": "manual"})
+            assert r.ok, r.text()[:400]
+            page.evaluate("() => localStorage.setItem('aikinz.video.snap', '0')")
+            page.goto(f"{BASE}/studio/video?project={pid}&seq={tsid}")
+            page.wait_for_selector(".tl-lane")                                              # the cues are off-screen until fit
+            page.get_by_role("button", name="Zoom to fit").click(); page.wait_for_selector(".tl-cue[data-cue=t_b]"); page.wait_for_timeout(400)
+            tpps = (page.locator(".tl-cue[data-cue=n_d]").bounding_box()["x"] - page.locator(".tl-cue[data-cue=t_a]").bounding_box()["x"]) / 10
+            box = lambda cid: page.locator(f".tl-cue[data-cue={cid}]").bounding_box()
+            selected = lambda cid: page.locator(f".tl-cue[data-cue={cid}]").get_attribute("aria-pressed") == "true"
+
+            def tcues():
+                page.wait_for_timeout(1800)
+                page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+                t = page.request.get(f"{BASE}/api/v2/sequences/{tsid}").json()["timeline"]
+                return {c["id"]: (c["start_us"], c["end_us"]) for c in next(x for x in t["tracks"] if x["kind"] == "caption")["cues"]}
+
+            def press_drag(x, y, dx_s, steps=8):
+                page.mouse.move(x, y); page.mouse.down()
+                for k in range(1, steps + 1):
+                    page.mouse.move(x + dx_s * tpps * k / steps, y); page.wait_for_timeout(30)
+                page.mouse.up(); page.wait_for_timeout(250)
+
+            def body_drag(cid, dx_s, at=None):                        # at: px from the body's left edge (default: its middle)
+                b = box(cid)
+                press_drag(b["x"] + (b["width"] / 2 if at is None else at), b["y"] + b["height"] / 2, dx_s)
+
+            def tab_drag(cid, edge, dx_s):
+                hb = page.locator(f"[data-cue-wrap={cid}] .cue-handle.{edge}").bounding_box()
+                press_drag(hb["x"] + hb["width"] / 2, hb["y"] + hb["height"] / 2, dx_s)
+
+            def click_body(cid):
+                b = box(cid); page.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2); page.wait_for_timeout(200)
+
+            # Every pixel column of each body (top, middle, bottom row) hits that body, never a handle; and no handle
+            # that takes the pointer overlaps any other cue's body.
+            # Hit-testing every pixel column of each body (rows clear of the rounded corners):
+            #  - handle_hits: a press inside a body that reaches ANY other cue's handle (must be none);
+            #  - foreign: columns taken by another cue's body. Edges are on whole pixels, but Chromium's hit test can
+            #    still give one boundary column of an un-raised cue to the touching neighbour (a sub-pixel tie between
+            #    two bodies, never a handle); at most one per touching boundary is allowed and recorded;
+            #  - centre: the body's centre always hits that cue, however narrow;
+            #  - overlaps: any handle that takes the pointer and overlaps another cue's body rect (must be none).
+            HIT_JS = """(ids) => {
+                const owner = (el) => el?.closest('[data-cue-wrap]')?.dataset.cueWrap ?? null
+                const out = {}, overlaps = []
+                for (const id of ids) {
+                  const b = document.querySelector(`.tl-cue[data-cue=${id}]`).getBoundingClientRect()
+                  const rows = [b.top + 4, (b.top + b.bottom) / 2, b.bottom - 4], handle_hits = [], foreign = new Set()
+                  let cols = 0
+                  for (let k = Math.ceil(b.left); k < Math.floor(b.right); k++) {
+                    cols++
+                    for (const y of rows) {
+                      const el = document.elementFromPoint(k + 0.5, y), o = owner(el)
+                      if (el?.closest('.cue-handle') && o !== id) handle_hits.push({ x: k + 0.5, y, handle: `${o}:${el.closest('.cue-handle').dataset.cueHandle}` })
+                      else if (o !== id) foreign.add(`${k}:${o}`)
+                    }
+                  }
+                  const c = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)
+                  out[id] = { cols, handle_hits, foreign: [...foreign], centre: owner(c) === id && !c.closest('.cue-handle') }
+                }
+                for (const h of document.querySelectorAll('.cue-handle')) {
+                  if (getComputedStyle(h).pointerEvents === 'none') continue
+                  const r = h.getBoundingClientRect(), own = h.parentElement.dataset.cueWrap
+                  for (const c of document.querySelectorAll('.tl-cue[data-cue]')) {
+                    if (c.dataset.cue === own) continue
+                    const q = c.getBoundingClientRect()
+                    if (r.left < q.right - 0.01 && r.right > q.left + 0.01 && r.top < q.bottom - 0.01 && r.bottom > q.top + 0.01)
+                      overlaps.push({ handle: `${own}:${h.dataset.cueHandle}`, body: c.dataset.cue })
+                  }
+                }
+                return { cues: out, overlaps } }"""
+            ALL = ["t_a", "t_b", "t_c", "n_d", "n_e", "n_f"]
+            tc0 = tcues()
+            widths = {c: box(c)["width"] for c in ALL}
+            # Trio 1. 1. Select A (hover it too, the worst case): its handles are active.
+            click_body("t_a"); ab = box("t_a"); page.mouse.move(ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2)
+            hit_a = page.evaluate(HIT_JS, ALL)
+            a_handles_active = page.evaluate("() => [...document.querySelectorAll('[data-cue-wrap=t_a] .cue-handle')].map((h) => getComputedStyle(h).pointerEvents)")
+            page.screenshot(path=str(OUT / "66-m6-caption-handles-touching.png"), clip={"x": 0, "y": ab["y"] - 60, "width": 1600, "height": 140})
+            # 2. Press B in its first 3 px, the strip A's old outside handle covered, and drag left: B is boxed in, so the
+            #    neighbour clamp keeps every time; with the old layout this trimmed A's end instead.
+            body_drag("t_b", -1, at=min(3, widths["t_b"] / 2))
+            tc1 = tcues(); b_sel1, a_sel1 = selected("t_b"), selected("t_a")
+            # 3. With B selected, C's body still moves C (+2 s), making room after B.
+            body_drag("t_c", 2)
+            tc2 = tcues()
+            # 4. Select A again, then drag B by the same strip: B moves +1 s keeping its duration; A and C stay.
+            click_body("t_a")
+            hit_a2 = page.evaluate(HIT_JS, ALL)
+            body_drag("t_b", 1, at=min(3, widths["t_b"] / 2))
+            tc3 = tcues(); b_sel3 = selected("t_b")
+            # 5. B is selected: its start tab −0.5 s, its end tab +0.5 s.
+            hit_b = page.evaluate(HIT_JS, ALL)
+            tab_drag("t_b", "l", -0.5); tc4 = tcues()
+            tab_drag("t_b", "r", 0.5); tc5 = tcues()
+            # Trio 2 (0.2 s cues). 6. Select D; press E's body and drag left: E is pressed (selected), nothing moves.
+            click_body("n_d"); db = box("n_d"); page.mouse.move(db["x"] + db["width"] / 2, db["y"] + db["height"] / 2)
+            hit_d = page.evaluate(HIT_JS, ALL)
+            body_drag("n_e", -1)
+            tc6 = tcues(); e_sel6 = selected("n_e")
+            # 7. F moves away by its body (+1 s); 8. with D selected, E's body moves E +0.5 s.
+            body_drag("n_f", 1); tc7 = tcues()
+            click_body("n_d")
+            body_drag("n_e", 0.5); tc8 = tcues(); e_sel8 = selected("n_e")
+            # 9. E selected: end tab +0.4 s, start tab −0.4 s.
+            hit_e = page.evaluate(HIT_JS, ALL)
+            tab_drag("n_e", "r", 0.4); tc9 = tcues()
+            tab_drag("n_e", "l", -0.4); tc10 = tcues()
+            page.evaluate("() => localStorage.setItem('aikinz.video.snap', '1')")
+            page.goto(f"{BASE}/studio/video?project={pid}&seq={hsid}")                     # back to "Caption handles" for the steps below
+            page.wait_for_selector(".tl-cue[data-cue=q_b]")
+            # Expected saved values: the drag distance on the frame grid (±1 px of pointer rounding + one frame).
+            tol = S / tpps + frame_t(1)
+            near = lambda got, exp: abs(got[0] - exp[0]) <= tol and abs(got[1] - exp[1]) <= tol
+            A0, B0, C0, D0, E0, F0 = (tc0[k] for k in ("t_a", "t_b", "t_c", "n_d", "n_e", "n_f"))
+            expected = {"t_a": A0, "t_b": (T_(61.5), T_(63.5)), "t_c": (T_(64), T_(65)),
+                        "n_d": D0, "n_e": (T_(70.3), T_(71.3)), "n_f": (T_(71.4), T_(71.6))}
+            results["notes"]["caption_handles_touching"] = {
+                "pps": tpps, "drawn_widths": widths, "hit_with_a": hit_a, "hit_with_a_again": hit_a2, "hit_with_b": hit_b,
+                "hit_with_d": hit_d, "hit_with_e": hit_e, "a_handles_pointer_events": a_handles_active,
+                "steps": {"0": tc0, "1_b_boxed": tc1, "2_c_moved": tc2, "3_b_moved": tc3, "4_b_start": tc4, "5_b_end": tc5,
+                          "6_e_boxed": tc6, "7_f_moved": tc7, "8_e_moved": tc8, "9_e_end": tc9, "10_e_start": tc10},
+                "expected_final": expected, "tolerance_us": tol}
+            def no_steal(h):                                           # see HIT_JS above
+                return not h["overlaps"] and all(
+                    not c["handle_hits"] and c["centre"] and c["cols"] >= 1 and len(c["foreign"]) <= 1
+                    and all(f.split(":")[1] in ALL for f in c["foreign"]) for c in h["cues"].values())
+            chk["ux_touching_setup_low_zoom"] = (
+                tc0 == {c["id"]: (c["start_us"], c["end_us"]) for c in next(t for t in ttl["tracks"] if t["kind"] == "caption")["cues"]}
+                and all(abs(widths[c] - 1 * tpps) <= 1 and widths[c] < 21 for c in ("t_a", "t_b", "t_c")))
+            chk["ux_touching_no_handle_over_a_neighbour_body"] = all(no_steal(h) for h in (hit_a, hit_a2, hit_b, hit_d, hit_e)) and a_handles_active == ["auto", "auto"]
+            chk["ux_touching_press_on_b_is_b"] = tc1 == tc0 and b_sel1 and not a_sel1
+            chk["ux_touching_c_moves_with_b_selected"] = tc2["t_c"] == (T_(64), T_(65)) and {k: v for k, v in tc2.items() if k != "t_c"} == {k: v for k, v in tc0.items() if k != "t_c"}
+            chk["ux_touching_b_moves_keeping_duration"] = (
+                b_sel3 and near(tc3["t_b"], (T_(62), T_(63))) and tc3["t_b"][1] - tc3["t_b"][0] == B0[1] - B0[0]
+                and tc3["t_a"] == A0 and tc3["t_c"] == tc2["t_c"])
+            chk["ux_touching_b_handles_work"] = (
+                near(tc4["t_b"], (T_(61.5), tc3["t_b"][1])) and tc4["t_b"][1] == tc3["t_b"][1]
+                and near(tc5["t_b"], (tc4["t_b"][0], T_(63.5))) and tc5["t_b"][0] == tc4["t_b"][0]
+                and all(tc5[k] == tc3[k] for k in ("t_a", "t_c")))
+            chk["ux_very_narrow_floor_only_into_free_space"] = (
+                all(abs(widths[c] - 0.2 * tpps) <= 1 and widths[c] < 4 for c in ("n_d", "n_e")) and abs(widths["n_f"] - 4) <= 0.5)   # edges on whole px: ±1 px
+            chk["ux_very_narrow_press_on_e_is_e"] = tc6 == tc5 and e_sel6
+            chk["ux_very_narrow_e_moves_and_handles_work"] = (
+                near(tc7["n_f"], (T_(71.4), T_(71.6))) and tc7["n_f"][1] - tc7["n_f"][0] == F0[1] - F0[0]
+                and e_sel8 and near(tc8["n_e"], (T_(70.7), T_(70.9))) and tc8["n_e"][1] - tc8["n_e"][0] == E0[1] - E0[0] and tc8["n_d"] == D0
+                and near(tc9["n_e"], (tc8["n_e"][0], T_(71.3))) and tc9["n_e"][0] == tc8["n_e"][0]
+                and near(tc10["n_e"], (T_(70.3), tc9["n_e"][1])) and tc10["n_e"][1] == tc9["n_e"][1] and tc10["n_d"] == D0 and tc10["n_f"] == tc7["n_f"])
+            chk["ux_touching_saved_timeline_as_expected"] = (
+                set(tc10) == set(expected) and all(near(tc10[k], expected[k]) for k in expected)
+                and all(on_grid(t) for v in tc10.values() for t in v))
 
             # ── language dropdown ──
             page.get_by_role("tab", name="Captions").click()

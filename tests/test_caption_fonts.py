@@ -100,7 +100,9 @@ def test_language_codes_accepted(code):
 
 
 @pytest.mark.parametrize("code", ["", "e", "english", "en_US", "en-", "-en", "zh-Hant-HK-x", "pt-BR-", "1en", "en US",
-                                  "zh-Hans-Hant", "en-<b>", "a" * 40, "en-" + "a" * 9, None, 5])
+                                  "zh-Hans-Hant", "en-<b>", "a" * 40, "en-" + "a" * 9, None, 5,
+                                  # S2 UX review: outside the supported BCP 47 subset, and a trailing newline
+                                  "en-u-ca-gregory", "x-klingon", "en-x-private", "i-klingon", "en\n", "zh-Hant\n"])
 def test_language_codes_rejected(code):
     from studio_api.video import timeline
     assert not timeline.valid_language(code), code

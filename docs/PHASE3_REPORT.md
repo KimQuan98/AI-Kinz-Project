@@ -1526,7 +1526,7 @@ This is a post-acceptance UX follow-up to S2, asked for by the owner before S3. 
   - a **start handle** and an **end handle** trim it.
 - **Where the handles are:**
   - On a cue at least 21 px wide, the handles sit inside its edges, where the old edge zones were.
-  - On a narrower cue, they sit **just outside** its edges, 8 px each, so the whole body still moves it and both edges can be reached at any zoom. Outside handles take the pointer only while the cue is hovered or selected, so they never cover a neighbour otherwise.
+  - On a narrower cue, they sat **just outside** its edges, 8 px each. *Changed after review (see "S2 UX review" below): they are now tabs below the body.*
 - **When they show:** while the cue is hovered or selected. The cursor over a handle is `ew-resize`.
 - **Width:** the cue is drawn at its **true width**. The body has no padding on narrow cues. The only floor is the existing 4 px minimum, so a cue stays visible and clickable at the lowest zooms.
 - **Keyboard and accessibility:**
@@ -1552,7 +1552,7 @@ This is a post-acceptance UX follow-up to S2, asked for by the owner before S3. 
 - **Locked tracks:** the menu and the field are disabled.
 - **Help text:** "Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text."
 - **Language-tag rule** (server `timeline.valid_language`, browser `validLanguage`):
-  - A BCP 47 tag of at most 35 characters: language (2–3 letters), optional Script (4 letters), optional REGION (2 letters or 3 digits), and at most two variants. Matching is case-insensitive.
+  - A defined **subset** of BCP 47, at most 35 characters: language (2–3 letters), optional Script (4 letters), optional REGION (2 letters or 3 digits), and at most two variants. Matching is case-insensitive. *(Wording corrected after review: not every valid BCP 47 tag is accepted; see below.)*
   - Every value the S2 rule accepted stays valid, so older projects still load.
   - `zh-Hant-HK`, `sr-Latn-RS`, `es-419` and `de-CH-1996` are now accepted. `english`, `en_US`, `zh-Hant-HK-x` and `en-<b>` are refused (422 on the server).
 - **Regional warning:**
@@ -1624,7 +1624,7 @@ All files come from each project's official source, pinned to a release or a ful
 - The style panel's font menu has four groups (Sans-serif 8, Condensed / display 1, Serif 2, CJK 1), followed by the sample line.
 - Controls use the existing `select sm`, `input sm` and `ci-field` styles, and focus rings are the app's.
 - Screenshots:
-  - `63-m6-caption-handles-narrow.png`: a 1 s cue at fit zoom with its outside handles;
+  - `63-m6-caption-handles-narrow.png`: a 1 s cue at fit zoom with its handles (regenerated in the S2 UX review: now tabs below the body);
   - `64-m6-caption-language-other.png`: Other… with `fil`;
   - `65-m6-caption-fonts-menu.png`: Oswald selected, with its sample loaded.
 
@@ -1692,11 +1692,83 @@ All files come from each project's official source, pinned to a release or a ful
   - Greek is partial or missing in several families.
 - **Noto Sans SC is still a Simplified Chinese font.** Japanese, Korean (Hangul shows as boxes), Traditional Chinese and Cantonese are not fully supported, and the warning says so.
 - **The language is metadata only.** It does not translate, detect speech or make subtitles.
-- **Very short cues at the lowest zooms:** a cue that would be narrower than 4 px is drawn 4 px wide so it can be seen and clicked. Its handles are outside it, and the Start and End fields in the Captions list stay exact.
-- **Touching cues:** when two cues touch, a selected or hovered narrow cue's outside handle covers 8 px of its neighbour's edge.
+- **Very short cues at the lowest zooms:** a cue that would be narrower than 4 px is drawn 4 px wide so it can be seen and clicked. Its handles are outside it, and the Start and End fields in the Captions list stay exact. *(Superseded by the S2 UX review below: the floor now widens a cue only into free space.)*
+- **Touching cues:** when two cues touch, a selected or hovered narrow cue's outside handle covers 8 px of its neighbour's edge. *(This was the review's blocker; fixed in the S2 UX review below.)*
 - **Keyboard undo steps:** each arrow press on a handle is its own undo step.
 - **Loading:** the first time a family is shown, the preview says "Loading caption font…" until the file has loaded. The Noto Sans SC fallback is about 8 MB per weight and loads only when Chinese or other fallback text is shown.
 - **Rendering:** burning captions into video (libass with the same files) arrives in M7. Here libass is used only to measure and test.
+
+### S2 UX review (review of `85b7aff`): handles never take a neighbour's body press
+
+The review accepted the Language menu, the 12 bundled fonts (manifest, hashes, licences, loading, measurements) and the handles' keyboard access. It held the follow-up for one blocker: on a narrow caption, the start and end handles sat **outside** the cue's edges. When two captions touched, the selected (or hovered) caption's handle covered 8 px of its neighbour's body. A press there trimmed the selected caption instead of moving the neighbour, and a very narrow neighbour could be covered entirely.
+
+#### The fix (`video-studio.css`, `TimelinePanel.tsx`, `virtual.ts`)
+
+1. **Narrow cues get handle tabs below the body.** On a cue narrower than 21 px, the two 8 px handles now hang below the body, in the lane's empty 9 px bottom strip. The start tab sits left of the cue's middle and the end tab right of it.
+   - They are never beside the body, so **no handle overlaps any caption body**, the neighbour's or its own.
+   - They join the body at its middle, so the pointer can move from the body down onto a tab without leaving the cue, which keeps the hover state.
+   - Cues at least 21 px wide keep their handles inside their own edges, as before.
+   - The handles still show and take the pointer only while their cue is hovered or selected, and keep the `ew-resize` cursor.
+2. **The 4 px display floor only widens a cue into free space.** Before, any cue under 4 px was drawn 4 px wide, so a selected narrow cue could also cover the start of the next one. Now `cueDrawBox` widens a cue only as far as the next cue's start. A cue that touches its neighbour is drawn at its true width; a cue followed by free space still gets the 4 px floor.
+3. **Cue edges are on whole pixels.** Found while testing the fix: with fractional edges, Chromium gave the pixel column that two touching cues share to whichever cue came later in the page. Each edge is now rounded to a whole pixel, at most 0.5 px from its true time, so touching cues meet at one exact pixel boundary. A cue's drawn width can therefore differ from its true width by up to 1 px. The Start and End fields stay exact.
+
+**Unchanged:** every drag and key still goes through `dragCue`. The frame grid, the 0.2 s minimum, the 20 s maximum, the neighbour clamp, locked tracks (no handles), undo/redo and saving behave as before. The minimum displayed width was not increased.
+
+#### Regression evidence (`phase3_m6_flow.py`, **48/48**, 0 console errors)
+
+The case uses a 90 s sequence at fit zoom (**12.6 px per second**) with edge snapping off, so each expected value is just the drag distance on the frame grid. It has two sets of three touching captions:
+- **Trio 1**, 60–61, 61–62 and 62–63 s: drawn 13, 12 and 13 px, all below the 21 px threshold.
+- **Trio 2**, 70–70.2, 70.2–70.4 and 70.4–70.6 s: 0.2 s cues (the minimum), drawn **2, 3 and 4 px**. The last one is followed by free space, so it gets the 4 px floor; the other two touch a neighbour and stay at their true width.
+
+| Step | Result (read back from the saved document) |
+|---|---|
+| 1. Select and hover A: its handles are active (`pointer-events: auto`) | no active handle overlaps any other cue's body; no press inside any body reaches another cue's handle; the centre of every body (including the 2 px and 3 px ones) hits that cue |
+| 2. With A selected, press B in its first 3 px (the strip A's old outside handle covered) and drag 1 s left | B is pressed and selected, A is not. B is boxed in by its neighbours, so the clamp changes nothing; A's end is unchanged (with the old layout, this press would have reached A's end handle and trimmed A) |
+| 3. With B selected, drag C's body +2 s | C 62–63 → **64–65 s**; A and B unchanged |
+| 4. Select A again, press B in its first 3 px and drag +1 s | B 61–62 → **62–63 s**, duration unchanged; A 60–61 and C 64–65 unchanged |
+| 5. B selected: start tab −0.5 s, then end tab +0.5 s | B → **61.5–63 s**, then **61.5–63.5 s**; A and C unchanged |
+| 6. Select D, press E's body (3 px) and drag 1 s left | E is pressed and selected; nothing changes (boxed in) |
+| 7. Drag F's body +1 s; select D; drag E's body +0.5 s | F → **71.4–71.6 s**; E → **70.7–70.9 s** (0.2 s kept); D unchanged |
+| 8. E selected: end tab +0.4 s, then start tab −0.4 s | E → **70.7–71.3 s**, then **70.3–71.3 s**; D and F unchanged |
+| Saved timeline | A 60–61, B 61.5–63.5, C 64–65, D 70–70.2, E 70.3–71.3, F 71.4–71.6 s: every value **exactly** as expected (the check allows ±1 px + 1 frame) and on the frame grid |
+
+The hit test was repeated with A, B, D and E each selected. No handle was ever hit inside a body.
+
+**Sub-pixel note (recorded, not hidden):** with A or B selected, Chromium's hit test still gave **one** boundary pixel column of an un-raised cue to the touching neighbour's **body** (for example column 1290 of D went to E), even with whole-pixel edges. A probe showed the change-over about 0.9 px before the reported edge at those boundaries, but exact at the boundary next to the raised (selected) cue. It is a tie between two bodies, never a handle. The check allows at most one such column per boundary and records each one in `e2e-m6-results.json` (`notes.caption_handles_touching`). Every press in the table above went to the intended cue.
+
+**The existing checks still pass:** the single-cue low-zoom resize (its handles are now checked to be **below** the body: `ux_handles_visible_below_body_with_resize_cursor`), the right and left handles, body move, neighbour clamp and frame grid, keyboard sliders, and the locked track. `phase3_m6_keyboard_a11y.py`: **29/29**, axe 0 in every state.
+
+Screenshot `66-m6-caption-handles-touching.png` shows trio 1 with A selected and its tabs below it. `63-m6-caption-handles-narrow.png` was regenerated.
+
+#### Documentation corrections
+
+1. **Language codes.** The rule is a defined **subset** of BCP 47, not every valid tag: a 2–3 letter language, an optional 4-letter Script, an optional REGION (2 letters or 3 digits) and at most two variants, case-insensitive, at most 35 characters. The legacy S2 pattern (`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$`) is also accepted so older projects load. Extended language subtags, extensions (`-u-…`, `-t-…`), private use (`x-…`, `-x-…`) and irregular tags such as `i-klingon` are refused. New tests cover those refusals in vitest and pytest.
+   - *Found while checking:* the server matched with `re.match` and a `$` anchor, which in Python also accepts a trailing newline, so `en\n` passed on the server but not in the browser. It now uses `fullmatch`, and pytest covers `en\n` and `zh-Hant\n`.
+2. **Underscores.** Intended behaviour: a stored value never contains `_`, so `validLanguage('en_US')` (which checks stored values) and the server refuse it. The **Other…** field and `setCaptionLanguage` first normalise with `canonicalLanguage`, which turns `_` into `-`, so typing `en_US` saves `en-US`. A vitest test states both halves.
+3. **Arabic and Devanagari (new known limitation).** Measured from each bundled font file's `cmap`, Regular and Bold:
+   - **Arabic** (U+0600–06FF): **no bundled family has any Arabic letters**, including the Noto Sans SC fallback.
+   - **Devanagari** (U+0900–097F): only **Poppins** has some, **94 of 128** code points. The other 11 families and the fallback have none. Even in Poppins, conjunct shaping has not been checked against libass.
+   - **Arabic and Hindi can still be chosen as track languages, as metadata.** Full rendering of either script is not provided. Right-to-left layout is not implemented or tested.
+   - **The per-character coverage warning is kept.** The shared warnings fixture gained three cases, checked by both pytest and vitest:
+     - Arabic on an `ar` track: "boxes";
+     - Hindi in Inter on a `hi` track: "boxes";
+     - Hindi in Poppins: no warning, since those letters are in its cmap.
+
+#### Tests actually run (final build)
+
+| Suite | Result |
+|---|---|
+| `phase3_m6_flow.py` | **48/48** (was 38; +10 for this review), 0 console errors |
+| `phase3_m6_keyboard_a11y.py` | **29/29**, axe 0 in every state, 0 console errors |
+| vitest | **248 passed** (was 243) |
+| pytest | **868 passed, 17 skipped** (was 862) |
+| `tsc -b`, `oxlint`, `vite build` | clean |
+
+The full console output of each run is in `docs/screenshots/phase3/logs/s2-ux-review/`. The result files `e2e-m6-results.json` and `e2e-m6-keyboard-results.json` were regenerated by these runs. Only the screenshots this change affects (63, 66) are committed; the others were regenerated with pixel-level differences only and left out, as in earlier small follow-ups.
+
+During development, three intermediate flow runs failed because of the test itself, not the fix: a wait for cues that were off-screen before Zoom to fit, a missing navigation back to the earlier sequence, and a hit check that sampled at `x.5` and counted a wide cue's own inside handles. Each was corrected before the final run. One full pytest run had a single failure because a test file was edited while it ran; the clean rerun is the one reported.
+
+No ASR package or model, no `Testing123.mp4`, and nothing from S3, S4, S5 or M7. S3 stays on hold until this follow-up is reviewed.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

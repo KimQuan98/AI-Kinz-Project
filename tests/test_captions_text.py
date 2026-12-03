@@ -43,6 +43,11 @@ WARNING_CASES = [
     ("Hangul is shown as boxes", "안녕하세요", 0, 2 * S, STYLE, "en"),
     ("Hangul on a Korean track", "안녕하세요", 0, 2 * S, STYLE, "ko"),
     ("Arabic is shown as boxes", "مرحبا", 0, 2 * S, STYLE, "en"),
+    # S2 UX review: Arabic and Hindi are offered as track languages, but no bundled font has Arabic and only
+    # Poppins has (part of) Devanagari, so the per-character warning must still appear on those tracks.
+    ("Arabic on an Arabic track is shown as boxes", "مرحبا", 0, 2 * S, STYLE, "ar"),
+    ("Hindi on a Hindi track is shown as boxes", "नमस्ते", 0, 2 * S, STYLE, "hi"),
+    ("Hindi in Poppins", "नमस्ते", 0, 2 * S, {"font": "Poppins", "max_chars_per_line": 42}, "hi"),
     ("Vietnamese is covered", "Tiếng Việt có dấu", 0, 2 * S, STYLE, "vi"),
     ("Cyrillic in Noto Sans", "Привет мир", 0, 2 * S, {"font": "Noto Sans", "max_chars_per_line": 42}, "ru"),
     ("everything at once", "x" * 50 + "\n2\n3\n안", 0, 300_000, STYLE, "en"),
@@ -122,6 +127,8 @@ def test_reading_warnings_examples():
     assert w["Chinese in Inter falls back to Noto Sans SC"] == []
     assert w["kana on an English track"] == ["regional"] and w["kana on a Japanese track"] == []
     assert w["Hangul is shown as boxes"] == ["regional", "boxes"] and w["Arabic is shown as boxes"] == ["boxes"]
+    assert w["Arabic on an Arabic track is shown as boxes"] == ["boxes"]
+    assert w["Hindi on a Hindi track is shown as boxes"] == ["boxes"]
     assert w["everything at once"] == ["lines", "chars", "short", "cps", "regional", "boxes"]
     msgs = {c[0]: captions.reading_warnings(*c[1:]) for c in WARNING_CASES}
     assert msgs["short rounding 0.25 s"][0]["message"] == "0.3 s on screen (at least 1 s)"

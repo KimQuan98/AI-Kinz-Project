@@ -20,7 +20,7 @@ import { type ClipMark, markGeometry } from './analysisMarks'
 import { loadMarksVisible, saveMarksVisible } from './analysisControls'
 import { CLICK_SLOP_PX, nearPlayhead, trackPress } from './playheadDrag'
 import { type PlanShading, shadeGeometry } from './planOverlay'
-import { visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
+import { cueDrawBox, nextCueStarts, visibleCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 import { dragCue } from './captionCommands'
 import { captionWarnings } from './captionRules'
 
@@ -31,9 +31,12 @@ const HEAD_H = 44
 const RULER_H = 26
 const EDGE_PX = 7                 // trim handle width
 // Caption resize handles (S2 UX follow-up): inside a cue's edges when the cue is at least
-// CUE_INSIDE_MIN_PX wide (as the old edge zones), else just outside them, so the whole body
-// of a narrow cue still moves it and both edges stay reachable at any zoom.
+// CUE_INSIDE_MIN_PX wide (as the old edge zones). A narrower cue shows them as two tabs hanging
+// below its body, in the lane's empty bottom strip (start tab left of the cue's middle, end tab
+// right of it). No handle ever covers a caption body, so a press on any body moves that caption,
+// and both edges of a narrow cue stay reachable at any zoom (S2 UX review).
 const CUE_HANDLE_PX = 8
+const CUE_FLOOR_PX = 4            // narrow cues are drawn this wide, but only into free space (cueDrawBox)
 const CUE_INSIDE_MIN_PX = 3 * EDGE_PX
 const SNAP_PX = 8
 export const MIN_TIMELINE_H = HEAD_H + RULER_H + 3 * TRACK_H + 8      // never smaller than 3 tracks
@@ -721,7 +724,7 @@ export function TimelinePanel(props: {
                     <span className="tl-plan-note small">Not affected by this plan</span>
                   )}
                   {t.kind === 'caption'
-                    ? [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
+                    ? (() => { const nextStart = nextCueStarts(t.cues); return [...visibleCues(t.cues, win), ...t.cues.filter((c) => stops.has(c.id) && !(c.end_us > win.t0 && c.start_us < win.t1))].map((c) => {
                       const sel = selection.includes(c.id)
                       const warn = captionWarnings(c.text, c.start_us, c.end_us, t.style, t.language, null)
                       const wPx = usToPx(c.end_us - c.start_us)
@@ -730,7 +733,7 @@ export function TimelinePanel(props: {
                       const short = c.text.length > 40 ? `${c.text.slice(0, 40)}…` : c.text
                       return (
                         <span key={c.id} className={`tl-cue-wrap${sel ? ' selected' : ''}${inside ? '' : ' narrow'}`} data-cue-wrap={c.id}
-                          style={{ left: usToPx(c.start_us), width: Math.max(4, wPx) }}>
+                          style={cueDrawBox(c.start_us, c.end_us, nextStart.get(c.id) ?? Infinity, pps, CUE_FLOOR_PX)}>
                           <span className={`tl-cue${sel ? ' selected' : ''}${warn.length ? ' warn' : ''}${t.locked ? ' locked' : ''}`} data-cue={c.id} role="button"
                             tabIndex={stops.has(c.id) ? 0 : -1} aria-pressed={sel}
                             aria-label={cueName({ text: c.text, track: t, start: c.start_us, end: c.end_us, fps, selected: sel })}
@@ -755,7 +758,7 @@ export function TimelinePanel(props: {
                           })}
                         </span>
                       )
-                    })
+                    }) })()
                     : inView(t.items as Item[]).map((it) => {
                       const m = media.get(it.media_id)
                       const len = itemLen(it)
