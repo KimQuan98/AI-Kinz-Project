@@ -68,7 +68,7 @@ export const KEYMAP: KeyBinding[] = [
   B('focusNextClip', 'arrowright', 'Ctrl+→', 'Move keyboard focus to the next clip on the track', 'Selection and keyboard focus', { ctrl: true }),
   B('focusPrevTrack', 'arrowup', 'Ctrl+↑', 'Move keyboard focus to a clip on the track above', 'Selection and keyboard focus', { ctrl: true }),
   B('focusNextTrack', 'arrowdown', 'Ctrl+↓', 'Move keyboard focus to a clip on the track below', 'Selection and keyboard focus', { ctrl: true }),
-  B('toggleSelect', 'enter', 'Enter', 'Select or deselect the focused clip or caption', 'Selection and keyboard focus'),
+  B('toggleSelect', 'enter', 'Enter', 'Select or deselect the focused clip or caption (Space does the same on a focused clip or caption)', 'Selection and keyboard focus'),
   B('deselect', 'escape', 'Escape', 'Clear the selection', 'Selection and keyboard focus'),
   B('zoomIn', '=', '=', ZOOM_IN, 'Timeline zoom and view', { shift: 'any' }),
   B('zoomIn', '+', '+', ZOOM_IN, 'Timeline zoom and view', { shift: 'any' }),
@@ -95,7 +95,7 @@ export const GESTURES: Gesture[] = [
 export const KEY_CONDITIONS: string[] = [
   'Shortcuts work while the Video Studio editor has focus: the timeline, the media bin, the preview or the page itself.',
   'They are off while you type in a text, number or time field, and while a dialog (such as this guide) is open.',
-  'Space and Enter press a focused button or tick a focused box instead of playing or selecting.',
+  'Space and Enter press a focused button, tick a focused box, or select a focused clip or caption, instead of playing.',
   'While an Auto Edit result is shown it is read-only: only playback, the playhead, zoom and this guide work.',
   'On a Mac, ⌘ works wherever Ctrl is listed.',
 ]
@@ -202,6 +202,15 @@ export function ownsKeys(el: Element | null): boolean {
   }
   const role = el.getAttribute('role')
   return (role === 'slider' || role === 'separator' || role === 'spinbutton') && el.dataset.globalKeys !== 'true'
+}
+
+const PRESS_ROLES = new Set(['button', 'checkbox', 'switch', 'radio', 'tab', 'menuitem', 'option', 'link'])
+
+/** Controls that Space and Enter press or tick: native buttons, links and inputs, and ARIA controls (role="button"…). */
+export function pressesOwnKeys(el: Element | null): boolean {
+  if (!el || !(el instanceof HTMLElement)) return false
+  if (el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'INPUT') return true
+  return PRESS_ROLES.has(el.getAttribute('role') ?? '')
 }
 
 /** A modal dialog is open: the editor's keys are off until it closes. */

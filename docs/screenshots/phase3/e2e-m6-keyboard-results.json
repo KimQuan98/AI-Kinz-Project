@@ -21,6 +21,10 @@
     "announce_after_save": true,
     "kb_saved_document_matches_fixture": true,
     "kb_reload_restores": true,
+    "space_on_focused_clip_toggles_selection_not_playback": true,
+    "space_on_focused_caption_toggles_selection_not_playback": true,
+    "space_on_page_or_ruler_still_plays_and_pauses": true,
+    "space_still_presses_buttons_ticks_boxes_opens_upload": true,
     "focus_ring_on_every_tab_stop_unclipped": true,
     "announce_analysis_progress": true,
     "axe_no_serious_or_critical": true
@@ -38,17 +42,53 @@
     "clear-analysis confirm": []
   },
   "focus": {
-    "stops": 72,
+    "stops": 79,
     "problems": []
   },
   "announcements": [
+    [
+      "polite",
+      "1 clip selected"
+    ],
     [
       "polite",
       "Playhead 0:00:00:00"
     ],
     [
       "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
       "1 clip selected"
+    ],
+    [
+      "polite",
+      "1 caption selected"
+    ],
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "1 caption selected"
+    ],
+    [
+      "polite",
+      "Nothing selected"
+    ],
+    [
+      "polite",
+      "Playhead 0:00:01:11"
+    ],
+    [
+      "polite",
+      "1 clip selected"
+    ],
+    [
+      "polite",
+      "Saved, revision 7"
     ],
     [
       "polite",
@@ -101,18 +141,18 @@
     ],
     "jkl": {
       "badge": "2\u00d7",
-      "paused_at": "0:00:02:17",
-      "k_plus_l": "0:00:02:18",
-      "k_plus_j": "0:00:02:17",
-      "after_j": "0:00:02:00"
+      "paused_at": "0:00:02:16",
+      "k_plus_l": "0:00:02:17",
+      "k_plus_j": "0:00:02:16",
+      "after_j": "0:00:01:29"
     },
     "roving": {
       "seen": [
-        "c_0hr0mee8",
-        "c_r2prcerz",
-        "c_8xodv4cd",
-        "c_r2prcerz",
-        "c_0hr0mee8"
+        "c_p6omctlo",
+        "c_4ub5g54v",
+        "c_q4335i9k",
+        "c_4ub5g54v",
+        "c_p6omctlo"
       ],
       "tab_stops": 2
     },
@@ -242,11 +282,65 @@
         "locked": false
       }
     ],
+    "space_caption_put": 200,
+    "space": {
+      "clip_space": [
+        "false",
+        "true",
+        false,
+        true
+      ],
+      "clip_space_again": [
+        "false",
+        false
+      ],
+      "clip_enter": [
+        "true",
+        false
+      ],
+      "cue_space": [
+        "true",
+        false,
+        true,
+        true
+      ],
+      "cue_space_again": [
+        "false",
+        false
+      ],
+      "cue_enter": [
+        "true",
+        false
+      ],
+      "page_space": [
+        true,
+        true
+      ],
+      "page_space_again": false,
+      "ruler_space": true,
+      "ruler_space_again": false,
+      "toolbar_button": [
+        "true",
+        "false",
+        false
+      ],
+      "toolbar_button_restored": true,
+      "checkbox": [
+        false,
+        true,
+        false
+      ],
+      "checkbox_restored": true,
+      "dropzone": [
+        true,
+        false
+      ]
+    },
     "analyse_button": "<button type=\"button\" class=\"btn primary sm\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round",
     "analysis_shown": {
       "percent_seen": [
         "0%",
-        "1%",
+        "3%",
         "5%",
         "7%",
         "11%",
@@ -254,32 +348,34 @@
         "14%",
         "18%",
         "20%",
-        "23%",
+        "22%",
         "25%",
+        "27%",
         "29%",
-        "31%",
+        "33%",
         "34%",
         "36%",
         "40%",
         "42%",
         "45%",
         "47%",
-        "51%",
+        "49%",
         "53%",
-        "55%",
-        "57%",
-        "60%",
-        "64%",
-        "68%",
-        "71%",
-        "74%",
+        "54%",
+        "56%",
+        "59%",
+        "63%",
+        "66%",
+        "69%",
+        "72%",
+        "76%",
         "79%",
         "82%",
         "85%",
-        "89%",
+        "88%",
         "0%"
       ],
-      "seconds": 5.1
+      "seconds": 5.6
     },
     "progress": [
       "Analysing long.mp4: 10%",
@@ -320,7 +416,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:17"
+      "Playhead 0:00:02:16"
     ],
     [
       "polite",
@@ -340,7 +436,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:00"
+      "Playhead 0:00:01:29"
     ],
     [
       "polite",
@@ -376,6 +472,6 @@
     ]
   ],
   "axe_blocking": [],
-  "passed": 23,
-  "total": 23
+  "passed": 27,
+  "total": 27
 }

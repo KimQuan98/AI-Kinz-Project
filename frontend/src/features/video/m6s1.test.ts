@@ -382,6 +382,15 @@ describe('keyboard shortcut guide (S1 follow-up)', () => {
     expect(src('./TimelinePanel.tsx')).toContain("Keyboard shortcuts ({hint('help')})")
   })
 
+  it('lets Space select a focused clip or caption and leaves Space and Enter to every other control', () => {
+    expect(page).toContain("const act = onItem && action === 'playPause' ? 'toggleSelect' : action")
+    expect(page).toContain('const onButton = !onItem && pressesOwnKeys(target)')
+    expect(page).toContain('switch (act) {')
+    const keymapSrc = src('./keymap.ts')
+    const roles = keymapSrc.slice(keymapSrc.indexOf('PRESS_ROLES = new Set(['), keymapSrc.indexOf('])', keymapSrc.indexOf('PRESS_ROLES')))
+    for (const r of ['button', 'checkbox', 'switch', 'radio', 'tab']) expect(roles).toContain(`'${r}'`)
+  })
+
   it('checks the dialog and typing guards before Ctrl+S', () => {
     const guard = page.indexOf('if (dialogOpen() || ownsKeys(target) || !doc)')
     const save = page.indexOf("if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow()")

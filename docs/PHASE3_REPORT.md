@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done; the review's follow-up (Ctrl+S guards, a visible shortcut guide, K+J test, report fix) done and submitted for review (sections below). M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) done; the review's follow-ups (Ctrl+S guards, a visible shortcut guide, K+J test, report fix; then Space on focused clips, captions and ARIA controls) done and submitted for review (sections below). M6 is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -1236,6 +1236,30 @@ The reviewer asked for four fixes and the owner added a requirement: the shortcu
   - Screenshot `56-m6-shortcut-guide.png`.
 - **Regression (final build, 0 console errors each):** m6_keyboard_a11y 23/23, m6_flow 8/8, m5_ux 37/37, m5 22/22, m4 14/14, m3 passed, m3_closeout 22/22, m2, m1, phase2_image, upload_progress, delete_flow and capture_screens passed. **pytest 673 passed, 17 skipped** (the same 17). `tsc`, `oxlint` and `vite build` are clean.
 - No package was installed, no model was downloaded, and `Testing123.mp4` was not used.
+
+### S1 follow-up 2 (review of `39c65fe`): Space on focused clips, captions and ARIA controls
+
+**Problem (found by the reviewer):** clips and captions are `<span role="button">`, but the key handler only treated native `BUTTON`, `A` and `INPUT` elements as controls. Enter on a focused clip toggled its selection, but Space ran Play/pause. The same applied to the upload area (`role="button"`): Space opened the file chooser *and* toggled playback.
+
+**Fix** (`VideoStudioPage.tsx`, `keymap.ts`):
+
+- On a focused clip or caption, Space now does what Enter does: it selects or deselects the item. It never plays.
+- Every other control keeps Space and Enter. The new `pressesOwnKeys()` treats as controls the native buttons, links and inputs, plus elements with `role` button, checkbox, switch, radio, tab, menuitem, option or link.
+- Space elsewhere (the page, the ruler) still plays and pauses.
+- Guide wording (from `keymap.ts`; the fixture is updated):
+  - "Space and Enter press a focused button, tick a focused box, or select a focused clip or caption, instead of playing."
+  - The Enter row adds "(Space does the same on a focused clip or caption)".
+
+**Tests:**
+
+- **vitest 135** (`m6s1.test.ts` 36; new: the handler maps Space on an item to the selection toggle and uses `pressesOwnKeys` for every other control).
+- **`phase3_m6_keyboard_a11y.py`: 27/27, 0 console errors, axe 0 violations.** After the saved-document check, one caption is added through the API and the page is reloaded. Then:
+  - `space_on_focused_clip_toggles_selection_not_playback`: Space selects (aria-pressed false → true) and deselects, the playhead does not move and the Pause button never appears. Enter still toggles.
+  - `space_on_focused_caption_toggles_selection_not_playback`: the same on the caption (its name then says "selected"). Enter still toggles.
+  - `space_on_page_or_ruler_still_plays_and_pauses`: with nothing focused, Space plays (the timecode advances) and pauses; on the ruler as well.
+  - `space_still_presses_buttons_ticks_boxes_opens_upload`: Space presses the Snapping toolbar button, ticks the TrackInspector Lock checkbox and opens the upload area's file chooser, each without playback.
+  - The focus scan covers 79 Tab stops (the caption and the open TrackInspector included), all unclipped.
+- Regression: every earlier browser test passed with 0 console errors (M6 flow 8/8, M5 UX 37/37, M5 22/22, M4 14/14, M3 24/24, M3 closeout 22/22, M2, M1, Image Studio, upload progress, delete flow, screen capture). In the full run, M3's known-flaky `zoom_stops_at_limit` failed once; it passed 24/24 when re-run alone. pytest: 673 passed, 17 skipped.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

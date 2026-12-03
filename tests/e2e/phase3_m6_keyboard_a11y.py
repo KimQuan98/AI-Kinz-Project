@@ -17,6 +17,10 @@ editing flow uses only key presses, with no mouse calls:
      tests/fixtures/e2e/m6_keyboard_help.json, which vitest checks against keymap.ts; Ctrl+S from the
      timeline saves a new revision and announces it.
   The saved document is compared with tests/fixtures/e2e/m6_keyboard_expected.json.
+  8. Space on focused controls (S1 follow-up 2; one caption is added through the API after the fixture check):
+     Space on a focused clip or caption selects or deselects it and never plays; Enter does the same; Space on the
+     page or the ruler plays and pauses; Space still presses a toolbar button, ticks a checkbox and opens the
+     upload area's file chooser, without playing.
   (Captions are added in S2: step "add and type a caption" joins this test then.)
 Focus: every Tab stop of the page shows a ring (outline or box-shadow) that no scrolling or clipping
 ancestor cuts off (inset rings are inside the element).
@@ -487,6 +491,86 @@ def main() -> int:
             page.evaluate(WATCH)
             chk["kb_reload_restores"] = normalise(page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["timeline"], names) == got \
                 and heads()[1].startswith("B-roll")
+
+            # ── 8. Space on focused controls ──
+            cur = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()
+            tl = cur["timeline"]
+            next(t for t in tl["tracks"] if t["kind"] == "caption")["cues"].append(
+                {"id": "q_space1", "start_us": 2 * S, "end_us": 4 * S, "text": "Space test"})
+            put = page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                                   data={"base_revision": cur["sequence"]["revision"], "timeline": tl, "reason": "manual"})
+            results["notes"]["space_caption_put"] = put.status
+            page.reload(); page.wait_for_selector(".tl-cue")
+            page.evaluate(WATCH)
+            playing = lambda: page.locator(".qp-bar button[aria-label=Pause]").count() > 0
+            pressed = lambda: page.evaluate("() => document.activeElement.getAttribute('aria-pressed')")
+            sp = {}
+            tab_to(page, "el.dataset.clip")
+            t0, p0 = timecode(page), pressed()
+            page.keyboard.press("Space"); page.wait_for_timeout(600)
+            sp["clip_space"] = [p0, pressed(), playing(), timecode(page) == t0]
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["clip_space_again"] = [pressed(), playing()]
+            page.keyboard.press("Enter"); page.wait_for_timeout(300)
+            sp["clip_enter"] = [pressed(), playing()]
+            page.keyboard.press("Enter"); page.wait_for_timeout(200)
+            chk["space_on_focused_clip_toggles_selection_not_playback"] = (
+                sp["clip_space"] == ["false", "true", False, True] and sp["clip_space_again"] == ["false", False]
+                and sp["clip_enter"] == ["true", False] and pressed() == "false")
+            tab_to(page, "el.dataset.cue")
+            t0 = timecode(page)
+            page.keyboard.press("Space"); page.wait_for_timeout(600)
+            sp["cue_space"] = [pressed(), playing(), timecode(page) == t0,
+                               "selected" in (page.evaluate("() => document.activeElement.getAttribute('aria-label')") or "")]
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["cue_space_again"] = [pressed(), playing()]
+            page.keyboard.press("Enter"); page.wait_for_timeout(300)
+            sp["cue_enter"] = [pressed(), playing()]
+            page.keyboard.press("Enter"); page.wait_for_timeout(200)
+            chk["space_on_focused_caption_toggles_selection_not_playback"] = (
+                sp["cue_space"] == ["true", False, True, True] and sp["cue_space_again"] == ["false", False]
+                and sp["cue_enter"] == ["true", False] and pressed() == "false")
+            page.evaluate("() => document.activeElement?.blur()")
+            t0 = timecode(page)
+            page.keyboard.press("Space"); page.wait_for_timeout(900)
+            sp["page_space"] = [playing(), timecode(page) != t0]
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["page_space_again"] = playing()
+            tab_to(page, "el.getAttribute('role') === 'slider' && el.getAttribute('aria-label') === 'Playhead'")
+            page.keyboard.press("Space"); page.wait_for_timeout(500)
+            sp["ruler_space"] = playing()
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["ruler_space_again"] = playing()
+            chk["space_on_page_or_ruler_still_plays_and_pauses"] = (sp["page_space"] == [True, True]
+                and sp["page_space_again"] is False and sp["ruler_space"] is True and sp["ruler_space_again"] is False)
+            tab_to(page, "el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'Snapping'")
+            s0 = pressed()
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["toolbar_button"] = [s0, pressed(), playing()]
+            page.keyboard.press("Space"); page.wait_for_timeout(200)
+            sp["toolbar_button_restored"] = pressed() == s0
+            tab_to(page, "el.getAttribute('aria-label') === 'Track settings: Dialogue'", back=True)
+            page.keyboard.press("Enter"); page.wait_for_selector(".track-inspector")
+            tab_to(page, "el.type === 'checkbox' && el.closest('label')?.textContent.includes('Lock')")
+            c0 = page.evaluate("() => document.activeElement.checked")
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["checkbox"] = [c0, page.evaluate("() => document.activeElement.checked"), playing()]
+            page.keyboard.press("Space"); page.wait_for_timeout(300)
+            sp["checkbox_restored"] = page.evaluate("() => document.activeElement.checked") == c0
+            tab_to(page, "el.classList.contains('dropzone')", back=True)
+            chooser = False
+            with page.expect_file_chooser(timeout=5000) as fc:
+                page.keyboard.press("Space")
+            chooser = fc.value is not None
+            page.wait_for_timeout(300)
+            sp["dropzone"] = [chooser, playing()]
+            chk["space_still_presses_buttons_ticks_boxes_opens_upload"] = (
+                sp["toolbar_button"][1] != s0 and sp["toolbar_button"][2] is False and sp["toolbar_button_restored"]
+                and sp["checkbox"][1] != c0 and sp["checkbox"][2] is False and sp["checkbox_restored"]
+                and sp["dropzone"] == [True, False])
+            results["notes"]["space"] = sp
+            page.evaluate("() => document.activeElement?.blur()")
+            page.keyboard.press("Escape")
 
             # ── Focus rings on every Tab stop ──
             page.evaluate("() => document.activeElement?.blur()")

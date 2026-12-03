@@ -2,7 +2,7 @@
   "conditions": [
     "Shortcuts work while the Video Studio editor has focus: the timeline, the media bin, the preview or the page itself.",
     "They are off while you type in a text, number or time field, and while a dialog (such as this guide) is open.",
-    "Space and Enter press a focused button or tick a focused box instead of playing or selecting.",
+    "Space and Enter press a focused button, tick a focused box, or select a focused clip or caption, instead of playing.",
     "While an Auto Edit result is shown it is read-only: only playback, the playhead, zoom and this guide work.",
     "On a Mac, ⌘ works wherever Ctrl is listed."
   ],
@@ -211,7 +211,7 @@
           "keys": [
             "Enter"
           ],
-          "help": "Select or deselect the focused clip or caption",
+          "help": "Select or deselect the focused clip or caption (Space does the same on a focused clip or caption)",
           "mouse": false
         },
         {

@@ -18,7 +18,7 @@ import {
   nudge, removeTrack, rippleDelete, sequenceEnd, setTrackProps, splitAt, toFrame, unlinkClips,
 } from '../../features/video/commands'
 import { moveFocus, selectionText } from '../../features/video/a11y'
-import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys } from '../../features/video/keymap'
+import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys, pressesOwnKeys } from '../../features/video/keymap'
 import { KeyboardHelp } from '../../features/video/KeyboardHelp'
 import { TrackInspector } from '../../features/video/TrackInspector'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
@@ -231,14 +231,17 @@ export default function VideoStudioPage() {
       // (PHASE3_M6_PLAN §8.1). Ctrl+S there only stops the browser's own "Save page" box; it never saves.
       if (dialogOpen() || ownsKeys(target) || !doc) { if (action === 'save') e.preventDefault(); return }
       if (action === 'save') { e.preventDefault(); if (!previewing) void saveNow(); return }
-      // Buttons, links, checkboxes and radios keep Space and Enter (they press or tick them).
-      const onButton = target?.tagName === 'BUTTON' || target?.tagName === 'A' || target?.tagName === 'INPUT'
+      // A focused clip or caption is a role="button": Space activates it like Enter (select or deselect), never Play.
       const onItem = !!target?.closest('[data-clip], [data-cue]')
+      // Every other control keeps Space and Enter (they press or tick it): native buttons, links and inputs, and
+      // ARIA controls such as the upload area (role="button").
+      const onButton = !onItem && pressesOwnKeys(target)
+      const act = onItem && action === 'playPause' ? 'toggleSelect' : action
       if (onButton && (action === 'playPause' || action === 'toggleSelect')) return   // Space / Enter press the button
       if (previewing && !['playPause', 'shuttleForward', 'shuttleBack', 'shuttleStop', 'frameBack', 'frameForward', 'secondBack',
-        'secondForward', 'home', 'end', 'zoomIn', 'zoomOut', 'help'].includes(action)) return   // the Auto Edit result is read-only
+        'secondForward', 'home', 'end', 'zoomIn', 'zoomOut', 'help'].includes(act)) return   // the Auto Edit result is read-only
       const k = e.key.toLowerCase()
-      switch (action) {
+      switch (act) {
         case 'playPause':
           // Resume audio inside the keydown itself (browser autoplay rules).
           e.preventDefault(); unlockAudio(); setView('quick'); setReverse(0); setRate(1); setPlaying((p) => !p); return
