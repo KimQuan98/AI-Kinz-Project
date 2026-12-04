@@ -31,6 +31,8 @@ export interface Media {
   media_type: MediaType
   has_video: boolean
   has_audio: boolean
+  /** Channels of the first audio stream (M6 S3; null when unknown). */
+  audio_channels?: number | null
   filename: string | null
   mime: string | null
   size_bytes: number

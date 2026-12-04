@@ -39,7 +39,7 @@ import re
 from flask import Blueprint, Response, jsonify, request, send_file
 
 from . import storage
-from .api import _media_row, _project_row, _removed_media_row, _valid_id, db, err
+from .api import _emit_job, _media_row, _project_row, _removed_media_row, _valid_id, db, err
 from .media_validation import MediaValidationError
 from .security import current_owner_id
 from .video import sequences as seqs
@@ -75,7 +75,8 @@ def _facts(row) -> MediaFacts:
     dur = row["duration_s"]
     return MediaFacts(row["media_type"], int(round((dur or 0) * 1_000_000)),
                       bool(probe.get("video")) and row["media_type"] == "video",
-                      bool(probe.get("audio")))
+                      bool(probe.get("audio")),
+                      (probe.get("audio") or {}).get("channels"))
 
 
 def media_lookup(owner: int, project_id: str, already_used=()):
@@ -112,6 +113,7 @@ def _media_info(owner: int, doc: dict) -> list:
         f = _facts(r)
         out.append({"id": r["id"], "filename": r["original_filename"], "media_type": r["media_type"],
                     "duration_us": f.duration_us, "has_video": f.has_video, "has_audio": f.has_audio,
+                    "audio_channels": f.channels if f.has_audio else None,
                     "width": r["width"], "height": r["height"], "removed": r["deleted_at"] is not None,
                     "url": f"/api/v2/media/{r['id']}/file"})
     return out
@@ -738,3 +740,57 @@ def captions_export(sid, track_id, fmt):
     if warn:
         resp.headers["X-Caption-Warnings"] = ",".join(map(str, warn[:200]))
     return resp
+
+
+# ── audio (M6 S3, PHASE3_M6_PLAN.md §5.1, §5.4, §6.3) ──────────────────────
+
+@bp.get("/sequences/<sid>/duck-envelope")
+def duck_envelope(sid):
+    """The analysis-based ducking envelope (Python, duck.duck_envelope) of a
+    saved revision (default: the current one). Reads the current-version M4
+    analysis of every dialogue file; never analyses anything itself. Used by
+    the browser test (it equals the editor's own result) and by M7."""
+    from .video import analyze, duck
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    if set(request.args) - {"revision"}:
+        return err("Unknown query parameter.", 400)
+    raw = request.args.get("revision")
+    if raw is not None and not (raw.isdigit() and 0 < int(raw) < 10**9):
+        return err("revision must be a revision number.", 422)
+    rev = int(raw) if raw is not None else row["revision"]
+    doc = seqs.revision_doc(db(), owner, sid, rev) if rev != row["revision"] else json.loads(row["timeline_json"])
+    if doc is None:
+        return err("Revision not found.", 404)
+    analyses = {}
+    for t in doc["tracks"]:
+        for it in (t.get("items", []) if t["kind"] == "audio" else []):
+            if it["media_id"] not in analyses:
+                hit = analyze.cached(db(), owner, it["media_id"])
+                analyses[it["media_id"]] = hit.get("planning") if hit else None
+    return jsonify({"revision": rev, **duck.duck_envelope(doc, analyses)})
+
+
+@bp.post("/media/<mid>/extract-audio")
+def extract_audio(mid):
+    """Extract a file's sound as a new audio file in the same project (copy
+    for AAC/MP3/Opus/FLAC, FLAC otherwise). One active job per source; the
+    original is never changed. 202 {job}; 422 no_audio."""
+    from .video import extract_audio as ex
+    owner = current_owner_id()
+    body = request.get_json(silent=True)
+    if body is None and not request.get_data():
+        body = {}
+    if not isinstance(body, dict) or body:
+        return err("Expected an empty JSON object.", 400)
+    m = _media_row(mid, owner)
+    if not m or m["media_type"] not in ("video", "audio"):
+        return err("Media not found.", 404)
+    try:
+        job_id = ex.queue(db(), owner, m)
+    except ex.NoAudio as exc:
+        return jsonify({"error": str(exc), "code": "no_audio"}), 422
+    _emit_job(job_id)
+    return jsonify({"job": ex.job_status(db(), owner, job_id), "job_id": job_id}), 202

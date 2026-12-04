@@ -1,0 +1,175 @@
+{
+ "description": "One sample over 512 MiB (stereo) is refused.",
+ "media": {
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+   "media_type": "video",
+   "duration_us": 60000000,
+   "has_video": true,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  },
+  "cccccccccccccccccccccccccccccccc": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "ffffffffffffffffffffffffffffffff": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": null
+  },
+  "99999999999999999999999999999999": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "88888888888888888888888888888888": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  }
+ },
+ "timeline": {
+  "schema": 1,
+  "settings": {
+   "width": 1920,
+   "height": 1080,
+   "fps": {
+    "num": 30,
+    "den": 1
+   },
+   "sample_rate": 48000,
+   "background": "#000000"
+  },
+  "tracks": [
+   {
+    "id": "t_0",
+    "kind": "audio",
+    "name": "t_0",
+    "role": "music",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "locked": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_0",
+      "media_id": "99999999999999999999999999999999",
+      "link": null,
+      "start_us": 0,
+      "in_us": 0,
+      "out_us": 600000000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "loop": {
+       "length_us": 1000000,
+       "phase_us": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "t_1",
+    "kind": "audio",
+    "name": "t_1",
+    "role": "music",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "locked": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_1",
+      "media_id": "99999999999999999999999999999999",
+      "link": null,
+      "start_us": 0,
+      "in_us": 0,
+      "out_us": 600000000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "loop": {
+       "length_us": 1000000,
+       "phase_us": 0
+      }
+     }
+    ]
+   },
+   {
+    "id": "t_2",
+    "kind": "audio",
+    "name": "t_2",
+    "role": "music",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "locked": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_2",
+      "media_id": "99999999999999999999999999999999",
+      "link": null,
+      "start_us": 0,
+      "in_us": 0,
+      "out_us": 198101355,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "loop": {
+       "length_us": 1000000,
+       "phase_us": 0
+      }
+     }
+    ]
+   }
+  ],
+  "markers": [],
+  "master": {
+   "gain_db": 0.0,
+   "loudness_target": "off",
+   "limiter": true
+  }
+ },
+ "expect": {
+  "valid": false,
+  "message_contains": "memory"
+ }
+}

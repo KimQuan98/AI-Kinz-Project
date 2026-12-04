@@ -1,0 +1,55 @@
+{
+ "description": "segments visible",
+ "rate": 48000,
+ "item": {
+  "id": "c_l",
+  "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "link": null,
+  "start_us": 1000000,
+  "in_us": 3000000,
+  "out_us": 4500000,
+  "speed": 1.0,
+  "effects": [],
+  "transition_in": null,
+  "gain_db": 0.0,
+  "muted": false,
+  "fade_in_us": 0,
+  "fade_out_us": 0,
+  "loop": {
+   "length_us": 4000000,
+   "phase_us": 1000000
+  }
+ },
+ "op": {
+  "kind": "segments",
+  "a_us": 2000000,
+  "b_us": 3200000
+ },
+ "expect": {
+  "segments": [
+   {
+    "start_n": 96000,
+    "end_n": 144000,
+    "src_n": 168000,
+    "pass_start": false,
+    "start_us": 2000000,
+    "end_us": 3000000,
+    "src_us": 3500000
+   },
+   {
+    "start_n": 144000,
+    "end_n": 153600,
+    "src_n": 144000,
+    "pass_start": true,
+    "start_us": 3000000,
+    "end_us": 3200000,
+    "src_us": 3000000
+   }
+  ],
+  "boundaries": [
+   72000,
+   144000,
+   216000
+  ]
+ }
+}

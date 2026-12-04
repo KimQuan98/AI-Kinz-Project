@@ -10,6 +10,7 @@ import type {
   AnalysisState, ApplyReport, FontManifest, MediaMetadata, ParsedCaptions, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
   SequenceFull, SequenceSummary, SequenceSettings, Timeline,
 } from '../types/video'
+import type { DuckResult } from '../features/video/duck'
 
 export class ApiError extends Error {
   readonly status: number
@@ -265,6 +266,12 @@ export const api = {
   mediaDerivatives: (id: string) => request<PrepareStatus>('GET', `/api/v2/media/${id}/derivatives`),
   prepareMedia: (id: string) => request<PrepareStatus & { job_id: string }>('POST', `/api/v2/media/${id}/prepare`),
   videoAnalysis: (id: string) => request<AnalysisState>('GET', `/api/v2/media/${id}/video-analysis`),
+  /** M6 S3: the file's sound as a new audio file in the same project (202 → a job). */
+  extractAudio: (id: string) =>
+    request<{ job: { id: string; status: string; progress: number; step: string | null; error: string | null; output_media_id: string | null }; job_id: string }>('POST', `/api/v2/media/${id}/extract-audio`, {}),
+  /** M6 S3: the server's analysis-based ducking envelope of a saved revision. */
+  duckEnvelope: (sequenceId: string, revision?: number) =>
+    request<DuckResult & { revision: number }>('GET', `/api/v2/sequences/${sequenceId}/duck-envelope${revision ? `?revision=${revision}` : ''}`),
   videoAnalyze: (id: string, force = false) =>
     request<AnalysisState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/video-analyze${force ? '?force=1' : ''}`),
   /** Clear the cached analysis (cancels a waiting/running one); never the file. */

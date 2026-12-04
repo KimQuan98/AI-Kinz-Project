@@ -5,7 +5,8 @@ import {
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent,
   type RefObject } from 'react'
 import { Button } from '../../components/ui'
-import type { PrepareStatus, Timeline, Track } from '../../types/video'
+import type { AudioItem, PrepareStatus, Timeline, Track } from '../../types/video'
+import * as loops from './loops'
 import { ClipFilmstrip, ClipWaveform } from './ClipVisuals'
 import {
   type EditResult, type Item, type MediaInfo, boxSelect, itemEnd, itemLen, moveClips, sequenceEnd, snapDelta, snapPoints, trimClip,
@@ -833,8 +834,21 @@ export function TimelinePanel(props: {
                             <ClipFilmstrip info={st.derivatives.filmstrip} inUs={it.in_us} speed={it.speed} width={w} height={TRACK_H - 12} pps={pps}
                               visibleFrom={(win.t0 / 1e6) * pps - usToPx(it.start_us)} visibleTo={(win.t1 / 1e6) * pps - usToPx(it.start_us)} />
                           )}
-                          {t.kind === 'audio' && st?.derivatives.waveform && (
+                          {t.kind === 'audio' && st?.derivatives.waveform && !('loop' in it && it.loop) && (
                             <ClipWaveform info={st.derivatives.waveform} inUs={it.in_us} outUs={it.out_us} width={w} height={TRACK_H - 12} />
+                          )}
+                          {t.kind === 'audio' && 'loop' in it && it.loop && (
+                            // A looped clip (M6 S3): one waveform per pass in view, and a marker where each pass begins.
+                            loops.loopSegments(it as AudioItem, Math.max(it.start_us, win.t0), Math.min(itemEnd(it), win.t1), doc.settings.sample_rate)
+                              .slice(0, 400).map((sg) => (
+                                <span key={sg.start_n} className="loop-seg" style={{ left: usToPx(sg.start_us - it.start_us), width: Math.max(1, usToPx(sg.end_us - sg.start_us)) }}>
+                                  {st?.derivatives.waveform && (
+                                    <ClipWaveform info={st.derivatives.waveform} inUs={sg.src_us} outUs={sg.src_us + (sg.end_us - sg.start_us)}
+                                      width={Math.max(1, usToPx(sg.end_us - sg.start_us))} height={TRACK_H - 12} />
+                                  )}
+                                  {sg.pass_start && <span className="loop-mark" aria-hidden="true" data-loop-boundary={sg.start_us} />}
+                                </span>
+                              ))
                           )}
                           {marksOn && (props.marks?.[it.media_id] ?? []).map((mk, i) => {
                             if (mk.on !== 'both' && mk.on !== t.kind) return null
@@ -845,6 +859,7 @@ export function TimelinePanel(props: {
                           <span className="clip-label">
                             {m?.removed && <AlertTriangle size={12} />}{it.link && <Link2 size={10} />}{muted && <VolumeX size={11} />}
                             {' '}{m?.filename ?? 'Missing media'}{it.speed !== 1 ? ` · ${it.speed}×` : ''}
+                            {'loop' in it && it.loop ? ` · loops ×${loops.playsTimes(it as AudioItem, doc.settings.sample_rate).toFixed(1)}` : ''}
                           </span>
                           <span className="clip-edge l" aria-hidden="true" /><span className="clip-edge r" aria-hidden="true" />
                         </span>

@@ -17,6 +17,8 @@ export interface WorkspaceRender {
   selected: Media | null
   /** Every live media item in the project (including versions). */
   projectMedia: Media[]
+  /** Reload the project's media (e.g. after a job added a file: M6 S3 Extract audio). */
+  reloadMedia?: () => void
 }
 
 /**
@@ -101,7 +103,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
     projects.reload()
   }
 
-  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [] }
+  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [], reloadMedia: detail.reload }
   const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}:${w.projectMedia.map((m) => m.id).join(',')}`
   const notify = useRef(onSelectionChange)
   useEffect(() => { notify.current = onSelectionChange })

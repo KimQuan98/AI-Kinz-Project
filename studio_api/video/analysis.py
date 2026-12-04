@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-ANALYZER_VERSION = 5   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window; 4: exact 2 s shake windows, "too short"; 5: planning series for Auto Edit (M5)
+ANALYZER_VERSION = 6   # 2: scene score label; 3: noise only in ≥ 1 s pauses, shake severity from the strongest window; 4: exact 2 s shake windows, "too short"; 5: planning series for Auto Edit (M5); 6: energy-based sound ranges kept beside Silero speech (M6 S3 ducking)
 
 # ── thresholds ─────────────────────────────────────────────────────────────
 SCENE_SCORE = 10.0            # scdet score (0–100) that makes a frame a cut candidate
@@ -479,7 +479,13 @@ def planning_data(m: dict) -> dict:
     if snd:
         out["sound"] = {"silences": rr(snd["silence"]), "silence_db": SILENCE_DB, "silence_min_s": SILENCE_MIN_S,
                         "active": rr(snd["levels_stats"]["active_ranges"]),
-                        "active_engine": snd["speech_engine"], "level_1s": snd["level_1s"]}
+                        # energy-based sound ranges, also when Silero gave `active` (M6 §6.3 step 5:
+                        # ducking falls back to sound ranges for every clip when any lacks Silero)
+                        "energy_active": rr(snd["energy_active"]),
+                        "active_engine": snd["speech_engine"], "level_1s": snd["level_1s"],
+                        # measured in pauses (None when there are none): the denoise noise floor (M6 §6.4)
+                        "noise_floor_db": (None if snd["levels_stats"].get("noise_floor_db") is None
+                                           else round(snd["levels_stats"]["noise_floor_db"], 1))}
     return out
 
 
@@ -945,6 +951,8 @@ def analyze(ctx, src: Path, proxy: Optional[Path], facts: dict, vfr_ratio: Optio
             "levels": level_jumps(db, stats["active_ranges"]),
             "speech_engine": engine,
             "level_1s": level_per_second(db),
+            "energy_active": (stats["active_ranges"] if speech is None
+                              else mask_to_ranges(energy_activity(db), RMS_WINDOW_S, min_len=0.25)),
         }
         mm = getattr(pcm, "_mmap", None)
         del pcm

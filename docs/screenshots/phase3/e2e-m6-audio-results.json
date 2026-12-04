@@ -1,0 +1,167 @@
+{
+ "console_errors": [],
+ "checks": {
+  "media_reports_channels": true,
+  "mixer_strip_per_track": true,
+  "meters_have_aria": true,
+  "meters_move_while_playing": true,
+  "master_gain_minus6_measured_within_1db": true,
+  "master_back_to_0": true,
+  "needs_analysis_shown": true,
+  "needs_analysis_no_envelope_in_preview": true,
+  "server_also_needs_analysis": true,
+  "muted_dialogue_clears_needs_analysis": true,
+  "unmute_brings_it_back": true,
+  "ts_envelope_equals_server": true,
+  "loop_to_fill_note": true,
+  "loop_saved_exactly": true,
+  "loop_pass_markers": true,
+  "loop_waveform_per_pass": true,
+  "loop_label": true,
+  "ts_envelope_equals_server_after_loop": true,
+  "ducking_12db_within_1_5": true,
+  "duck_steps_follow_envelope": true,
+  "loop_seams_swapped_and_measured": true,
+  "extract_new_file_in_project": true,
+  "extract_original_unchanged": true,
+  "extract_prepared": true,
+  "m7_labels_for_denoise_loudness_limiter": true
+ },
+ "notes": {
+  "channels": {
+   "speech.wav": 1,
+   "bed.wav": 2,
+   "interview.mp4": 1
+  },
+  "meters": {
+   "music_meter_valuenow": "-36",
+   "music_meter_changes_during_play": 1
+  },
+  "master": {
+   "level_0db": 0.015705785839162958,
+   "level_minus6": 0.007866618966981865,
+   "diff_db": -6.0054311263544875,
+   "saved_gain_db": -6.0,
+   "probe_master_gain_db": -6
+  },
+  "envelope_ready": {
+   "kind": "sound",
+   "ranges": [
+    [
+     1100000,
+     2550000
+    ],
+    [
+     3450000,
+     5550000
+    ],
+    [
+     6000000,
+     8550000
+    ],
+    [
+     9650000,
+     10000000
+    ],
+    [
+     10550000,
+     13050000
+    ],
+    [
+     14000000,
+     15850000
+    ],
+    [
+     16250000,
+     17050000
+    ],
+    [
+     17500000,
+     18950000
+    ],
+    [
+     19900000,
+     20400000
+    ],
+    [
+     20800000,
+     23000000
+    ]
+   ]
+  },
+  "loop_to_fill": {
+   "banner": " The clip now loops to the end of the sequence: it plays 2.3 times.",
+   "item": {
+    "effects": [],
+    "fade_in_us": 0,
+    "fade_out_us": 0,
+    "gain_db": 0.0,
+    "id": "c_m",
+    "in_us": 0,
+    "link": null,
+    "loop": {
+     "length_us": 23000000,
+     "phase_us": 0
+    },
+    "media_id": "8157168f66f44788835b1a49c72b2703",
+    "muted": false,
+    "out_us": 10000000,
+    "speed": 1.0,
+    "start_us": 0,
+    "transition_in": null
+   }
+  },
+  "loop_markers": [
+   "10000000",
+   "20000000"
+  ],
+  "ducking_measured": {
+   "inside_n": 285,
+   "outside_n": 58,
+   "inside_median_db": -48.06796312372137,
+   "outside_median_db": -36.0717977501631,
+   "depth_db": 11.99616537355827,
+   "step_mismatches": 0
+  },
+  "seams": {
+   "count": 2,
+   "late_ms_max": 5.2,
+   "late_ms_avg": 2.6,
+   "offset_ms_max": 5.9,
+   "offset_ms_avg": 3.2,
+   "measured": 2,
+   "by_timer": 2,
+   "by_frame": 0,
+   "passes_seen": [
+    0,
+    1,
+    2
+   ]
+  },
+  "extract": {
+   "new": {
+    "audio_channels": 1,
+    "created_at": "2026-12-04T01:53:14.457431Z",
+    "duration_s": 4.0,
+    "filename": "interview (audio).m4a",
+    "has_audio": true,
+    "has_video": false,
+    "height": null,
+    "id": "cc92ab5a1f5a4fb8bedb9b20f682e8ac",
+    "media_type": "audio",
+    "mime": "audio/m4a",
+    "project_id": "91c9ba1c48c64825b1998e7c9beb0fe0",
+    "role": "generated",
+    "size_bytes": 36453,
+    "url": "/api/v2/media/cc92ab5a1f5a4fb8bedb9b20f682e8ac/file",
+    "width": null
+   },
+   "sha_before": "6c939c07e8d410bab3848cdcf23b1be4c15358dc667d517b6fabe11b7ff17692",
+   "sha_after": "6c939c07e8d410bab3848cdcf23b1be4c15358dc667d517b6fabe11b7ff17692"
+  },
+  "m7_labels": [
+   "Loudness and limiter: Saved now; heard in the rendered preview and export (M7).",
+   "Noise reduction: Saved now; heard in the rendered preview and export (M7)."
+  ]
+ }
+}

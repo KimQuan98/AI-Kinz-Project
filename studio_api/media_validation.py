@@ -96,6 +96,18 @@ def _run_ffmpeg(args: list, timeout: int) -> subprocess.CompletedProcess:
         raise MediaValidationError("Timed out while reading the media file.") from None
 
 
+_LAYOUT_CH = {"mono": 1, "stereo": 2, "2.1": 3, "quad": 4, "4.0": 4, "5.0": 5, "5.1": 6, "6.1": 7, "7.1": 8}
+_CH_RE = re.compile(r"(?:^|,\s*)(mono|stereo|2\.1|quad|4\.0|5\.0|5\.1|6\.1|7\.1)(?:\([a-z]+\))?\s*(?:,|$)|(\d{1,2}) channels")
+
+
+def audio_channels(stream_desc: str):
+    """Channel count from an `ffmpeg -i` audio stream line, or None (M6 S3: loop memory budget)."""
+    m = _CH_RE.search(stream_desc)
+    if not m:
+        return None
+    return _LAYOUT_CH[m.group(1)] if m.group(1) else int(m.group(2))
+
+
 def probe_av(path: Path) -> dict:
     """Stream/duration info parsed from `ffmpeg -i` (no ffprobe needed)."""
     r = _run_ffmpeg(["-i", str(path)], config.PROBE_TIMEOUT_S)
@@ -115,7 +127,7 @@ def probe_av(path: Path) -> dict:
                      "width": int(res.group(1)) if res else None,
                      "height": int(res.group(2)) if res else None}
         elif kind == "Audio" and audio is None:
-            audio = {"codec": rest.split(",")[0].split()[0]}
+            audio = {"codec": rest.split(",")[0].split()[0], "channels": audio_channels(rest)}
     return {"duration": duration, "video": video, "audio": audio}
 
 

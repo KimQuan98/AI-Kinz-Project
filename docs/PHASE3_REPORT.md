@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio) authorised and in progress.** S4 and S5 not started; S4 is locked until S3 is accepted. M6 is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) implemented in one commit; awaiting independent review** (section "S3: Audio" below). S4 and S5 not started; S4 is locked until S3 is accepted. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -53,7 +53,7 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
-| Audio editing and mixing (clip gain, mixer, ducking) | **Not implemented** (M6 S3, authorised and in progress). The Audio tab says so. |
+| Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, awaiting review); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
 | Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
@@ -2049,6 +2049,182 @@ The owner formally accepted the S2 UX follow-up, including the three commits of 
 - Owner amendment **A1** (no per-caption maximum; at least 0.2 s, at most the 4 h sequence; 1–7 s and 17 characters per second stay warnings) is **part of the accepted caption behaviour**.
 - The earlier S2 UX statements above that say "S3 stays on hold" describe the state at the time of each review. They are superseded by this acceptance.
 - **M6 S3 (audio) is authorised and in progress.** S4 is locked until S3 is independently reviewed and accepted. M6 is not complete.
+
+### S3: Audio (looping, mixer, analysis-based ducking, Quick preview, Extract audio)
+
+Authorised 2026-12-03 (plan revision 4, §§5.1–5.4, 6.1–6.6, 7.1, 10.3–10.5, 14). **Implemented in one commit (this one); awaiting independent review.** M6 is not complete; S4 stays locked until S3 is accepted.
+
+**What was built:**
+
+- **A. Looped audio items** (`video/loops.py`, `features/video/loops.ts`, twins checked against the same fixtures):
+  - An audio item may carry `loop: {length_us, phase_us}`. The schema version stays **1**; a document without the field is unchanged, and `loop: null` is dropped on save.
+  - All loop maths uses integer samples at the sequence rate R on the audio grid: B = n(out) − n(in), L = n(length), φ = n(phase), S = n(start). Timeline sample S + k plays source sample n(in) + ((φ + k) mod B).
+  - A looped item's times are normalised to the sample grid, so its extent is exactly [start, start + length). Edit points are converted once, so there is no cumulative rounding: 100 alternating splits and trims on a 30000/1001 frame grid stay sample-exact.
+  - Every edit reduces to `loop_piece(item, a, b)`:
+    - move; trim start and end (φ' = (φ + d) mod B, also for d < 0); split; lift range; ripple range (the sound after the cut continues where it was at b);
+    - the CutPlan applier (Auto Edit) cuts looped items the same way. Pieces share boundaries on NTSC grids: 29 cuts at 30000/1001 never overlap.
+  - **Loop to fill** loops a clip to the end of the picture, or to the end of the sequence when there is no picture. It says which, and "plays N.N times".
+  - **Remove loop** is allowed only when the result sounds identical (L ≤ B − φ). Otherwise the button is disabled and says why.
+  - Validation rules:
+    - Looping is for audio items only, at speed 1, with no link and no transition.
+    - The body B must be between 1 s and 10 min; φ < B; L is at least one frame.
+    - Overlaps and the 4 h limit use the looped extent.
+  - The aggregate **512 MiB** limit covers every looped body (B × channels × 4 bytes; 2 channels when unknown). It is checked in the validator, the editor and the graph builder; the message names the total, for example "512.4 MiB of 512 MiB". Media rows now report `audio_channels`, parsed from FFmpeg's stream line.
+  - On the timeline, a looped clip shows one waveform per pass, a dashed marker where each pass begins, and "loops ×N.N" in its label.
+- **B. The Audio tab** (`AudioMixer.tsx`, which replaces the "not built yet" notice):
+  - **One strip per audio track:**
+    - role, volume fader (−60…+12 dB), and Mute and Solo buttons (`aria-pressed`);
+    - a level meter, `role="meter"`, updated at most 4 times a second while playing.
+  - **"Lower under dialogue (analysis-based)"** per track: under which role, by how many dB, attack and release. A status line shows either "lowered by 12 dB in N places (speech / sound detection)" or the needs-analysis alert with an **Analyse** button.
+  - **Master:** volume fader (−30…+12 dB, heard in Quick preview) and master meter. The loudness target (off/−14/−16/−23 LUFS) and the limiter are saved and labelled **"heard in the rendered preview and export (M7)"**.
+  - **Selected clip:**
+    - volume and mute;
+    - noise reduction (off / steady noise `afftdn` / changing noise `anlmdn`, strength 1–30), labelled M7;
+    - loop information, Loop to fill and Remove loop.
+  - **Extract audio** for the selected clip's file, or the selected file in the bin.
+  - Every change is one undoable command, and all controls work with the keyboard. Range inputs commit once, on release or key-up.
+- **C. Analysis-based ducking** (`video/duck.py`, `features/video/duck.ts`):
+  - Only audible, relevant dialogue counts. A clip counts when its track has the role the ducked track follows, the clip is not muted, its track is not muted or left out by solo, its gain plus fades is above −60 dB, and it overlaps the ducked track's clips. Other clips never block the envelope, even if not analysed.
+  - Detection ranges map through speed and through every loop pass. Gaps under 300 ms are merged. Ramps are dB-linear (attack before, release after), and where ramps overlap the lower gain wins, at an exact integer crossing. Steps are every 10 ms, rounded half up to 0.01 dB. Everything is in integer samples.
+  - `kind` is `speech` only when every relevant clip has Silero speech detection; otherwise energy-based `sound` ranges are used for all of them, never mixed.
+  - If any relevant clip has no current analysis, the status is **`needs_analysis`** and the result lists the files. There is no envelope at all, never a partial one.
+  - **`GET /api/v2/sequences/<sid>/duck-envelope[?revision=N]`** returns the server's envelope for a saved revision. It reads stored analyses only and never analyses anything.
+  - **Analyser version 5 → 6:** the M4 analysis now stores `energy_active` (energy-based sound ranges, kept beside Silero speech) and `noise_floor_db` in `planning`. Analyses made by version 5 count as missing.
+- **D. Quick preview** (`QuickPreview.tsx`, `audioEngine.ts`):
+  - The audio path is: clip gain → track bus (ducking gain → track meter) → master gain → master meter.
+  - The ducking steps are set on the track bus with `setValueAtTime`: the same envelope as the render graph, and only when the status is ready.
+  - **Looped clips use two audio elements.** One plays the current pass; the other waits at the body start and is started by a timer at the wrap (not the next animation frame).
+  - **Seam timing is measured** for every swap: how late the timer fired, and the new element's offset from the clock. Both are exposed in `window.__aikinzAudio().seams` and reported below.
+  - The note under the preview says that noise reduction, the loudness target and the limiter are heard from the rendered preview (M7).
+- **E. Extract audio** (`video/extract_audio.py`, `POST /api/v2/media/<mid>/extract-audio`, job `video.extract_audio`, heavy lane):
+  - The first audio stream is stream-copied for AAC (.m4a), MP3, Opus and FLAC. Anything else is encoded to lossless FLAC.
+  - The original's SHA-256 is computed before and after the copy, and the job fails, storing nothing, if it changed. Both hashes are written to the job log.
+  - The new file goes into the same project as "<name> (audio).<ext>", linked to its source (`parent_media_id`). It is prepared like an upload when auto-prepare is on.
+  - There is one active job per source. A file with no sound gets 422 `no_audio`.
+  - Cancellation leaves nothing behind. Restart recovery registers a file that was already moved into place and runs the same commit hook.
+- **The render graph** (`video/audiograph.py`): pure, with no route; M7's render job will use it. It is tested here by rendering generated signals with FFmpeg.
+  - Each clip is resampled, cut with exact `atrim` samples after a whole-second input seek, then denoised, gain-adjusted, faded (`afade` tri, in samples) and placed with `adelay` in samples.
+  - Looped bodies use `apad` to exactly B samples, then `aloop size=B`, then `atrim` from φ to φ + L.
+  - Tracks are mixed with `amix normalize=0`, then track volume, then ducking (`asetnsamples` 1 ms frames, `asendcmd` steps, `volume@dN`). The master stage is volume, then exact length, then two-pass `loudnorm`, then the limiter.
+  - Filter names come from an allow-list and labels are positional. No user text (names, ids, file names) enters the graph or the command files.
+  - It refuses `needs_analysis` and loop bodies over budget.
+
+**Deviations from the plan, and additions (for the reviewer):**
+
+| Plan | Built | Why |
+|---|---|---|
+| §6.4 denoise `afftdn`: `nr = strength` | `nr = strength`, plus `nf` = the file's measured noise floor (M4 analysis, in pauses) + 5 dB; noise tracking off. With no measured floor, FFmpeg's default is kept and the graph notes it | With only `nr`, afftdn reduced −40 dBFS white noise by 1.5 dB (its default floor estimate is −50 dB). The analysis reads 16 kHz PCM, so broadband noise reads about 4.8 dB low; +5 dB brings it to afftdn's full-band estimate. Tracking (`tn=1`) undid the reduction on speech-like material with pauses. Measured: noise −9.6 dB, tone ±0.00 dB |
+| Limiter `alimiter`, ≤ −1 dBTP | `alimiter` at **4× oversampling** (192 kHz) with a −2.0 dB ceiling, then resampled back | At 48 kHz with a −1.5 dB sample ceiling, heavily limited noise reached **+0.3 dBTP** (inter-sample peaks). Oversampled, it measures within the gate (below) |
+| (§6.3) analysis data | `ANALYZER_VERSION` 5 → 6: `planning.sound.energy_active` and `noise_floor_db` added | Ducking falls back to energy-based sound ranges for every clip when any lacks Silero, so they must be stored beside Silero's speech ranges. Effect: older analyses count as missing (ducking says "needs analysis"; Auto Edit asks for a fresh analysis too) |
+| Graph script file | `-/filter_complex <file>` | FFmpeg 9 removed `-filter_complex_script` |
+| — | `StudioWorkspace` exposes `reloadMedia` | So the bin shows the extracted file as soon as its job completes |
+
+**Measurements (fresh, this commit):**
+
+- **§10.3 audio graph (`tests/test_audiograph.py`, generated signals rendered by FFmpeg 9):**
+
+  | Gate (§10.3) | Measured |
+  |---|---|
+  | Clip and track gain, mute, solo, fades (`afade` tri) | exact against the expected samples |
+  | Ducking a generated bed under a TTS dialogue: held gain −12 dB ± 0.5 in every range (full mix minus speech-only = ducked bed) | 10 ranges, all **−12.00 dB** (max deviation 4×10⁻⁷ dB); 300 ms before the first attack 0.0 dB |
+  | Ramp timing: −6 dB crossing within ±10 ms of the dB-linear ramp | attack (20 ms) **−9.7 ms** before the speech start (expected −10 ms); release (400 ms) **+200.3 ms** after the end (expected +200 ms) |
+  | Muted dialogue → no ducking; unanalysed dialogue → `needs_analysis` and the graph refuses | bed identical to the reference (< 10⁻⁶); refused with `needs_analysis` |
+  | Two-pass loudness −16 LUFS ± 1, true peak ≤ −1 dBTP | input −28.36 LUFS → **−16.0 LUFS**, LRA 1.9 LU, **−5.6 dBTP** |
+  | Limiter, input peaks +3 and +17 dBFS: true peak ≤ −1 dBTP | +3 dBFS → **−1.5 dBTP** (sample peak −1.73 dBFS); +17 dBFS → **−1.4 dBTP** (sample peak −1.65 dBFS) |
+  | Denoise (`afftdn`, strength 12) on a gated 440 Hz tone over −40 dBFS white noise: noise down ≥ 6 dB, tone within ±1 dB | analysis noise floor −45.3 dB (gate −44.8 ± 1.5); noise **−9.6 dB**; tone **−0.00 dB** |
+  | No user text in the graph; only allowed filters | passed |
+- **Bit-exact loop (φ ≠ 0):**
+  - Source: a 12 s 48 kHz s16 stereo WAV whose two channels code each sample's index.
+  - Item: in 3.000 s, out 10.000 s (B = 336,000), φ = 2.5 s (120,000), L = 30 s, start 1 s; output s16.
+  - **All 1,440,000 looped samples decode to n(in) + ((φ + k) mod B) across all four wraps, with 0 mismatches.** The 48,000 samples before the start are exactly 0, and the length is exact (1,488,000).
+  - The same holds for φ = 0 with the body ending exactly at the end of the file and 2 s of padding after the loop, and after a split, a 30,011-sample trim and a ripple of 100,006 samples: every piece still follows the original item's formula.
+- **Ducking, measured in the browser** (e2e step 7, real Edge, real server, the TTS dialogue analysed by the real M4 job):
+  - The Music track is lowered by 12 dB under Dialogue; ranges come from the server's envelope (`kind` = sound, 10 ranges), and the TypeScript envelope equals the server's, before and after Loop to fill.
+  - Sampled from the browser's track bus while playing: **inside the ranges median −48.07 dB (285 samples), outside median −36.07 dB (58 samples): depth 12.00 dB** (gate 12 ± 1.5 dB). Each sample's duck gain matches the envelope step for its time: **0 mismatches**.
+  - Before the analysis: "needs analysis" in the mixer, no envelope in Quick preview, and the server says the same. Muting the dialogue clears it; unmuting brings it back.
+- **Loop seams in Quick preview** (two-element swap, headless Edge):
+  - **2 seams, both swapped by the timer** (0 by the frame fallback), passes 0 → 1 → 2 heard. Timer lateness: **max 5.2 ms, average 2.6 ms**. The new element's offset from the clock: **max 5.9 ms, average 3.2 ms**. (An earlier run of the same test measured max 1.1 ms and 2.1 ms; headless timers vary by a few milliseconds.)
+- **Master volume in Quick preview:** level at 0 dB 0.01571 RMS, at −6 dB 0.00787 RMS: **−6.01 dB measured** (gate ±1 dB); saved −6.0 dB, and the probe reports −6.
+
+**Tests (fresh results, this commit):**
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -q -p no:cacheprovider` | **1007 passed, 17 skipped** (129 new: `test_m6s3_loops.py` 26, `test_m6s3_duck.py` 54, `test_audiograph.py` 12, `test_m6s3_api.py` 16, and 21 new timeline fixtures 15–35 run by `test_video_timeline.py`; the same 17 skips as before) |
+| `npx vitest run` (frontend) | **339 passed** (12 files; `m6s3.test.ts` 58 new, and the 21 new timeline fixtures also run in `commands.test.ts`) |
+| `npx tsc -b` | clean |
+| `npx oxlint` | clean (prints nothing) |
+| `npm run build` | built |
+| `tools/make_s3_fixtures.py` | regenerates the shared fixtures: "timeline 21 loop 19 duck 26" (pytest recomputes every file, so the files cannot drift from the code; vitest checks the TypeScript twins against the same files) |
+
+- Shared fixtures prove that Python and TypeScript agree:
+  - **26 ducking fixtures:** breakpoints, steps, status, `missing` and `not_heard` are identical.
+  - **19 loop fixtures:** 16 edits plus segments and the CutPlan; every edit is also checked sample by sample against the formula.
+  - **21 validation fixtures:** B at 1 s and 10 min ± 1 sample, φ = B, speed, link, a partial pass, overlap at the looped end, past 4 h, transition, fades, NTSC, and the memory limit for stereo and mono at the limit and +1 sample or +1 item, and unknown channels.
+- **Extract audio and the routes (`test_m6s3_api.py`):**
+  - AAC → .m4a has identical packets (`framemd5` with stream copy); PCM → FLAC has identical decoded samples; MP3 → .mp3 is a stream copy.
+  - The original's SHA-256 is unchanged. If the original changes mid-job, nothing is stored.
+  - The new file is in the same project, `role=generated`, linked to its source, and prepared to "ready".
+  - A file with no sound gets 422 and queues nothing. Cancel leaves no file, row or tmp folder. Recovery after a crash runs the commit hook. A source purged mid-job stores nothing. There is one job per source.
+  - Another user gets 404. Anonymous, missing-CSRF and foreign-Origin requests are refused, and closed bodies get 400.
+  - `duck-envelope`: needs_analysis first, then ready after the real analysis job, equal to `duck.duck_envelope` on the saved document; `?rev` gives 400, a bad revision 422, an unknown one 404, another user 404, and anonymous requests are refused.
+  - Channel parsing: mono, stereo, 5.1, 7.1, "4 channels" and unknown.
+
+**Browser: `tests/e2e/phase3_m6_audio_flow.py` (port 5073), e2e step 7: 25/25, 0 console errors** (fresh run on the final build):
+
+| Step | Checks |
+|---|---|
+| Media | `audio_channels` reported (speech.wav 1, bed.wav 2, interview.mp4 1) |
+| Mixer | one strip per audio track; meters have `role="meter"` and values; the Music meter moves while playing |
+| Master | −6 dB measured within 1 dB; back to 0 dB |
+| Needs analysis | shown in the mixer; no envelope in Quick preview; the server agrees; muting the dialogue clears it; unmuting brings it back |
+| Ready | TypeScript envelope equals the server's |
+| Loop to fill | note "loops to the end of the sequence: it plays 2.3 times"; saved exactly (`loop {length_us 23000000, phase_us 0}`); pass markers at 10 s and 20 s; one waveform per pass; label "loops ×2.3"; envelope still equals the server's |
+| Ducking | 12 dB within 1.5 dB; steps follow the envelope |
+| Seams | swapped and measured |
+| Extract audio | "interview (audio).m4a" in the same project, `role=generated`, 1 channel, prepared; original SHA-256 unchanged (`6c939c07…7692` before and after) |
+| M7 labels | noise reduction, loudness and limiter say "Saved now; heard in the rendered preview and export (M7)" |
+
+
+Screenshots: `m6-audio-mixer.png`, `m6-audio-needs-analysis.png`, `m6-audio-duck-ready.png`, `m6-audio-loop.png`, `m6-audio-extract.png`, `m6-audio-clip.png`; results in `e2e-m6-audio-results.json`.
+
+**Regression (final build, run in order, fresh):**
+
+Command: `.venv/Scripts/python tests/e2e/<name>.py` (each starts its own server on its own port), then the live check against the owner's server.
+
+| Suite | Result |
+|---|---|
+| `phase3_m1_flow` | passed (exit 0, 0 console errors) |
+| `phase3_m2_flow` | passed (exit 0, 0 console errors) |
+| `phase3_m3_flow` | passed (exit 0, 0 console errors) |
+| `phase3_m3_closeout` | 22/22, 0 console errors |
+| `phase3_m4_flow` | 14/14, 0 console errors |
+| `phase3_m5_flow` | 22/22, 0 console errors |
+| `phase3_m5_ux_flow` | 37/37, 0 console errors |
+| `phase3_m6_flow` (captions, accepted) | 48/48, 0 console errors |
+| `phase3_m6_keyboard_a11y` | 29/29, 0 console errors |
+| `phase3_m6_caption_lowzoom` (caption regression) | 15/15, 0 console errors |
+| `phase3_m6_caption_duration` (caption regression, A1) | 11/11, 0 console errors |
+| `phase3_m6_audio_flow` (S3) | 25/25, 0 console errors |
+| `phase2_image_flow` | 11/11 |
+| `upload_progress_check` | 6/6 |
+| `delete_flow_check` | 8/8 |
+| `capture_screens` | passed |
+| `phase3_m6_caption_drag_live.py --base http://127.0.0.1:5000 --label s3` (owner's restarted server) | 9/9, 0 console errors: 40 s and 70 s drags saved (200), no banner, exact after reload (`71-m6-caption-drag-live-s3-*.png`) |
+
+The regression suites rewrite their earlier screenshots and result files; those rewrites are not committed (only the new S3 and `-s3` files are).
+
+**Running app server:** after the final build, the stale server (started 09:17, before the build) was stopped and restarted from this checkout at 09:42 (`python app.py`, port 5000). Checked against the running process: `GET /api/v2/sequences/<sid>/duck-envelope` answers 200 with an envelope and `POST /api/v2/media/<unknown>/extract-audio` answers a JSON 404 ("Media not found."); both routes exist only in this commit. A looped audio item passes the validator's schema (it is refused for the missing media, not for an unknown field). The served `index-DqhZtflg.js` and `VideoStudioPage-Drl0TjVk.js` are byte-identical to the build, and the bundle contains the Audio tab ("Lower under dialogue"). The live caption check above then ran against this process.
+
+**Limitations:**
+
+- Noise reduction, the loudness target and the limiter are **Partial**: they are saved and graph-tested, and audible from M7. The controls say so.
+- Quick preview's loop seam is measured with the media elements' clocks: when the timer fires and where the new element starts. That is not a sample-accurate measure of the audio output. The render graph is sample-exact (bit-exact test above).
+- Ducking needs a current (version 6) analysis of every relevant dialogue file. After this commit, files analysed earlier must be analysed again; ducking and Auto Edit both say so.
+- The meters show the RMS of a 2048-sample analyser window, not a true-peak meter.
+- The render graph is not yet run by any route; M7's render and export will run it.
+
+**Not started:** M6 S4 (transcription), M6 S5 (closeout), M7 (rendering or export), M8, any Reels work or branch synchronisation. No ASR package or model was installed, `Testing123.mp4` was not used, `reels/plan` was not touched, and no package or dependency was added.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

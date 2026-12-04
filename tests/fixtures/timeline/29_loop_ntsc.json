@@ -1,0 +1,112 @@
+{
+ "description": "A loop at 30000/1001 fps: its extent is on the sample grid.",
+ "media": {
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+   "media_type": "video",
+   "duration_us": 60000000,
+   "has_video": true,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  },
+  "cccccccccccccccccccccccccccccccc": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "ffffffffffffffffffffffffffffffff": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": null
+  },
+  "99999999999999999999999999999999": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "88888888888888888888888888888888": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  }
+ },
+ "timeline": {
+  "schema": 1,
+  "settings": {
+   "width": 1920,
+   "height": 1080,
+   "fps": {
+    "num": 30000,
+    "den": 1001
+   },
+   "sample_rate": 48000,
+   "background": "#000000"
+  },
+  "tracks": [
+   {
+    "id": "t_m",
+    "kind": "audio",
+    "name": "t_m",
+    "role": "music",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "locked": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_l",
+      "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "link": null,
+      "start_us": 1001000,
+      "in_us": 1234567,
+      "out_us": 4321000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "loop": {
+       "length_us": 9876543,
+       "phase_us": 777777
+      }
+     }
+    ]
+   }
+  ],
+  "markers": [],
+  "master": {
+   "gain_db": 0.0,
+   "loudness_target": "off",
+   "limiter": true
+  }
+ },
+ "expect": {
+  "valid": true,
+  "duration_us": 10910900,
+  "warnings": []
+ }
+}

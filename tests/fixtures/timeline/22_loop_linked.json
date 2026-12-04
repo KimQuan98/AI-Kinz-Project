@@ -1,0 +1,131 @@
+{
+ "description": "A linked clip cannot loop.",
+ "media": {
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+   "media_type": "video",
+   "duration_us": 60000000,
+   "has_video": true,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  },
+  "cccccccccccccccccccccccccccccccc": {
+   "media_type": "audio",
+   "duration_us": 60000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "ffffffffffffffffffffffffffffffff": {
+   "media_type": "audio",
+   "duration_us": 120000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": null
+  },
+  "99999999999999999999999999999999": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 2
+  },
+  "88888888888888888888888888888888": {
+   "media_type": "audio",
+   "duration_us": 700000000,
+   "has_video": false,
+   "has_audio": true,
+   "audio_channels": 1
+  }
+ },
+ "timeline": {
+  "schema": 1,
+  "settings": {
+   "width": 1920,
+   "height": 1080,
+   "fps": {
+    "num": 30,
+    "den": 1
+   },
+   "sample_rate": 48000,
+   "background": "#000000"
+  },
+  "tracks": [
+   {
+    "id": "t_v",
+    "kind": "video",
+    "name": "V",
+    "hidden": false,
+    "locked": false,
+    "items": [
+     {
+      "id": "c_v",
+      "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "link": "l_x",
+      "start_us": 0,
+      "in_us": 0,
+      "out_us": 4000000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null
+     }
+    ]
+   },
+   {
+    "id": "t_d",
+    "kind": "audio",
+    "name": "t_d",
+    "role": "dialogue",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "locked": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_a",
+      "media_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "link": "l_x",
+      "start_us": 0,
+      "in_us": 0,
+      "out_us": 4000000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "loop": {
+       "length_us": 5000000,
+       "phase_us": 0
+      }
+     }
+    ]
+   }
+  ],
+  "markers": [],
+  "master": {
+   "gain_db": 0.0,
+   "loudness_target": "off",
+   "limiter": true
+  }
+ },
+ "expect": {
+  "valid": false,
+  "message_contains": "linked"
+ }
+}

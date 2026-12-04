@@ -1,0 +1,74 @@
+{
+ "description": "ripple range",
+ "rate": 48000,
+ "item": {
+  "id": "c_l",
+  "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "link": null,
+  "start_us": 1000000,
+  "in_us": 3000000,
+  "out_us": 4500000,
+  "speed": 1.0,
+  "effects": [],
+  "transition_in": null,
+  "gain_db": 0.0,
+  "muted": false,
+  "fade_in_us": 0,
+  "fade_out_us": 0,
+  "loop": {
+   "length_us": 4000000,
+   "phase_us": 1000000
+  }
+ },
+ "op": {
+  "kind": "ripple",
+  "a": 68000,
+  "b": 158000
+ },
+ "expect": {
+  "items": [
+   {
+    "id": "c_l",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 1000000,
+    "in_us": 3000000,
+    "out_us": 4500000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0,
+    "loop": {
+     "length_us": 416667,
+     "phase_us": 1000000
+    }
+   },
+   {
+    "id": "c_l",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 1416667,
+    "in_us": 3000000,
+    "out_us": 4500000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0,
+    "loop": {
+     "length_us": 1708334,
+     "phase_us": 291667
+    }
+   }
+  ],
+  "origins": [
+   48000,
+   158000
+  ]
+ }
+}

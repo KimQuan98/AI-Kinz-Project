@@ -41,6 +41,8 @@ export interface AudioItem extends ItemBase {
   muted: boolean
   fade_in_us: number
   fade_out_us: number
+  /** M6 S3 (§5.3): a looped item plays its body [in, out) over and over for length_us, starting phase_us into it. */
+  loop?: { length_us: number; phase_us: number } | null
 }
 
 export interface CaptionCue { id: string; start_us: number; end_us: number; text: string }
@@ -84,6 +86,7 @@ export interface SequenceMedia {
   duration_us: number | null
   has_video: boolean
   has_audio: boolean
+  audio_channels?: number | null
   width: number | null
   height: number | null
   removed: boolean
@@ -179,6 +182,8 @@ export interface VideoAnalysis {
   timings: Record<string, number>
   note: string
   analysed_at?: string
+  /** Uncapped measurements for planning (M5) and ducking (M6 S3: sound.active / energy_active). */
+  planning?: { duration_s: number; sound?: { active?: [number, number][]; energy_active?: [number, number][]; active_engine?: string | null; noise_floor_db?: number | null } }
 }
 
 export interface AnalysisJob { id: string; status: string; progress: number; step: string | null; error: string | null

@@ -1,0 +1,155 @@
+{
+ "description": "CutPlan: a looped music item (φ = 2.5 s) cut by two ranges",
+ "base": {
+  "schema": 1,
+  "settings": {
+   "width": 1920,
+   "height": 1080,
+   "fps": {
+    "num": 30,
+    "den": 1
+   },
+   "sample_rate": 48000,
+   "background": "#000000"
+  },
+  "tracks": [
+   {
+    "id": "t_v",
+    "kind": "video",
+    "name": "V",
+    "locked": false,
+    "hidden": false,
+    "items": []
+   },
+   {
+    "id": "t_m",
+    "kind": "audio",
+    "name": "t_m",
+    "locked": false,
+    "role": "music",
+    "gain_db": 0.0,
+    "muted": false,
+    "solo": false,
+    "duck": null,
+    "items": [
+     {
+      "id": "c_l",
+      "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "link": null,
+      "start_us": 1000000,
+      "in_us": 3000000,
+      "out_us": 10000000,
+      "speed": 1.0,
+      "effects": [],
+      "transition_in": null,
+      "loop": {
+       "length_us": 30000000,
+       "phase_us": 2500000
+      },
+      "gain_db": 0.0,
+      "muted": false,
+      "fade_in_us": 0,
+      "fade_out_us": 0
+     }
+    ]
+   }
+  ],
+  "markers": [],
+  "master": {
+   "gain_db": 0.0,
+   "loudness_target": "off",
+   "limiter": true
+  }
+ },
+ "plan": {
+  "goal": "remove_silences",
+  "ripple_tracks": [
+   "t_m"
+  ],
+  "ops": [
+   {
+    "id": "o_1",
+    "op": "remove_range",
+    "start_us": 5000000,
+    "end_us": 7000000
+   },
+   {
+    "id": "o_2",
+    "op": "remove_range",
+    "start_us": 12000000,
+    "end_us": 15500000
+   }
+  ]
+ },
+ "expect": {
+  "items": [
+   {
+    "id": "c_l",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 1000000,
+    "in_us": 3000000,
+    "out_us": 10000000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "loop": {
+     "length_us": 4000000,
+     "phase_us": 2500000
+    },
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0
+   },
+   {
+    "id": "c_ap1",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 5000000,
+    "in_us": 3000000,
+    "out_us": 10000000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "loop": {
+     "length_us": 5000000,
+     "phase_us": 1500000
+    },
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0
+   },
+   {
+    "id": "c_ap2",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 10000000,
+    "in_us": 3000000,
+    "out_us": 10000000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "loop": {
+     "length_us": 15500000,
+     "phase_us": 3000000
+    },
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0
+   }
+  ],
+  "removed": [
+   [
+    5000000,
+    7000000
+   ],
+   [
+    12000000,
+    15500000
+   ]
+  ]
+ }
+}

@@ -25,7 +25,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from .timebase import US, frame_of, item_frames, split_transition, time_of
+from . import loops
+from .timebase import US, frame_of, split_transition, time_of
 
 SCHEMA_VERSION = 1
 
@@ -83,6 +84,7 @@ class MediaFacts:
     duration_us: Optional[int]         # None for still images
     has_video: bool
     has_audio: bool
+    channels: Optional[int] = None     # first audio stream's channel count (None = unknown → 2 for loop budgets)
 
 
 MediaLookup = Callable[[str], Optional[MediaFacts]]
@@ -222,7 +224,7 @@ def _effects(v, path, audio):
 
 _ITEM_COMMON = ("id", "media_id", "link", "start_us", "in_us", "out_us", "speed", "effects", "transition_in")
 _VIDEO_ITEM = _ITEM_COMMON + ("fit", "transform", "crop", "opacity")
-_AUDIO_ITEM = _ITEM_COMMON + ("gain_db", "muted", "fade_in_us", "fade_out_us")
+_AUDIO_ITEM = _ITEM_COMMON + ("gain_db", "muted", "fade_in_us", "fade_out_us", "loop")
 
 
 def _item(v, path, audio, ids, lookup, settings):
@@ -263,6 +265,10 @@ def _item(v, path, audio, ids, lookup, settings):
     it["effects"] = _effects(v.get("effects", []), f"{path}.effects", audio)
     it["transition_in"] = _transition(v.get("transition_in"), f"{path}.transition_in", audio)
     length = int(round((out_us - in_us) / speed))
+    if audio and v.get("loop") is not None:
+        it["loop"] = _loop(v["loop"], f"{path}.loop", it, settings)
+        length = it["loop"]["length_us"]
+        start = it["start_us"]
     if audio:
         it["gain_db"] = _num(v.get("gain_db", 0.0), f"{path}.gain_db", -60, 24)
         it["muted"] = _bool(v.get("muted", False), f"{path}.muted")
@@ -285,6 +291,33 @@ def _item(v, path, audio, ids, lookup, settings):
         raise TimelineError("the clip ends after the 4-hour limit", path)
     it["_facts"] = facts                                   # removed before returning
     return it
+
+
+def _loop(v, path, it, settings):
+    """A looped audio item (M6 plan §5.3). Normalises the item's times to the
+    sample grid (in place) and returns the normalised loop field."""
+    v = _obj(v, path, ("length_us", "phase_us"), ("length_us",))
+    length = _int(v["length_us"], f"{path}.length_us", 1, LIMITS["duration_us"])
+    phase = _int(v.get("phase_us", 0), f"{path}.phase_us", 0, LIMITS["duration_us"])
+    if it["speed"] != 1.0:
+        raise TimelineError("a looped clip plays at normal speed", path)
+    if it["link"] is not None:
+        raise TimelineError("a linked clip cannot loop: unlink it first", path)
+    if it["transition_in"] is not None:
+        raise TimelineError("a looped clip cannot have a transition (crossfades come with rendering, M7)", path)
+    rate = settings["sample_rate"]
+    it["loop"] = {"length_us": length, "phase_us": phase}
+    loops.normalise(it, rate)
+    p = loops.params(it, rate)
+    lo, hi = loops.body_limits(rate)
+    if not lo <= p["B"] <= hi:
+        raise TimelineError("a loop body (in to out) lasts between 1 second and 10 minutes", path)
+    if p["phi"] >= p["B"]:
+        raise TimelineError("the loop phase must be shorter than the loop body", f"{path}.phase_us")
+    one_frame = loops.n_of(time_of(1, settings["fps"]["num"], settings["fps"]["den"]), rate)
+    if p["L"] < one_frame:
+        raise TimelineError("a looped clip lasts at least one frame", f"{path}.length_us")
+    return it["loop"]
 
 
 def _duck(v, path):
@@ -347,7 +380,7 @@ def _check_track_items(items, path, audio, settings, warnings):
         num, den = settings["fps"]["num"], settings["fps"]["den"]
     spans = []
     for it in items:
-        s, e = item_frames(it["start_us"], it["in_us"], it["out_us"], it["speed"], num, den)
+        s, e = loops.item_span(it, num, den)
         if e - s < 1:
             raise TimelineError("a clip must be at least one frame long", f"{path}/{it['id']}")
         spans.append((s, e))
@@ -376,7 +409,7 @@ def _check_track_items(items, path, audio, settings, warnings):
         unit = time_of(1, num, den)
         a_facts, b_facts = prev["_facts"], it["_facts"]
         short = []
-        if a_facts.duration_us is not None and \
+        if a_facts.duration_us is not None and not loops.is_looped(prev) and \
                 prev["out_us"] + int(right * unit * prev["speed"]) > a_facts.duration_us + unit:
             short.append(prev["id"])
         if b_facts.duration_us is not None and it["in_us"] - int(left * unit * it["speed"]) < -unit:
@@ -459,8 +492,7 @@ def validate_timeline(raw, media_lookup: MediaLookup):
             items.sort(key=lambda it: (it["start_us"], it["id"]))
             _check_track_items(items, p, audio, settings, warnings)
             for it in items:
-                end_us = it["start_us"] + int(round((it["out_us"] - it["in_us"]) / it["speed"]))
-                max_end_us = max(max_end_us, end_us)
+                max_end_us = max(max_end_us, loops.item_end_us(it))
             n_items += len(items)
             tr["items"] = items
         tracks.append(tr)
@@ -468,6 +500,11 @@ def validate_timeline(raw, media_lookup: MediaLookup):
         raise TimelineError(f"at most {LIMITS['items']} clips in a sequence", "tracks")
     if n_cues > LIMITS["cues"]:
         raise TimelineError(f"at most {LIMITS['cues']} captions in a sequence", "tracks")
+    # Looped bodies are buffered whole by the renderer (aloop): 512 MiB in total per sequence.
+    loop_bytes = loops.total_cost(((it, it["_facts"].channels) for tr in tracks if tr["kind"] == "audio"
+                                   for it in tr["items"]), settings["sample_rate"])
+    if loop_bytes > loops.BUDGET_BYTES:
+        raise TimelineError(loops.budget_message(loop_bytes), "tracks")
     # Link groups: items sharing a link use the same media, one per track kind.
     groups = {}
     for tr in tracks:

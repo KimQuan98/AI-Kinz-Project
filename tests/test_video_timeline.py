@@ -16,7 +16,7 @@ V, S, A, I = "a" * 32, "b" * 32, "c" * 32, "d" * 32
 
 
 def lookup_from(media: dict):
-    facts = {k: MediaFacts(v["media_type"], v["duration_us"], v["has_video"], v["has_audio"])
+    facts = {k: MediaFacts(v["media_type"], v["duration_us"], v["has_video"], v["has_audio"], v.get("audio_channels"))
              for k, v in media.items()}
     return facts.get
 

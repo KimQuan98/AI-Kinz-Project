@@ -29,7 +29,8 @@ import re
 import unicodedata
 from typing import Callable, Dict, List, Optional, Tuple
 
-from .timebase import frame_of, item_frames, item_length_us, split_transition, time_of
+from . import loops
+from .timebase import frame_of, item_length_us, split_transition, time_of
 from .timeline import LIMITS as TL_LIMITS, TRANSITIONS
 
 PLAN_VERSION = 1
@@ -156,7 +157,7 @@ def _bool(v, path):
 
 
 def item_end(it) -> int:
-    return it["start_us"] + item_length_us(it["in_us"], it["out_us"], it["speed"])
+    return loops.item_end_us(it)                   # a looped item ends at start + loop length (M6 §5.3)
 
 
 def _grid(track, settings):
@@ -533,7 +534,7 @@ def _piece(it, x: int, y: int, still: bool):
 
 
 def _fits_on_grid(it, num, den) -> bool:
-    s, e = item_frames(it["start_us"], it["in_us"], it["out_us"], it["speed"], num, den)
+    s, e = loops.item_span(it, num, den)
     return e - s >= 1
 
 
@@ -543,7 +544,7 @@ def _drop_bad_transitions(items, num, den, report, why_too_short="the clip is no
     changed = True
     while changed:
         changed = False
-        spans = [item_frames(it["start_us"], it["in_us"], it["out_us"], it["speed"], num, den) for it in items]
+        spans = [loops.item_span(it, num, den) for it in items]
         for i, it in enumerate(items):
             tr = it.get("transition_in")
             if not tr:
@@ -612,13 +613,29 @@ def _cut_tracks(doc, R: List[Range], listed: set, splits: List[int], media_types
             still = media_types.get(it["media_id"]) == "image"
             first = True
             for x, y in parts:
-                i0, o0 = _piece(it, x, y, still)
-                if o0 <= i0:
-                    report["pieces_dropped"].append({"item": it["id"], "reason": "less than a frame left"})
-                    continue
-                p = copy.deepcopy(it)
-                p["in_us"], p["out_us"] = i0, o0
-                p["start_us"] = m(x)
+                if loops.is_looped(it):
+                    # A looped item: each kept piece is a loop_piece of its range (sample-exact),
+                    # shifted by m, so the music after a cut continues where it would have been.
+                    # The piece's mapped edges are n(m(x)) and n(m(y)): every neighbour uses the same
+                    # mapped points, so pieces never overlap or leave a one-sample gap on any frame grid.
+                    rate = settings["sample_rate"]
+                    lp = loops.params(it, rate)
+                    a = max(lp["S"], loops.n_of(x, rate))
+                    s_new = loops.n_of(m(x), rate)
+                    b = min(lp["S"] + lp["L"], a + loops.n_of(m(y), rate) - s_new)
+                    if b <= a:
+                        report["pieces_dropped"].append({"item": it["id"], "reason": "less than a frame left"})
+                        continue
+                    p = loops.loop_piece(it, a, b, rate)
+                    p["start_us"] = loops.t_of(s_new, rate)
+                else:
+                    i0, o0 = _piece(it, x, y, still)
+                    if o0 <= i0:
+                        report["pieces_dropped"].append({"item": it["id"], "reason": "less than a frame left"})
+                        continue
+                    p = copy.deepcopy(it)
+                    p["in_us"], p["out_us"] = i0, o0
+                    p["start_us"] = m(x)
                 if not _fits_on_grid(p, num, den):
                     report["pieces_dropped"].append({"item": it["id"], "reason": "less than a frame left"})
                     continue
@@ -639,7 +656,7 @@ def _cut_tracks(doc, R: List[Range], listed: set, splits: List[int], media_types
                         p["fade_in_us"] = 0
                     if y != ce:
                         p["fade_out_us"] = 0
-                    length = item_length_us(p["in_us"], p["out_us"], p["speed"])
+                    length = loops.extent_us(p)
                     if p["fade_in_us"] + p["fade_out_us"] > length:
                         p["fade_out_us"] = max(0, length - p["fade_in_us"])
                         p["fade_in_us"] = min(p["fade_in_us"], length)
@@ -660,8 +677,7 @@ def _cut_tracks(doc, R: List[Range], listed: set, splits: List[int], media_types
             span = (time_of(fb - left, num, den), time_of(fb + right, num, den))
             prev_alive = bool(prev) and any(
                 origin.get(q["id"]) == prev[0]["id"]
-                and item_frames(q["start_us"], q["in_us"], q["out_us"], q["speed"], num, den)[1]
-                == item_frames(p["start_us"], p["in_us"], p["out_us"], p["speed"], num, den)[0]
+                and loops.item_span(q, num, den)[1] == loops.item_span(p, num, den)[0]
                 for q in new_items)
             reason = None
             if not prev or not subtract([(prev[0]["start_us"], item_end(prev[0]))], R):

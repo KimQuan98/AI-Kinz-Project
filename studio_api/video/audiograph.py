@@ -1,0 +1,239 @@
+"""
+The audio graph builder (PHASE3_M6_PLAN.md §6.5). Pure: a saved timeline in,
+an FFmpeg filter script out. In M6 it is run only by the tests (on generated
+signals, tests/test_audiograph.py); M7's render job will call it. It is not
+wired to any route.
+
+    build(doc, media_facts, rng, envelope, loudness_measured, noise_floors)
+        → {inputs, filter_script, sendcmd_scripts, notes, out_samples, loop_bytes}
+
+  * numbers are formatted here; filter names come from the allow-list below;
+    labels are positional (c0, t1); no user text (names, file names, captions)
+    ever enters the graph or the command scripts;
+  * mute and solo are resolved at build time (an unheard clip is left out);
+  * looped items: the body is made exactly B samples (apad), looped with
+    aloop size=B start=0, then cut at [φ, φ + L): output sample k is
+    body[(φ + k) mod B], the §5.3 formula;
+  * analysis-based ducking: the envelope steps drive a `volume` filter on the
+    track through `asendcmd` (one command per step; numbers only). The stream
+    is cut into 1 ms frames first so each step lands within 1 ms;
+  * the total of every looped body's aloop buffer is limited to 512 MiB, as in
+    the validator.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+from . import loops
+
+ALLOWED_FILTERS = ("aresample", "aformat", "asetpts", "atrim", "apad", "aloop", "atempo", "afftdn", "anlmdn",
+                   "volume", "afade", "adelay", "amix", "anull", "asetnsamples", "asendcmd", "loudnorm",
+                   "alimiter", "anullsrc")
+LIMIT_DB = -2.0              # limiter ceiling, applied at 4× oversampling (a true-peak limiter): ≤ −1 dBTP after
+LIMIT_OVERSAMPLE = 4         # resampling back, also on heavily limited noise (−1.0 dBTP at −1.5; see test_audiograph)
+LOUDNORM_TP = -1.5
+NF_OFFSET_DB = 5.0           # analysis noise floor (16 kHz) → afftdn's full-band nf (denoise_filter)
+LOUDNORM_LRA = 11
+
+
+class GraphError(ValueError):
+    def __init__(self, message: str, code: str = "invalid"):
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Facts:
+    channels: Optional[int]
+    duration_us: Optional[int]
+
+
+def _f(x: float, nd: int = 6) -> str:
+    """A plain decimal number (never exponent notation, never user text)."""
+    s = f"{float(x):.{nd}f}"
+    return "0" if s in ("-0", "-" + "0." + "0" * nd) else s
+
+
+def _lin(db: float) -> str:
+    return _f(10 ** (db / 20.0), 9)
+
+
+def denoise_filter(effect, noise_floor_db: Optional[float] = None) -> Optional[str]:
+    """afftdn: nr = strength (dB). afftdn only reduces what lies under its
+    noise-floor estimate (default −50 dB), so the file's measured noise floor
+    (the M4 analysis, in pauses) sets nf. The analysis reads 16 kHz PCM, so
+    broadband noise above 8 kHz is missing from it (white noise reads 4.8 dB
+    low); afftdn's estimate is full-band, hence nf = floor + NF_OFFSET_DB.
+    Noise tracking (tn) is off: on speech-like material with pauses it
+    undid the reduction (test_audiograph). When the floor is unknown FFmpeg's
+    default stands, and build() notes it."""
+    if effect.get("op") != "denoise":
+        return None
+    p = effect["params"]
+    strength = int(p.get("strength", 10))
+    if p.get("method", "afftdn") == "anlmdn":
+        s = min(10.0, max(1.0, 1 + (strength - 1) * 0.3))
+        return f"anlmdn=s={_f(s, 3)}:p=0.002:r=0.002:m=15"
+    out = f"afftdn=nr={_f(strength, 2)}"
+    if noise_floor_db is not None and math.isfinite(noise_floor_db):
+        out += f":nf={_f(min(-20.0, max(-80.0, round(float(noise_floor_db) + NF_OFFSET_DB, 1))), 1)}"
+    return out
+
+
+def _atempo_chain(speed: float) -> List[str]:
+    out, s = [], float(speed)
+    while s > 2.0:
+        out.append("atempo=2.0")
+        s /= 2.0
+    while s < 0.5:
+        out.append("atempo=0.5")
+        s /= 0.5
+    if abs(s - 1.0) > 1e-9:
+        out.append(f"atempo={_f(s, 6)}")
+    return out
+
+
+def _heard(track, item, solo: bool) -> bool:
+    return not item["muted"] and not track["muted"] and (not solo or track["solo"])
+
+
+def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelope: Optional[dict] = None,
+          loudness_measured: Optional[dict] = None, noise_floors: Optional[Dict[str, Optional[float]]] = None) -> dict:
+    rate = doc["settings"]["sample_rate"]
+    a_us, b_us = rng
+    out_a, out_b = loops.n_of(a_us, rate), loops.n_of(b_us, rate)
+    if out_b <= out_a:
+        raise GraphError("empty range")
+    audio = [t for t in doc["tracks"] if t["kind"] == "audio"]
+    solo = any(t["solo"] for t in audio)
+    if any(t.get("duck") for t in audio) and envelope is not None and envelope.get("status") != "ready":
+        raise GraphError("ducking needs the analysis of the dialogue it follows", code="needs_analysis")
+    # memory: every looped body is buffered whole by aloop
+    total = sum(loops.cost_bytes(it, (media_facts.get(it["media_id"]) or Facts(None, None)).channels, rate)
+                for t in audio for it in t["items"] if loops.is_looped(it))
+    if total > loops.BUDGET_BYTES:
+        raise GraphError(loops.budget_message(total), code="loop_memory")
+
+    inputs: List[dict] = []
+    chains: List[str] = []
+    track_labels: List[str] = []
+    sendcmd: Dict[str, str] = {}
+    notes: List[str] = []
+    for ti, tr in enumerate(audio):
+        clip_labels = []
+        for it in tr["items"]:
+            if not _heard(tr, it, solo):
+                continue
+            S = loops.n_of(it["start_us"], rate)
+            E = loops.n_of(loops.item_end_us(it), rate)
+            if E <= out_a or S >= out_b:
+                continue
+            idx = len(inputs)
+            i_n = loops.n_of(it["in_us"], rate)
+            seek_n = max(0, (i_n - 2 * rate) // rate) * rate          # whole seconds: an exact input seek
+            inputs.append({"media_id": it["media_id"], "seek_s": _f(seek_n / rate, 6)})
+            f = [f"aresample={rate}", "aformat=sample_fmts=flt", "asetpts=PTS-STARTPTS"]
+            off = i_n - seek_n
+            if loops.is_looped(it):
+                p = loops.params(it, rate)
+                B, L, phi = p["B"], p["L"], p["phi"]
+                f += [f"atrim=start_sample={off}:end_sample={off + B}", "asetpts=PTS-STARTPTS",
+                      f"apad=whole_len={B}", f"aloop=loop=-1:size={B}:start=0",
+                      f"atrim=start_sample={phi}:end_sample={phi + L}", "asetpts=PTS-STARTPTS"]
+                length = L
+            else:
+                length = E - S
+                src_len = int(round(length * it["speed"]))
+                f += [f"atrim=start_sample={off}:end_sample={off + src_len}", "asetpts=PTS-STARTPTS"]
+                f += _atempo_chain(it["speed"])
+            f.append("aformat=sample_fmts=flt:channel_layouts=stereo")
+            for e in it.get("effects", []):
+                floor = (noise_floors or {}).get(it["media_id"])
+                d = denoise_filter(e, floor)
+                if d:
+                    f.append(d)
+                    if d.startswith("afftdn") and ":nf=" not in d:
+                        notes.append(f"clip {idx}: noise floor not measured; denoise uses FFmpeg's default estimate")
+            f.append(f"volume={_lin(it['gain_db'])}:precision=float")
+            fi, fo = loops.n_of(it["fade_in_us"], rate), loops.n_of(it["fade_out_us"], rate)
+            if fi > 0:
+                f.append(f"afade=t=in:ss=0:ns={fi}:curve=tri")
+            if fo > 0:
+                f.append(f"afade=t=out:ss={max(0, length - fo)}:ns={fo}:curve=tri")
+            if S > 0:
+                f.append(f"adelay=delays={S}S:all=1")
+            lab = f"c{idx}"
+            chains.append(f"[{idx}:a:0]{','.join(f)}[{lab}]")
+            clip_labels.append(lab)
+        if not clip_labels:
+            continue
+        tl = f"t{ti}"
+        mix = (f"{''.join(f'[{c}]' for c in clip_labels)}amix=inputs={len(clip_labels)}:normalize=0:duration=longest"
+               if len(clip_labels) > 1 else f"[{clip_labels[0]}]anull")
+        f = [f"volume={_lin(tr['gain_db'])}:precision=float"]
+        env = (envelope or {}).get("tracks", {}).get(tr["id"]) if tr.get("duck") else None
+        if env and env.get("steps"):
+            name = f"duck{ti}.txt"
+            lines = [f"{_f(t / 1_000_000, 6)} volume@d{ti} volume {_lin(db)};" for t, db in env["steps"]]
+            sendcmd[name] = "\n".join(lines) + "\n"
+            f += ["asetnsamples=n=48:p=0", f"asendcmd=f={name}", f"volume@d{ti}=volume=1:precision=float"]
+            notes.append(f"track {ti}: analysis-based ducking, {len(env['steps'])} steps")
+        chains.append(f"{mix},{','.join(f)}[{tl}]")
+        track_labels.append(tl)
+
+    n_out = out_b
+    if track_labels:
+        mix = (f"{''.join(f'[{t}]' for t in track_labels)}amix=inputs={len(track_labels)}:normalize=0:duration=longest"
+               if len(track_labels) > 1 else f"[{track_labels[0]}]anull")
+    else:
+        mix = f"anullsrc=r={rate}:cl=stereo"
+        notes.append("nothing is heard in this range")
+    m = [f"volume={_lin(doc['master']['gain_db'])}:precision=float",
+         f"apad=whole_len={n_out}", f"atrim=start_sample={out_a}:end_sample={n_out}", "asetpts=PTS-STARTPTS"]
+    target = doc["master"].get("loudness_target", "off")
+    if target != "off":
+        ln = f"loudnorm=I={target}:TP={_f(LOUDNORM_TP, 1)}:LRA={LOUDNORM_LRA}"
+        if loudness_measured:
+            q = loudness_measured
+            ln += (f":measured_I={_f(q['input_i'], 2)}:measured_TP={_f(q['input_tp'], 2)}"
+                   f":measured_LRA={_f(q['input_lra'], 2)}:measured_thresh={_f(q['input_thresh'], 2)}"
+                   f":offset={_f(q['target_offset'], 2)}:linear=true")
+            notes.append("loudness: second pass")
+        else:
+            notes.append("loudness: first pass (measure)")
+        m += [ln + ":print_format=json", f"aresample={rate}"]
+    if doc["master"].get("limiter", False):
+        m += [f"aresample={rate * LIMIT_OVERSAMPLE}",
+              f"alimiter=limit={_lin(LIMIT_DB)}:level=false:attack=5:release=50", f"aresample={rate}"]
+    m.append(f"aformat=sample_fmts=flt:sample_rates={rate}:channel_layouts=stereo")
+    chains.append(f"{mix},{','.join(m)}[out]")
+    script = ";\n".join(chains)
+    bad = [n for n in filters_used(script) if n not in ALLOWED_FILTERS]
+    if bad:
+        raise GraphError(f"filter not allowed: {bad[0]}")
+    return {"inputs": inputs, "filter_script": script, "sendcmd_scripts": sendcmd, "notes": notes,
+            "out_samples": out_b - out_a, "loop_bytes": total}
+
+
+def filters_used(script: str) -> List[str]:
+    """Filter names in a script (for the allow-list test)."""
+    out = []
+    for chain in script.split(";"):
+        chain = chain.strip()
+        while chain.startswith("["):
+            chain = chain[chain.index("]") + 1:]
+        for part in chain.split(","):
+            part = part.strip()
+            while part.startswith("["):
+                part = part[part.index("]") + 1:]
+            if "[" in part:
+                part = part[:part.index("[")]
+            if part:
+                out.append(part.split("=", 1)[0].split("@", 1)[0])
+    return out
+
+
+def db(x: float) -> float:
+    return 20 * math.log10(x) if x > 0 else -math.inf

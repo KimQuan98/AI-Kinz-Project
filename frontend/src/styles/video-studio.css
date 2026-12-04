@@ -387,3 +387,26 @@
    (without this, padding 8 px + border made every cue at least 18 px wide). */
 .tl-cue-wrap > .tl-cue { box-sizing: border-box; min-width: 0; }
 .tl-cue-wrap.narrow > .tl-cue { padding: 0; }
+
+/* ── M6 S3: looped clips and the Audio tab mixer ─────────────────────────── */
+.loop-seg { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.loop-mark { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(255, 210, 90, 0.9); }
+.mixer { display: grid; gap: 10px; }
+.mx-strip { display: grid; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+.mx-strip.silenced { opacity: 0.6; }
+.mx-strip-head { display: flex; gap: 6px; align-items: center; }
+.mx-strip-head .select { flex: 0 0 auto; width: auto; }
+.mx-name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--ink); font-weight: 600; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.mx-strip-head .btn.on { background: var(--primary); color: #fff; }
+.mx-fader input[type='range'] { width: 100%; }
+.mx-meter { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.mx-meter-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgb(71, 214, 160); transition: width 0.2s linear; }
+.mx-meter-bar.hot { background: rgb(240, 120, 90); }
+.mx-duck { display: grid; gap: 6px; margin: 6px 0; }
+.mx-duck-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mx-num input { width: 100%; }
+.mx-duck-status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mx-extract { display: grid; gap: 4px; margin-top: 8px; }
+.mx-loop { margin-top: 6px; }
+.m7-label { font-style: italic; }

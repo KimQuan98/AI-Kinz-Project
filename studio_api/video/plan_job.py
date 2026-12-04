@@ -39,7 +39,8 @@ def _facts(row) -> MediaFacts:
     if row["media_type"] == "image":
         return MediaFacts("image", None, False, False)
     return MediaFacts(row["media_type"], int(round((row["duration_s"] or 0) * 1_000_000)),
-                      bool(probe.get("video")) and row["media_type"] == "video", bool(probe.get("audio")))
+                      bool(probe.get("video")) and row["media_type"] == "video", bool(probe.get("audio")),
+                      (probe.get("audio") or {}).get("channels"))
 
 
 def lookup_for(conn, owner: int, project_id: str, used=()):

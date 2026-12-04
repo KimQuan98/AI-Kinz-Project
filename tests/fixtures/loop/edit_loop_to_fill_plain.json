@@ -1,0 +1,49 @@
+{
+ "description": "loop to fill plain",
+ "rate": 48000,
+ "item": {
+  "id": "c_p",
+  "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "link": null,
+  "start_us": 2000000,
+  "in_us": 5000000,
+  "out_us": 7000000,
+  "speed": 1.0,
+  "effects": [],
+  "transition_in": null,
+  "gain_db": 0.0,
+  "muted": false,
+  "fade_in_us": 0,
+  "fade_out_us": 0
+ },
+ "op": {
+  "kind": "loop_to_fill",
+  "end_us": 30000000
+ },
+ "expect": {
+  "items": [
+   {
+    "id": "c_p",
+    "media_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "link": null,
+    "start_us": 2000000,
+    "in_us": 5000000,
+    "out_us": 7000000,
+    "speed": 1.0,
+    "effects": [],
+    "transition_in": null,
+    "gain_db": 0.0,
+    "muted": false,
+    "fade_in_us": 0,
+    "fade_out_us": 0,
+    "loop": {
+     "length_us": 28000000,
+     "phase_us": 0
+    }
+   }
+  ],
+  "origins": [
+   96000
+  ]
+ }
+}

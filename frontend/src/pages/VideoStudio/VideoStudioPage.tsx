@@ -26,6 +26,9 @@ import { captionTracks, deleteCues, splitCue } from '../../features/video/captio
 import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
+import { AudioMixer, type ExtractState } from '../../features/video/AudioMixer'
+import { type Analyses, duckEnvelope } from '../../features/video/duck'
+import { onJobUpdate } from '../../services/socket'
 import { RevisionHistory } from '../../features/video/RevisionHistory'
 import { SequenceList } from '../../features/video/SequenceList'
 import { fpsLabel, timecode } from '../../features/video/time'
@@ -44,7 +47,7 @@ function infoOf(m: Media): MediaInfo & { url: string } {
   return {
     id: m.id, media_type: m.media_type as MediaInfo['media_type'], filename: m.filename, url: m.url,
     duration_us: m.media_type === 'image' ? null : Math.round((m.duration_s ?? 0) * 1e6),
-    has_video: m.media_type === 'image' ? true : m.has_video, has_audio: m.has_audio,
+    has_video: m.media_type === 'image' ? true : m.has_video, has_audio: m.has_audio, audio_channels: m.audio_channels ?? null,
   }
 }
 
@@ -119,7 +122,7 @@ export default function VideoStudioPage() {
     const map = new Map<string, MediaInfo & { url?: string; removed?: boolean }>()
     for (const m of seq.data?.media ?? []) {
       map.set(m.id, { id: m.id, media_type: m.media_type, duration_us: m.duration_us, has_video: m.has_video || m.media_type === 'image',
-        has_audio: m.has_audio, filename: m.filename, url: m.url, removed: m.removed })
+        has_audio: m.has_audio, filename: m.filename, url: m.url, removed: m.removed, audio_channels: m.audio_channels ?? null })
     }
     for (const m of ws?.projectMedia ?? []) if (m.media_type !== 'subtitle') map.set(m.id, infoOf(m))
     return map
@@ -159,6 +162,31 @@ export default function VideoStudioPage() {
     for (const id of usedIds) out[id] = marksFromAnalysis(analysis.byId[id]?.analysis)
     return out
   }, [usedIds, analysis.byId])
+  // M6 S3: analysis-based ducking, computed from the document and the stored
+  // analyses exactly as the server (GET …/duck-envelope) and the render do.
+  const duckAnalyses = useMemo((): Analyses => Object.fromEntries(usedIds.map((id) => [id, analysis.byId[id]?.analysis?.planning ?? null])), [usedIds, analysis.byId])
+  const envelope = useMemo(() => (doc && doc.tracks.some((t) => t.kind === 'audio' && t.duck) ? duckEnvelope(doc, duckAnalyses) : null), [doc, duckAnalyses])
+  // Extract audio (one job at a time from this page; progress from the job socket).
+  const [extract, setExtract] = useState<(ExtractState & { jobId: string }) | null>(null)
+  const reloadMedia = ws?.reloadMedia
+  useEffect(() => onJobUpdate((job) => {
+    setExtract((x) => {
+      if (!x || x.jobId !== job.id) return x
+      const done = job.status === 'completed'
+      if (done) reloadMedia?.()
+      return { ...x, status: job.status, progress: job.progress ?? x.progress,
+        error: job.status === 'failed' || job.status === 'cancelled' || job.status === 'interrupted' ? (job.error_summary ?? job.status) : null,
+        name: done ? `${(media.get(x.mediaId)?.filename ?? 'audio').replace(/\.[^.]+$/, '')} (audio)` : x.name }
+    })
+  }), [reloadMedia, media])
+  const startExtract = useCallback(async (mid: string) => {
+    try {
+      const r = await api.extractAudio(mid)
+      setExtract({ mediaId: mid, jobId: r.job_id, status: r.job.status, progress: r.job.progress ?? 0, error: null })
+    } catch (e) {
+      setExtract({ mediaId: mid, jobId: '', status: 'failed', progress: 0, error: e instanceof Error ? e.message : String(e) })
+    }
+  }, [])
   const edit = seq.edit
   const commit = useCallback((r: EditResult, opts?: { group?: string; say?: string }) => {
     if (!r.ok) { setNotice({ text: r.error, err: true }); return false }
@@ -459,7 +487,7 @@ export default function VideoStudioPage() {
               </UnavailableNotice>
             ) : view === 'quick' && doc ? (
               <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing} rate={rate}
-                onTime={setPlayheadUs} onPlaying={onPreviewPlaying} />
+                onTime={setPlayheadUs} onPlaying={onPreviewPlaying} envelope={envelope} />
             ) : view === 'quick' ? (
               <EmptyState icon={<Film size={22} />} title="Open a sequence to preview it">
                 Quick preview plays the timeline. Create a sequence with “New” under Sequences, then drag files onto it.
@@ -648,12 +676,22 @@ export default function VideoStudioPage() {
                 onCommit={(r, o) => (previewing ? false : commit(r, o))}
                 onCheckpoint={(label) => seq.saveNow(label)} />
             ) : <p className="small muted">Open a sequence to add, import, edit and export its captions.</p>)}
-            {tab === 'audio' && (
-              <UnavailableNotice title="Audio tools are not built yet">
-                Noise reduction, music ducking and loudness targets will appear here. Clip volume, mute and fades are in
-                the Inspector when a clip is selected; track mute and solo are on the timeline.
-              </UnavailableNotice>
-            )}
+            {tab === 'audio' && (doc && s ? (
+              <AudioMixer doc={doc} media={media} selection={liveSelection} envelope={envelope} analyses={analysis.byId}
+                playing={playing} readOnly={previewing}
+                onCommit={(r) => { if (!previewing) commit(r) }}
+                onTrackProps={(id, patch) => { if (!previewing) edit((d) => setTrackProps(d, id, patch)) }}
+                onAnalyse={(ids) => ids.forEach((id) => void analysis.analyze(id))}
+                extract={extract}
+                extractMid={(() => {
+                  const hit = liveSelection.length === 1 ? findItem(doc, liveSelection[0]!) : null
+                  const mid = hit?.item.media_id ?? selected?.id ?? null
+                  const m = mid ? media.get(mid) : null
+                  return m && m.media_type !== 'image' && m.has_audio && !(m as { removed?: boolean }).removed ? mid : null
+                })()}
+                onExtract={(mid) => void startExtract(mid)}
+                onSelectTrack={(id) => { setSelectedTrack(id); setSelection([]); setTab('inspector') }} />
+            ) : <p className="small muted">Open a sequence to mix its sound.</p>)}
           </div>
         </>
       )}

@@ -14,6 +14,7 @@
 //     on a locked track (including a linked partner) is refused as a whole
 import type { AudioItem, AudioTrack, Fps, Timeline, Track, VideoItem, VideoTrack } from '../../types/video'
 import { frameOf, timeOf } from './time'
+import * as loops from './loops'
 
 export type Item = VideoItem | AudioItem
 export type EditTrack = VideoTrack | AudioTrack
@@ -25,6 +26,8 @@ export interface MediaInfo {
   has_video: boolean
   has_audio: boolean
   filename?: string | null
+  /** Channels of the first audio stream (null = unknown, counted as 2 for the loop memory budget). */
+  audio_channels?: number | null
 }
 
 export type EditResult = { ok: true; doc: Timeline; select?: string[]; note?: string }
@@ -45,8 +48,10 @@ export function roundHalfEven(x: number): number {
   return f % 2 === 0 ? f : f + 1
 }
 
-export const itemLen = (it: Pick<Item, 'in_us' | 'out_us' | 'speed'>) => roundHalfEven((it.out_us - it.in_us) / it.speed)
-export const itemEnd = (it: Pick<Item, 'start_us' | 'in_us' | 'out_us' | 'speed'>) => it.start_us + itemLen(it)
+type LenOf = Pick<Item, 'in_us' | 'out_us' | 'speed'> & { loop?: { length_us: number } | null }
+/** Timeline length of a clip: round((out − in) / speed), or a looped clip's loop length (M6 §5.3). */
+export const itemLen = (it: LenOf) => (it.loop ? it.loop.length_us : roundHalfEven((it.out_us - it.in_us) / it.speed))
+export const itemEnd = (it: LenOf & Pick<Item, 'start_us'>) => it.start_us + itemLen(it)
 
 /** Snap a time to the start of the frame that contains it. */
 export const toFrame = (t: number, fps: Fps) => timeOf(frameOf(Math.max(0, Math.round(t)), fps), fps)
@@ -140,6 +145,10 @@ export function check(doc: Timeline, media: Map<string, MediaInfo>): string | nu
         if (t.kind === 'audio' && !m.has_audio) return 'An audio track needs a file with sound.'
         if (t.kind === 'video' && !(m.has_video || m.media_type === 'image')) return 'A video track needs a video or an image.'
       }
+      if (t.kind === 'audio') {
+        const why = loopProblem(it as AudioItem, doc)
+        if (why) return why
+      }
       const [s, e] = itemFrames(it, g)
       if (e - s < 1) return 'A clip must be at least one frame long.'
       if (s < prevEnd) return `Clips would overlap on “${t.name}”.`
@@ -172,10 +181,36 @@ export function check(doc: Timeline, media: Map<string, MediaInfo>): string | nu
   }
   if (counts.video > LIMITS.video_tracks || counts.audio > LIMITS.audio_tracks) return 'Too many tracks.'
   if (n > LIMITS.items) return `At most ${LIMITS.items} clips in a sequence.`
+  const loopBytes = loopMemory(doc, media)
+  if (loopBytes > loops.BUDGET_BYTES) return loops.budgetMessage(loopBytes)
   for (const g of linkGroups.values()) {
     if (new Set(g.kinds).size !== g.kinds.length || g.media.size !== 1) return 'Linked clips must share one file, one clip per track kind.'
   }
   return null
+}
+
+/** Why a looped audio item is invalid (the server's timeline._loop rules), or null. */
+export function loopProblem(it: AudioItem, doc: Timeline): string | null {
+  if (!it.loop) return null
+  const rate = doc.settings.sample_rate
+  if (it.speed !== 1) return 'A looped clip plays at normal speed.'
+  if (it.link) return 'A linked clip cannot loop. Unlink it first.'
+  if (it.transition_in) return 'A looped clip cannot have a transition (crossfades come with rendering, M7).'
+  const p = loops.params(it, rate)
+  if (p.B < loops.BODY_MIN_S * rate || p.B > loops.BODY_MAX_S * rate) return 'A loop body (in to out) lasts between 1 second and 10 minutes.'
+  if (p.phi < 0 || p.phi >= p.B) return 'The loop phase must be shorter than the loop body.'
+  if (p.L < loops.nOf(frameUs(doc.settings.fps), rate)) return 'A looped clip lasts at least one frame.'
+  if (it.fade_in_us + it.fade_out_us > it.loop.length_us) return 'The fades are longer than the clip.'
+  return null
+}
+
+/** Bytes the renderer will buffer for every looped body (B × channels × 4). */
+export function loopMemory(doc: Timeline, media: Map<string, MediaInfo>): number {
+  let total = 0
+  for (const t of doc.tracks) if (t.kind === 'audio') for (const it of t.items) {
+    if (it.loop) total += loops.costBytes(it, media.get(it.media_id)?.audio_channels, doc.settings.sample_rate)
+  }
+  return total
 }
 
 /** Drop transitions that no longer sit on a cut (after a move or trim). */
@@ -195,6 +230,8 @@ function dropBrokenTransitions(doc: Timeline): number {
 }
 
 function finish(doc: Timeline, media: Map<string, MediaInfo>, select?: string[], note?: string): EditResult {
+  // Looped items live on the sample grid (the server normalises them the same way).
+  for (const t of doc.tracks) if (t.kind === 'audio') for (const it of t.items) loops.normalise(it, doc.settings.sample_rate)
   const dropped = dropBrokenTransitions(doc)
   const err = check(doc, media)
   if (err) return { ok: false, error: err }
@@ -349,14 +386,16 @@ export function trimClip(doc0: Timeline, id: string, edge: 'start' | 'end', edge
     const m = media.get(item.media_id)
     const srcLen = m?.media_type === 'image' ? Infinity : (m?.duration_us ?? Infinity)
     const others = (track.items as Item[]).filter((i) => !group.has(i.id))
+    const looped = 'loop' in item && !!item.loop
     if (edge === 'start') {
       const prevEnd = Math.max(0, ...others.filter((i) => itemEnd(i) <= item.start_us).map(itemEnd))
-      const earliestBySource = m?.media_type === 'image' ? 0 : item.start_us - Math.floor(item.in_us / item.speed)
+      // A looped clip can be extended to the left down to 0: its phase moves back (M6 §5.3).
+      const earliestBySource = m?.media_type === 'image' || looped ? 0 : item.start_us - Math.floor(item.in_us / item.speed)
       target = Math.max(target, prevEnd, earliestBySource, 0)
       target = Math.min(target, itemEnd(item) - one)
     } else {
       const nextStart = Math.min(Infinity, ...others.filter((i) => i.start_us >= itemEnd(item)).map((i) => i.start_us))
-      const latestBySource = item.start_us + Math.floor((srcLen - item.in_us) / item.speed)
+      const latestBySource = looped ? MAX_DURATION_US : item.start_us + Math.floor((srcLen - item.in_us) / item.speed)
       target = Math.min(target, nextStart, latestBySource)
       target = Math.max(target, item.start_us + one)
     }
@@ -369,9 +408,20 @@ export function trimClip(doc0: Timeline, id: string, edge: 'start' | 'end', edge
     if (edge === 'end' && timeOf(f, fps) > target) f -= 1
     target = timeOf(f, fps)
   }
+  const rate = doc.settings.sample_rate
   for (const gid of group) {
-    const { item } = findItem(doc, gid)!
+    const { track, item } = findItem(doc, gid)!
     const m = media.get(item.media_id)
+    if ('loop' in item && item.loop) {
+      // Sample-exact: the edit point is converted to samples once (§5.3).
+      const p = loops.params(item, rate)
+      const next = edge === 'start' ? loops.loopTrimStart(item, loops.nOf(target, rate) - p.S, rate)
+        : loops.loopTrimEnd(item, loops.nOf(target, rate) - (p.S + p.L), rate)
+      Object.assign(item, next)
+      clampFades(item)
+      ;(track.items as Item[]).sort((a, b) => a.start_us - b.start_us)
+      continue
+    }
     if (edge === 'start') {
       const d = target - item.start_us
       if (m?.media_type === 'image') { item.out_us = Math.max(1, item.out_us - d) }
@@ -427,6 +477,15 @@ export function splitAt(doc0: Timeline, atUs: number, ids: string[], media: Map<
     for (const it of t.items as Item[]) {
       if (!chosen.has(it.id)) continue
       const m = media.get(it.media_id)
+      if ('loop' in it && it.loop) {
+        // A looped clip splits into two loop pieces: the right one continues the same pass (§5.3).
+        const rate = doc.settings.sample_rate
+        const [l, r] = loops.loopSplit(it, loops.nOf(at, rate), rate)
+        Object.assign(it, l)
+        r.id = newId('c', taken)
+        add.push(r); created.push(r.id)
+        continue
+      }
       const offset = at - it.start_us
       const right = structuredClone(it) as Item
       right.id = newId('c', taken)
@@ -507,6 +566,7 @@ export function linkClips(doc0: Timeline, ids: string[], media: Map<string, Medi
   if (v[0]!.item.media_id !== a[0]!.item.media_id) return { ok: false, error: 'Only clips from the same file can be linked.' }
   const refused = refuseLocked(doc, new Set(ids), ids)
   if (refused) return refused
+  if ((a[0]!.item as AudioItem).loop) return { ok: false, error: 'A looped clip cannot be linked. Remove the loop first.' }
   if (v[0]!.item.link && v[0]!.item.link === a[0]!.item.link) return { ok: false, error: 'These clips are already linked.' }
   if (v[0]!.item.link || a[0]!.item.link) return { ok: false, error: 'One of these clips is already linked to another clip. Unlink it first.' }
   const link = newId('l', allIds(doc))
@@ -542,6 +602,7 @@ export function setClipProps(doc0: Timeline, id: string, patch: ClipPatch, media
     const { item } = findItem(doc, gid)!
     if (patch.speed != null) {
       if (media.get(item.media_id)?.media_type === 'image') return { ok: false, error: 'A still image always plays at normal speed.' }
+      if ('loop' in item && item.loop) return { ok: false, error: 'A looped clip plays at normal speed. Remove the loop first.' }
       item.speed = Math.min(4, Math.max(0.25, Math.round(patch.speed * 100) / 100))
     }
     if ('gain_db' in item) {
@@ -806,4 +867,135 @@ export function boxSelect(doc: Timeline, t0: number, t1: number, trackIds: strin
 /** Every clip and cue (Ctrl+A). */
 export function allSelectable(doc: Timeline): string[] {
   return doc.tracks.flatMap((t) => (t.kind === 'caption' ? t.cues.map((c) => c.id) : (t.items as Item[]).map((i) => i.id)))
+}
+
+// ── M6 / S3: audio — loops, denoise, ducking, master (PHASE3_M6_PLAN §5.3, §6, §7.1) ─
+
+function audioClip(doc: Timeline, id: string): { track: AudioTrack; item: AudioItem } | null {
+  const f = findItem(doc, id)
+  return f && f.track.kind === 'audio' ? { track: f.track, item: f.item as AudioItem } : null
+}
+
+function loopableReason(track: AudioTrack, item: AudioItem): string | null {
+  if (track.locked) return `“${track.name}” is locked.`
+  if (item.link) return 'A linked clip cannot loop. Unlink the picture and sound first.'
+  if (item.speed !== 1) return 'Only a clip at normal speed can loop.'
+  if (item.transition_in) return 'Remove the clip’s transition before looping it.'
+  return null
+}
+
+/** The end that "Loop to fill" reaches: the end of the picture (the last video
+ *  clip), else the end of everything else in the sequence. */
+export function fillEnd(doc: Timeline, exceptId: string): { end: number; picture: boolean } {
+  let pic = 0, other = 0
+  for (const t of doc.tracks) {
+    if (t.kind === 'caption') { t.cues.forEach((c) => { other = Math.max(other, c.end_us) }); continue }
+    for (const i of t.items as Item[]) {
+      if (i.id === exceptId) continue
+      if (t.kind === 'video') pic = Math.max(pic, itemEnd(i))
+      else other = Math.max(other, itemEnd(i))
+    }
+  }
+  return pic ? { end: pic, picture: true } : { end: other, picture: false }
+}
+
+/** Turn a clip into a loop (or change its loop): length and phase in µs. */
+export function setItemLoop(doc0: Timeline, id: string, loop: { length_us: number; phase_us: number }, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = audioClip(doc, id)
+  if (!f) return { ok: false, error: 'Select an audio clip.' }
+  const why = loopableReason(f.track, f.item)
+  if (why) return { ok: false, error: why }
+  const rate = doc.settings.sample_rate
+  f.item.loop = { length_us: Math.max(0, Math.round(loop.length_us)), phase_us: Math.max(0, Math.round(loop.phase_us)) }
+  loops.normalise(f.item, rate)
+  clampFades(f.item)
+  return finish(doc, media, [id])
+}
+
+/** Loop to fill: the clip repeats from its start to the end of the picture (or the sequence). */
+export function loopToFill(doc0: Timeline, id: string, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = audioClip(doc, id)
+  if (!f) return { ok: false, error: 'Select an audio clip.' }
+  const why = loopableReason(f.track, f.item)
+  if (why) return { ok: false, error: why }
+  const rate = doc.settings.sample_rate
+  const { end, picture } = fillEnd(doc, id)
+  if (loops.nOf(end, rate) - loops.nOf(f.item.start_us, rate) < loops.nOf(frameUs(doc.settings.fps), rate)) {
+    return { ok: false, error: 'Nothing ends after this clip starts, so there is nothing to fill.' }
+  }
+  const next = loops.loopToFillItem(f.item, end, rate)
+  Object.assign(f.item, next)
+  clampFades(f.item)
+  const r = finish(doc, media, [id])
+  if (!r.ok) return r
+  const x = loops.playsTimes(f.item, rate)
+  return { ...r, note: `The clip now loops to ${picture ? 'the end of the picture' : 'the end of the sequence'}: it plays ${x.toFixed(1)} times.` }
+}
+
+/** Remove a loop. Only when the clip plays one partial pass (L ≤ B − φ): the
+ *  result is a plain clip that sounds identical. */
+export function removeLoop(doc0: Timeline, id: string, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = audioClip(doc, id)
+  if (!f || !f.item.loop) return { ok: false, error: 'This clip does not loop.' }
+  if (f.track.locked) return { ok: false, error: `“${f.track.name}” is locked.` }
+  const rate = doc.settings.sample_rate
+  if (!loops.canRemoveLoop(f.item, rate)) {
+    return { ok: false, error: 'This clip plays more than one pass of its loop, so removing the loop would change the sound. Trim it to one pass first.' }
+  }
+  const t = f.track.items
+  t[t.indexOf(f.item)] = loops.removeLoopItem(f.item, rate)
+  return finish(doc, media, [id])
+}
+
+export type Denoise = { method: 'afftdn' | 'anlmdn'; strength: number } | null
+
+/** Clip noise reduction (saved now; heard from the rendered preview, M7). */
+export function setItemDenoise(doc0: Timeline, id: string, dn: Denoise, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = audioClip(doc, id)
+  if (!f) return { ok: false, error: 'Select an audio clip.' }
+  if (f.track.locked) return { ok: false, error: `“${f.track.name}” is locked.` }
+  const rest = f.item.effects.filter((e) => e.op !== 'denoise')
+  f.item.effects = dn ? [...rest, { op: 'denoise', params: { method: dn.method, strength: Math.min(30, Math.max(1, Math.round(dn.strength))) } }] : rest
+  return finish(doc, media, [id])
+}
+
+export const denoiseOf = (it: AudioItem): Denoise => {
+  const e = it.effects.find((x) => x.op === 'denoise')
+  return e ? { method: (e.params.method as 'afftdn' | 'anlmdn') ?? 'afftdn', strength: Number(e.params.strength ?? 10) } : null
+}
+
+export type Duck = AudioTrack['duck']
+
+/** Analysis-based ducking settings of a track (null = off). */
+export function setTrackDuck(doc0: Timeline, trackId: string, duck: Duck): EditResult {
+  const t = doc0.tracks.find((x) => x.id === trackId)
+  if (!t || t.kind !== 'audio') return { ok: false, error: 'Only an audio track can be lowered under dialogue.' }
+  if (duck) {
+    if (!AUDIO_ROLES.includes(duck.under as AudioTrack['role'])) return { ok: false, error: 'Unknown role.' }
+    if (duck.under === t.role) return { ok: false, error: 'A track cannot be lowered under its own role.' }
+  }
+  const clean = duck ? {
+    under: duck.under,
+    amount_db: Math.min(40, Math.max(0, Math.round(duck.amount_db * 10) / 10)),
+    attack_ms: Math.min(2000, Math.max(1, Math.round(duck.attack_ms))),
+    release_ms: Math.min(5000, Math.max(10, Math.round(duck.release_ms))),
+  } : null
+  const doc = clone(doc0)
+  doc.tracks = doc.tracks.map((x) => (x.id === trackId ? { ...x, duck: clean } as Track : x))
+  return { ok: true, doc }
+}
+
+export type MasterPatch = Partial<Timeline['master']>
+
+export function setMaster(doc0: Timeline, patch: MasterPatch): EditResult {
+  const doc = clone(doc0)
+  const m = { ...doc.master, ...patch }
+  m.gain_db = Math.min(12, Math.max(-30, Math.round(m.gain_db * 10) / 10))
+  if (!['off', '-14', '-16', '-23'].includes(m.loudness_target)) return { ok: false, error: 'Unknown loudness target.' }
+  doc.master = m
+  return { ok: true, doc }
 }

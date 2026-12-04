@@ -2,8 +2,10 @@ import { Pause, Play, SkipBack } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui'
 import type { PrepareStatus, Timeline } from '../../types/video'
-import { type MediaInfo, sequenceEnd } from './commands'
-import { audioGraph, level, newMeter, setAudioProbe, unlockAudio } from './audioEngine'
+import { type MediaInfo, itemEnd as itemEndUs, sequenceEnd } from './commands'
+import { audioGraph, level, newMeter, pruneBuses, setAudioProbe, setMasterGain, setStep, trackBus, unlockAudio } from './audioEngine'
+import { type DuckResult, stepAt } from './duck'
+import * as loops from './loops'
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
 import { type Slot, decide, nextCut, objectPositionX } from './twoPlayer'
 import { timecode } from './time'
@@ -16,11 +18,30 @@ const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts mor
 const AUDIO_TOLERANCE_S = 0.15
 const REPORT_MS = 40                    // how often the playhead is reported while playing
 
-function release(a: { el: HTMLAudioElement; nodes: AudioNode[] }) {
-  a.el.pause()
-  a.el.removeAttribute('src')
+// One sound clip in the preview. A looped clip has TWO elements (M6 S3): one
+// plays the current pass while the other waits, seeked to the body start, and
+// is started at the wrap by a timer (not the next animation frame).
+interface Voice {
+  els: HTMLAudioElement[]
+  cur: number
+  pass: number
+  nodes: AudioNode[]
+  gain: GainNode | null
+  meter: AnalyserNode | null
+  trackId: string | null
+  timer: number | null
+  timerPass: number
+  pendingSeam: number | null       // performance.now() of a swap whose offset is measured on the next frame
+}
+
+function release(a: Voice) {
+  if (a.timer != null) window.clearTimeout(a.timer)
+  for (const el of a.els) { el.pause(); el.removeAttribute('src') }
   for (const n of a.nodes) n.disconnect()
 }
+
+const SWAP_LEAD_US = 400_000            // schedule the swap this long before a wrap
+type Seams = { count: number; lateMsMax: number; lateMsSum: number; offsetMsMax: number; offsetMsSum: number; measured: number; frameSwaps: number }
 
 type Url = (mediaId: string) => string
 
@@ -43,8 +64,10 @@ type Url = (mediaId: string) => string
  * resumes it and starts the clips under the playhead inside the click itself,
  * so browser autoplay rules never leave the preview silent.
  */
-export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, onTime, onPlaying }: {
+export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, onTime, onPlaying, envelope = null }: {
   doc: Timeline
+  /** Analysis-based ducking (duckEnvelope of this document); applied only when ready — never a partial envelope. */
+  envelope?: DuckResult | null
   media: Map<string, MediaInfo & { url?: string }>
   prep: Record<string, PrepareStatus>
   playheadUs: number
@@ -73,10 +96,11 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const slots = useRef<[Slot, Slot]>([{ itemId: null, mediaId: null, ready: false }, { itemId: null, mediaId: null, ready: false }])
   const activeSlot = useRef<0 | 1>(0)
   const late = useRef({ swaps: 0, lateSwaps: 0, since: 0, totalMs: 0, maxMs: 0 })
-  const pool = useRef(new Map<string, { el: HTMLAudioElement; nodes: AudioNode[]; gain: GainNode | null; meter: AnalyserNode | null }>())
+  const pool = useRef(new Map<string, Voice>())
+  const seams = useRef<Seams>({ count: 0, lateMsMax: 0, lateMsSum: 0, offsetMsMax: 0, offsetMsSum: 0, measured: 0, frameSwaps: 0 })
   const clock = useRef({ t0: playheadUs, n0: 0 })
-  const latest = useRef({ doc, playheadUs, playing, rate })
-  useEffect(() => { latest.current = { doc, playheadUs, playing, rate } })
+  const latest = useRef({ doc, playheadUs, playing, rate, envelope })
+  useEffect(() => { latest.current = { doc, playheadUs, playing, rate, envelope } })
 
   const url: Url = (mid) => prep[mid]?.derivatives.proxy?.url ?? media.get(mid)?.url ?? `/api/v2/media/${mid}/file`
   const audioUrl: Url = (mid) => (media.get(mid)?.media_type === 'video' ? url(mid) : (media.get(mid)?.url ?? `/api/v2/media/${mid}/file`))
@@ -158,41 +182,110 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         img.style.visibility = 'visible'
       } else img.style.visibility = 'hidden'
     }
-    // Audio
+    // Audio: master gain, then one bus per track carrying the ducking steps.
+    setMasterGain(d.master.gain_db)
+    const env = latest.current.envelope
+    for (const tr of d.tracks) {
+      if (tr.kind !== 'audio') continue
+      const bus = trackBus(tr.id)
+      const steps = env?.status === 'ready' && tr.duck ? env.tracks[tr.id]?.steps : undefined
+      if (bus) setStep(bus.duck, steps ? stepAt(steps, t) : 0)
+    }
+    const R = d.settings.sample_rate
     const heard = audioAt(d, t)
     const active = new Set(heard.map((h) => h.item.id))
-    for (const [id, a] of pool.current) if (!active.has(id) && !a.el.paused) a.el.pause()
+    for (const [id, a] of pool.current) {
+      if (active.has(id)) continue
+      for (const el of a.els) if (!el.paused) el.pause()
+      if (a.timer != null) { window.clearTimeout(a.timer); a.timer = null; a.timerPass = -1 }
+    }
     for (const { item, track } of heard) {
       let a = pool.current.get(item.id)
       const src = urlRef.current.audioUrl(item.media_id)
+      const looped = !!item.loop
+      if (a && a.els.length !== (looped ? 2 : 1)) { release(a); pool.current.delete(item.id); a = undefined }
       if (!a) {
-        const el = new Audio()
-        el.preload = 'auto'
-        // Web Audio carries the gain (clip + track dB can exceed 100 %).
         const g = audioGraph()
+        const els = Array.from({ length: looped ? 2 : 1 }, () => { const el = new Audio(); el.preload = 'auto'; return el })
+        // Web Audio carries the gain (clip + track dB can exceed 100 %).
         let gain: GainNode | null = null, meter: AnalyserNode | null = null
         const nodes: AudioNode[] = []
         if (g) {
-          const srcNode = g.ctx.createMediaElementSource(el)
           gain = g.ctx.createGain()
           meter = newMeter(g.ctx)
-          srcNode.connect(gain).connect(meter).connect(g.out)
-          nodes.push(srcNode, gain, meter)
+          for (const el of els) { const sn = g.ctx.createMediaElementSource(el); sn.connect(gain); nodes.push(sn) }
+          gain.connect(meter)
+          nodes.push(gain, meter)
         }
-        a = { el, nodes, gain, meter }
+        a = { els, cur: 0, pass: -1, nodes, gain, meter, trackId: null, timer: null, timerPass: -1, pendingSeam: null }
         pool.current.set(item.id, a)
       }
-      if (a.el.dataset.src !== src) { a.el.dataset.src = src; a.el.src = src }
-      const want = sourceTime(item, t)
-      if (!isPlaying || Math.abs(a.el.currentTime - want) > AUDIO_TOLERANCE_S) {
-        if (a.el.readyState >= 1) a.el.currentTime = want
+      if (a.meter && a.trackId !== track.id) {                     // (re)route to the clip's track bus
+        const bus = trackBus(track.id)
+        if (bus) { a.meter.disconnect(); a.meter.connect(bus.duck); a.trackId = track.id }
       }
-      a.el.playbackRate = item.speed * latest.current.rate
+      for (const el of a.els) if (el.dataset.src !== src) { el.dataset.src = src; el.src = src }
+      let want = sourceTime(item, t)
+      if (looped) {
+        const pos = loops.loopPosition(item, t, R)
+        want = pos.sourceS
+        if (a.pass !== pos.pass) {
+          const lp = loops.params(item, R)
+          const wrapUs = loops.tOf(lp.S + pos.pass * lp.B - lp.phi, R)        // where this pass began
+          // the swap timer is due within a frame: let it start the next pass (do not seek the old element)
+          if (isPlaying && a.timer != null && a.timerPass === pos.pass && t - wrapUs < 50_000) continue
+          if (a.timer != null) { window.clearTimeout(a.timer); a.timer = null; a.timerPass = -1 }
+          if (isPlaying && a.pass === pos.pass - 1 && a.pass >= 0) {   // the timer missed it: swap on this frame
+            const old = a.els[a.cur]!
+            a.cur = 1 - a.cur
+            old.pause()
+            const lateMs = Math.max(0, (t - wrapUs) / 1000 / latest.current.rate)
+            const sm = seams.current
+            sm.count += 1; sm.lateMsMax = Math.max(sm.lateMsMax, lateMs); sm.lateMsSum += lateMs; sm.frameSwaps += 1
+            a.pendingSeam = performance.now()
+          }
+          a.pass = pos.pass                                        // (or a seek: the drift check below places it)
+        }
+        // the idle element waits at the body start
+        const idle = a.els[1 - a.cur]!
+        const bodyS = item.in_us / 1e6
+        if (idle.paused && idle.readyState >= 1 && Math.abs(idle.currentTime - bodyS) > 0.005) idle.currentTime = bodyS
+        // schedule the swap at the next wrap (inside the item)
+        const toWrap = pos.nextWrapUs - t
+        if (isPlaying && pos.nextWrapUs < itemEndUs(item) && toWrap < SWAP_LEAD_US && a.timerPass !== pos.pass + 1) {
+          const v = a, target = performance.now() + toWrap / 1000 / latest.current.rate
+          a.timerPass = pos.pass + 1
+          a.timer = window.setTimeout(() => {
+            v.timer = null
+            const old = v.els[v.cur]!, next = v.els[1 - v.cur]!
+            next.playbackRate = latest.current.rate
+            void next.play().catch(() => { /* not ready */ })
+            old.pause()
+            v.cur = 1 - v.cur
+            v.pass = v.timerPass
+            const lateMs = Math.max(0, performance.now() - target)
+            const sm = seams.current
+            sm.count += 1; sm.lateMsMax = Math.max(sm.lateMsMax, lateMs); sm.lateMsSum += lateMs
+            v.pendingSeam = performance.now()
+          }, Math.max(0, toWrap / 1000 / latest.current.rate))
+        }
+      }
+      const el = a.els[a.cur]!
+      if (a.pendingSeam != null && isPlaying && !el.paused && performance.now() - a.pendingSeam > 30) {
+        const off = Math.abs(el.currentTime - want) * 1000                // how far the new pass is from the clock
+        const sm = seams.current
+        sm.measured += 1; sm.offsetMsMax = Math.max(sm.offsetMsMax, off); sm.offsetMsSum += off
+        a.pendingSeam = null
+      }
+      if (!isPlaying || Math.abs(el.currentTime - want) > AUDIO_TOLERANCE_S) {
+        if (el.readyState >= 1) el.currentTime = want
+      }
+      el.playbackRate = item.speed * latest.current.rate
       const g = gainAt(item, track, t)
       if (a.gain) a.gain.gain.value = g
-      else a.el.volume = Math.min(1, g)
-      if (isPlaying && a.el.paused) void a.el.play().catch(() => { /* not ready yet */ })
-      if (!isPlaying && !a.el.paused) a.el.pause()
+      else for (const x of a.els) x.volume = Math.min(1, g)
+      if (isPlaying && el.paused) void el.play().catch(() => { /* not ready yet */ })
+      if (!isPlaying) for (const x of a.els) if (!x.paused) x.pause()
     }
   }
   const syncRef = useRef(sync)
@@ -226,7 +319,10 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
     return () => {
       cancelAnimationFrame(raf)
       va?.pause(); vb?.pause()
-      for (const a of p.values()) a.el.pause()
+      for (const a of p.values()) {
+        for (const el of a.els) el.pause()
+        if (a.timer != null) { window.clearTimeout(a.timer); a.timer = null; a.timerPass = -1 }
+      }
     }
   }, [playing, end, onTime, onPlaying])
 
@@ -250,6 +346,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   useEffect(() => {
     const ids = new Set(doc.tracks.flatMap((t) => (t.kind === 'audio' ? t.items.map((i) => i.id) : [])))
     for (const [id, a] of pool.current) if (!ids.has(id)) { release(a); pool.current.delete(id) }
+    pruneBuses(new Set(doc.tracks.filter((t) => t.kind === 'audio').map((t) => t.id)))
   }, [doc])
   useEffect(() => {
     const p = pool.current, va = videoA.current, vb = videoB.current
@@ -261,10 +358,21 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
       picture: v,
       pictures: pics,
       swaps: { ...late.current },
-      clips: Object.fromEntries([...p].map(([id, a]) => [id, {
-        src: a.el.dataset.src ?? null, time: a.el.currentTime, paused: a.el.paused,
-        gain: a.gain ? a.gain.gain.value : a.el.volume, level: level(a.meter),
-      }])),
+      clips: Object.fromEntries([...p].map(([id, a]) => {
+        const el = a.els[a.cur]!
+        return [id, { src: el.dataset.src ?? null, time: el.currentTime, paused: el.paused,
+          gain: a.gain ? a.gain.gain.value : el.volume, level: level(a.meter),
+          ...(a.els.length > 1 ? { loop: { pass: a.pass, element: a.cur, playing: a.els.filter((x) => !x.paused).length } } : {}) }]
+      })),
+      seams: (() => {
+        const sm = seams.current
+        return { count: sm.count, late_ms_max: Math.round(sm.lateMsMax * 10) / 10,
+          late_ms_avg: sm.count ? Math.round((sm.lateMsSum / sm.count) * 10) / 10 : null,
+          offset_ms_max: Math.round(sm.offsetMsMax * 10) / 10,
+          offset_ms_avg: sm.measured ? Math.round((sm.offsetMsSum / sm.measured) * 10) / 10 : null, measured: sm.measured,
+          by_timer: sm.count - sm.frameSwaps, by_frame: sm.frameSwaps }
+      })(),
+      envelope: latest.current.envelope,
       }
     })
     return () => {
@@ -302,8 +410,9 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         {playing && rate !== 1 && <span className="shuttle-badge">{rate}×</span>}
       </div>
       <p className="small muted qp-note">
-        Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo, fades and
-        captions. Transitions, looks, scale and crop are not drawn here; they will appear in the rendered preview.
+        Quick preview plays the timeline from the preview copies: cuts, track order, speed, volume, mute/solo, fades,
+        master volume, looped music, ducking under dialogue and captions. Transitions, looks, scale and crop are not drawn
+        here; noise reduction, the loudness target and the limiter are heard from the rendered preview (M7).
         {hasCaptions && <> <span data-testid="caption-preview-label">Caption preview: final rendering (M7) uses the same font files.</span></>}
       </p>
     </div>

@@ -114,6 +114,15 @@ def _streams(r) -> tuple:
     return bool(d.get("video")), bool(d.get("audio"))
 
 
+def audio_channels_of(r):
+    """Channel count of the first audio stream from the upload probe (None = unknown)."""
+    try:
+        d = json.loads(r["probe_json"] or "{}")
+    except ValueError:
+        return None
+    return (d.get("audio") or {}).get("channels") if isinstance(d.get("audio"), dict) else None
+
+
 def _media_dict(r) -> dict:
     has_video, has_audio = _streams(r)
     return {"id": r["id"], "project_id": r["project_id"], "role": r["role"],
@@ -121,6 +130,7 @@ def _media_dict(r) -> dict:
             "media_type": r["media_type"], "filename": r["original_filename"],
             "mime": r["mime"], "size_bytes": r["size_bytes"], "width": r["width"],
             "height": r["height"], "duration_s": r["duration_s"], "created_at": r["created_at"],
+            "audio_channels": audio_channels_of(r) if has_audio else None,
             "url": f"/api/v2/media/{r['id']}/file"}
 
 
