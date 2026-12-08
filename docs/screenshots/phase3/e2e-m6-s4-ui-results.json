@@ -1,0 +1,489 @@
+{
+ "console_errors": [],
+ "checks": {
+  "H_heading_is_the_selected_track_name_and_count": true,
+  "F_first_track_starts_untranscribed": true,
+  "I_every_help_text_shows_on_hover": true,
+  "I_tooltips_inside_the_viewport_and_not_covered": true,
+  "I_tooltips_close_when_the_pointer_leaves": true,
+  "I_controls_and_icons_point_to_the_help_text": true,
+  "A_labels_icon_slots_and_controls_share_their_x": true,
+  "A_every_select_and_input_has_the_same_width": true,
+  "A_checkboxes_start_at_the_control_column": true,
+  "A_a_row_without_an_icon_keeps_the_same_control_box": true,
+  "I_every_help_text_shows_on_keyboard_focus": true,
+  "I_escape_closes_the_help_and_keeps_focus": true,
+  "I_click_keeps_the_help_open_until_a_click_elsewhere": true,
+  "F_transcribe_names_captions_1": true,
+  "H_heading_after_generating": true,
+  "H_new_track_heading_shows_zero": true,
+  "F_new_track_shows_a_clean_state": true,
+  "F_creating_a_track_starts_no_transcription": true,
+  "F_the_panel_asked_only_for_captions_2s_own_transcript": true,
+  "F_switching_shows_each_tracks_own_state": true,
+  "F_transcribe_names_captions_2_and_is_a_new_job": true,
+  "F_generated_only_into_captions_2_captions_1_unchanged": true,
+  "H_heading_after_generating_into_captions_2": true,
+  "H_switching_between_three_tracks": true,
+  "F_renamed_third_track_is_fresh_too": true,
+  "H_heading_after_delete_and_undo": true,
+  "F_H_reload_keeps_the_choice_contents_and_each_tracks_transcript": true
+ },
+ "notes": {
+  "material": {
+   "fleurs_clips": [
+    "1906",
+    "2006",
+    "1883"
+   ],
+   "condition": "normal",
+   "duration_s": 49.92,
+   "model": "whisper_base"
+  },
+  "hover": {
+   "help-caption-track": {
+    "open": true,
+    "text": "The track you are viewing and editing. Generated and imported captions go into it, and each track has its own transcription.",
+    "sr": "The track you are viewing and editing. Generated and imported captions go into it, and each track has its own transcription.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     207,
+     280,
+     70
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-track-language": {
+    "open": true,
+    "text": "Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text.",
+    "sr": "Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     285,
+     280,
+     88
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-file": {
+    "open": true,
+    "text": "The clip on the timeline whose sound is transcribed. Word times are placed where that clip sits on the timeline.",
+    "sr": "The clip on the timeline whose sound is transcribed. Word times are placed where that clip sits on the timeline.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     495,
+     280,
+     70
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "asr-language-hint": {
+    "open": true,
+    "text": "The language people speak in the recording. The transcript is written in that language; it is not a translation (translating captions into another language is not available).",
+    "sr": "The language people speak in the recording. The transcript is written in that language; it is not a translation (translating captions into another language is not available).",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     539,
+     280,
+     88
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-model": {
+    "open": true,
+    "text": "Larger models are more accurate but slower. More models can be installed in the AI Model Center.",
+    "sr": "Larger models are more accurate but slower. More models can be installed in the AI Model Center.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     583,
+     280,
+     70
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-quality": {
+    "open": true,
+    "text": "Standard compares more possible wordings and is more accurate. Fast is quicker but less accurate.",
+    "sr": "Standard compares more possible wordings and is more accurate. Fast is quicker but less accurate.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     627,
+     280,
+     70
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-vad": {
+    "open": true,
+    "text": "Finds the parts with speech first and transcribes only those, so music and silence do not turn into invented text.",
+    "sr": "Finds the parts with speech first and transcribes only those, so music and silence do not turn into invented text.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     674,
+     280,
+     70
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "asr-quiet-hint": {
+    "open": true,
+    "text": "Evens out loud and quiet passages first, so softer speech is less likely to be missed. Good for talks and conversations; on films with loud music or effects it can make the result worse. Only the copy sent to the recogniser changes, not your file.",
+    "sr": "Evens out loud and quiet passages first, so softer speech is less likely to be missed. Good for talks and conversations; on films with loud music or effects it can make the result worse. Only the copy sent to the recogniser changes, not your file.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     428,
+     280,
+     122
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   },
+   "help-language-code": {
+    "open": true,
+    "text": "Enter a standard language code for another language.",
+    "sr": "Enter a standard language code for another language.",
+    "expanded": "true",
+    "inside": true,
+    "onTop": true,
+    "box": [
+     1266,
+     329,
+     280,
+     53
+    ],
+    "controlDescribed": true,
+    "iconDescribed": true,
+    "closes_on_leave": true
+   }
+  },
+  "rows": [
+   {
+    "row": "row-caption-track",
+    "label": "Caption track",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "select"
+   },
+   {
+    "row": "row-track-language",
+    "label": "Track language",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "select"
+   },
+   {
+    "row": "row-language-code",
+    "label": "Enter language code",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "text"
+   },
+   {
+    "row": "row-file",
+    "label": "File",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "select"
+   },
+   {
+    "row": "row-spoken-language",
+    "label": "Spoken language",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "select"
+   },
+   {
+    "row": "row-model",
+    "label": "Model",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "inputKind": "select"
+   },
+   {
+    "row": "row-quality",
+    "label": "Quality",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": null,
+    "inputKind": "radiogroup"
+   },
+   {
+    "row": "row-vad",
+    "label": "Skip parts without speech",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 16,
+     "r": 1437
+    },
+    "inputKind": "checkbox"
+   },
+   {
+    "row": "row-quiet",
+    "label": "Include quiet speech",
+    "icon": true,
+    "labelBox": {
+     "l": 1287,
+     "w": 104,
+     "r": 1391
+    },
+    "slot": {
+     "l": 1397,
+     "w": 18,
+     "r": 1415
+    },
+    "control": {
+     "l": 1421,
+     "w": 163,
+     "r": 1584
+    },
+    "input": {
+     "l": 1421,
+     "w": 16,
+     "r": 1437
+    },
+    "inputKind": "checkbox"
+   }
+  ],
+  "keyboard_icons_in_tab_order": [
+   "help-caption-track",
+   "help-track-language",
+   "help-file",
+   "asr-language-hint",
+   "help-model",
+   "help-quality",
+   "help-vad",
+   "asr-quiet-hint"
+  ],
+  "requests_after_creating_captions_2": [
+   {
+    "method": "GET",
+    "url": "/api/v2/media/7292653279404196a6f74887988d653e/transcript?sequence_id=5f505652fdd84a0898a2fff7dda40a92&caption_track_id=t_cfnudznu",
+    "body": null
+   }
+  ],
+  "transcripts": {
+   "captions_1": {
+    "id": "8bc4382000ad43fbbfc58d6469c490fb",
+    "session": {
+     "caption_track_id": "t_c1",
+     "sequence_id": "5f505652fdd84a0898a2fff7dda40a92"
+    }
+   },
+   "captions_2": {
+    "id": "2c53c928de51488c9ee298d6c702da98",
+    "session": {
+     "caption_track_id": "t_cfnudznu",
+     "sequence_id": "5f505652fdd84a0898a2fff7dda40a92"
+    }
+   }
+  },
+  "switches": {
+   "t_iv4dpqer:0": {
+    "heading": "Captions 126 (0)",
+    "ok": true
+   },
+   "t_c1:1": {
+    "heading": "Captions 1 (8)",
+    "ok": true
+   },
+   "t_cfnudznu:2": {
+    "heading": "Captions 2 (8)",
+    "ok": true
+   },
+   "t_iv4dpqer:3": {
+    "heading": "Captions 126 (0)",
+    "ok": true
+   }
+  },
+  "cues": {
+   "Captions 1": 8,
+   "Captions 2": 8,
+   "Captions 126": 0
+  }
+ },
+ "passed": 27,
+ "total": 27
+}

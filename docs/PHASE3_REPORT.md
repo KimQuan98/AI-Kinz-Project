@@ -3070,6 +3070,148 @@ Run on 2026-12-08 at `9205a5c` (the four commits above). Machine as in the S4 co
 
 **Running app server:** restart `web_server.py` from this checkout; the frontend bundle is rebuilt. **S4 with these follow-ups awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
 
+### S4 owner UI follow-up: caption heading, a transcription per caption track, field help icons (from `7f0d19e`)
+
+The owner asked for three changes to the Captions tab:
+- The caption list heading names the selected track.
+- A new caption track starts with its own, empty transcription.
+- The field explanations move into information icons, with every field aligned.
+
+The owner also reported that the transcription synchronisation is still not satisfactory, and asked to leave it for now. **This follow-up does not change ASR timing or recognition.** The synchronisation problem stays open and is listed under Limitations.
+
+What is unchanged:
+- `7d7f58b` and every earlier S4 correction and follow-up commit.
+- The accepted S3 implementation and the accepted S2 behaviour.
+- The audio synchronisation, the mixer and the rendering architecture.
+- The rule and warning that generated captions do not follow clips moved afterwards.
+
+There is no timeline or database schema change and no new dependency. S5, M7, M8, Reels and the AI Generator were not started, and `Testing123.mp4` was not processed. **S4 is not accepted and M6 is not complete.**
+
+| Commit | Part | Content |
+|---|---|---|
+| `29c3c96` | 2 | Server: a transcription session per caption track (request key, load, clear, Generate captions), `tests/test_transcript_sessions.py` |
+| `1e26298` | 1, 2 | Captions tab: the list heading is the selected track's name and count; the transcription panel works on the selected track's own session |
+| `ce2b077` | 3 | Information icons and aligned field rows (`components/InfoTip.tsx`, `tipPlacement.ts`), vitest `s4ui.test.ts` |
+| `71e5e6a` | 4 | Browser suite `tests/e2e/phase3_m6_s4_ui.py` (new, port 5076); `phase3_m6_caption_nav.py` updated for per-track transcription |
+| (this commit) | 5 | This report section, the plan status line, screenshots 85–88 and `e2e-m6-s4-ui-results.json` (docs only) |
+
+#### 1. The caption list heading
+
+The heading was `Captions (190)`. It is now the selected track's own name and the number of captions on that track, for example `Captions 1 (190)`, `Captions 2 (0)` or `Captions 126 (0)`.
+
+- It reads from the same track object as the list below it, so the name and count always belong to one track.
+- It changes as soon as another track is chosen.
+- The workspace tab is still called "Captions".
+
+#### 2. A fresh transcription for each caption track
+
+**Before:** transcripts were stored per file. A new caption track loaded the file's newest transcript, which was usually made while another track was selected. Generate captions also used the file's newest transcript, whichever track it was made for.
+
+**Now:** every transcription belongs to one caption track. The session is `{sequence_id, caption_track_id}`.
+
+**Server (`transcribe.py`, `video_api.py`):**
+- `POST /media/<mid>/transcribe` takes `sequence_id` and `caption_track_id`, which must be given together.
+  - The sequence must be the caller's and in the file's project; otherwise the answer is 404.
+  - The track id is checked for format only, because a new track may not be saved yet.
+- The session is stored in the transcript's existing `params_json` and the job's `config_json`. **No migration.**
+- The session is part of the request key, so caching still works but stays inside one track:
+  - The same request for the same track still returns the active job, then the stored transcript.
+  - The same settings for another track make a new job.
+  - The key of a request without a session is unchanged, so older clients and the API keep their behaviour.
+- `GET` and `DELETE /media/<mid>/transcript` take the session as `?sequence_id=&caption_track_id=` and see only that track's transcript and jobs:
+  - A new track gets `{"transcript": null, "job": null}`.
+  - Clearing one track's transcript leaves the other tracks' transcripts and running jobs alone.
+- `POST /sequences/<sid>/captions/from-transcript` takes an optional `transcript_id`, the transcript the panel shows:
+  - If it belongs to another track the answer is 422 `transcript_other_track`.
+  - Without it, the server uses this track's newest transcript, or failing that the newest one made without a track. It never uses another track's.
+
+**Browser (`TranscribePanel.tsx`):**
+- Every load, Transcribe, Clear and Generate request names the selected track.
+- State is kept per session, and an answer that arrives after the user switched track is dropped, so it cannot land in the wrong track's view.
+- Switching track also closes the previous track's proposal and confirm dialog.
+- A track with no transcript shows "No transcript for "Captions 2" yet." and a **Transcribe** button.
+- Creating a track sends one `GET` for that track's own (empty) session and nothing else. **No transcription starts.**
+- The form settings (file, spoken language, model, quality, the two options) stay as the user set them, so Transcribe uses the current settings.
+
+#### 3. Information icons and aligned fields
+
+Every field in the Captions track section and the transcription form is now one `FieldRow` with three columns:
+- the label (104 px);
+- a fixed 18 px information-icon slot;
+- the control (the rest of the width).
+
+The slot is kept empty when a field has no help, so every control starts at the same x and has the same width.
+
+The paragraphs under Track language, Spoken language and Include quiet speech were removed. Their text is in the icons, together with new short help for Caption track, File, Model, Quality and Skip parts without speech. The approved S2 wording for Track language and the language-code field is kept word for word.
+
+The icon is Lucide `Info` (ⓘ), a neutral icon. Its help shows:
+- **on hover**: it stays while the pointer moves onto the tooltip;
+- **on keyboard focus**: each icon is one Tab stop;
+- **on click**: it stays open until a second click, a click elsewhere or Escape. Escape keeps the focus on the icon.
+
+The tooltip is drawn in a layer over the page (`position: fixed`), centred under the icon, above it when there is no room below, and kept 8 px inside the window. The panel's scrolling therefore cannot clip it.
+
+The same text is always in the page as a hidden description that both the icon and the field's control point to (`aria-describedby`). Screen readers hear it without opening the tooltip.
+
+#### Evidence
+
+Browser suite `phase3_m6_s4_ui.py` (`AIKINZ_TEST_ASR=whisper_base`, 3 real Mandarin FLEURS clips, Edge, 1600×1000): **27 of 27 checks pass, no console errors.**
+
+| Check | Result |
+|---|---|
+| Heading equals the selected option's track name and count, and the saved document's | Captions 1 (0) at start; Captions 1 (8) after generating; Captions 2 (0) right after creating it; Captions 2 (8) after generating into it; Captions 126 (0) after renaming the third track; after switching 126 → 1 → 2 → 126; delete one caption → Captions 2 (7), undo → Captions 2 (8); after reload |
+| A new track starts clean | Captions 2: no transcript, no progress, "Transcribe" (not "Transcribe again"), no Generate button. The server answers `{"transcript": null, "job": null}` for its session. In the 3 s after creating it the page sent only `GET /api/v2/media/<mid>/transcript?sequence_id=…&caption_track_id=<Captions 2>`, and no POST. |
+| Transcribe for Captions 2 | The request body names `caption_track_id` = Captions 2 and `language: "zh"`. The answer is **202, `cached: false`**: a new job, although Captions 1 had already transcribed the same file with the same settings. |
+| Generate for Captions 2 | 8 captions in Captions 2 only (the dialog says "Destination: Captions 2"); Captions 1's 8 cues are identical before and after. The two transcripts have different ids, and each names its own track. |
+| Switching | Captions 1 shows its own transcript ("Transcribe again"); Captions 2 and Captions 126 show the clean state |
+| Reload | Captions 2 is still selected: Captions 2 (8) with its own transcript and "Into "Captions 2"". Captions 126 is still clean. Captions 1 shows its own transcript. Cues on the server are unchanged. |
+| Help on hover | All 9 icons, including the language-code field shown with "Other…": the tooltip opens, its text equals the hidden description, and it closes when the pointer leaves |
+| Not clipped | Every tooltip lies inside the viewport, and `elementFromPoint` at its four corners and centre hits the tooltip itself, so nothing covers it |
+| Keyboard | Tab from the caption track select visits the 8 icons in form order, each showing its help with `aria-expanded="true"`; Escape closes it and keeps the focus |
+| Click | Stays open after the pointer leaves; closes on a click elsewhere |
+| Alignment | 9 rows: labels at the same x, icon slots at the same x (18 px wide), controls at the same x (1421 px) and width; all 7 selects and inputs are **163 px** wide; the checkboxes start at the control column |
+| A row without an icon | With the Model row's icon hidden, its select, slot and control boxes are unchanged to the hundredth of a pixel |
+
+Server tests `tests/test_transcript_sessions.py`, **6 passed**:
+- a new track has no transcript or job, even while another track's job runs;
+- repeating a request for the same track is deduplicated, while another track gets a new job;
+- the key without a session is unchanged;
+- clearing one track spares the others;
+- Generate never uses another track's transcript (422 `transcript_other_track` / `no_transcript`);
+- session validation (400 / 404).
+
+Screenshots:
+- `85-m6-captions-fields-info-icons.png`: the aligned rows with the "Other…" code field, the File help open on hover.
+- `86-m6-captions-help-on-keyboard-focus.png`: Quality help on keyboard focus.
+- `87-m6-new-track-fresh-transcription.png`: Captions 2 just created, clean.
+- `88-m6-captions-2-heading-and-list.png`: heading "Captions 2 (8)" after generating into it.
+
+#### Tests
+
+Run on 2026-12-08 at `71e5e6a` (the commits above; same machine as before).
+
+| Command | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest -q --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1209 passed, 37 skipped** |
+| `pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py` (own process, as before) | **51 passed** (45 + the 6 new). Together: 1260 passed, 37 skipped (1254 before + 6 new) |
+| `cd frontend && npx vitest run` | **371 passed** (10 new in `s4ui.test.ts`; `m6s2ux.test.ts` reads the S2 help texts from the new tooltips) |
+| `npx tsc -b`, `npx oxlint`, `npm run build` | no errors, no warnings, built. Commit `1e26298` was also type-checked, linted and tested on its own (361 passed). |
+| browser suites, `AIKINZ_TEST_ASR=whisper_base` | **19 of 19 suites pass**, no console errors: `phase3_m6_s4_ui` 27/27 (new, port 5076), `phase3_m6_caption_nav` 21/21, `phase3_m6_flow` 61/61, `phase3_m6_keyboard_a11y` 29/29 (including axe: no serious or critical issue), `phase3_m6_caption_lowzoom` 15/15, `phase3_m6_caption_duration` 11/11, `phase3_m6_audio_flow` 25/25, `phase3_m6_audio_review` 24/24, `phase3_m3_closeout` 22/22, `phase3_m4_flow` 14/14, `phase3_m5_flow` 22/22, `phase3_m5_ux_flow` 37/37, and `phase3_m1_flow`, `phase3_m2_flow`, `phase3_m3_flow`, `phase2_image_flow`, `upload_progress_check`, `delete_flow_check`, `capture_screens` with every check true |
+
+- In the full run, `phase3_m6_flow` failed one check (60/61): `s4r_spoken_language_label_and_hint` still looked for the removed label markup. The check now reads the new field row; the help text it checks is unchanged.
+- A rerun then failed `s1_no_engine_shows_unavailable` once (60/61), and the next rerun passed 61/61. The check reads the status line right after it appears, which can be before the engine status has loaded (it shows "…"). This timing is older than this follow-up and was not changed.
+- The other suites' screenshots only re-render and were not committed.
+
+#### Limitations
+
+- **Caption synchronisation is still not satisfactory in the owner's testing, and is unresolved.** As agreed, this follow-up did not change the ASR timing or recognition. The measurements and causes in "S4 owner follow-up: caption synchronisation" still apply.
+- A new caption track runs the engine again, even when another track already transcribed the same file with the same settings (about 36 s per 16 min with base, about 209 s with turbo, on this machine). This follows from "a real fresh state". Reusing the stored engine output for a new track would be an easy later change if wanted.
+- Transcripts made before this change have no caption track. They are kept and Clear without a track still deletes them, but no track shows them. Transcribe again (needed anyway for transcriber version 3).
+- Sessions use the track's id. Deleting a track and undoing restores the same id, so its transcript comes back. A copied sequence has a new sequence id, so its tracks start clean.
+- Tooltips use the browser's layout, not a positioning library (no new dependency). A tooltip wider than the window (under 296 px) is not possible at the supported window sizes.
+
+**Running app server:** restarted from this checkout after the rebuild (see below). **S4 with these follow-ups awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.
