@@ -130,6 +130,28 @@ export function withLinked(doc: Timeline, ids: Iterable<string>): Set<string> {
 
 function clone(doc: Timeline): Timeline { return structuredClone(doc) }
 
+/**
+ * Do two timelines hold the same edit? Compared by content, not identity: an edit function returns a
+ * new document even when nothing moved (a clip dragged away and released where it started). The order
+ * of a track's items is not part of the edit (they are kept sorted by time), so items are compared by id.
+ */
+export function sameTimeline(a: Timeline, b: Timeline): boolean {
+  if (a === b) return true
+  const canon = (v: unknown, key?: string): unknown => {
+    if (Array.isArray(v)) {
+      const xs = v.map((x) => canon(x))
+      if (key === 'items') xs.sort((p, q) => { const i = String((p as { id?: string }).id), j = String((q as { id?: string }).id); return i < j ? -1 : i > j ? 1 : 0 })
+      return xs
+    }
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>
+      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => [k, canon(o[k], k)]))
+    }
+    return v
+  }
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b))
+}
+
 function sortItems(t: EditTrack) { (t.items as Item[]).sort((a, b) => a.start_us - b.start_us || (a.id < b.id ? -1 : 1)) }
 
 // ── validation (same rules as the server, used before an edit is accepted) ─

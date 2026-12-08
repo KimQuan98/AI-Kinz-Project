@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Timeline } from '../../types/video'
 import {
   type EditResult, type Item, type MediaInfo, addClip, appendClip, check, insertSummary, itemEnd, itemLen,
-  moveClips, moveOrInsertClips, setTrackProps, trimClip,
+  moveClips, moveOrInsertClips, sameTimeline, setTrackProps, trimClip,
 } from './commands'
 
 const FIX = fileURLToPath(new URL('../../../../tests/fixtures/timeline/commands/', import.meta.url))
@@ -177,5 +177,40 @@ describe('the middle of a clip moves it, at every width', () => {
     const { edgeZonePx } = await import('./dragZones')
     expect([400, 28, 20, 14, 8, 4].map(edgeZonePx)).toEqual([7, 7, 5, 3, 2, 1])
     for (let w = 4; w <= 60; w++) expect(w - 2 * edgeZonePx(w)).toBeGreaterThanOrEqual(w / 2)   // at least half is "move"
+  })
+})
+
+describe('a drag released where it started is not an edit (owner review after 6ec8554)', () => {
+  it('a zero move, a sub-frame move and a track shift back home all equal the original timeline', () => {
+    const { doc, c1, c2 } = twoClips()
+    for (const r of [moveOrInsertClips(doc, [c2.id], 0, MEDIA), moveOrInsertClips(doc, [c1.id], 0, MEDIA),
+      moveOrInsertClips(doc, [c2.id], 1000, MEDIA), moveClips(doc, [c1.id], 0, MEDIA, 0)]) {
+      const out = ok(r)
+      expect(out).not.toBe(doc)                                     // a new document, so identity is not enough
+      expect(sameTimeline(out, doc)).toBe(true)
+    }
+  })
+  it('a trim dragged back to the same edge is no edit either', () => {
+    const { doc, c2 } = twoClips()
+    expect(sameTimeline(ok(trimClip(doc, c2.id, 'end', itemEnd(c2), MEDIA)), doc)).toBe(true)
+  })
+  it('a real move, an insert and a real trim are edits', () => {
+    const { doc, c1, c2 } = twoClips()
+    expect(sameTimeline(ok(moveOrInsertClips(doc, [c2.id], 20 * S, MEDIA)), doc)).toBe(false)      // move
+    const ins = moveOrInsertClips(doc, [c2.id], -10 * S, MEDIA)                                     // reorder
+    expect(ins.ok && ins.insert).toBeTruthy()
+    expect(sameTimeline(ok(ins), doc)).toBe(false)
+    expect(sameTimeline(ok(trimClip(doc, c1.id, 'end', 5 * S, MEDIA)), doc)).toBe(false)           // trim
+  })
+  it('compares content: the order of the items on a track does not count, every other value does', () => {
+    const { doc } = twoClips()
+    const a = structuredClone(doc), b = structuredClone(doc)
+    ;(b.tracks.find((t) => t.id === 't_v1') as { items: Item[] }).items.reverse()
+    expect(sameTimeline(a, b)).toBe(true)
+    ;(b.tracks.find((t) => t.id === 't_v1') as { items: Item[] }).items[0]!.in_us += 1
+    expect(sameTimeline(a, b)).toBe(false)
+    const c = structuredClone(doc)
+    c.tracks.find((t) => t.id === 't_v1')!.name = 'Renamed'
+    expect(sameTimeline(doc, c)).toBe(false)
   })
 })

@@ -20,8 +20,12 @@ Not part of pytest. No speech-to-text engine is needed.
   F. Narrow clips at low zoom: 0.3 s clips, 12 px and then 8 px wide; pressing the middle moves them (it
      used to trim: the 7 px trim zones covered the whole clip); their length is unchanged.
   G. Read-only Auto Edit preview ("Show result"): dragging a clip says why it cannot move; nothing changes.
+  H. No edit without a change (review after 6ec8554): a clip dragged onto its neighbour (insert preview)
+     and back, or into free space and back, and released where it started; a drag cancelled
+     (pointercancel). Each time: the same timeline, the same revision, no request that writes, Undo still
+     unavailable, no notice. Then one real move: exactly one new revision, and Undo available.
 
-Writes screenshots 89–92 and e2e-m6-clip-move-results.json to docs/screenshots/phase3/.
+Writes screenshots 89–92, 97 and e2e-m6-clip-move-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_clip_move.py
 """
 import json
@@ -233,6 +237,8 @@ def main() -> int:
             chk["B_insert_reported_after_release"] = ("Insert before “talk.mp4”" in info and "Undo" in info
                                                      and "Other tracks, captions and markers stay where they are." in info)
             d = wait_saved(sid_b, lambda d: items_of(d, "t_v1")["c_b"]["start_us"] == 0)
+            page.wait_for_timeout(2000)
+            chk["B_insert_is_one_revision"] = saved(sid_b)["sequence"]["revision"] == before["sequence"]["revision"] + 1
             v, a = items_of(d, "t_v1"), items_of(d, "t_a1")
             chk["B_clip2_before_clip1_nothing_lost"] = (v["c_b"]["start_us"] == 0 and v["c_t"]["start_us"] == 6 * S
                                                        and a["c_ta"]["start_us"] == 6 * S and len(all_items(d)) == 3)
@@ -325,6 +331,64 @@ def main() -> int:
             n2j = items_of(d, "t_v1")["c_n2"]
             chk["F_narrower_clip_moves_too"] = n2j["start_us"] > n2i["start_us"] and (n2j["in_us"], n2j["out_us"]) == (1 * S, int(1.3 * S))
             notes["F"] = {"width_px": [round(w1, 1), round(w2, 1)], "starts_us": [n2i["start_us"], n2j["start_us"]]}
+
+            # ── H. Released where it started, or cancelled: no edit ────────────────────────────
+            sid_h = make_seq("Back", {"t_v1": [item("c_ht", TALK, 0, 0, 10, "l_h"), item("c_hb", BROLL, 10, 0, 6)],
+                                      "t_a1": [item("c_hta", TALK, 0, 0, 10, "l_h")]})
+            open_seq(sid_h)
+            pps = pps_of("c_hb", 6)
+            writes = []
+            page.on("request", lambda r: r.method != "GET" and f"/sequences/{sid_h}" in r.url and writes.append(f"{r.method} {r.url}"))
+            undo_btn = page.get_by_role("button", name="Undo", exact=True).first
+
+            def content(doc):
+                return {k: (t, i["start_us"], i["in_us"], i["out_us"], i["speed"], i.get("link")) for k, (t, i) in all_items(doc).items()}
+
+            def away_and_back(cid, dx, cancel=False):
+                """Press the clip's middle, move dx pixels (preview shown), then back to the press point or cancel."""
+                b0 = box(cid)
+                x0, y0 = b0["x"] + b0["width"] / 2, b0["y"] + b0["height"] / 2
+                page.mouse.move(x0, y0); page.mouse.down()
+                for k in range(1, 13):
+                    page.mouse.move(x0 + dx * k / 12, y0); page.wait_for_timeout(25)
+                page.wait_for_timeout(150)
+                seen = {"insert_line": page.locator("[data-testid=tl-insert-line]").count(), "status": status_text(),
+                        "moved_px": round(box(cid)["x"] - b0["x"], 1)}
+                if cancel:
+                    page.evaluate("() => window.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true}))")
+                else:
+                    for k in range(11, -1, -1):
+                        page.mouse.move(x0 + dx * k / 12, y0); page.wait_for_timeout(25)
+                page.mouse.up()
+                page.wait_for_timeout(2500)                                       # longer than the autosave delay
+                seen["back_px"] = round(box(cid)["x"] - b0["x"], 1)
+                return seen
+
+            h0 = saved(sid_h)
+            notes["H"] = {"revision_start": h0["sequence"]["revision"], "undo_enabled_start": undo_btn.is_enabled()}
+            for name, cid, dx, cancel in (("insert_preview_and_back", "c_hb", -10 * pps, False),
+                                          ("free_space_and_back", "c_hb", 5 * pps, False),
+                                          ("linked_clip_and_back", "c_ht", 3 * pps, False),
+                                          ("cancelled", "c_hb", -10 * pps, True)):
+                seen = away_and_back(cid, dx, cancel)
+                now = saved(sid_h)
+                seen.update({"revision": now["sequence"]["revision"], "writes": list(writes),
+                             "undo_enabled": undo_btn.is_enabled(), "notice": notice_text()})
+                notes["H"][name] = seen
+                chk[f"H_{name}_no_edit"] = (abs(seen["moved_px"]) > 2 * pps or seen["insert_line"] == 1) and abs(seen["back_px"]) < 1 and (
+                    content(now) == content(h0) and now["sequence"]["revision"] == h0["sequence"]["revision"]
+                    and not writes and not seen["undo_enabled"] and seen["notice"] == "")
+            chk["H_insert_preview_was_shown_before_returning"] = notes["H"]["insert_preview_and_back"]["insert_line"] == 1
+            drag("c_hb", 5 * pps)                                                   # a real move: one edit
+            d = wait_saved(sid_h, lambda d: items_of(d, "t_v1")["c_hb"]["start_us"] != 10 * S)
+            page.wait_for_timeout(2000)
+            d = saved(sid_h)
+            notes["H"]["real_move"] = {"start_us": items_of(d, "t_v1")["c_hb"]["start_us"], "revision": d["sequence"]["revision"],
+                                       "writes": len(writes), "undo_enabled": undo_btn.is_enabled()}
+            chk["H_real_move_is_one_revision_and_undoable"] = (items_of(d, "t_v1")["c_hb"]["start_us"] == 15 * S
+                                                               and d["sequence"]["revision"] == h0["sequence"]["revision"] + 1
+                                                               and undo_btn.is_enabled())
+            page.screenshot(path=str(OUT / "97-m6-clip-drag-back-no-edit.png"))
 
             # ── G. Read-only Auto Edit preview ────────────────────────────────────────────────
             sid_g = make_seq("Auto", {"t_v1": [item("c_g", LONG, 0, 0, 20, "l_g")], "t_a1": [item("c_ga", LONG, 0, 0, 20, "l_g")]})

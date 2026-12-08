@@ -310,7 +310,8 @@ def main() -> int:
             chk["bottom_drag_preview_shown_under_the_ruler"] = (preview["insert_line"] == 1 and "Insert" in preview["status"]
                                                                 and preview["ruler_pixels_changed_vs_top"] == 0
                                                                 and preview["corner_pixels_changed"] == 0 and not hits)
-            chk["bottom_drag_back_to_start_changes_nothing"] = preview["returned_to_start"]
+            chk["bottom_drag_back_to_start_changes_nothing"] = (preview["returned_to_start"]                     # and is no edit:
+                                                                 and preview["revision"][0] == preview["revision"][1])  # same revision
             browser.close()
     finally:
         server.terminate()

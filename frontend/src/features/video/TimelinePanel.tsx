@@ -9,7 +9,7 @@ import type { AudioItem, PrepareStatus, Timeline, Track } from '../../types/vide
 import * as loops from './loops'
 import { ClipFilmstrip, ClipWaveform } from './ClipVisuals'
 import {
-  type EditResult, type Item, type MediaInfo, boxSelect, insertSummary, itemEnd, itemLen, moveOrInsertClips, sequenceEnd, snapDelta, snapPoints, trimClip,
+  type EditResult, type Item, type MediaInfo, boxSelect, insertSummary, itemEnd, itemLen, moveOrInsertClips, sameTimeline, sequenceEnd, snapDelta, snapPoints, trimClip,
   withLinked,
 } from './commands'
 import { clipName, cueGroupName, cueName, rovingStops } from './a11y'
@@ -582,6 +582,8 @@ export function TimelinePanel(props: {
     if (d.blocked) return                                   // already said when the drag started
     if (cancelled) return
     if (d.result?.ok) {
+      // Released where it started (dragged away and back): no edit, so no revision, autosave or undo step.
+      if (sameTimeline(d.result.doc, d.base)) { setNotice(null); return }
       onCommit(d.result)
       setNotice(d.result.insert ? { kind: 'info', text: `${insertSummary(d.result.insert)} Undo with ${hint('undo')}.` } : null)
     } else if (d.result) {
