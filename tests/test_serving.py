@@ -152,11 +152,79 @@ def test_web_server_refuses_to_start_on_a_taken_port(tmp_path):
     assert f"Port {port} is already in use" in r.stderr
 
 
-def test_web_server_explains_a_host_it_cannot_listen_on(tmp_path):
-    r = _run_web_server(tmp_path, "192.0.2.1", 5099)
+@pytest.mark.parametrize("host", ["192.0.2.1", "::ffff:zz", "no-such-host.invalid"])
+def test_web_server_explains_a_host_it_cannot_listen_on(tmp_path, host):
+    """A non-local or malformed AIKINZ_HOST: a clear start-up error (exit 2), never "already in use"."""
+    r = _run_web_server(tmp_path, host, 5099)
     assert r.returncode == 2
-    assert "The server cannot start: AIKINZ_HOST='192.0.2.1'" in r.stderr
+    assert f"The server cannot start: AIKINZ_HOST={host!r}" in r.stderr
     assert "already in use" not in r.stderr
+
+
+def _free_port(family=socket.AF_INET, host="127.0.0.1"):
+    with socket.socket(family) as s:
+        s.bind((host, 0))
+        return s.getsockname()[1]
+
+
+@ipv6_only
+def test_a_server_on_ipv6_loopback_accepts_its_own_host_and_origin(tmp_path):
+    """AIKINZ_HOST=::1, a real web_server.py: the browser's Host "[::1]:port" and Origin "http://[::1]:port"
+    are accepted (they were refused with 400 "Host not allowed"); other hosts and origins are still refused."""
+    import http.client
+    import os
+    import re
+    import time
+    port = _free_port(socket.AF_INET6, "::1")
+    env = {"AIKINZ_HOST": "::1", "AIKINZ_PORT": str(port), "AIKINZ_DATA_DIR": str(tmp_path / "data"),
+           "AIKINZ_USERS_DB": str(tmp_path / "users.db"), "AIKINZ_UPLOAD_DIR": str(tmp_path / "up"),
+           "AIKINZ_OUTPUT_DIR": str(tmp_path / "out"), "AIKINZ_GEN_DIR": str(tmp_path / "gen"),
+           "AIKINZ_DISABLE_WORKER": "1"}
+    env = {k: v for k, v in {**os.environ, **env}.items() if k != "AIKINZ_ALLOWED_HOSTS"}
+    proc = subprocess.Popen([sys.executable, str(ROOT / "web_server.py")], cwd=str(ROOT), env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def req(method, path, host=f"[::1]:{port}", headers=None, body=None):
+        c = http.client.HTTPConnection("::1", port, timeout=10)
+        try:
+            c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            c.putheader("Host", host)
+            for k, v in (headers or {}).items():
+                c.putheader(k, v)
+            data = body.encode() if body else b""
+            if body is not None:
+                c.putheader("Content-Type", "application/x-www-form-urlencoded")
+                c.putheader("Content-Length", str(len(data)))
+            c.endheaders(data or None)
+            r = c.getresponse()
+            return r.status, r.getheader("Set-Cookie") or "", r.read().decode("utf-8", "replace")
+        finally:
+            c.close()
+
+    try:
+        for _ in range(240):
+            try:
+                req("GET", "/favicon.ico")
+                break
+            except OSError:
+                assert proc.poll() is None, proc.stdout.read()
+                time.sleep(0.25)
+        status, cookie, page = req("GET", "/login")
+        assert status == 200, page[:200]
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+        session = cookie.split(";", 1)[0]
+        form = f"csrf_token={token}&identifier=nobody&password=wrong"
+        origin = f"http://[::1]:{port}"
+        status, _, page = req("POST", "/login", headers={"Origin": origin, "Cookie": session}, body=form)
+        assert status == 200 and "Cross-origin" not in page                # the login form answered
+        for bad in ("https://evil.example", f"http://[::1]:{port + 1}", f"http://127.0.0.2:{port}"):
+            status, _, _ = req("POST", "/login", headers={"Origin": bad, "Cookie": session}, body=form)
+            assert status == 403, bad
+        for bad in ("evil.example", f"[::2]:{port}", f"[::1]:{port + 1}"):
+            assert req("GET", "/login", host=bad)[0] == 400, bad
+    finally:
+        proc.terminate()
+        proc.wait(timeout=30)
 
 
 def test_startup_line_names_the_process_and_the_code():

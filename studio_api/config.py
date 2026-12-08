@@ -7,6 +7,7 @@ generated on first run and stored in the data directory (outside the repo).
 """
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 from pathlib import Path
@@ -57,11 +58,38 @@ DEV_MODE = os.environ.get("AIKINZ_DEV") == "1"
 VITE_DEV_ORIGIN = os.environ.get("AIKINZ_VITE_ORIGIN", "http://localhost:5173")
 
 
+def host_header_name(host: str) -> str | None:
+    """`host` as a browser writes it in the Host header and in an Origin: lower case, an IPv6 address
+    compressed and in brackets ("::1" -> "[::1]"). None for a wildcard bind address ("0.0.0.0", "::"),
+    which no browser can address: it is never added to the allow-list, and an empty or malformed value
+    is not either (the server refuses to start on it, studio_api/serving.py)."""
+    h = host.strip().lower()
+    if h.startswith("[") and h.endswith("]"):
+        h = h[1:-1]
+    if not h:
+        return None
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        if ":" in h or "/" in h or "*" in h or " " in h:
+            return None                                  # malformed address; never a pattern
+        return h                                         # a name, e.g. "localhost" or "studio.lan"
+    if ip.is_unspecified:
+        return None
+    return f"[{ip.compressed}]" if ip.version == 6 else ip.compressed
+
+
 def allowed_hosts() -> set:
-    """Values accepted in the HTTP Host header (DNS-rebinding protection)."""
+    """Values accepted in the HTTP Host header (DNS-rebinding protection): 127.0.0.1 and localhost, the
+    specific address the server listens on (AIKINZ_HOST, e.g. "[::1]:5000"), and AIKINZ_ALLOWED_HOSTS."""
     hosts = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
     if PORT == 80:
         hosts |= {"127.0.0.1", "localhost"}
+    own = host_header_name(HOST)
+    if own:
+        hosts.add(f"{own}:{PORT}")
+        if PORT == 80:
+            hosts.add(own)
     extra = os.environ.get("AIKINZ_ALLOWED_HOSTS", "")
     hosts |= {h.strip() for h in extra.split(",") if h.strip()}
     return hosts

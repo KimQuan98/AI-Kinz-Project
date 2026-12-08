@@ -8,7 +8,7 @@ AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, an
 |---|---|---|
 | Login required | `/api/*`, `/files/*`, `/preview/*`, `/studio`, Socket.IO | Anonymous API calls get `401`. Pages redirect to `/login`. |
 | CSRF token (Flask-WTF) | Every POST, PUT, PATCH and DELETE | Studio: token from `GET /api/v2/csrf`. Login and register forms: hidden field. |
-| Host allow-list | All requests | `127.0.0.1:<port>`, `localhost:<port>`, plus `AIKINZ_ALLOWED_HOSTS`. Blocks DNS rebinding. |
+| Host allow-list | All requests | `127.0.0.1:<port>`, `localhost:<port>`, the specific address in `AIKINZ_HOST` (an IPv6 address in brackets, e.g. `[::1]:<port>`; never a wildcard such as `0.0.0.0` or `::`), plus `AIKINZ_ALLOWED_HOSTS`. Allowed origins are `http://` plus each of these. Blocks DNS rebinding. |
 | Origin / Referer check | State-changing requests | Must match an allowed origin. The Vite dev origin is allowed only with `AIKINZ_DEV=1`. |
 | Socket.IO | Connections | CORS limited to allowed origins (never `*`). The connection is refused without a login. Events go only to the room `user:<id>`. |
 | Session cookies | All | HttpOnly and SameSite=Lax. Signed with a per-installation secret in `<data dir>/secret_key`, never stored in the repo. |
