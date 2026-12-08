@@ -224,6 +224,49 @@ def test_comma_in_a_short_cue_does_not_close():
     assert texts(gen(d, w)) == ["well, yes"]
 
 
+def test_a_cjk_comma_closes_a_cue_that_lasts_min_s():
+    """Owner sync report: Whisper joins two subtitle lines of the owner's recording with a comma
+    (若论武功,堪称同辈第一 at 6:31–6:34); the second line must not be shown before it is said."""
+    d = doc([clip(0, 0, 600)], lang="zh")
+    a = [(c, 390.9 + k * 0.3, 390.9 + (k + 1) * 0.3) for k, c in enumerate("若论武功")] + [(",", 392.1, 392.1)]
+    b = [(c, 392.3 + k * 0.25, 392.3 + (k + 1) * 0.25) for k, c in enumerate("堪称同辈第一")]
+    words = [(t, s, e if e > s else s + 0.01) for t, s, e in a + b]
+    out = cap.cues_from_transcript({k: v for k, v in d.items() if k != "_media_s"}, "t_a1", "t_c1", M,
+                                   _segments(words), None, None)
+    assert texts(out) == ["若论武功,", "堪称同辈第一"] and valid(d, out["cues"])
+    assert out["cues"][1]["start_us"] <= int(392.3 * S) + 33_334
+
+
+def test_a_cjk_comma_in_a_cue_shorter_than_min_s_does_not_close():
+    d = doc([clip(0, 0, 600)], lang="zh")
+    words = [("既", 418.4, 418.55), ("如", 418.55, 418.7), ("此", 418.7, 418.8), ("，", 418.8, 418.81)] +         [(c, 418.82 + k * 0.12, 418.82 + (k + 1) * 0.12) for k, c in enumerate("哪怕杀了你也胜之不武")]
+    out = cap.cues_from_transcript({k: v for k, v in d.items() if k != "_media_s"}, "t_a1", "t_c1", M,
+                                   _segments(words), None, None)
+    # 0.41 s and the next line follows at once: too short to stand alone (with a pause it closes and is lengthened)
+    assert texts(out)[0].startswith("既如此，哪")
+
+
+@pytest.mark.parametrize("start_s,in_s,speed", [(0, 0, 1.0), (12.5, 30.0, 1.0), (3.0, 7.25, 1.25), (40.0, 2.0, 0.8),
+                                                 (1.0, 0.5, 2.0)])
+def test_every_word_lands_at_clip_start_plus_source_offset_over_speed(start_s, in_s, speed):
+    """timeline = clip start + (source − in) / speed, word by word (§3.2 step 1; owner sync report)."""
+    rng = __import__("random").Random(7)
+    words, t = [], in_s + 0.2
+    while t < in_s + 50:
+        d = rng.uniform(0.08, 0.6)
+        words.append({"start": round(t, 3), "end": round(t + d, 3), "word": "x"})
+        t += d + rng.choice((0.0, 0.05, 0.4, 1.3))
+    d = doc([clip(start_s, in_s, in_s + 50, speed)])
+    track = d["tracks"][1]
+    units = cap.map_words({k: v for k, v in d.items() if k != "_media_s"}, track, M, words)
+    got = [w for u in units for w in u["words"]]
+    assert len(got) == sum(1 for w in words if (w["start"] + w["end"]) / 2 < in_s + 50)
+    for w_in, w_out in zip(words, got):
+        want0 = int(start_s * S) + round((round(w_in["start"] * S) - int(in_s * S)) / speed)
+        want1 = int(start_s * S) + round((round(w_in["end"] * S) - int(in_s * S)) / speed)
+        assert abs(w_out["t0"] - want0) <= 1 and abs(w_out["t1"] - min(want1, units[0]["end"])) <= 1
+
+
 def test_max_s_closes_a_cue():
     d = doc([clip(0, 0, 60)])
     w = spoken(" ".join(["go"] * 30), 1.0, step=0.3, dur=0.28)       # 9 s of short words

@@ -311,7 +311,10 @@ def _group(unit: dict, r: dict) -> list:
         dur = cur[-1]["t1"] - cur[0]["t0"]
         if (text.endswith(SENTENCE_END) or w["seg_end"]) and dur >= min_us:
             close()
-        elif text.endswith(COMMA_END) and graphemes.count(text) > 0.6 * full:
+        elif text.endswith(COMMA_END) and (graphemes.count(text) > 0.6 * full
+                                            or (len(text) > 1 and _cjk(text[-2]) and dur >= min_us)):
+            # In Chinese, Japanese and Korean a comma usually ends a spoken line (Whisper joins two
+            # subtitle lines with one): close there once the cue is long enough (owner sync report).
             close()
     close()
     return [{"words": ws, "start": ws[0]["t0"], "end": max(x["t1"] for x in ws)} for ws in cues]
