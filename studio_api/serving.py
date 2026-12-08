@@ -13,6 +13,7 @@ ports there) and are left alone.
 """
 from __future__ import annotations
 
+import errno
 import os
 import socket
 import subprocess
@@ -40,16 +41,37 @@ def use_exclusive_port(server_cls=None) -> bool:
     return True
 
 
+class HostError(ValueError):
+    """AIKINZ_HOST / AIKINZ_PORT cannot be listened on, for a reason other than another server holding the port."""
+
+
+def address_for(host: str, port: int) -> tuple[int, tuple]:
+    """(family, sockaddr) the server will listen on, chosen as werkzeug chooses it: an IPv6 address when the host
+    contains ':', otherwise IPv4 (a name such as "localhost" is looked up in that family)."""
+    family = socket.AF_INET6 if ":" in host and socket.has_ipv6 else socket.AF_INET
+    try:
+        infos = socket.getaddrinfo(host, port, family, socket.SOCK_STREAM, socket.IPPROTO_TCP, socket.AI_PASSIVE)
+    except (socket.gaierror, UnicodeError) as e:
+        kind = "an IPv6" if family == socket.AF_INET6 else "an IPv4"
+        raise HostError(f"{host!r} is not {kind} address or a name this computer can look up ({e})") from None
+    return family, infos[0][4]
+
+
 def port_in_use(host: str, port: int) -> bool:
-    """True if another socket already holds host:port (checked with an exclusive bind on Windows)."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    """True if another socket already holds host:port (checked with an exclusive bind on Windows), for an IPv4
+    or an IPv6 host. Raises HostError when the address cannot be listened on at all (not a local address, an
+    unknown name), so that is never reported as "port in use"."""
+    family, addr = address_for(host, port)
+    s = socket.socket(family, socket.SOCK_STREAM)
     try:
         if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        s.bind((host, port))
+        s.bind(addr)
         return False
-    except OSError:
-        return True
+    except OSError as e:
+        if e.errno == errno.EADDRINUSE:
+            return True
+        raise HostError(f"cannot listen on {host!r} port {port}: {e.strerror or e}") from None
     finally:
         s.close()
 
@@ -65,5 +87,6 @@ def code_version(root: Path) -> str:
 
 
 def startup_line(root: Path, host: str, port: int) -> str:
-    return (f"  AI Kinz Studio  ->  http://{host}:{port}/studio\n"
+    shown = f"[{host}]" if ":" in host else host                     # an IPv6 address in a URL
+    return (f"  AI Kinz Studio  ->  http://{shown}:{port}/studio\n"
             f"  process {os.getpid()} · code {code_version(root)} · {root}")

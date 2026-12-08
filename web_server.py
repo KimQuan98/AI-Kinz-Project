@@ -56,7 +56,13 @@ if __name__ == "__main__":
     from studio_api import serving
     # One server per port: on Windows a second server could otherwise share the port with an older one,
     # and the browser would reach either (studio_api/serving.py).
-    if serving.port_in_use(studio_config.HOST, studio_config.PORT):
+    try:
+        taken = serving.port_in_use(studio_config.HOST, studio_config.PORT)
+    except serving.HostError as e:
+        print(f"\n  The server cannot start: AIKINZ_HOST={studio_config.HOST!r}, AIKINZ_PORT={studio_config.PORT}.\n"
+              f"  {e}.\n  Use an address of this computer, for example 127.0.0.1 (the default) or ::1.\n", file=sys.stderr)
+        sys.exit(2)
+    if taken:
         print(f"\n  Port {studio_config.PORT} is already in use, probably by an AI Kinz Studio that is still running"
               " (an older window or terminal).\n  Stop that server first (close its window or press Ctrl+C in it),"
               " then start this one again.\n", file=sys.stderr)
