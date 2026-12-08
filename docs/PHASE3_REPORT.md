@@ -3530,6 +3530,126 @@ Run on 2026-12-08 at `88a7972` (same machine as before).
 
 **Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
 
+### S4 review follow-up: the configured host in the allow-lists; no edit for a drag released where it started (from `6ec8554`)
+
+The independent review of `6ec8554` accepted, at source-review level:
+- the timeline ruler correction (`699fb55`);
+- the insert notice (`88a7972`).
+
+It asked for two small corrections:
+1. **The allow-lists.** With `AIKINZ_HOST=::1` the server started and advertised `http://[::1]:5000/studio`, but the Host check refused `[::1]:5000`. The configured host must be in the Host and Origin allow-lists, written as a browser writes it, with no wildcard.
+2. **A drag back to the start.** A clip dragged away and released where it started must not create a revision, an autosave or an undo step.
+
+What is unchanged:
+- S2, S3, the S4 transcription algorithm and its timing, and caption synchronisation (still an open issue);
+- the insert algorithm and its notice;
+- real moves and trims.
+
+There is no schema change and no new dependency. `Testing123.mp4` was not processed. S5, M7, M8, Reels and the AI Generator were not started. **S4 is not accepted and M6 is not complete.**
+
+| Commit | Content |
+|---|---|
+| `c9e218f` | Security: the configured `AIKINZ_HOST` is an allowed Host and Origin (IPv6 in brackets); `tests/test_security.py`, `tests/test_serving.py`; `SECURITY.md` |
+| `9b9bd82` | Timeline: a clip released where it started is no edit; `moveInsert.test.ts`; clip move suite section H; the scroll suite's drag back also checks the revision |
+| `ad0513c`, (this commit) | Screenshot 97 and the browser results; then this section and the plan status (docs only; the first docs commit went out without the text) |
+
+#### 1. The configured host in the Host and Origin allow-lists
+
+**Cause (confirmed):**
+- `config.allowed_hosts()` listed `127.0.0.1:<port>`, `localhost:<port>` and `AIKINZ_ALLOWED_HOSTS`. It did not list `AIKINZ_HOST`.
+- With the code before this fix, a real `web_server.py` started with `AIKINZ_HOST=::1` answered `GET /login` (Host `[::1]:<port>`) with **400 `{"error":"Host not allowed"}`**. The new test below shows this.
+
+**Fix (`studio_api/config.py`):**
+- `host_header_name(host)` writes the configured host as a browser writes it in the Host header and in an Origin:
+  - lower case;
+  - an IPv6 address compressed and in brackets (`::1`, `[::1]` and `0:0:0:0:0:0:0:1` all become `[::1]`);
+  - a name or an IPv4 address unchanged.
+- `allowed_hosts()` adds `<that>:<port>` (and the bare name on port 80).
+- `allowed_origins()` is built from `allowed_hosts()`, so it gains `http://[::1]:<port>`. Socket.IO's allowed origins come from the same list.
+- **No wildcard:**
+  - a wildcard bind address (`0.0.0.0`, `::`) adds nothing, because no browser can address it;
+  - an empty or malformed value adds nothing either, and the server refuses to start on it;
+  - `*` is never a pattern.
+- The defaults (`127.0.0.1`, `localhost`) and `AIKINZ_ALLOWED_HOSTS` are unchanged. With the default `AIKINZ_HOST=127.0.0.1` the lists are exactly what they were.
+- `SECURITY.md` describes the list.
+
+**Tests:**
+
+| What the review asked | Test |
+|---|---|
+| IPv4 defaults still work | `test_default_ipv4_host_lists_are_unchanged`: the lists are exactly `{127.0.0.1:5000, localhost:5000}` and their origins. `AIKINZ_ALLOWED_HOSTS` entries are still added. The existing `test_default_hosts_include_loopback` still passes. |
+| `[::1]:port` accepted with `AIKINZ_HOST=::1` | `test_requests_to_the_configured_ipv6_host_are_accepted`: through the Flask app, `GET /login` with Host `[::1]:5000` → 200. **`test_a_server_on_ipv6_loopback_accepts_its_own_host_and_origin`**: a real `web_server.py` on `::1` and a free port, with `AIKINZ_ALLOWED_HOSTS` removed from its environment; `GET /login` → 200. |
+| Its Origin accepted | In the Flask app, a `POST` with Origin `http://[::1]:5000`, or a Referer under it, passes the Origin check and reaches the login requirement (401, not 403). On the real server, `POST /login` with Origin `http://[::1]:<port>` is answered by the login form (200). |
+| Foreign hosts and origins still refused | In the Flask app, Host `evil.example:5000`, `[::2]:5000`, `[::1]:5001` or `192.168.1.20:5000` → 400. Host `[::1]:5000` is also 400 when `AIKINZ_HOST` is `127.0.0.1`. Origin `https://evil.example`, `http://[::1]:5001`, `https://[::1]:5000` or `http://[::2]:5000` → 403. On the real server, three foreign Origins → 403 and three foreign Hosts → 400. `test_ipv6_host_is_in_both_lists_and_wildcards_never_are`: `0.0.0.0` and `::` add nothing. `test_host_header_name` covers 13 cases. |
+| A malformed or non-local host is a clear start-up error | `test_web_server_explains_a_host_it_cannot_listen_on` for `192.0.2.1` (not this computer), `::ffff:zz` (malformed) and `no-such-host.invalid`: exit code 2, "The server cannot start: AIKINZ_HOST='…'", never "already in use". The `port_in_use` tests from `8b36b00` still pass. |
+
+- With the code before this fix (`config.py` of `6ec8554`), 17 tests in these two files fail, including the real-server test with 400 "Host not allowed". The other 36 pass: the earlier tests, the IPv4 default test and the start-up error cases.
+- `pytest tests/test_serving.py -v` on Windows (win32, Python 3.12.10): **15 passed, 0 skipped**. The two Windows exclusivity tests and the real IPv6 server test executed.
+
+#### 2. A clip released where it started is no edit
+
+**Cause (confirmed):**
+- `moveOrInsertClips` always returns a new document, even for a move of zero.
+- The drag committed every successful result, so a clip dragged away and released where it started was saved as a new revision with an undo step.
+- In the browser, with the code before this fix, three such drags in a row raised the revision 2 → 3 → 4 → 5, sent three writes and enabled Undo.
+- Caption cues did not have this problem: `dragCue` already returns the same document when nothing moves.
+
+**Fix:**
+- `commands.sameTimeline(a, b)` compares two timelines by content.
+  - The order of the items on a track is ignored; items are kept sorted by time.
+  - Every other value counts.
+- When the pointer is released, `TimelinePanel` compares the result with the timeline the drag started from. If they are equal, nothing is committed: no revision, no autosave, no undo step and no notice.
+- Real moves, inserts and trims commit exactly as before.
+- A cancelled drag (pointercancel) already committed nothing. It is now covered by a test.
+- The same rule applies to a trim dragged back to its edge.
+
+**Tests:**
+- `moveInsert.test.ts` (4 new):
+  - zero, sub-frame and returned moves equal the original;
+  - a trim back to the same edge equals it;
+  - a real move, an insert and a trim do not;
+  - item order is ignored, while a change to `in_us` or a track name counts.
+- **Clip move suite section H** (real pointer events, the real server and autosave). Sequence: talk (linked picture + sound) 0–10 s, b-roll 10–16 s.
+
+  | Drag | Result |
+  |---|---|
+  | b-roll onto the talk clip (the insertion line shown), then back, released | same content, same revision, no write request, Undo unavailable, no notice |
+  | b-roll into free space (+5 s), then back, released | same |
+  | the linked talk clip (+3 s), then back, released | same |
+  | b-roll onto the talk clip, then cancelled (pointercancel) | same |
+  | b-roll moved +5 s and released | moved to 15 s; **exactly one new revision**; Undo available |
+
+- Section B now also checks that an insert is **exactly one** revision.
+- With the code before this fix, section H fails 5 of its 6 checks, and all other checks pass.
+- The scroll suite's drag back at the bottom now also requires the same revision.
+
+Screenshot `97-m6-clip-drag-back-no-edit.png`: the sequence after the four no-edit drags and the one real move.
+
+#### Tests
+
+Run on 2026-12-08 at `9b9bd82` (Windows, same machine).
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 389 passed (18 files) |
+| `npx tsc -b --noEmit`, `npx oxlint src` | clean |
+| `npm run build` (production) | built |
+| `pytest` (main suite) | 1241 passed, 37 skipped |
+| `pytest` (transcription and sessions) | 52 passed |
+| `pytest tests/test_serving.py -v` (Windows) | 15 passed, 0 skipped |
+| `pytest tests/test_security.py tests/test_v2_api.py` | 55 passed |
+| 21 browser suites | all passed, 0 console errors. `phase3_m6_clip_move` 31/31 (section H new; B one revision), `phase3_m6_timeline_scroll` 10/10 (drag back: revision 2 → 2), `phase3_m6_s4_ui` 28/28, caption nav 21/21, M6 flow 61/61, M5 UX 37/37, keyboard / a11y 29/29, low zoom 15/15, duration 11/11, audio 25/25, audio review 24/24, M3 closeout 22/22, M4 14/14, M5 22/22, and M1, M2, M3, image, upload, delete and screens |
+
+#### Limitations
+
+- Caption synchronisation is unresolved and was not changed.
+- An insert does not move captions, markers or unrelated unlinked tracks (see "S4 owner review", 3.).
+- The allow-list adds only the configured host. Opening the Studio through another name of the same computer still needs `AIKINZ_ALLOWED_HOSTS`, as before. A link-local IPv6 address with a zone (`fe80::1%eth0`) is not supported in browser URLs and was not tested.
+- The no-edit rule covers pointer drags of clips and their trim edges. Keyboard nudges and the inspector's fields were not changed or re-examined here.
+- The browser suites run in Edge on Windows; other browsers were not tested.
+
+**Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.
