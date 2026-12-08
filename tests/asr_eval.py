@@ -251,13 +251,17 @@ def build(m: Material, cond: str, tag: str) -> dict:
 # ── the job path, without the database ─────────────────────────────────────
 
 def transcribe(wav, model="whisper_base", language="auto", beam=5, vad_filter=True, vad_parameters=None,
-               audio_filter=None, threads=12, simplified=True) -> dict:
+               audio_filter=None, threads=12, simplified=True, speech_regions="app") -> dict:
+    """speech_regions: "app" = what the job sends (asr.SPEECH_REGIONS when
+    vad_filter), None = faster-whisper's joined VAD decoding (version 2)."""
     use_real_models()
     info = asr.model_info("faster-whisper", model)
     if not info:
         raise RuntimeError(f"{model} is not installed in {REAL_MODELS}")
     params = {"engine": "faster-whisper", "model_digest": info["digest"], "requested_language": language,
               "beam_size": beam, "vad_filter": vad_filter, "vad_parameters": vad_parameters,
+              "speech_regions": (dict(asr.SPEECH_REGIONS) if vad_filter else None) if speech_regions == "app"
+              else speech_regions,
               "block_stride_s": asr.BLOCK_STRIDE_S, "block_overlap_s": asr.BLOCK_OVERLAP_S}
     WORK.mkdir(parents=True, exist_ok=True)
     pcm = Path(tempfile.mkdtemp(dir=WORK)) / "audio16k.pcm"

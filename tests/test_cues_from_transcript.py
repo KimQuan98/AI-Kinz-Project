@@ -239,7 +239,8 @@ def test_a_cjk_comma_closes_a_cue_that_lasts_min_s():
 
 def test_a_cjk_comma_in_a_cue_shorter_than_min_s_does_not_close():
     d = doc([clip(0, 0, 600)], lang="zh")
-    words = [("既", 418.4, 418.55), ("如", 418.55, 418.7), ("此", 418.7, 418.8), ("，", 418.8, 418.81)] +         [(c, 418.82 + k * 0.12, 418.82 + (k + 1) * 0.12) for k, c in enumerate("哪怕杀了你也胜之不武")]
+    words = [("既", 418.4, 418.55), ("如", 418.55, 418.7), ("此", 418.7, 418.8), ("，", 418.8, 418.81)] + \
+        [(c,418.82 + k * 0.12, 418.82 + (k + 1) * 0.12) for k, c in enumerate("哪怕杀了你也胜之不武")]
     out = cap.cues_from_transcript({k: v for k, v in d.items() if k != "_media_s"}, "t_a1", "t_c1", M,
                                    _segments(words), None, None)
     # 0.41 s and the next line follows at once: too short to stand alone (with a pause it closes and is lengthened)
