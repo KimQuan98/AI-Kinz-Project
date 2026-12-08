@@ -890,7 +890,7 @@ def main() -> int:
 
                 # S4 review §1–§2: spoken language (not translation); a wrong choice is warned about and
                 # "Use detected language" starts a fresh, distinct transcription
-                label_ok = (page.locator(".transcribe-form .ci-field span", has_text="Spoken language").count() == 1
+                label_ok = (page.locator("[data-testid=row-spoken-language] .field-row-label").text_content().strip() == "Spoken language"
                             and "not a translation" in page.locator("[data-testid=asr-language-hint]").text_content())
                 short_id = ids["speech_short.wav"]
                 page.locator("[data-testid=asr-language]").select_option("zh")

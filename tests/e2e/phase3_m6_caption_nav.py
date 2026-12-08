@@ -10,7 +10,9 @@ measured from its own audio. On the Dialogue track as TWO clips: A (source 0 →
   B. Layout: the Caption track and its Language come first, then File, Spoken language, Model, Quality, Skip parts
      without speech, Include quiet speech; the track selector is visible without scrolling.
   C. Destination: with "Captions 2" chosen, Generate captions adds to Captions 2 only (the dialog says so) and
-     Captions 2 stays chosen; then Captions 3 the same; counts survive save and reload, and so does the choice.
+     Captions 2 stays chosen; then Captions 3 the same (since the S4 UI follow-up each caption track has its own
+     transcription, so Captions 3 starts without a transcript and is transcribed first); counts survive save and
+     reload, and so does the choice.
   D. Double-click on a timeline caption of another track (Captions 3 open) opens the Captions tab on ITS track,
      scrolled to it (a row outside the virtualised list's first screen), selected, its text focused; at low zoom a
      caption group zooms in first. E does the same for the selected caption from another tab, and from the
@@ -162,18 +164,18 @@ def main() -> int:
                 page.get_by_role("button", name="Track", exact=True).click(); page.wait_for_timeout(300)
             lay = page.evaluate("""() => {
               const q = (s) => document.querySelector(s)
-              const els = { track: q('[data-testid=caption-track-select]'), language: q('.cap-lang select') ?? q('.cap-lang'),
+              const els = { track: q('[data-testid=caption-track-select]'), language: q('[data-testid=caption-language]'),
                 file: q("select[aria-label='File to transcribe']"), spoken: q("select[aria-label='Spoken language']"),
                 model: q("select[aria-label='Whisper model']"), quality: q('input[name=asr-quality]'),
-                skip: [...document.querySelectorAll('.cap-transcribe label.check-row')].find((l) => l.textContent.includes('Skip parts without speech')),
-                quiet: [...document.querySelectorAll('.cap-transcribe label.check-row')].find((l) => l.textContent.includes('Include quiet speech')) }
+                skip: q('[data-testid=asr-vad]'), quiet: q('[data-testid=asr-quiet]') }
               const top = Object.fromEntries(Object.entries(els).map(([k, e]) => [k, e ? Math.round(e.getBoundingClientRect().top) : null]))
               const order = Object.keys(els).sort((a, b) => top[a] - top[b] || Object.keys(els).indexOf(a) - Object.keys(els).indexOf(b))
               const head = q('[data-testid=caption-track-head]'), tr = q('section[aria-label=Transcription]')
               const r = els.track.getBoundingClientRect()
               return { top, order, headFirst: !!(head.compareDocumentPosition(tr) & Node.DOCUMENT_POSITION_FOLLOWING),
                 trackVisible: r.top >= 0 && r.bottom <= window.innerHeight,
-                langHelp: q('.cap-lang-help')?.textContent ?? '', langLabel: q('.cap-lang > span')?.textContent ?? '', spokenHint: tr.textContent.includes('not a translation') }
+                langHelp: q('[data-testid=help-track-language]')?.textContent ?? '', langLabel: q('[data-testid=row-track-language] .field-row-label')?.textContent ?? '',
+                spokenHint: (q('[data-testid=asr-language-hint]')?.textContent ?? '').includes('not a translation') }
             }""")
             notes["layout"] = lay
             chk["B_track_and_language_first_then_transcription_in_order"] = (
@@ -211,12 +213,17 @@ def main() -> int:
             chk["C_captions_2_stays_selected"] = track_value() == ids["Captions 2"]
             page.screenshot(path=str(OUT / "81-m6-generated-into-captions-2.png"))
             page.locator("[data-testid=caption-track-select]").select_option(ids["Captions 3"])
+            page.wait_for_timeout(500)
+            fresh3 = page.locator("[data-testid=transcript]").count() == 0 and page.locator("[data-testid=transcribe-fresh]").count() == 1
+            page.locator("[data-testid=transcribe-start]").click()
+            page.wait_for_selector("[data-testid=transcript]", timeout=600000)
+            saved()
             d3, g3 = generate("Captions 3")
             t3 = server_tracks()
             n3 = len(t3["Captions 3"]["cues"])
             chk["C_generated_into_captions_3_captions_2_unchanged"] = (
                 n3 == n2 and t3["Captions 2"]["cues"] == t2["Captions 2"]["cues"] and len(t3["Captions"]["cues"]) == 0
-                and "Destination: Captions 3" in g3 and track_value() == ids["Captions 3"])
+                and "Destination: Captions 3" in g3 and track_value() == ids["Captions 3"] and fresh3)
             page.reload(); page.wait_for_selector(".tl-clip[data-clip=c_b]")
             page.get_by_role("tab", name="Captions").click(); page.wait_for_selector("[data-testid=caption-track-select]")
             labels = page.evaluate("() => [...document.querySelectorAll('[data-testid=caption-track-select] option')].map((o) => o.textContent)")
