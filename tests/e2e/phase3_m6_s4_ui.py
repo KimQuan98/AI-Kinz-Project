@@ -335,6 +335,16 @@ def main() -> int:
             chk["F_transcribe_names_captions_2_and_is_a_new_job"] = (
                 len(post2) == 1 and post2[0]["body"]["caption_track_id"] == t2_id and post2[0]["body"]["sequence_id"] == sid
                 and post2[0]["body"]["language"] == "zh" and first.status == 202 and first.json()["cached"] is False)
+            # Owner report after this follow-up: the request was refused as a schema error by an older server.
+            # The body is exactly the five ASR fields, the two session fields and (optionally) quiet_speech, and
+            # this server accepts it: no "Expected exactly …" anywhere in the panel.
+            asr_keys = {"engine", "model", "language", "quality", "vad_filter"}
+            keys = [set(x["body"]) for x in post1 + post2]
+            chk["F_request_body_is_the_session_schema_and_accepted"] = (
+                all(asr_keys | {"sequence_id", "caption_track_id"} <= k <= asr_keys | {"sequence_id", "caption_track_id", "quiet_speech"}
+                    for k in keys) and first.status == 202
+                and "Expected exactly" not in page.locator("section.cap-transcribe").inner_text())
+            notes["transcribe_request_keys"] = sorted(keys[-1])
             page.wait_for_selector("[data-testid=transcript]", timeout=600000)
             saved()
             g2 = generate()
