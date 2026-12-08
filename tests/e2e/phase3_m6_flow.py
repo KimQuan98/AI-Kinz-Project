@@ -197,6 +197,32 @@ def main() -> int:
             chk["s2_import_undo_redo"] = after_undo == 0 and after_redo == 4
             chk["s2_import_checkpoint"] = any(r["pinned"] and (r["label"] or "").startswith("Captions imported from lines.vtt") for r in revs)
 
+            # Owner request: tick several captions (Shift+click ticks a range, Select all) and delete them in one undo step
+            boxes = page.locator("[data-testid=cue-check]")
+            boxes.nth(0).click(); boxes.nth(2).click(modifiers=["Shift"])
+            range_ticked = page.evaluate("() => [...document.querySelectorAll('[data-testid=cue-check]')].map((b) => b.checked)")
+            mixed = page.evaluate("() => document.querySelector('[data-testid=cue-check-all]').indeterminate")
+            page.locator("[data-testid=cue-check-all]").click()
+            all_label = page.locator("[data-testid=delete-checked]").text_content()
+            page.locator("[data-testid=cue-check-all]").click()
+            none_left = page.locator("[data-testid=delete-checked]").count() == 0
+            boxes.nth(0).click(); boxes.nth(2).click(modifiers=["Shift"])
+            page.locator("[data-testid=delete-checked]").click()
+            page.wait_for_function("() => document.querySelectorAll('.tl-cue').length === 1", timeout=10000)
+            kept = page.evaluate("() => [...document.querySelectorAll('.cue-text')].map((t) => t.value)")
+            page.evaluate("() => document.activeElement?.blur()")
+            page.keyboard.press("Control+z"); page.wait_for_timeout(300)
+            bulk_undo = page.locator(".tl-cue").count()
+            page.keyboard.press("Control+Shift+z"); page.wait_for_timeout(300)
+            bulk_redo = page.locator(".tl-cue").count()
+            page.keyboard.press("Control+z"); page.wait_for_timeout(300)                  # restore the 4 captions for section 3
+            restored = page.locator(".tl-cue").count()
+            results["notes"]["bulk_delete"] = {"range": range_ticked, "mixed": mixed, "all": all_label, "kept": kept,
+                                               "undo": bulk_undo, "redo": bulk_redo}
+            chk["caption_bulk_delete_ticked_one_undo"] = (
+                range_ticked == [True, True, True, False] and mixed and "(4)" in (all_label or "") and none_left
+                and kept == ["The last one"] and bulk_undo == 4 and bulk_redo == 1 and restored == 4)
+
             # ── 3. Lane and list editing ──
             def server_cues():
                 page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)

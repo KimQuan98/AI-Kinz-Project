@@ -15,6 +15,7 @@ import {
   setCueText, setCueTimes, splitCue, styleOf,
 } from './captionCommands'
 import type { CaptionFontState } from './captionFonts'
+import { allState, liveChecks, toggleCheck } from './cueChecks'
 import { canonicalLanguage, LANG_MAX, LANGUAGES, languageChoice, OTHER, validLanguage } from './captionLanguages'
 import { captionWarnings, cps, isRegionalLang, lineCounts, REGIONAL_WARNING } from './captionRules'
 import { CaptionStylePanel } from './CaptionStyle'
@@ -62,10 +63,11 @@ function CueTimeField({ label, valueUs, fps, disabled, onCommit }: {
   )
 }
 
-function CueRow({ doc, cue, index, track, fps, selected, coverage, playheadUs, onCommit, onSelect }: {
-  doc: Timeline; cue: CaptionCue; index: number; track: CaptionTrack; fps: Fps; selected: boolean
+function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, playheadUs, onCommit, onSelect, onCheck }: {
+  doc: Timeline; cue: CaptionCue; index: number; track: CaptionTrack; fps: Fps; selected: boolean; checked: boolean
   coverage: CaptionFontState['coverage']; playheadUs: number
   onCommit: (r: EditResult, opts?: { group?: string }) => boolean; onSelect: (id: string, seek: boolean) => void
+  onCheck: (shift: boolean) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const caret = useRef<number | null>(null)
@@ -81,10 +83,16 @@ function CueRow({ doc, cue, index, track, fps, selected, coverage, playheadUs, o
     if (onCommit(r)) setDraft(null)
   }
   return (
-    <div className={`cue-row${selected ? ' selected' : ''}`} role="group" aria-label={`Caption ${index + 1}${lockedNote}`}
+    <div className={`cue-row${selected ? ' selected' : ''}${checked ? ' checked' : ''}`} role="group" aria-label={`Caption ${index + 1}${lockedNote}`}
       data-cue-row={cue.id} style={{ height: ROW_H - 8 }}
-      onFocus={() => onSelect(cue.id, false)}>
+      // Ticking is not selecting: selecting scrolls a partly visible row into view, which would move the
+      // box away between mouse-down and mouse-up.
+      onFocus={(e) => { if (!e.target.classList.contains('cue-check')) onSelect(cue.id, false) }}>
       <div className="cue-row-head">
+        <input type="checkbox" className="cue-check" checked={checked} disabled={track.locked}
+          aria-label={`Tick caption ${index + 1}`} title="Tick to delete several captions at once (Shift+click ticks a range)"
+          data-testid="cue-check"
+          onChange={(e) => onCheck((e.nativeEvent as MouseEvent).shiftKey === true)} />
         <button type="button" className="cue-num" aria-pressed={selected} title="Select this caption and move the playhead to it"
           onClick={() => onSelect(cue.id, true)}>{index + 1}</button>
         <CueTimeField label="Start" valueUs={cue.start_us} fps={fps} disabled={track.locked}
@@ -246,6 +254,16 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
   const fileRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
+  // Ticked captions (for Delete selected) belong to one track: another track starts with none.
+  const [ticks, setTicks] = useState<{ track: string | null; ids: Set<string>; anchor: number | null }>(
+    () => ({ track: null, ids: new Set(), anchor: null }))
+  const allRef = useRef<HTMLInputElement>(null)
+  const cueIds = track?.cues.map((c) => c.id) ?? []
+  const checked = ticks.track === track?.id ? ticks.ids : new Set<string>()
+  const ticked = liveChecks(checked, cueIds)
+  const tickState = allState(ticked.length, cueIds.length)
+  const setChecked = (ids: Set<string>, anchor: number | null = null) => setTicks({ track: track?.id ?? null, ids, anchor })
+  useEffect(() => { if (allRef.current) allRef.current.indeterminate = tickState === 'some' })
 
   // Follow the selection: a cue selected on the timeline scrolls into the list.
   const selCue = track?.cues.findIndex((c) => selection.includes(c.id)) ?? -1
@@ -355,6 +373,28 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
           <Button size="sm" disabled={track.locked} onClick={() => onCommit(addCue(doc, track.id, playheadUs), { say: 'Caption added' })}
             data-testid="add-caption"><Plus size={13} /> Add caption at playhead</Button>
         </div>
+        {track.cues.length > 0 && (
+          <div className="cap-bulk" data-testid="caption-bulk">
+            <label className="cap-check-all">
+              <input ref={allRef} type="checkbox" checked={tickState === 'all'} disabled={track.locked}
+                aria-label="Select all captions" data-testid="cue-check-all"
+                onChange={() => { setChecked(tickState === 'all' ? new Set() : new Set(cueIds)) }} />
+              Select all
+            </label>
+            <span className="small muted" aria-live="polite">{ticked.length ? `${ticked.length} selected` : ''}</span>
+            {ticked.length > 0 && <>
+              <Button size="sm" onClick={() => setChecked(new Set())}>Clear</Button>
+              <Button size="sm" variant="danger" disabled={track.locked} data-testid="delete-checked"
+                onClick={() => {
+                  const n = ticked.length
+                  if (onCommit(deleteCues(doc, ticked), { say: `Deleted ${n} caption${n === 1 ? '' : 's'}` })) {
+                    setChecked(new Set())
+                  }
+                }}>
+                <Trash2 size={12} /> Delete selected ({ticked.length})</Button>
+            </>}
+          </div>
+        )}
         {track.cues.length === 0 ? (
           <p className="small muted">No captions yet. Add one at the playhead, or import an SRT or VTT file.</p>
         ) : (
@@ -364,6 +404,8 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
               {track.cues.slice(first, last).map((c, i) => (
                 <div key={c.id} role="listitem" style={{ position: 'absolute', top: (first + i) * ROW_H, left: 0, right: 0 }}>
                   <CueRow doc={doc} cue={c} index={first + i} track={track} fps={fps} selected={selection.includes(c.id)}
+                    checked={checked.has(c.id)}
+                    onCheck={(shift) => setChecked(toggleCheck(checked, cueIds, first + i, ticks.track === track.id ? ticks.anchor : null, shift), first + i)}
                     coverage={fonts.coverage} playheadUs={playheadUs} onCommit={onCommit}
                     onSelect={(id, seek) => { if (!selection.includes(id) || selection.length > 1) onSelect([id]); if (seek) onSeek(c.start_us) }} />
                 </div>
