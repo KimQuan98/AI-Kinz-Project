@@ -8,7 +8,7 @@ import type {
 } from '../types/api'
 import type {
   AnalysisState, ApplyReport, FontManifest, MediaMetadata, ParsedCaptions, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
-  SequenceFull, SequenceSummary, SequenceSettings, Timeline, CueRules, ProposedCues, TranscribeRequest, TranscriptionStatus, TranscriptState,
+  SequenceFull, SequenceSummary, SequenceSettings, Timeline, CueRules, ProposedCues, TranscribeRequest, TranscriptionStatus, TranscriptSession, TranscriptState,
 } from '../types/video'
 import type { DuckResult } from '../features/video/duck'
 
@@ -175,6 +175,10 @@ async function requestBlob(url: string, body: unknown, retried = false): Promise
   return r.blob()
 }
 
+function sessionQuery(s?: TranscriptSession): string {
+  return s ? `?sequence_id=${encodeURIComponent(s.sequence_id)}&caption_track_id=${encodeURIComponent(s.caption_track_id)}` : ''
+}
+
 export const api = {
   me: () => request<Me>('GET', '/api/v2/me'),
   capabilities: (refresh = false) =>
@@ -284,13 +288,17 @@ export const api = {
   /** 202 → a job; 200 → the stored transcript of the same request (cached). */
   transcribe: (id: string, body: TranscribeRequest) =>
     request<TranscriptState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/transcribe`, body),
-  transcript: (id: string) => request<TranscriptState>('GET', `/api/v2/media/${id}/transcript`),
-  /** Cancels the file's transcription jobs and deletes its transcripts (one transaction); never the file. */
-  clearTranscript: (id: string) =>
-    request<TranscriptState & { cleared: number; cancelled_jobs: { id: string; status: string }[] }>('DELETE', `/api/v2/media/${id}/transcript`),
+  /** With a session, only that caption track's transcript and job (a new track has none). */
+  transcript: (id: string, session?: TranscriptSession) =>
+    request<TranscriptState>('GET', `/api/v2/media/${id}/transcript${sessionQuery(session)}`),
+  /** Cancels the transcription jobs and deletes the transcripts (one transaction) of the file, or with a
+   *  session of that caption track only; never the file. */
+  clearTranscript: (id: string, session?: TranscriptSession) =>
+    request<TranscriptState & { cleared: number; cancelled_jobs: { id: string; status: string }[] }>('DELETE',
+      `/api/v2/media/${id}/transcript${sessionQuery(session)}`),
   /** Proposed cues and a report; nothing is written. */
   captionsFromTranscript: (sequenceId: string, body: { base_revision: number; audio_track_id: string; caption_track_id: string;
-    media_id: string; rules: Partial<CueRules> | null; range?: [number, number] }) =>
+    media_id: string; rules: Partial<CueRules> | null; range?: [number, number]; transcript_id?: string }) =>
     request<ProposedCues>('POST', `/api/v2/sequences/${sequenceId}/captions/from-transcript`, body),
   removeSupersededModel: (name: string) =>
     request<{ ok: true; removed: number; model: ModelStatus }>('POST', `/api/v2/models/${name}/remove-superseded`),

@@ -349,15 +349,20 @@ export interface TranscriptResult {
 export interface Transcript {
   id: string; media_id: string; engine: string; model: string; language: string | null; created_at: string
   request_key: string; model_digest: string; transcriber_version: number; result: TranscriptResult
+  /** The caption track it was made for (null: made without one). */
+  session: TranscriptSession | null
 }
+/** A transcription belongs to one caption track of one sequence. */
+export interface TranscriptSession { sequence_id: string; caption_track_id: string }
 export interface TranscriptionJob {
   id: string; status: string; progress: number; step: string | null; error: string | null
-  cancel_requested: boolean; model: string | null
+  cancel_requested: boolean; model: string | null; session?: TranscriptSession | null
 }
 export interface TranscriptState { transcript: Transcript | null; job: TranscriptionJob | null }
 export interface TranscribeRequest {
   engine: string; model: string; language: string; quality: 'standard' | 'fast'; vad_filter: boolean
   quiet_speech: boolean
+  sequence_id?: string; caption_track_id?: string
 }
 export interface CueRules {
   max_chars_per_line: number; max_lines: number; min_s: number; max_s: number; max_cps: number; pause_s: number

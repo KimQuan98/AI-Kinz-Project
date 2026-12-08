@@ -4,6 +4,11 @@
 // it, lists the stored transcript with word timings, and turns it into
 // proposed captions that are applied only after confirmation, as one edit
 // you can undo, followed by a checkpoint.
+//
+// Each caption track has its own transcription (owner UI follow-up): every
+// request, load and clear names the selected track (sequence_id +
+// caption_track_id), so a new track starts with no transcript and no job, and
+// a transcript, job or proposal of another track is never shown or applied here.
 import { AlertTriangle, Ban, Captions, Loader2, Mic, Square, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmDialog, ModalDialog } from '../../components/Dialog'
@@ -11,7 +16,7 @@ import { Button } from '../../components/ui'
 import { api } from '../../services/api'
 import { onJobUpdate } from '../../services/socket'
 import type { Media } from '../../types/api'
-import type { CaptionTrack, ProposedCues, Timeline, TranscriptionStatus, TranscriptState, TranscriptWord } from '../../types/video'
+import type { CaptionTrack, ProposedCues, Timeline, TranscriptionStatus, TranscriptSession, TranscriptState, TranscriptWord } from '../../types/video'
 import { isActiveJob, isTerminal } from './analysisControls'
 import { captionTracks, replaceCues } from './captionCommands'
 import type { EditResult } from './commands'
@@ -21,29 +26,42 @@ const SHOW_SEGMENTS = 300
 const QUIET_HINT = 'Evens out loud and quiet passages before recognition, so softer speech next to louder speech is less likely to be missed. Use it for conversations and talks; on films and videos with loud music or sound effects it raises those too and can make the result worse. Only the copy given to the speech recogniser is changed: your file and its playback stay as they are.'
 const LOW_P = 0.5
 
-function useTranscript(mediaId: string | null) {
-  // state is kept with the file it belongs to: another file shows nothing until loaded
-  const [entry, setEntry] = useState<{ mid: string | null; state: TranscriptState | null; error: string | null }>({ mid: null, state: null, error: null })
-  const cur = useRef(mediaId)
-  useEffect(() => { cur.current = mediaId })
+/** The transcript and job of one file for one caption track. State is kept with the session it belongs to:
+ *  another file or track shows nothing until its own state is loaded, and a late answer for a session that is
+ *  no longer shown is dropped (setStateFor). */
+function useTranscript(mediaId: string | null, session: TranscriptSession | null) {
+  const key = mediaId && session ? `${mediaId}|${session.sequence_id}|${session.caption_track_id}` : null
+  const [entry, setEntry] = useState<{ key: string | null; state: TranscriptState | null; error: string | null }>({ key: null, state: null, error: null })
+  const cur = useRef<{ key: string | null; mediaId: string | null; session: TranscriptSession | null }>({ key, mediaId, session })
+  useEffect(() => { cur.current = { key, mediaId, session } })
   const load = useCallback(async () => {
-    const mid = cur.current
-    if (!mid) return
+    const { key: k, mediaId: mid, session: ses } = cur.current
+    if (!k || !mid || !ses) return
     try {
-      const s = await api.transcript(mid)
-      if (cur.current === mid) setEntry({ mid, state: s, error: null })
+      const s = await api.transcript(mid, ses)
+      if (cur.current.key === k) setEntry({ key: k, state: s, error: null })
     } catch (e) {
-      if (cur.current === mid) setEntry((x) => ({ mid, state: x.mid === mid ? x.state : null, error: e instanceof Error ? e.message : String(e) }))
+      if (cur.current.key === k) setEntry((x) => ({ key: k, state: x.key === k ? x.state : null, error: e instanceof Error ? e.message : String(e) }))
     }
   }, [])
-  useEffect(() => { void load() }, [mediaId, load])
-  const mine = entry.mid === mediaId
+  useEffect(() => { void load() }, [key, load])
+  const mine = entry.key === key
   const state = mine ? entry.state : null
   const error = mine ? entry.error : null
-  const setState = useCallback((f: TranscriptState | null | ((s: TranscriptState | null) => TranscriptState | null)) => {
-    setEntry((x) => ({ ...x, mid: cur.current, state: typeof f === 'function' ? f(x.mid === cur.current ? x.state : null) : f }))
+  /** Change the state of session `k` only if it is still the one shown. */
+  const setStateFor = useCallback((k: string | null, f: TranscriptState | null | ((s: TranscriptState | null) => TranscriptState | null)) => {
+    setEntry((x) => {
+      if (!k || k !== cur.current.key) return x
+      const prev = x.key === k ? x.state : null
+      return { key: k, state: typeof f === 'function' ? f(prev) : f, error: x.key === k ? x.error : null }
+    })
   }, [])
-  const setError = useCallback((error: string | null) => setEntry((x) => ({ ...x, mid: cur.current, error })), [])
+  const setState = useCallback((f: TranscriptState | null | ((s: TranscriptState | null) => TranscriptState | null)) =>
+    setStateFor(cur.current.key, f), [setStateFor])
+  const setErrorFor = useCallback((k: string | null, error: string | null) => setEntry((x) => {
+    if (!k || k !== cur.current.key) return x
+    return { key: k, state: x.key === k ? x.state : null, error }
+  }), [])
   const jobId = state?.job?.id
   useEffect(() => onJobUpdate((job) => {
     if (job.type !== 'video.transcribe' || job.id !== jobId) return
@@ -51,7 +69,7 @@ function useTranscript(mediaId: string | null) {
     setState((s) => (s?.job?.id === job.id ? { ...s, job: { ...s.job, status: job.status, progress: job.progress,
       step: job.current_step, error: job.error_summary, cancel_requested: job.cancel_requested || s.job.cancel_requested } } : s))
   }), [jobId, load, setState])
-  return { state, setState, error, setError, reload: load }
+  return { key, state, setState, setStateFor, error, setErrorFor, reload: load }
 }
 
 function Word({ w, onSeek }: { w: TranscriptWord; onSeek: ((s: number) => void) | null }) {
@@ -127,7 +145,10 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const sources = useMemo(() => transcribeSources(doc, projectMedia), [doc, projectMedia])
   const [srcKey, setSrcKey] = useState('')
   const src = sources.find((x) => x.key === srcKey) ?? sources[0] ?? null
-  const { state, setState, error, setError, reload } = useTranscript(src?.media.id ?? null)
+  const session = useMemo<TranscriptSession | null>(() => (track ? { sequence_id: sequenceId, caption_track_id: track.id } : null),
+    [sequenceId, track?.id])  // eslint-disable-line react-hooks/exhaustive-deps -- the session is the track's id, not its contents
+  const { key: sessionKey, state, setState, setStateFor, error, setErrorFor, reload } = useTranscript(src?.media.id ?? null, session)
+  const setError = (e: string | null) => setErrorFor(sessionKey, e)
 
   const engine = status?.engines.find((e) => e.id === 'faster-whisper' && e.usable) ?? status?.engines.find((e) => e.usable) ?? null
   const installed = (status?.models ?? []).filter((m) => m.installed && m.engine === (engine?.id ?? 'faster-whisper'))
@@ -143,6 +164,12 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   // track changes while the proposal is being made.
   const [proposed, setProposed] = useState<(ProposedCues & { trackId: string }) | null>(null)
   const [showAll, setShowAll] = useState(false)
+  // Another track (or file) is another session: nothing of the previous one's view carries over.
+  const [shownKey, setShownKey] = useState(sessionKey)
+  if (shownKey !== sessionKey) { setShownKey(sessionKey); setShowAll(false); setConfirmClear(false); setProposed(null) }
+
+  const sessionKeyRef = useRef(sessionKey)
+  useEffect(() => { sessionKeyRef.current = sessionKey })
 
   const job = state?.job ?? null
   const active = isActiveJob(job)
@@ -150,13 +177,14 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const ready = status?.status === 'available' || status?.status === 'untested'
 
   const start = async (lang: string = language) => {
-    if (!src || !engine || !chosenModel) return
-    setBusy(true); setError(null)
+    if (!src || !engine || !chosenModel || !session) return
+    const k = sessionKey
+    setBusy(true); setErrorFor(k, null)
     try {
       const r = await api.transcribe(src.media.id, { engine: engine.id, model: chosenModel.name, language: lang, quality,
-        vad_filter: vad, quiet_speech: quiet })
-      setState({ transcript: r.transcript ?? transcript, job: r.job })
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+        vad_filter: vad, quiet_speech: quiet, ...session })
+      setStateFor(k, (s) => ({ transcript: r.transcript ?? s?.transcript ?? null, job: r.job }))
+    } catch (e) { setErrorFor(k, e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const cancel = async () => {
     if (!job || !active) return
@@ -167,19 +195,22 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); void reload() }
   }
   const clear = async () => {
-    if (!src) return
-    const r = await api.clearTranscript(src.media.id)
-    setState({ transcript: null, job: r.job })
+    if (!src || !session) return
+    const k = sessionKey
+    const r = await api.clearTranscript(src.media.id, session)
+    setStateFor(k, { transcript: null, job: r.job })
   }
   const generate = async () => {
-    if (!src || !track) return
-    setBusy(true); setError(null)
+    if (!src || !track || !transcript) return
+    const k = sessionKey
+    setBusy(true); setErrorFor(k, null)
     const trackId = track.id
     try {
+      // The transcript shown here, which the server checks belongs to this track.
       const p = await api.captionsFromTranscript(sequenceId, { base_revision: revision, audio_track_id: src.track.id,
-        caption_track_id: trackId, media_id: src.media.id, rules: null })
-      setProposed({ ...p, trackId })
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+        caption_track_id: trackId, media_id: src.media.id, rules: null, transcript_id: transcript.id })
+      if (k === sessionKeyRef.current) setProposed({ ...p, trackId })
+    } catch (e) { setErrorFor(k, e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const apply = (): string | null => {
     const dest = proposed ? captionTracks(doc).find((t) => t.id === proposed.trackId) : null
@@ -243,8 +274,11 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             <p className="small muted" id="asr-quiet-hint">{QUIET_HINT}</p>
             {status?.status === 'untested' && <p className="small warn"><AlertTriangle size={12} /> {status.reason}</p>}
             {!active && (
-              <Button size="sm" variant="primary" onClick={() => void start()} disabled={busy || !engine || !chosenModel} data-testid="transcribe-start">
-                <Mic size={13} /> {transcript ? 'Transcribe again' : 'Transcribe'}</Button>
+              <div className="transcribe-start-row">
+                <Button size="sm" variant="primary" onClick={() => void start()} disabled={busy || !engine || !chosenModel || !session} data-testid="transcribe-start">
+                  <Mic size={13} /> {transcript ? 'Transcribe again' : 'Transcribe'}</Button>
+                {track && !transcript && !job && <span className="small muted" data-testid="transcribe-fresh">No transcript for “{track.name}” yet.</span>}
+              </div>
             )}
           </div>
         )

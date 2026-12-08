@@ -411,7 +411,7 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
 
       <section className="cap-section" aria-label="Caption list">
         <div className="cap-list-head">
-          <h4 className="meta-title">Captions ({track.cues.length})</h4>
+          <h4 className="meta-title" data-testid="caption-list-heading">{track.name} ({track.cues.length})</h4>
           <Button size="sm" disabled={track.locked} onClick={() => onCommit(addCue(doc, track.id, playheadUs), { say: 'Caption added' })}
             data-testid="add-caption"><Plus size={13} /> Add caption at playhead</Button>
         </div>
