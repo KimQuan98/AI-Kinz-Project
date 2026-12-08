@@ -1,0 +1,201 @@
+{
+ "console_errors": [],
+ "checks": {
+  "A_loop_saved_with_phase": true,
+  "A_pass_markers_at_7s_17s": true,
+  "A_initial_partial_pass_starts_at_phase": true,
+  "A_position_follows_expected_clock": true,
+  "A_one_element_between_seams": true,
+  "A_passes_0_1_2_alternate_elements": true,
+  "A_two_swaps_at_the_phase_shifted_wraps": true,
+  "A_swap_lateness_within_50ms": true,
+  "A_new_element_offset_within_60ms": true,
+  "A_new_pass_starts_at_body_start": true,
+  "A_heard_level_follows_expected_source": true,
+  "A_no_gap_at_seams": true,
+  "A_heard_jump_end_to_start_at_each_seam": true,
+  "B_fader_saved_minus6": true,
+  "B_music_meter_minus6_within_1db": true,
+  "B_dialogue_unchanged_by_music_fader": true,
+  "B_solo_music_silences_dialogue": true,
+  "B_solo_music_keeps_music": true,
+  "B_solo_dialogue_silences_music": true,
+  "B_solo_dialogue_dialogue_back": true,
+  "B_reload_saved_state": true,
+  "B_reload_ui_shows_state": true,
+  "B_reload_solo_heard": true,
+  "B_reload_fader_heard_minus6": true
+ },
+ "notes": {
+  "A_loop_markers": [
+   "7000000",
+   "17000000"
+  ],
+  "A_first_pass": {
+   "samples": 312,
+   "first_source_s": 3.308623,
+   "first_clock_us": 301299.9999821186,
+   "last_source_s": 9.84,
+   "err_ms_max": 9.3
+  },
+  "A_position": {
+   "samples": 1040,
+   "err_ms_median": 7.1,
+   "err_ms_p95": 19.0,
+   "err_ms_max": 21.8,
+   "pass_matches_formula": true,
+   "one_element_playing": true
+  },
+  "A_passes": {
+   "passes_seen": [
+    0,
+    1,
+    2
+   ],
+   "element_by_pass": {
+    "0": [
+     0
+    ],
+    "1": [
+     1
+    ],
+    "2": [
+     0
+    ]
+   }
+  },
+  "A_seams": {
+   "count": 2,
+   "late_ms_max": 11.9,
+   "late_ms_avg": 6.3,
+   "offset_ms_max": 14.3,
+   "offset_ms_avg": 10.5,
+   "measured": 2,
+   "by_timer": 2,
+   "by_frame": 0,
+   "log": [
+    {
+     "clip": "c_r",
+     "pass": 1,
+     "wrap_us": 7000000,
+     "by": "timer",
+     "late_ms": 0.7000000059597369,
+     "offset_ms": 6.771166666666665,
+     "source_s": 0.029333
+    },
+    {
+     "clip": "c_r",
+     "pass": 2,
+     "wrap_us": 17000000,
+     "by": "timer",
+     "late_ms": 11.90000002384113,
+     "offset_ms": 14.271166666666664,
+     "source_s": 0.029333
+    }
+   ]
+  },
+  "A_heard": {
+   "samples": 1050,
+   "residual_median_db": -0.02,
+   "within_1_5db": 1.0,
+   "file_db_at_0s_and_10s": [
+    -60.0,
+    -30.2
+   ],
+   "gap_floor_db": -66.0,
+   "min_level_db_within_150ms_of_seam": {
+    "7000000": -60.3,
+    "17000000": -60.3
+   },
+   "levels_at_seams": {
+    "7000000": {
+     "before_db": -30.7,
+     "after_db": -59.6
+    },
+    "17000000": {
+     "before_db": -30.9,
+     "after_db": -59.6
+    }
+   }
+  },
+  "B_fader": {
+   "base": {
+    "dialogue_db": -22.07,
+    "music_db": -36.1,
+    "master_db": -21.56,
+    "n": 232,
+    "dialogue_meter_max": -13
+   },
+   "music_minus6": {
+    "dialogue_db": -21.99,
+    "music_db": -42.08,
+    "master_db": -21.75,
+    "n": 231,
+    "dialogue_meter_max": -14
+   },
+   "saved": {
+    "t_a1": {
+     "gain_db": 0.0,
+     "solo": false,
+     "muted": false
+    },
+    "t_a2": {
+     "gain_db": -6.0,
+     "solo": false,
+     "muted": false
+    }
+   },
+   "music_diff_db": -5.98,
+   "dialogue_diff_db": 0.08
+  },
+  "B_solo_music": {
+   "dialogue_db": -100.0,
+   "music_db": -42.1,
+   "master_db": -42.1,
+   "n": 231,
+   "dialogue_meter_max": -60
+  },
+  "B_solo_dialogue": {
+   "dialogue_db": -22.02,
+   "music_db": -100.0,
+   "master_db": -22.02,
+   "n": 231,
+   "dialogue_meter_max": -14
+  },
+  "B_reload": {
+   "saved": {
+    "t_a1": {
+     "gain_db": 0.0,
+     "solo": true,
+     "muted": false
+    },
+    "t_a2": {
+     "gain_db": -6.0,
+     "solo": false,
+     "muted": false
+    }
+   },
+   "ui": {
+    "solo_dialogue": "true",
+    "solo_music": "false",
+    "music_volume": "-6",
+    "dialogue_volume": "0"
+   },
+   "levels_solo_dialogue": {
+    "dialogue_db": -22.13,
+    "music_db": -100.0,
+    "master_db": -22.13,
+    "n": 231,
+    "dialogue_meter_max": -13
+   },
+   "levels_after_unsolo": {
+    "dialogue_db": -22.09,
+    "music_db": -42.1,
+    "master_db": -21.85,
+    "n": 231,
+    "dialogue_meter_max": -13
+   },
+   "music_vs_base_db": -6.0
+  }
+ }
+}

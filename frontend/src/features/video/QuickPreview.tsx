@@ -32,6 +32,7 @@ interface Voice {
   timer: number | null
   timerPass: number
   pendingSeam: number | null       // performance.now() of a swap whose offset is measured on the next frame
+  pendingLog: SeamLog | null       // that swap's entry in the seam log (diagnostics)
 }
 
 function release(a: Voice) {
@@ -41,7 +42,16 @@ function release(a: Voice) {
 }
 
 const SWAP_LEAD_US = 400_000            // schedule the swap this long before a wrap
-type Seams = { count: number; lateMsMax: number; lateMsSum: number; offsetMsMax: number; offsetMsSum: number; measured: number; frameSwaps: number }
+type Seams = { count: number; lateMsMax: number; lateMsSum: number; offsetMsMax: number; offsetMsSum: number; measured: number; frameSwaps: number; log: SeamLog[] }
+// One loop swap, for the browser tests: the pass it started, the timeline time
+// of the wrap, how late the swap was, and the new element's offset from the clock.
+type SeamLog = { clip: string; pass: number; wrap_us: number; by: 'timer' | 'frame'; late_ms: number; offset_ms: number | null; source_s: number | null }
+const SEAM_LOG_MAX = 64
+function logSeam(sm: Seams, e: SeamLog): SeamLog {
+  sm.log.push(e)
+  if (sm.log.length > SEAM_LOG_MAX) sm.log.shift()
+  return e
+}
 
 type Url = (mediaId: string) => string
 
@@ -97,7 +107,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const activeSlot = useRef<0 | 1>(0)
   const late = useRef({ swaps: 0, lateSwaps: 0, since: 0, totalMs: 0, maxMs: 0 })
   const pool = useRef(new Map<string, Voice>())
-  const seams = useRef<Seams>({ count: 0, lateMsMax: 0, lateMsSum: 0, offsetMsMax: 0, offsetMsSum: 0, measured: 0, frameSwaps: 0 })
+  const seams = useRef<Seams>({ count: 0, lateMsMax: 0, lateMsSum: 0, offsetMsMax: 0, offsetMsSum: 0, measured: 0, frameSwaps: 0, log: [] })
   const clock = useRef({ t0: playheadUs, n0: 0 })
   const latest = useRef({ doc, playheadUs, playing, rate, envelope })
   useEffect(() => { latest.current = { doc, playheadUs, playing, rate, envelope } })
@@ -217,7 +227,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
           gain.connect(meter)
           nodes.push(gain, meter)
         }
-        a = { els, cur: 0, pass: -1, nodes, gain, meter, trackId: null, timer: null, timerPass: -1, pendingSeam: null }
+        a = { els, cur: 0, pass: -1, nodes, gain, meter, trackId: null, timer: null, timerPass: -1, pendingSeam: null, pendingLog: null }
         pool.current.set(item.id, a)
       }
       if (a.meter && a.trackId !== track.id) {                     // (re)route to the clip's track bus
@@ -243,6 +253,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
             const sm = seams.current
             sm.count += 1; sm.lateMsMax = Math.max(sm.lateMsMax, lateMs); sm.lateMsSum += lateMs; sm.frameSwaps += 1
             a.pendingSeam = performance.now()
+            a.pendingLog = logSeam(sm, { clip: item.id, pass: pos.pass, wrap_us: wrapUs, by: 'frame', late_ms: lateMs, offset_ms: null, source_s: null })
           }
           a.pass = pos.pass                                        // (or a seek: the drift check below places it)
         }
@@ -253,7 +264,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         // schedule the swap at the next wrap (inside the item)
         const toWrap = pos.nextWrapUs - t
         if (isPlaying && pos.nextWrapUs < itemEndUs(item) && toWrap < SWAP_LEAD_US && a.timerPass !== pos.pass + 1) {
-          const v = a, target = performance.now() + toWrap / 1000 / latest.current.rate
+          const v = a, target = performance.now() + toWrap / 1000 / latest.current.rate, wrapAt = pos.nextWrapUs, clipId = item.id
           a.timerPass = pos.pass + 1
           a.timer = window.setTimeout(() => {
             v.timer = null
@@ -267,6 +278,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
             const sm = seams.current
             sm.count += 1; sm.lateMsMax = Math.max(sm.lateMsMax, lateMs); sm.lateMsSum += lateMs
             v.pendingSeam = performance.now()
+            v.pendingLog = logSeam(sm, { clip: clipId, pass: v.pass, wrap_us: wrapAt, by: 'timer', late_ms: lateMs, offset_ms: null, source_s: null })
           }, Math.max(0, toWrap / 1000 / latest.current.rate))
         }
       }
@@ -275,6 +287,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         const off = Math.abs(el.currentTime - want) * 1000                // how far the new pass is from the clock
         const sm = seams.current
         sm.measured += 1; sm.offsetMsMax = Math.max(sm.offsetMsMax, off); sm.offsetMsSum += off
+        if (a.pendingLog) { a.pendingLog.offset_ms = off; a.pendingLog.source_s = el.currentTime; a.pendingLog = null }
         a.pendingSeam = null
       }
       if (!isPlaying || Math.abs(el.currentTime - want) > AUDIO_TOLERANCE_S) {
@@ -370,9 +383,13 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
           late_ms_avg: sm.count ? Math.round((sm.lateMsSum / sm.count) * 10) / 10 : null,
           offset_ms_max: Math.round(sm.offsetMsMax * 10) / 10,
           offset_ms_avg: sm.measured ? Math.round((sm.offsetMsSum / sm.measured) * 10) / 10 : null, measured: sm.measured,
-          by_timer: sm.count - sm.frameSwaps, by_frame: sm.frameSwaps }
+          by_timer: sm.count - sm.frameSwaps, by_frame: sm.frameSwaps, log: sm.log.map((e) => ({ ...e })) }
       })(),
       envelope: latest.current.envelope,
+      // the playback clock (timeline µs) the media follow; the playhead when paused
+      clock_us: latest.current.playing
+        ? clock.current.t0 + (performance.now() - clock.current.n0) * 1000 * latest.current.rate
+        : latest.current.playheadUs,
       }
     })
     return () => {
