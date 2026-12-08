@@ -1,0 +1,90 @@
+{
+ "base": "http://127.0.0.1:5000",
+ "label": "s3-review",
+ "console_errors": [],
+ "checks": {
+  "new_caption_is_2s": true,
+  "drag_past_20s_no_error_banner": true,
+  "drag_past_20s_saved_200": true,
+  "drag_past_20s_duration_30_to_60s": true,
+  "drag_past_20s_reload_exact": true,
+  "drag_over_1min_no_error_banner": true,
+  "drag_over_1min_saved_200": true,
+  "drag_over_1min_duration_over_60s": true,
+  "drag_over_1min_reload_exact": true
+ },
+ "notes": {
+  "account": "zzcapcheck1796694560",
+  "project": "1bc55ca49b2a4c68b81b1644b63cdcb8",
+  "sequence": "a4975dedfa1048fa9dc0f0024103ffb3",
+  "drag_40s": {
+   "state": "Saved · rev 3",
+   "banner": null,
+   "puts": [
+    {
+     "status": 200,
+     "error": null,
+     "revision": 3
+    }
+   ],
+   "saved": [
+    "q_nljcxrks",
+    0,
+    40000000
+   ],
+   "end_field": "0:00:40:00",
+   "after_reload": [
+    "q_nljcxrks",
+    0,
+    40000000
+   ],
+   "end_field_after_reload": "0:00:40:00",
+   "duration_s": 40.0
+  },
+  "drag_over_1min": {
+   "state": "Saved · rev 4",
+   "banner": null,
+   "puts": [
+    {
+     "status": 200,
+     "error": null,
+     "revision": 4
+    }
+   ],
+   "saved": [
+    "q_nljcxrks",
+    0,
+    70000000
+   ],
+   "end_field": "0:01:10:00",
+   "after_reload": [
+    "q_nljcxrks",
+    0,
+    70000000
+   ],
+   "end_field_after_reload": "0:01:10:00",
+   "duration_s": 70.0
+  },
+  "frontend_scripts": [
+   "http://127.0.0.1:5000/studio/assets/index--RtP5nL2.js"
+  ],
+  "project_deleted": 200
+ },
+ "puts": [
+  {
+   "status": 200,
+   "error": null,
+   "revision": 2
+  },
+  {
+   "status": 200,
+   "error": null,
+   "revision": 3
+  },
+  {
+   "status": 200,
+   "error": null,
+   "revision": 4
+  }
+ ]
+}

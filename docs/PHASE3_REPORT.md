@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) implemented in one commit; awaiting independent review** (section "S3: Audio" below). S4 and S5 not started; S4 is locked until S3 is accepted. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) implemented in one commit (`c97073e`), with review corrections `c16929c` (ducking without a ready envelope is refused) and `588961e` (browser tests: phased loop, fader, Solo, reload); awaiting independent review** (section "S3: Audio" below). S4 and S5 not started; S4 is locked until S3 is accepted. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -2214,7 +2214,7 @@ Command: `.venv/Scripts/python tests/e2e/<name>.py` (each starts its own server 
 
 The regression suites rewrite their earlier screenshots and result files; those rewrites are not committed (only the new S3 and `-s3` files are).
 
-**Running app server:** after the final build, the stale server (started 09:17, before the build) was stopped and restarted from this checkout at 09:42 (`python app.py`, port 5000). Checked against the running process: `GET /api/v2/sequences/<sid>/duck-envelope` answers 200 with an envelope and `POST /api/v2/media/<unknown>/extract-audio` answers a JSON 404 ("Media not found."); both routes exist only in this commit. A looped audio item passes the validator's schema (it is refused for the missing media, not for an unknown field). The served `index-DqhZtflg.js` and `VideoStudioPage-Drl0TjVk.js` are byte-identical to the build, and the bundle contains the Audio tab ("Lower under dialogue"). The live caption check above then ran against this process.
+**Running app server:** after the final build, the stale server (started 09:17, before the build) was stopped and restarted from this checkout at 09:42 (`python web_server.py`, port 5000; corrected from `python app.py`, see the review corrections below). Checked against the running process: `GET /api/v2/sequences/<sid>/duck-envelope` answers 200 with an envelope and `POST /api/v2/media/<unknown>/extract-audio` answers a JSON 404 ("Media not found."); both routes exist only in this commit. A looped audio item passes the validator's schema (it is refused for the missing media, not for an unknown field). The served `index-DqhZtflg.js` and `VideoStudioPage-Drl0TjVk.js` are byte-identical to the build, and the bundle contains the Audio tab ("Lower under dialogue"). The live caption check above then ran against this process.
 
 **Limitations:**
 
@@ -2225,6 +2225,85 @@ The regression suites rewrite their earlier screenshots and result files; those 
 - The render graph is not yet run by any route; M7's render and export will run it.
 
 **Not started:** M6 S4 (transcription), M6 S5 (closeout), M7 (rendering or export), M8, any Reels work or branch synchronisation. No ASR package or model was installed, `Testing123.mp4` was not used, `reels/plan` was not touched, and no package or dependency was added.
+
+### S3 review corrections (follow-ups to `c97073e`, awaiting independent review)
+
+The independent review of `c97073e` did not yet accept S3 and asked for three corrections. `c97073e` is unchanged; the corrections are two follow-up commits on `phase3/video-studio`, the code fix separate from the browser tests.
+
+| Commit | Content |
+|---|---|
+| `c16929c` | Code fix (item 1): the audio graph refuses configured ducking without a ready envelope |
+| `588961e` | Browser tests (items 2 and 3) and the Quick preview probe fields they read |
+
+**Item 1: ducking is never dropped silently (`c16929c`).** `audiograph.build` used to accept `envelope=None` (or an envelope that was not `ready`) and then build the mix without the ducking. Now, when any audio track has ducking on, the graph is refused with `GraphError(code="needs_analysis")` if the envelope is missing, is not `status: "ready"` (`needs_analysis`, `pending`, `error`, or no status), or is ready but has no entry for a ducked track. Without ducking, no envelope is needed, as before. New tests in `tests/test_audiograph.py`:
+
+- `test_ducking_without_an_envelope_is_refused` (argument left out, and `None`)
+- `test_ducking_with_an_envelope_that_is_not_ready_is_refused` (four cases: `needs_analysis`, `pending`, `error`, no status)
+- `test_ducking_with_a_ready_envelope_missing_the_track_is_refused`
+- `test_no_ducking_needs_no_envelope`
+
+Against the old code two of these failed (the missing and the `None` envelope); with the fix the file passes 19/19. The reference render in `test_ducking_follows_the_dialogue` (dialogue muted, so no ducking is expected) now uses a real envelope from `duck.duck_envelope` instead of an empty ready one, so it goes through the same check.
+
+**Item 2: a phased loop in a real browser (`588961e`, `tests/e2e/phase3_m6_audio_review.py`, scenario A).** A 30 s sequence holds one looped audio item: a 10 s file (`ramp.wav`, 300 Hz whose level rises 3 dB per second, about −60 dB at 0 s to −30 dB at 10 s), loop length 23 s, **phase 3 s**. So the first pass plays the file from 3 s to 10 s (a partial pass of 7 s), and the seams are at 7 s and 17 s. Quick preview plays it in Chromium through the actual Web Audio path; the page's test probe is sampled every few milliseconds, and the analyser output is compared with the level the file has at the expected source position.
+
+| Check | Result |
+|---|---|
+| Loop saved with phase | `loop {length 23 s, phase 3 s}`; timeline markers at 7 s and 17 s |
+| Initial partial pass | first source position 3.309 s at clock 0.301 s (expected 3.301 s); last of pass 0 at 9.84 s; largest position error 9.3 ms |
+| Position against the expected clock (between seams) | median 7.1 ms, p95 19.0 ms, max 21.8 ms over 1040 samples; the pass number always matches floor((φ + t) / B); exactly one element playing |
+| Later swaps | passes 0, 1, 2 seen; elements by pass {0: A, 1: B, 2: A}; both swaps by the timer |
+| Timer lateness | pass 1 (wrap 7.000 s): 0.7 ms; pass 2 (wrap 17.000 s): 11.9 ms; max 11.9 ms, mean 6.3 ms (limit 50 ms) |
+| New element's source offset from the expected clock | pass 1: 6.8 ms (source 0.029 s); pass 2: 14.3 ms (source 0.029 s); max 14.3 ms (limit 60 ms; source after a seam < 0.2 s) |
+| Playback across the seams (heard level) | heard level minus the file's level at the expected position: median −0.02 dB, 100% of 1050 samples within 1.5 dB |
+| No gap at a seam | lowest heard level within ±150 ms of each seam −60.3 dB (gap floor: file start −60.0 dB − 6 dB); before → after each seam −30.7 → −59.6 dB and −30.9 → −59.6 dB (a jump of at least 24 dB is required: it proves the new pass starts at the file's beginning, not later) |
+
+The zero-phase case stays a separate regression: `phase3_m6_audio_flow` passed 25/25 again (seams: timer late at most 1.2 ms, offset at most 6.4 ms; ducking depth 12.00 dB).
+
+**Item 3: fader, Solo and reload through Web Audio (`588961e`, scenario B).** A sequence with a Dialogue track (speech) and a Music track (steady 300 Hz bed), both playing in Quick preview; levels are read from each track's analyser (the same one that drives the meters).
+
+| Check | Result |
+|---|---|
+| Starting levels | Dialogue −22.07 dB, Music −36.10 dB |
+| Music fader to −6 dB by keyboard | Music −42.08 dB (change −5.98 dB, expected −6 ± 1); Dialogue changed +0.08 dB; saved Music track gain −6 |
+| Solo Music | Dialogue silent (−100 dB; its meter at most −60 dB); Music still −42.1 dB |
+| Solo Dialogue | Music silent (−100 dB); Dialogue −22.02 dB |
+| Reload | saved: Dialogue solo on, Music gain −6. Controls after reload: Dialogue solo pressed, Music solo not pressed, Music fader −6, Dialogue fader 0. Heard: Music −100 dB, Dialogue −22.13 dB. After removing the solo: Music −42.1 dB (−6.0 dB against the start) |
+
+Evidence: `docs/screenshots/phase3/e2e-m6-audio-review-results.json` (every check with its numbers), `m6-audio-phase-loop.png`, `m6-audio-solo.png`, `m6-audio-after-reload.png`. Result 24/24, 0 console errors.
+
+**Test-only instrumentation in Quick preview (`588961e`).** To measure the swaps, the existing test probe in `QuickPreview.tsx` now also returns a bounded seam log (at most 64 entries: clip, pass, wrap time, whether the timer or a frame callback swapped, timer lateness, the new element's offset and source position) and the expected clock. Playback behaviour is unchanged; nothing in the interface uses these fields.
+
+**Fresh results after the corrections:**
+
+| Check | Result |
+|---|---|
+| `pytest` (whole suite) | 1014 passed, 17 skipped |
+| `tests/test_audiograph.py` | 19/19 (two of the new tests fail against `c97073e`) |
+| Frontend: `vitest` | 339 passed |
+| Frontend: `tsc`, `oxlint` | clean |
+| Frontend: `npm run build` | built; served from `static/studio` |
+| `phase3_m1_flow`, `phase3_m2_flow`, `phase3_m3_flow` | passed (exit 0, 0 console errors) |
+| `phase3_m3_closeout` | 22/22, 0 console errors |
+| `phase3_m4_flow` | 14/14, 0 console errors |
+| `phase3_m5_flow` | 22/22, 0 console errors |
+| `phase3_m5_ux_flow` | 37/37, 0 console errors |
+| `phase3_m6_flow` | 48/48, 0 console errors |
+| `phase3_m6_keyboard_a11y` | 29/29, 0 console errors |
+| `phase3_m6_caption_lowzoom` | 15/15, 0 console errors |
+| `phase3_m6_caption_duration` | 11/11, 0 console errors |
+| `phase3_m6_audio_flow` (zero phase) | 25/25, 0 console errors |
+| `phase3_m6_audio_review` (new: phased loop, fader, Solo, reload) | 24/24, 0 console errors (also in the full regression rerun) |
+| `phase2_image_flow` | 11/11 |
+| `upload_progress_check` | 6/6 |
+| `delete_flow_check` | 8/8 |
+| `capture_screens` | passed |
+| `phase3_m6_caption_drag_live.py --base http://127.0.0.1:5000 --label s3-review` (owner's restarted server) | 9/9, 0 console errors (`71-m6-caption-drag-live-s3-review-*.png`, `e2e-m6-caption-drag-live-s3-review.json`) |
+
+As before, the regression reruns rewrite earlier screenshots and result files; those rewrites are not committed.
+
+**Running app server:** after the final build, the server was stopped and restarted from this checkout with `python web_server.py` on port 5000. (The S3 section above said `python app.py`: that was wrong, as this checkout has no `app.py`; the server entry point is `web_server.py`, and that line is corrected.) The served `VideoStudioPage-iscNfwYz.js` is byte-identical (SHA-256) to the build and contains the new probe field, so the server serves this build. The live caption check above ran against this process.
+
+**Unchanged:** the approved architecture, the schema, the packages and dependencies. No ASR package or model, no use of `Testing123.mp4`, no Reels work or branch synchronisation. M6 S4, M6 S5, M7 and M8 not started. **S3 with these corrections awaits independent review; S4 stays locked until S3 is accepted.**
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
