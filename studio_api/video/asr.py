@@ -27,7 +27,8 @@ from typing import Dict, Optional
 
 from .. import models
 
-TRANSCRIBER_VERSION = 1
+# 2: language check in every request (S4 review)
+TRANSCRIBER_VERSION = 2
 BLOCK_STRIDE_S = 600
 BLOCK_OVERLAP_S = 30
 ENGINES = ("faster-whisper", "openai-whisper")
@@ -56,6 +57,19 @@ assert len(LANGUAGES) == 99
 # PHASE3_REPORT "S4: Transcription"); None = not measured, and the time limit
 # falls back to 15 min + 2 × duration.
 MEASURED_RTF: Dict[str, Optional[float]] = {"whisper_tiny": 0.027, "whisper_base": 0.045, "whisper_small": 0.11}
+
+
+# ── language check (S4 review §2) ──────────────────────────────────────────
+# A chosen language that differs from what the speech sounds like is called a
+# mismatch only when the check is confident (MISMATCH_MIN_P) and gives the
+# chosen language almost nothing (MISMATCH_MAX_REQUESTED_P); otherwise it is
+# "uncertain" and the UI only notes it. Closely related pairs that Whisper's
+# identification confuses on real speech are never a definite mismatch.
+MISMATCH_MIN_P = 0.80
+MISMATCH_MAX_REQUESTED_P = 0.10
+CLOSE_LANGUAGES = frozenset(frozenset(p) for p in (("ms", "id"), ("no", "nn"), ("hr", "sr"), ("bs", "hr"),
+                                                   ("bs", "sr"), ("cs", "sk"), ("gl", "pt"), ("be", "ru"),
+                                                   ("uk", "ru"), ("hi", "ur"), ("da", "no")))
 
 
 def _version(dist: str) -> Optional[str]:

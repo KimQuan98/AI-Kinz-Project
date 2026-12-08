@@ -35,13 +35,15 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      the rules, one undoable edit, a pinned "Captions from transcript" checkpoint; Cancel mid-run stops the
      transcription child process and saves nothing; Clear transcript during a run leaves nothing afterwards.
      S4 review: the Generate dialog warns, before Add, that captions do not
-     follow clips moved or trimmed later.
+     follow clips moved or trimmed later; the "Spoken language" label says it is not a translation; choosing
+     Chinese for English speech shows the mismatch warning (zh still used as chosen) and "Use detected language"
+     transcribes again as English (a new request key, status match).
   9. Tracks: rename and reorder (video and audio) in the TrackInspector; reordering a locked track is
      refused with a message and changes nothing; a reload restores names, order and the lock.
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
 Added later: 7 and 10 (S3–S5).
 
-Writes screenshots 53–55, 57–61, 63–66 and (step 6) 67–68 + e2e-m6-results.json to docs/screenshots/phase3/.
+Writes screenshots 53–55, 57–61, 63–66 and (step 6) 67–69 + e2e-m6-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_flow.py
 """
 import json
@@ -852,6 +854,34 @@ def main() -> int:
                 chk["s4_generate_is_one_undoable_edit"] = after_undo == 0 and after_redo == n_cues_ui == len(cues)
                 chk["s4_generate_checkpoint"] = any(r["pinned"] and r["label"] == "Captions from transcript" for r in revs)
                 results["notes"]["generate"] = {"summary": gen_summary, "cues": len(cues), "first": cues[:3]}
+
+                # S4 review §1–§2: spoken language (not translation); a wrong choice is warned about and
+                # "Use detected language" starts a fresh, distinct transcription
+                label_ok = (page.locator(".transcribe-form .ci-field span", has_text="Spoken language").count() == 1
+                            and "not a translation" in page.locator("[data-testid=asr-language-hint]").text_content())
+                short_id = ids["speech_short.wav"]
+                page.locator("[data-testid=asr-language]").select_option("zh")
+                page.locator("[data-testid=transcribe-start]").click()
+                page.wait_for_selector("[data-testid=language-mismatch]", timeout=300000)
+                mm = page.locator("[data-testid=language-mismatch]").text_content()
+                zh_t = page.request.get(f"{BASE}/api/v2/media/{short_id}/transcript").json()["transcript"]
+                page.screenshot(path=str(OUT / "69-m6-language-mismatch.png"))
+                chk["s4r_spoken_language_label_and_hint"] = label_ok
+                chk["s4r_wrong_language_is_warned"] = (
+                    mm.startswith("You selected Chinese, but the speech appears to be English (en, ")
+                    and "unreliable word timings" in mm and zh_t["result"]["language"] == "zh"           # used as given
+                    and zh_t["result"]["language_check"]["status"] == "mismatch")
+                page.locator("[data-testid=use-detected-language]").click()
+                page.wait_for_function("""() => !document.querySelector('[data-testid=language-mismatch]')
+                  && document.querySelector('[data-testid=transcript]') && !document.querySelector('[data-testid=transcribe-progress]')""",
+                                       timeout=300000)
+                en_t = page.request.get(f"{BASE}/api/v2/media/{short_id}/transcript").json()["transcript"]
+                chk["s4r_use_detected_language_retranscribes"] = (
+                    page.locator("[data-testid=asr-language]").input_value() == "en"
+                    and en_t["result"]["language"] == "en" and en_t["result"]["language_check"]["status"] == "match"
+                    and en_t["request_key"] != zh_t["request_key"] and en_t["id"] != zh_t["id"])
+                results["notes"]["language_check"] = {"mismatch_text": mm, "zh": zh_t["result"]["language_check"],
+                                                      "en": en_t["result"]["language_check"]}
 
                 def worker_pids():
                     out = subprocess.run(["powershell", "-NoProfile", "-Command",

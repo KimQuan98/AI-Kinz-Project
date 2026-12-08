@@ -1,6 +1,6 @@
 // Pure helpers of the transcription panel (M6 S4; unit-tested).
 import type { Media } from '../../types/api'
-import type { AudioTrack, Timeline } from '../../types/video'
+import type { AudioTrack, LanguageCheck, Timeline } from '../../types/video'
 
 /** Shown in the Generate captions dialog before captions are applied (S4 review §5). */
 export const CLIP_MOVE_WARNING = 'Generated captions are placed at their current timeline positions. If you move or trim the source clips afterwards, the captions will not automatically follow them. Arrange your clips before generating captions.'
@@ -18,6 +18,29 @@ export function languageName(code: string): string {
     const n = names.of(code === 'jw' ? 'jv' : code)
     return n && n !== code ? `${n} (${code})` : code
   } catch { return code }
+}
+
+/** The language's English name alone ("Chinese"), or the code. */
+export function languageLabel(code: string): string {
+  const n = languageName(code)
+  return n.endsWith(` (${code})`) ? n.slice(0, -(code.length + 3)) : code
+}
+
+export interface LanguageNotice { kind: 'mismatch' | 'uncertain'; detected: string; text: string }
+
+/** The warning for a transcript whose spoken language was chosen and does
+ *  not match what the check heard (S4 review §2). A definite warning only
+ *  for status "mismatch"; "uncertain" is worded as a possibility. */
+export function languageNotice(c: LanguageCheck | undefined): LanguageNotice | null {
+  if (!c || !c.detected || (c.status !== 'mismatch' && c.status !== 'uncertain')) return null
+  const chosen = languageLabel(c.requested)
+  const heard = `${languageLabel(c.detected)} (${c.detected}${c.probability != null ? `, ${Math.round(c.probability * 100)}%` : ''})`
+  if (c.status === 'mismatch') {
+    return { kind: 'mismatch', detected: c.detected,
+      text: `You selected ${chosen}, but the speech appears to be ${heard}. Transcribing with the wrong language may produce incorrect text and unreliable word timings.` }
+  }
+  return { kind: 'uncertain', detected: c.detected,
+    text: `The speech may be ${heard} rather than ${chosen}, but the check is not confident enough to be sure. If the text looks wrong, try the other language or Detect automatically.` }
 }
 
 /** The (audio track, file) pairs a transcript can be placed on: every file

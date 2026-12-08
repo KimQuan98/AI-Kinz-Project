@@ -46,9 +46,26 @@ VERSIONS = {"fake": "1"}
 def _raw(obj_text):
     sys.stdout.write(obj_text + "\n"); sys.stdout.flush()
 
+def speech(audio, req, block):
+    # language check hook: CTRL["detect"] = {"probs": {...}, "from_block": k}
+    if CTRL.get("reqfile"):
+        Path(CTRL["reqfile"]).write_text(json.dumps({"vad_parameters": req.get("vad_parameters"),
+                                                     "language": req["language"],
+                                                     "languages": len(req.get("languages") or [])}))
+    d = CTRL.get("detect")
+    if not d or block < d.get("from_block", 0):
+        return audio[:0]
+    return audio
+
+def language_probs(window, block):
+    return CTRL["detect"]["probs"]
+
 def transcribe(audio, language, req, block, block_start_s):
     mode = CTRL.get("mode", "ok")
     Path(CTRL["pidfile"]).write_text(str(os.getpid()))
+    if CTRL.get("langlog"):
+        with open(CTRL["langlog"], "a") as fh:
+            fh.write(str(language) + chr(10))
     dur = len(audio) / 16000.0
     if mode == "hang":
         time.sleep(600)
@@ -495,7 +512,10 @@ def _reader():
     '{"type":"segment","block":0,"start":100,"end":300,"text":"a","avg_logprob":-1,"no_speech_prob":0,"words":[[100,300," a",1.5]]}',
     '{"type":"segment","block":0,"start":100,"end":300,"text":"a","avg_logprob":-1,"no_speech_prob":0,"words":[[100,300," a",true]]}',
     '{"type":"segment","block":1,"start":100,"end":300,"text":"a","avg_logprob":-1,"no_speech_prob":0,"words":[[100,300," a",0.5]]}',
-    '{"type":"language","block":0,"language":"klingon","probability":0.5}',
+    '{"type":"language","block":0,"language":"klingon","probability":0.5,"requested_probability":null,"method":"check"}',
+    '{"type":"language","block":0,"language":"en","probability":0.5}',
+    '{"type":"language","block":0,"language":"en","probability":0.5,"requested_probability":null,"method":"guess"}',
+    '{"type":"language","block":0,"language":"en","probability":0.5,"requested_probability":2,"method":"check"}',
     '{"type":"done","stats":{}}',
     '{"type":"block","block":5}',
     '[1,2,3]',
@@ -508,12 +528,13 @@ def test_output_reader_rejects(line):
 def test_output_reader_accepts_a_good_stream():
     r = _reader()
     r.line('{"type":"segment","block":0,"start":100,"end":300,"text":" a","avg_logprob":-1,"no_speech_prob":0.1,"words":[[100,300," a",0.5]]}')
-    r.line('{"type":"language","block":0,"language":"en","probability":0.9}')
+    r.line('{"type":"language","block":0,"language":"en","probability":0.9,"requested_probability":0.9,"method":"check"}')
     r.line('{"type":"block_done","block":0}')
     r.line('{"type":"block","block":1}')
     r.line('{"type":"block_done","block":1}')
     r.line('{"type":"done","stats":{"wall_s":1}}')
     assert r.language == "en" and len(r.blocks[0]["segments"]) == 1 and r.stats == {"wall_s": 1.0}
+    assert r.requested_probability == 0.9 and r.language_method == "check"
     with pytest.raises(tr.BadOutput):
         r.line('{"type":"block","block":2}')
 

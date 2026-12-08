@@ -15,7 +15,7 @@ import type { CaptionTrack, ProposedCues, Timeline, TranscriptionStatus, Transcr
 import { isActiveJob, isTerminal } from './analysisControls'
 import { replaceCues } from './captionCommands'
 import type { EditResult } from './commands'
-import { CLIP_MOVE_WARNING, clock, languageName, timelineUsOf, transcribeSources } from './transcribeHelpers'
+import { CLIP_MOVE_WARNING, clock, languageLabel, languageName, languageNotice, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
 const SHOW_SEGMENTS = 300
 const LOW_P = 0.5
@@ -60,8 +60,8 @@ function Word({ w, onSeek }: { w: TranscriptWord; onSeek: ((s: number) => void) 
   return <button type="button" className={`tw${low ? ' low' : ''}`} title={`${title} · show this moment`} onClick={() => onSeek(w.start)}>{w.word}</button>
 }
 
-function GenerateDialog({ proposed, track, onApply, onClose }: {
-  proposed: ProposedCues; track: CaptionTrack; onApply: () => string | null; onClose: () => void
+function GenerateDialog({ proposed, track, languageWarning, onApply, onClose }: {
+  proposed: ProposedCues; track: CaptionTrack; languageWarning: string | null; onApply: () => string | null; onClose: () => void
 }) {
   const [error, setError] = useState<string | null>(null)
   const counts: Record<string, number> = {}
@@ -80,6 +80,10 @@ function GenerateDialog({ proposed, track, onApply, onClose }: {
         {' '}{proposed.rules.min_s}–{proposed.rules.max_s} s, {proposed.rules.max_cps} characters/s.</p>
       <p className="notice warn small" role="note" data-testid="generate-clip-warning">
         <AlertTriangle size={13} aria-hidden="true" /> <span>{CLIP_MOVE_WARNING}</span></p>
+      {languageWarning && (
+        <p className="notice warn small" role="note" data-testid="generate-language-warning">
+          <AlertTriangle size={13} aria-hidden="true" /> <span>{languageWarning}</span></p>
+      )}
       <p className="muted">Nothing is changed until you apply it. Applying replaces the
         {track.cues.length ? ` ${track.cues.length} captions now in` : ' (empty)'} “{track.name}”; it is one edit you can undo, saved as a checkpoint.
         Words outside the clips on the timeline are left out.</p>
@@ -141,11 +145,11 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const transcript = state?.transcript ?? null
   const ready = status?.status === 'available' || status?.status === 'untested'
 
-  const start = async () => {
+  const start = async (lang: string = language) => {
     if (!src || !engine || !chosenModel) return
     setBusy(true); setError(null)
     try {
-      const r = await api.transcribe(src.media.id, { engine: engine.id, model: chosenModel.name, language, quality, vad_filter: vad })
+      const r = await api.transcribe(src.media.id, { engine: engine.id, model: chosenModel.name, language: lang, quality, vad_filter: vad })
       setState({ transcript: r.transcript ?? transcript, job: r.job })
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
@@ -185,6 +189,9 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const label = status ? (status.status === 'available' ? 'Available' : status.status === 'untested' ? 'Untested' : 'Unavailable') : '…'
   const res = transcript?.result
   const segs = res?.segments ?? []
+  const notice = languageNotice(res?.language_check)
+  const switchLanguage = (code: string) => { setLanguage(code); void start(code) }
+  const check = res?.language_check
   return (
     <section className="cap-transcribe" aria-label="Transcription">
       <div className={`cap-asr notice${status?.status === 'available' ? ' ok' : ''}`} role="status" data-testid="asr-status">
@@ -203,11 +210,15 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
               <select className="select sm" value={src?.key ?? ''} onChange={(e) => { setSrcKey(e.target.value); setShowAll(false) }} aria-label="File to transcribe">
                 {sources.map((x) => <option key={x.key} value={x.key}>{x.media.filename ?? x.media.id} · {x.track.name}</option>)}
               </select></label>
-            <label className="ci-field"><span>Language</span>
-              <select className="select sm" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Spoken language" data-testid="asr-language">
+            <label className="ci-field"><span>Spoken language</span>
+              <select className="select sm" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Spoken language"
+                aria-describedby="asr-language-hint" data-testid="asr-language">
                 <option value="auto">Detect automatically</option>
                 {(status?.languages ?? []).map((c) => <option key={c} value={c}>{languageName(c)}</option>)}
               </select></label>
+            <p className="small muted" id="asr-language-hint" data-testid="asr-language-hint">The language people speak in the recording.
+              The transcript is written in that language; this is not a translation (translating captions into another language is not available).
+              {language !== 'auto' && ' Your choice is used as given; if the speech sounds like another language, you will be warned.'}</p>
             <label className="ci-field"><span>Model</span>
               <select className="select sm" value={chosenModel?.name ?? ''} onChange={(e) => setModel(e.target.value)} aria-label="Whisper model">
                 {installed.map((m) => <option key={m.name} value={m.name}>{m.title}{m.default ? ' (default)' : ''}{m.minutes_per_10 != null ? ` · about ${m.minutes_per_10} min per 10 min` : ''}</option>)}
@@ -247,8 +258,22 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
 
       {transcript && res && (
         <div className="transcript" data-testid="transcript">
+          {notice && (
+            <div className={`notice ${notice.kind === 'mismatch' ? 'warn' : 'info'} small lang-notice`} role={notice.kind === 'mismatch' ? 'alert' : 'status'}
+              data-testid={notice.kind === 'mismatch' ? 'language-mismatch' : 'language-uncertain'}>
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>{notice.text}</span>
+              {!active && (
+                <Button size="sm" variant={notice.kind === 'mismatch' ? 'primary' : undefined} onClick={() => switchLanguage(notice.detected)}
+                  disabled={busy} data-testid="use-detected-language">
+                  {notice.kind === 'mismatch' ? 'Use detected language' : `Transcribe as ${languageLabel(notice.detected)}`}</Button>
+              )}
+            </div>
+          )}
           <p className="small muted">
             {res.language ? languageName(res.language) : 'No speech'}{res.language_probability != null ? ` (detected, ${Math.round(res.language_probability * 100)}%)` : ''}
+            {check?.status === 'match' && check.probability != null ? ` (chosen; the speech sounds like it, ${Math.round(check.probability * 100)}%)` : ''}
+            {check?.status === 'not_checked' && res.requested_language !== 'auto' ? ' (chosen; too little speech to check it)' : ''}
             {' '}· {res.stats.words} words · {transcript.model} · {res.beam_size === 1 ? 'Fast' : 'Standard'} · took {res.stats.wall_s} s
             {res.untested_combination ? ' · untested combination' : ''}. Words with a probability below {LOW_P} are underlined; select a word to show that moment.
           </p>
@@ -289,7 +314,8 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             <p>The file itself and your captions are not touched. You can transcribe it again at any time.</p>
           </>} />
       )}
-      {proposed && track && <GenerateDialog proposed={proposed} track={track} onApply={apply} onClose={() => setProposed(null)} />}
+      {proposed && track && <GenerateDialog proposed={proposed} track={track} languageWarning={notice?.kind === 'mismatch' ? notice.text : null}
+        onApply={apply} onClose={() => setProposed(null)} />}
     </section>
   )
 }

@@ -12,6 +12,7 @@ Input: ONE JSON line on stdin:
    "blocks": [[start_sample, end_sample], …], "engine": "faster-whisper" |
    "openai-whisper", "model_dir": path, "model_digest": hex,
    "language": "auto" | code, "beam_size": 5 | 1, "vad_filter": bool,
+   "languages": [codes the parent accepts],
    "threads": n}
 
 The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
@@ -24,7 +25,8 @@ blocked).
 Output: one JSON object per line on stdout:
   {"type": "ready", "versions": {...}}
   {"type": "block", "block": k}                       block started
-  {"type": "language", "block": k, "language": "en", "probability": 0.97}
+  {"type": "language", "block": k, "language": "en", "probability": 0.97,
+   "requested_probability": 0.01 | null, "method": "check" | "engine"}
   {"type": "segment", "block": k, "start": ms, "end": ms, "text": "...",
    "avg_logprob": x, "no_speech_prob": x, "words": [[start_ms, end_ms, "word", p], …]}
   {"type": "block_done", "block": k}
@@ -36,8 +38,17 @@ engine word whose end is not after its start once in whole milliseconds is
 given 1 ms (counted in stats.zero_length_words — never silent). The parent
 validates every line strictly and fails the job on anything else.
 
-Automatic language detection runs on blocks until the first one that
-contains speech; that language is then used for every later block.
+Language check (S4 review, owner decision 2026-12-08): before a block is
+transcribed — until one block has enough speech — the speech in it (found by
+Silero VAD) is passed to Whisper's language
+identification in up to DETECT_WINDOWS windows of 30 s and the probabilities
+are averaged. The line reports the most likely language, its probability and
+the probability of the language the user chose (method "check"). With
+"auto" that language is then used for every block; with a chosen language
+the choice is always used as given (never overridden) and the parent decides
+whether to warn. If no block has enough speech for the check, "auto" falls
+back to the engine's own detection on the first block with words (method
+"engine").
 """
 from __future__ import annotations
 
@@ -49,6 +60,8 @@ import sys
 import time
 
 SR = 16_000
+DETECT_WINDOWS = 3            # up to 3 × 30 s of speech for the language check
+DETECT_MIN_SPEECH_S = 1.0     # less speech than this: no check in this block
 
 # The child runs with -I (isolated), which ignores PYTHONIOENCODING and
 # PYTHONUTF8, so on Windows a pipe would default to the ANSI code page
@@ -100,6 +113,19 @@ class FasterWhisperEngine:
                        "words": [(w.start, w.end, w.word, w.probability) for w in (s.words or [])]}
         return gen(), {"language": info.language, "probability": info.language_probability}
 
+    def speech(self, audio, req):
+        """The speech of a block, joined (Silero VAD, default parameters)."""
+        import numpy as np
+        from faster_whisper.vad import VadOptions, collect_chunks, get_speech_timestamps
+        chunks = get_speech_timestamps(audio, VadOptions())
+        if not chunks:
+            return audio[:0]
+        return np.concatenate(collect_chunks(audio, chunks)[0])
+
+    def language_probs(self, window):
+        _lang, _p, probs = self.model.detect_language(audio=window)
+        return dict(probs)
+
 
 class OpenAIWhisperEngine:
     """Adapter for an already-present, verified openai-whisper checkpoint
@@ -123,6 +149,15 @@ class OpenAIWhisperEngine:
                                  for w in s.get("words", [])]}
         return gen(), {"language": r.get("language"), "probability": None}
 
+    def speech(self, audio, req):
+        return audio                      # no separate VAD in this adapter
+
+    def language_probs(self, window):
+        import whisper
+        mel = whisper.log_mel_spectrogram(whisper.pad_or_trim(window), self.model.dims.n_mels).to(self.model.device)
+        _tokens, probs = self.model.detect_language(mel)
+        return dict(probs)
+
 
 class FakeEngine:
     """Tests only: AIKINZ_ASR_FAKE_ENGINE names a Python file defining
@@ -140,6 +175,35 @@ class FakeEngine:
 
     def transcribe(self, audio, language, req):
         return self.mod.transcribe(audio, language, req, self.block, self.block_start_s)
+
+    def speech(self, audio, req):
+        f = getattr(self.mod, "speech", None)
+        return f(audio, req, self.block) if f else audio[:0]
+
+    def language_probs(self, window):
+        return self.mod.language_probs(window, self.block)
+
+
+def check_language(engine, audio, req):
+    """(language, probability, {code: probability}) from up to DETECT_WINDOWS
+    × 30 s of the block's speech, or None when it has too little speech."""
+    speech = engine.speech(audio, req)
+    if len(speech) < DETECT_MIN_SPEECH_S * SR:
+        return None
+    win, sums, n = 30 * SR, {}, 0
+    for i in range(0, min(len(speech), DETECT_WINDOWS * win), win):
+        w = speech[i:i + win]
+        if n and len(w) < 5 * SR:          # a short tail window would only add noise
+            break
+        for code, p in engine.language_probs(w).items():
+            sums[code] = sums.get(code, 0.0) + float(p)
+        n += 1
+    allowed = set(req.get("languages") or sums)
+    avg = {c: v / n for c, v in sums.items() if c in allowed}
+    if not avg:
+        return None
+    top = max(avg, key=avg.get)
+    return top, avg[top], avg
 
 
 def _engine(req):
@@ -189,7 +253,9 @@ def run(req) -> None:
     engine = _engine(req)
     emit({"type": "ready", "versions": engine.versions})
     pcm = np.memmap(req["pcm"], dtype=np.int16, mode="r")
-    language = None if req["language"] == "auto" else req["language"]
+    requested = None if req["language"] == "auto" else req["language"]
+    language = requested                  # the language each block is transcribed in
+    checked = False
     stats = {"zero_length_words": 0, "words_outside_block": 0, "ends_clamped": 0,
              "segments_without_words": 0, "load_s": round(time.monotonic() - t0, 2)}
     for k, (bs, be) in enumerate(req["blocks"]):
@@ -199,6 +265,16 @@ def run(req) -> None:
             raise SystemExit("audio must be float32, one-dimensional, 16 kHz")
         if isinstance(engine, FakeEngine):
             engine.block, engine.block_start_s = k, bs / SR
+        if not checked:
+            found = check_language(engine, audio, req)
+            if found:
+                top, prob, probs = found
+                checked = True
+                emit({"type": "language", "block": k, "language": top, "probability": round(prob, 4),
+                      "requested_probability": None if requested is None else round(probs.get(requested, 0.0), 4),
+                      "method": "check"})
+                if requested is None:
+                    language = top
         segs, info = engine.transcribe(audio, language, req)
         off_ms = bs * 1000 // SR
         b0, b1 = off_ms, be * 1000 // SR
@@ -225,11 +301,13 @@ def run(req) -> None:
             emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
                   "text": s["text"], "avg_logprob": s["avg_logprob"], "no_speech_prob": s["no_speech_prob"],
                   "words": words})
-        if language is None and had_speech and info.get("language"):
+        if language is None and not checked and had_speech and info.get("language"):
             language = info["language"]
             prob = info.get("probability")
+            checked = True
             emit({"type": "language", "block": k, "language": language,
-                  "probability": None if prob is None else float(prob)})
+                  "probability": None if prob is None else float(prob), "requested_probability": None,
+                  "method": "engine"})
         emit({"type": "block_done", "block": k})
         del audio
     stats["wall_s"] = round(time.monotonic() - t0, 2)

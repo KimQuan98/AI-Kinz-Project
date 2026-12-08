@@ -22,8 +22,14 @@ a heavy-lane, data-only job.
 Request key = SHA-256 of the canonical JSON of {media_id, engine,
 engine_versions, model, model_digest, requested_language, beam_size,
 vad_filter, word_timestamps: true, block_stride_s, block_overlap_s,
-transcriber_version}: the same key returns the stored transcript or the
-active job; a different key (e.g. a changed bundle digest) makes a new job.
+transcriber_version}: the same key returns
+the stored transcript or the active job; a different key (e.g. a changed
+bundle digest, another spoken language) makes a new job.
+
+Language check (S4 review): the child reports the language it hears
+(asr_worker.check_language) also when the user chose one; language_check()
+turns that into match / mismatch / uncertain / not_checked. A chosen
+language is always used as given — the result only carries the warning.
 """
 from __future__ import annotations
 
@@ -131,7 +137,7 @@ def _num(v, what, lo=None, hi=None, none_ok=True):
 _KEYS = {
     "ready": {"type", "versions"},
     "block": {"type", "block"},
-    "language": {"type", "block", "language", "probability"},
+    "language": {"type", "block", "language", "probability", "requested_probability", "method"},
     "segment": {"type", "block", "start", "end", "text", "avg_logprob", "no_speech_prob", "words"},
     "block_done": {"type", "block"},
     "done": {"type", "stats"},
@@ -149,6 +155,8 @@ class OutputReader:
         self.versions = None
         self.language = None
         self.language_probability = None
+        self.requested_probability = None
+        self.language_method = None
         self.stats = None
         self.words = 0
         self.on_progress = on_progress
@@ -198,8 +206,12 @@ class OutputReader:
             lang = obj["language"]
             if self.language is not None or lang not in asr.LANGUAGES:
                 raise BadOutput("bad language line")
+            if obj["method"] not in ("check", "engine"):
+                raise BadOutput("bad language line")
             self.language = lang
             self.language_probability = _num(obj["probability"], "language probability", 0, 1)
+            self.requested_probability = _num(obj["requested_probability"], "language probability", 0, 1)
+            self.language_method = obj["method"]
             return
         # segment
         b0, b1 = self.blocks_ms[k]
@@ -233,6 +245,32 @@ class OutputReader:
                      "no_speech_prob": _num(obj["no_speech_prob"], "no_speech_prob", 0, 1), "words": out})
         if self.on_progress:
             self.on_progress(e)
+
+
+def language_check(requested: str, reader: "OutputReader") -> dict:
+    """What the child heard, against what the user chose (S4 review §2).
+    status: auto (nothing chosen) · match · mismatch (a confident, different
+    language: the UI warns and offers Use detected language) · uncertain (a
+    different language, but not confident enough to say so definitely, or a
+    closely related pair such as Malay/Indonesian) · not_checked (too little
+    speech to check)."""
+    out = {"requested": requested, "detected": reader.language, "probability": reader.language_probability,
+           "requested_probability": reader.requested_probability, "method": reader.language_method,
+           "min_probability": asr.MISMATCH_MIN_P}
+    if reader.language is None:
+        status = "not_checked"
+    elif requested == "auto":
+        status = "auto"
+    elif reader.language == requested:
+        status = "match"
+    elif (reader.language_method == "check" and (reader.language_probability or 0) >= asr.MISMATCH_MIN_P
+          and (reader.requested_probability or 0) <= asr.MISMATCH_MAX_REQUESTED_P
+          and frozenset((requested, reader.language)) not in asr.CLOSE_LANGUAGES):
+        status = "mismatch"
+    else:
+        status = "uncertain"
+    out["status"] = status
+    return out
 
 
 # ── the job ────────────────────────────────────────────────────────────────
@@ -298,12 +336,13 @@ def _handler(ctx):
     req = {"pcm": str(pcm), "sample_rate": SR, "blocks": blocks_samples, "engine": params["engine"],
            "model_dir": info["path"], "model_digest": params["model_digest"],
            "language": params["requested_language"], "beam_size": params["beam_size"],
-           "vad_filter": params["vad_filter"], "threads": ctx.threads}
+           "vad_filter": params["vad_filter"], "languages": list(asr.LANGUAGES), "threads": ctx.threads}
     run = procs.run_child(ctx.job_id, child_command(), stdin_text=json.dumps(req) + "\n",
                           on_line=reader.line, env=_child_env(), is_cancelled=ctx.cancelled, log=ctx.log,
                           timeout_s=ctx.remaining_s(), name="transcription process")
     if reader.stats is None:
         raise BadOutput("the transcription engine ended without finishing")
+    language = reader.language if params["requested_language"] == "auto" else params["requested_language"]
     merged = tm.merge_blocks(reader.blocks)
     wall = time.monotonic() - t0
     result = {
@@ -311,7 +350,8 @@ def _handler(ctx):
         "model": params["model"], "model_digest": params["model_digest"], "compute_type": "int8",
         "beam_size": params["beam_size"], "vad_filter": params["vad_filter"], "word_timestamps": True,
         "requested_language": params["requested_language"],
-        "language": reader.language if params["requested_language"] == "auto" else params["requested_language"],
+        "language_check": language_check(params["requested_language"], reader),
+        "language": language,
         "language_probability": reader.language_probability if params["requested_language"] == "auto" else None,
         "duration_s": round(dur_ms / 1000, 3), "transcriber_version": asr.TRANSCRIBER_VERSION,
         "untested_combination": bool(params.get("untested_combination")),

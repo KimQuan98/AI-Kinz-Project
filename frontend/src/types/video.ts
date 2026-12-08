@@ -326,10 +326,18 @@ export interface TranscriptSegment {
   trimmed: boolean; words: TranscriptWord[]
 }
 export interface TranscriptBoundaryNote { at: number; cut_method: string; counts: Record<string, number>; message: string }
+/** What the speech sounded like against the chosen spoken language (S4 review). */
+export interface LanguageCheck {
+  requested: string; detected: string | null; probability: number | null; requested_probability: number | null
+  method: 'check' | 'engine' | null; min_probability: number
+  status: 'auto' | 'match' | 'mismatch' | 'uncertain' | 'not_checked'
+}
 export interface TranscriptResult {
   engine: string; engine_versions: Record<string, string>; model: string; model_digest: string
   compute_type: string; beam_size: number; vad_filter: boolean; word_timestamps: boolean
   requested_language: string; language: string | null; language_probability: number | null
+  /** absent in transcripts made before the language check (transcriber version 1) */
+  language_check?: LanguageCheck
   duration_s: number; transcriber_version: number; untested_combination: boolean
   segments: TranscriptSegment[]
   blocks: { start: number; end: number; cut_after: number | null; cut_method: string | null; reliable: boolean }[]
