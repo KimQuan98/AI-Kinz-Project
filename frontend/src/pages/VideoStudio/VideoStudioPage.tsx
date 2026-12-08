@@ -21,7 +21,7 @@ import { moveFocus, selectionText } from '../../features/video/a11y'
 import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys, pressesOwnKeys } from '../../features/video/keymap'
 import { KeyboardHelp } from '../../features/video/KeyboardHelp'
 import { TrackInspector } from '../../features/video/TrackInspector'
-import { CaptionEditor } from '../../features/video/CaptionEditor'
+import { CaptionEditor, type OpenCueRequest } from '../../features/video/CaptionEditor'
 import { captionTracks, deleteCues, splitCue } from '../../features/video/captionCommands'
 import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
@@ -41,6 +41,10 @@ import type { Timeline } from '../../types/video'
 import '../../styles/video-studio.css'
 
 type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio'
+const CAPTION_TRACK_KEY = 'aikinz.captionTrack.'
+function loadCaptionTrack(seqId: string | null): string | null {
+  try { return seqId ? window.localStorage.getItem(CAPTION_TRACK_KEY + seqId) : null } catch { return null }
+}
 type View = 'source' | 'quick' | 'rendered'
 
 function infoOf(m: Media): MediaInfo & { url: string } {
@@ -97,6 +101,15 @@ export default function VideoStudioPage() {
   const onPreviewPlaying = useCallback((p: boolean) => { setPlaying(p); if (p) setReverse(0); else setRate(1) }, [])
   const kHeld = useRef(false)
   const [selectedTrack, setSelectedTrack] = useState<string | null>(null)
+  // The Captions tab's caption track (where generated captions go), kept here so it survives switching tabs,
+  // and the last request to open one caption there (double-click on the timeline, or E).
+  // (remembered per sequence in this browser, so a reload keeps it)
+  const [captionTrack, setCaptionTrackState] = useState<string | null>(() => loadCaptionTrack(seqId))
+  const setCaptionTrack = useCallback((id: string | null) => {
+    setCaptionTrackState(id)
+    try { if (seqId && id) window.localStorage.setItem(CAPTION_TRACK_KEY + seqId, id) } catch { /* private mode: not remembered */ }
+  }, [seqId])
+  const [openCue, setOpenCue] = useState<OpenCueRequest | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const tlHandle = useRef<TimelineHandle | null>(null)
   const { announce, regions } = useAnnouncer()
@@ -106,7 +119,7 @@ export default function VideoStudioPage() {
   const [lastSeq, setLastSeq] = useState(seqId)
   if (lastSeq !== seqId) {
     setLastSeq(seqId); setPlayheadUs(0); setPlaying(false); setSelection([]); setNotice(null)
-    setSelectedTrack(null); setRate(1); setReverse(0)
+    setSelectedTrack(null); setRate(1); setReverse(0); setCaptionTrackState(loadCaptionTrack(seqId)); setOpenCue(null)
   }
 
   const select = (id: string | null) => setParams((p) => {
@@ -270,6 +283,16 @@ export default function VideoStudioPage() {
     commit(nudge(doc, ids, step, media), { group: `nudge:${[...ids].sort().join(',')}`,
       say: `${selectionText(doc, ids).replace(' selected', '')} moved ${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'earlier' : 'later'}` })
   }, [doc, media, commit, announce, liveSelection])
+  // Edit one caption: show the Captions tab on the caption's own track, select the caption, and ask the editor to
+  // scroll to it and focus its text. The track always comes from the caption, never from the track shown before.
+  const openCaption = useCallback((id: string) => {
+    const owner = doc ? captionTracks(doc).find((t) => t.cues.some((c) => c.id === id)) : null
+    if (!owner) return
+    setCaptionTrack(owner.id)
+    setSelection([id])
+    setTab('captions')
+    setOpenCue((o) => ({ id, n: (o?.n ?? 0) + 1 }))
+  }, [doc, setCaptionTrack])
   useEffect(() => {
     const onUp = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'k') kHeld.current = false }
     const onBlur = () => { kHeld.current = false }
@@ -357,13 +380,23 @@ export default function VideoStudioPage() {
         case 'lift': e.preventDefault(); actions.lift(); return
         case 'ripple': e.preventDefault(); actions.ripple(); return
         case 'deselect': setSelection([]); return
+        case 'openCaption': {
+          // The focused caption, else the one selected caption; nothing else (clips, several captions) opens.
+          const focused = target?.closest<HTMLElement>('[data-cue]')?.dataset.cue
+          const cueIds = new Set(captionTracks(doc).flatMap((t) => t.cues.map((c) => c.id)))
+          const sel = liveSelection.filter((x) => cueIds.has(x))
+          const id = focused ?? (sel.length === 1 && liveSelection.length === 1 ? sel[0] : undefined)
+          if (!id) { announce(sel.length > 1 ? 'Select one caption to edit it.' : 'Select a caption to edit it.', true); return }
+          e.preventDefault(); openCaption(id); return
+        }
       }
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onUp)
     window.addEventListener('blur', onBlur)
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', onBlur) }
-  }, [saveNow, undo, redo, doc, actions, previewing, playheadUs, playing, rate, reverse, frameUs, stepPlayhead, doNudge, announce])
+  }, [saveNow, undo, redo, doc, actions, previewing, playheadUs, playing, rate, reverse, frameUs, stepPlayhead, doNudge, announce,
+    liveSelection, openCaption])
 
   // J: backward play is stepped and silent (browser media cannot play backwards with sound).
   useEffect(() => {
@@ -559,7 +592,7 @@ export default function VideoStudioPage() {
               playheadUs={playheadUs} playing={playing} onPlayhead={(us) => { setPlayheadUs(us); if (view === 'source') setView('quick') }}
               selection={liveSelection} onSelect={setSelection} onCommit={(r) => { commit(r) }} onSave={() => void seq.saveNow()} onHelp={() => setHelpOpen(true)}
               marks={marks} plan={planView} readOnly={previewing}
-              selectedTrack={selectedTrack} handleRef={tlHandle}
+              selectedTrack={selectedTrack} handleRef={tlHandle} onOpenCue={previewing ? undefined : openCaption}
               onSelectTrack={(id) => { setSelectedTrack(id); if (id) { setSelection([]); setTab('inspector') } }}
               undo={seq.undo} redo={seq.redo} canUndo={seq.canUndo} canRedo={seq.canRedo} actions={actions} />
             {seq.conflict && (
@@ -672,6 +705,7 @@ export default function VideoStudioPage() {
               <CaptionEditor doc={doc} sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved'}
                 projectId={ws.project.id} projectMedia={ws.projectMedia} selection={liveSelection} playheadUs={playheadUs}
                 fonts={captionFonts} onSelect={setSelection}
+                trackId={captionTrack} onTrackId={setCaptionTrack} openCue={openCue} onOpenCue={openCaption}
                 onSeek={(us) => { setPlaying(false); setPlayheadUs(us); setView('quick') }}
                 onCommit={(r, o) => (previewing ? false : commit(r, o))}
                 onCheckpoint={(label) => seq.saveNow(label)} />

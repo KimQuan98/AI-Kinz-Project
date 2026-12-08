@@ -154,6 +154,8 @@ export function TimelinePanel(props: {
   /** The track shown in the Track inspector (M6). */
   selectedTrack?: string | null
   onSelectTrack?: (id: string | null) => void
+  /** Double-click on a caption: edit it in the Captions tab. */
+  onOpenCue?: (id: string) => void
   handleRef?: RefObject<TimelineHandle | null>
 }) {
   const { sequenceId, doc, media, prep, playheadUs, selection, onSelect, onCommit, onPlayhead, actions } = props
@@ -795,7 +797,8 @@ export function TimelinePanel(props: {
                             title={warn.length ? [c.text, '', ...warn.map((w) => `⚠ ${w.message}`)].join(String.fromCharCode(10)) : c.text}
                             onFocus={() => setRemembered((r) => (r[t.id] === c.id ? r : { ...r, [t.id]: c.id }))}
                             onPointerDown={(e) => onCueDown(e, c.id, sel, t.locked)} onPointerMove={onCueMove}
-                            onPointerUp={onCueUp} onPointerCancel={onCueUp}>{c.text}</span>
+                            onPointerUp={onCueUp} onPointerCancel={onCueUp}
+                            onDoubleClick={(e) => { if (!e.altKey && props.onOpenCue) { e.preventDefault(); props.onOpenCue(c.id) } }}>{c.text}</span>
                           {editable && (['start', 'end'] as const).map((edge) => {
                             const at = edge === 'start' ? c.start_us : c.end_us
                             return (

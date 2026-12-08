@@ -198,7 +198,7 @@ function LanguageField({ doc, track, onCommit }: {
   }
   return (
     <div className="cap-lang-block">
-      <label className="ci-field cap-lang"><span>Language</span>
+      <label className="ci-field cap-lang"><span>Track language</span>
         <select className="select sm" value={choice} disabled={track.locked} aria-describedby={`${ids}-help`} data-testid="caption-language"
           onChange={(e) => {
             const v = e.target.value
@@ -230,17 +230,23 @@ function LanguageField({ doc, track, onCommit }: {
   )
 }
 
+/** A request to open one caption in the list (double-click on the timeline, or E): `n` changes on every request. */
+export interface OpenCueRequest { id: string; n: number }
+
 export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, projectMedia, selection, playheadUs, fonts,
-  onSelect, onSeek, onCommit, onCheckpoint, onMediaAdded }: {
+  trackId, onTrackId, openCue, onOpenCue, onSelect, onSeek, onCommit, onCheckpoint, onMediaAdded }: {
   doc: Timeline; sequenceId: string; revision: number; saved: boolean; projectId: string; projectMedia: Media[]
   selection: string[]; playheadUs: number; fonts: CaptionFontState
+  /** The selected caption track, kept by the page so it survives switching tabs; it is where generated captions go. */
+  trackId: string | null; onTrackId: (id: string) => void
+  openCue?: OpenCueRequest | null; onOpenCue?: (id: string) => void
   onSelect: (ids: string[]) => void; onSeek: (us: number) => void
   onCommit: (r: EditResult, opts?: { group?: string; say?: string }) => boolean
   onCheckpoint: (label: string) => Promise<void>; onMediaAdded?: () => void
 }) {
   const tracks = captionTracks(doc)
-  const [trackId, setTrackId] = useState<string | null>(null)
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0] ?? null
+  const setTrackId = onTrackId
   const fps = doc.settings.fps
   const [uploaded, setUploaded] = useState<Media[]>([])
   const subtitles = useMemo(() => {
@@ -273,6 +279,33 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
     const top = selCue * ROW_H
     if (top < el.scrollTop || top + ROW_H > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, top - ROW_H)
   }, [selCue])
+
+  // Open a caption (double-click on the timeline, or E): the page has already chosen its track and selected it.
+  // Scroll the virtualised list to its row, wait until the row is drawn, then bring it into view and edit its text.
+  const openIndex = openCue && track ? track.cues.findIndex((c) => c.id === openCue.id) : -1
+  useEffect(() => {
+    if (!openCue || openIndex < 0) return
+    const el = listRef.current
+    if (el) el.scrollTop = Math.max(0, openIndex * ROW_H - ROW_H / 2)
+    let frames = 0, raf = 0
+    const tryFocus = () => {
+      const ta = document.querySelector<HTMLTextAreaElement>(`[data-cue-row="${CSS.escape(openCue.id)}"] textarea`)
+      if (ta) {
+        ta.closest<HTMLElement>('[data-cue-row]')?.scrollIntoView({ block: 'nearest' })
+        ta.focus({ preventScroll: true })
+        ta.setSelectionRange(ta.value.length, ta.value.length)
+        return
+      }
+      if (++frames < 30) raf = requestAnimationFrame(tryFocus)
+    }
+    raf = requestAnimationFrame(tryFocus)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request (openCue.n), after its track is shown
+  }, [openCue?.n, openIndex >= 0])
+
+  // A caption selected on the timeline but on another track than the one shown here.
+  const elsewhere = track && selection.length === 1 && !track.cues.some((c) => c.id === selection[0])
+    ? tracks.find((t) => t.cues.some((c) => c.id === selection[0])) ?? null : null
 
   if (!track) {
     return (
@@ -319,25 +352,34 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
 
   return (
     <div className="cap-editor">
-      <TranscribePanel doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} projectMedia={projectMedia}
-        track={track} onSeek={onSeek} onCommit={onCommit} onCheckpoint={onCheckpoint} />
+      {/* The caption track first: everything below (transcription, Generate captions, import, the list) works on it. */}
+      <section className="cap-section cap-track-head" aria-label="Caption track" data-testid="caption-track-head">
+        <div className="cap-tracks">
+          <label className="ci-field"><span>Caption track</span>
+            <select className="select sm" value={track.id} onChange={(e) => setTrackId(e.target.value)} aria-label="Caption track"
+              data-testid="caption-track-select">
+              {tracks.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.cues.length}){t.locked ? ' · locked' : ''}</option>)}
+            </select>
+          </label>
+          <Button size="sm" disabled={tracks.length >= 4} title={tracks.length >= 4 ? 'At most 4 caption tracks' : 'Add another caption track (for another language)'}
+            onClick={() => { const r = addCaptionTrack(doc); if (onCommit(r) && r.ok) setTrackId(captionTracks(r.doc).at(-1)!.id) }}>
+            <Plus size={13} /> Track</Button>
+        </div>
+        <LanguageField key={track.id} doc={doc} track={track} onCommit={onCommit} />
+        {isRegionalLang(track.language) && <div className="notice" role="status" data-testid="regional-warning"><AlertTriangle size={14} /> {REGIONAL_WARNING}.
+          Japanese, Korean, Traditional Chinese and Cantonese are not fully supported: the bundled Chinese font, Noto Sans SC, is Simplified
+          Chinese, so some characters use Simplified Chinese shapes and others show as boxes.</div>}
+        {track.locked && <p className="small muted">“{track.name}” is locked: unlock it on the timeline to edit its captions.</p>}
+        {elsewhere && (
+          <p className="notice small" role="status" data-testid="cue-on-other-track">
+            The selected caption is on “{elsewhere.name}”, not on “{track.name}”.{' '}
+            <Button size="sm" onClick={() => onOpenCue?.(selection[0]!)}>Show it</Button></p>
+        )}
+      </section>
       {fonts.status === 'unavailable' && <div className="notice err" role="alert">{fonts.reason} Editing and export still work.</div>}
 
-      <div className="cap-tracks">
-        <label className="ci-field"><span>Caption track</span>
-          <select className="select sm" value={track.id} onChange={(e) => setTrackId(e.target.value)} aria-label="Caption track">
-            {tracks.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.cues.length}){t.locked ? ' · locked' : ''}</option>)}
-          </select>
-        </label>
-        <Button size="sm" disabled={tracks.length >= 4} title={tracks.length >= 4 ? 'At most 4 caption tracks' : 'Add another caption track (for another language)'}
-          onClick={() => { const r = addCaptionTrack(doc); if (onCommit(r) && r.ok) setTrackId(captionTracks(r.doc).at(-1)!.id) }}>
-          <Plus size={13} /> Track</Button>
-      </div>
-      <LanguageField key={track.id} doc={doc} track={track} onCommit={onCommit} />
-      {isRegionalLang(track.language) && <div className="notice" role="status" data-testid="regional-warning"><AlertTriangle size={14} /> {REGIONAL_WARNING}.
-        Japanese, Korean, Traditional Chinese and Cantonese are not fully supported: the bundled Chinese font, Noto Sans SC, is Simplified
-        Chinese, so some characters use Simplified Chinese shapes and others show as boxes.</div>}
-      {track.locked && <p className="small muted">“{track.name}” is locked: unlock it on the timeline to edit its captions.</p>}
+      <TranscribePanel doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} projectMedia={projectMedia}
+        track={track} onSeek={onSeek} onCommit={onCommit} onCheckpoint={onCheckpoint} />
 
       <section className="cap-section" aria-label="Import captions">
         <h4 className="meta-title">Import SRT or VTT</h4>

@@ -138,6 +138,13 @@
         },
         {
           "keys": [
+            "E"
+          ],
+          "help": "Edit the selected or focused caption: opens the Captions tab on its track, scrolls to it and puts the cursor in its text",
+          "mouse": false
+        },
+        {
+          "keys": [
             "Delete",
             "Backspace"
           ],
@@ -166,6 +173,13 @@
           ],
           "help": "Redo the edit you undid",
           "mouse": false
+        },
+        {
+          "keys": [
+            "Double-click a caption"
+          ],
+          "help": "Edit it: opens the Captions tab on its track, scrolls to it and puts the cursor in its text (E does the same for the selected caption)",
+          "mouse": true
         }
       ]
     },

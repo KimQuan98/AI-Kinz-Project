@@ -13,7 +13,7 @@ import { onJobUpdate } from '../../services/socket'
 import type { Media } from '../../types/api'
 import type { CaptionTrack, ProposedCues, Timeline, TranscriptionStatus, TranscriptState, TranscriptWord } from '../../types/video'
 import { isActiveJob, isTerminal } from './analysisControls'
-import { replaceCues } from './captionCommands'
+import { captionTracks, replaceCues } from './captionCommands'
 import type { EditResult } from './commands'
 import { CLIP_MOVE_WARNING, clock, languageLabel, languageName, languageNotice, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
@@ -85,7 +85,7 @@ function GenerateDialog({ proposed, track, languageWarning, onApply, onClose }: 
         <p className="notice warn small" role="note" data-testid="generate-language-warning">
           <AlertTriangle size={13} aria-hidden="true" /> <span>{languageWarning}</span></p>
       )}
-      <p className="muted">Nothing is changed until you apply it. Applying replaces the
+      <p className="muted" data-testid="generate-destination-dialog">Destination: <strong>{track.name}</strong>. Nothing is changed until you apply it. Applying replaces the
         {track.cues.length ? ` ${track.cues.length} captions now in` : ' (empty)'} “{track.name}”; it is one edit you can undo, saved as a checkpoint.
         Words outside the clips on the timeline are left out.</p>
       <h3 className="kbd-help-sub">Report</h3>
@@ -139,7 +139,9 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const [quiet, setQuiet] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [proposed, setProposed] = useState<ProposedCues | null>(null)
+  // The proposal remembers the caption track it was made for: Apply always writes there, even if the selected
+  // track changes while the proposal is being made.
+  const [proposed, setProposed] = useState<(ProposedCues & { trackId: string }) | null>(null)
   const [showAll, setShowAll] = useState(false)
 
   const job = state?.job ?? null
@@ -172,21 +174,25 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const generate = async () => {
     if (!src || !track) return
     setBusy(true); setError(null)
+    const trackId = track.id
     try {
-      setProposed(await api.captionsFromTranscript(sequenceId, { base_revision: revision, audio_track_id: src.track.id,
-        caption_track_id: track.id, media_id: src.media.id, rules: null }))
+      const p = await api.captionsFromTranscript(sequenceId, { base_revision: revision, audio_track_id: src.track.id,
+        caption_track_id: trackId, media_id: src.media.id, rules: null })
+      setProposed({ ...p, trackId })
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const apply = (): string | null => {
-    if (!proposed || !track) return null
+    const dest = proposed ? captionTracks(doc).find((t) => t.id === proposed.trackId) : null
+    if (!proposed || !dest) return proposed ? 'That caption track no longer exists. Close this and generate the captions again.' : null
     if (proposed.revision !== revision || !saved) return 'The sequence changed after these captions were made. Close this and generate them again.'
-    const r = replaceCues(doc, track.id, proposed.cues)
+    const r = replaceCues(doc, dest.id, proposed.cues)
     if (!r.ok) return r.error
-    onCommit(r, { say: `Added ${proposed.cues.length} captions from the transcript` })
+    onCommit(r, { say: `Added ${proposed.cues.length} captions to ${dest.name}` })
     setProposed(null)
     void onCheckpoint('Captions from transcript')
     return null
   }
+  const proposedTrack = proposed ? captionTracks(doc).find((t) => t.id === proposed.trackId) ?? null : null
   const seek = src ? (s: number) => { const us = timelineUsOf(src.track, src.media.id, s); if (us != null) onSeek(us) } : null
 
   const label = status ? (status.status === 'available' ? 'Available' : status.status === 'untested' ? 'Untested' : 'Unavailable') : '…'
@@ -305,6 +311,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             <Button size="sm" variant="primary" onClick={() => void generate()} disabled={busy || !track || track.locked || !saved || !segs.length}
               title={!saved ? 'Waiting for the sequence to save' : undefined} data-testid="generate-captions">
               <Captions size={13} /> Generate captions</Button>
+            {track && <span className="small muted" data-testid="generate-destination">Into “{track.name}” ({track.cues.length} caption{track.cues.length === 1 ? '' : 's'} now)</span>}
             <Button size="sm" onClick={() => setConfirmClear(true)} data-testid="transcript-clear"><Trash2 size={13} /> Clear transcript</Button>
           </div>
         </div>
@@ -322,7 +329,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             <p>The file itself and your captions are not touched. You can transcribe it again at any time.</p>
           </>} />
       )}
-      {proposed && track && <GenerateDialog proposed={proposed} track={track} languageWarning={notice?.kind === 'mismatch' ? notice.text : null}
+      {proposed && proposedTrack && <GenerateDialog proposed={proposed} track={proposedTrack} languageWarning={notice?.kind === 'mismatch' ? notice.text : null}
         onApply={apply} onClose={() => setProposed(null)} />}
     </section>
   )

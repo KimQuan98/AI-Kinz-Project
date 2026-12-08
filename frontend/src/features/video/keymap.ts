@@ -9,7 +9,7 @@ export type KeyAction =
   | 'nudgeFrameBack' | 'nudgeFrameForward' | 'nudgeSecondBack' | 'nudgeSecondForward'
   | 'zoomIn' | 'zoomOut' | 'selectAll'
   | 'focusPrevClip' | 'focusNextClip' | 'focusPrevTrack' | 'focusNextTrack' | 'toggleSelect'
-  | 'help' | 'split' | 'lift' | 'ripple' | 'undo' | 'redo' | 'save' | 'deselect'
+  | 'help' | 'split' | 'lift' | 'ripple' | 'undo' | 'redo' | 'save' | 'deselect' | 'openCaption'
 
 export type KeyGroup =
   | 'Playback' | 'Playhead navigation' | 'Clip and caption editing' | 'Selection and keyboard focus'
@@ -56,6 +56,7 @@ export const KEYMAP: KeyBinding[] = [
   B('nudgeSecondBack', '<', 'Shift+, (<)', 'Nudge the selected clips or captions one second earlier', 'Clip and caption editing', { shift: 'any' }),
   B('nudgeSecondForward', '>', 'Shift+. (>)', 'Nudge the selected clips or captions one second later', 'Clip and caption editing', { shift: 'any' }),
   B('split', 's', 'S', 'Split the clips under the playhead', 'Clip and caption editing'),
+  B('openCaption', 'e', 'E', 'Edit the selected or focused caption: opens the Captions tab on its track, scrolls to it and puts the cursor in its text', 'Clip and caption editing'),
   B('lift', 'delete', 'Delete', LIFT, 'Clip and caption editing'),
   B('lift', 'backspace', 'Backspace', LIFT, 'Clip and caption editing'),
   B('ripple', 'delete', 'Shift+Delete', RIPPLE, 'Clip and caption editing', { shift: true }),
@@ -86,6 +87,7 @@ export const GESTURES: Gesture[] = [
   { label: 'Alt+drag on a clip', help: 'Move the playhead instead of the clip', group: 'Playhead navigation' },
   { label: 'Shift+drag', help: 'On an empty part of a track: select the clips and captions inside a box', group: 'Selection and keyboard focus' },
   { label: 'Ctrl+Shift+drag', help: 'Add the clips and captions inside the box to the current selection', group: 'Selection and keyboard focus' },
+  { label: 'Double-click a caption', help: 'Edit it: opens the Captions tab on its track, scrolls to it and puts the cursor in its text (E does the same for the selected caption)', group: 'Clip and caption editing' },
   { label: 'Shift+click or Ctrl+click', help: 'Add a clip or caption to the selection, or take it out', group: 'Selection and keyboard focus' },
   { label: 'Ctrl+mouse wheel', help: 'Zoom around the pointer', group: 'Timeline zoom and view' },
   { label: 'Shift+mouse wheel', help: 'Scroll along the timeline', group: 'Timeline zoom and view' },
