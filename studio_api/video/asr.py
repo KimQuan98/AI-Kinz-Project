@@ -28,7 +28,8 @@ from typing import Dict, Optional
 from .. import models
 
 # 2: language check in every request (S4 review), Include quiet speech
-TRANSCRIBER_VERSION = 2
+# 3: speech regions decoded in place (owner sync report; asr_worker docstring)
+TRANSCRIBER_VERSION = 3
 BLOCK_STRIDE_S = 600
 BLOCK_OVERLAP_S = 30
 ENGINES = ("faster-whisper", "openai-whisper")
@@ -82,6 +83,16 @@ CLOSE_LANGUAGES = frozenset(frozenset(p) for p in (("ms", "id"), ("no", "nn"), (
 # hook (None = faster-whisper's defaults) so the comparison can be re-run.
 QUIET_VAD: Optional[dict] = None
 QUIET_FILTER = "dynaudnorm=f=250:g=15:p=0.9:m=20:s=0"
+
+# ── Speech regions (owner sync report, transcriber version 3) ──────────────
+# With "Skip parts without speech", each speech region is decoded in place
+# instead of joining all speech end to end (which let a word near a join be
+# placed in the wrong region, up to 23 s off, and let one segment span a long
+# pause). Regions are widened by 1 s and regions ≤ 3 s apart are decoded
+# together: on the owner's recording 1 s was clearly best (0.4 s and 2 s
+# gave twice the cue start p95 and more cues starting early); one
+# quiet-over-noise test case is worse with it. Measured: PHASE3_REPORT "S4 owner follow-up: caption synchronisation".
+SPEECH_REGIONS = {"pad_ms": 1000, "merge_ms": 3000}
 
 # ── Written script (S4 review §4) ──────────────────────────────────────────
 # Chinese transcripts are written in Simplified characters (zh_script.py).

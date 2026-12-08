@@ -21,8 +21,8 @@ a heavy-lane, data-only job.
 
 Request key = SHA-256 of the canonical JSON of {media_id, engine,
 engine_versions, model, model_digest, requested_language, beam_size,
-vad_filter, quiet_speech, vad_parameters, audio_filter, chinese_script, word_timestamps: true,
-block_stride_s, block_overlap_s, transcriber_version}: the same key returns
+vad_filter, quiet_speech, vad_parameters, speech_regions, audio_filter, chinese_script,
+word_timestamps: true, block_stride_s, block_overlap_s, transcriber_version}: the same key returns
 the stored transcript or the active job; a different key (e.g. a changed
 bundle digest, another spoken language, Include quiet speech) makes a new job.
 
@@ -89,6 +89,7 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
             "model": model, "model_digest": info["digest"], "requested_language": language,
             "beam_size": QUALITY[quality], "vad_filter": bool(vad_filter),
             "quiet_speech": bool(quiet_speech), "vad_parameters": asr.vad_parameters(bool(quiet_speech)),
+            "speech_regions": dict(asr.SPEECH_REGIONS) if vad_filter else None,
             "audio_filter": asr.audio_filter(bool(quiet_speech)), "chinese_script": asr.CHINESE_SCRIPT,
             "word_timestamps": True,
             "block_stride_s": asr.BLOCK_STRIDE_S, "block_overlap_s": asr.BLOCK_OVERLAP_S,
@@ -99,8 +100,9 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
 def request_key(params: dict) -> str:
     ident = {k: params[k] for k in ("media_id", "engine", "engine_versions", "model", "model_digest",
                                     "requested_language", "beam_size", "vad_filter", "quiet_speech",
-                                    "vad_parameters", "audio_filter", "chinese_script", "word_timestamps",
-                                    "block_stride_s", "block_overlap_s", "transcriber_version")}
+                                    "vad_parameters", "speech_regions", "audio_filter", "chinese_script",
+                                    "word_timestamps", "block_stride_s", "block_overlap_s",
+                                    "transcriber_version")}
     return hashlib.sha256(_canonical(ident)).hexdigest()
 
 
@@ -318,6 +320,7 @@ def worker_request(pcm, samples: int, params: dict, model_path: str, threads: in
            "model_dir": model_path, "model_digest": params["model_digest"],
            "language": params["requested_language"], "beam_size": params["beam_size"],
            "vad_filter": params["vad_filter"], "vad_parameters": params.get("vad_parameters"),
+           "speech_regions": params.get("speech_regions"),
            "languages": list(asr.LANGUAGES), "threads": threads}
     return req, blocks_ms
 
@@ -377,6 +380,7 @@ def _handler(ctx):
         "engine": params["engine"], "engine_versions": params["engine_versions"],
         "model": params["model"], "model_digest": params["model_digest"], "compute_type": "int8",
         "beam_size": params["beam_size"], "vad_filter": params["vad_filter"], "word_timestamps": True,
+        "speech_regions": params.get("speech_regions"),
         "quiet_speech": bool(params.get("quiet_speech")),
         "requested_language": params["requested_language"],
         "language_check": language_check(params["requested_language"], reader),

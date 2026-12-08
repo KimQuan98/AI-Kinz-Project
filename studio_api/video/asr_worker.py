@@ -13,8 +13,19 @@ Input: ONE JSON line on stdin:
    "openai-whisper", "model_dir": path, "model_digest": hex,
    "language": "auto" | code, "beam_size": 5 | 1, "vad_filter": bool,
    "vad_parameters": {threshold, neg_threshold, min_silence_duration_ms,
-   speech_pad_ms} | null, "languages": [codes the parent accepts],
-   "threads": n}
+   speech_pad_ms} | null, "speech_regions": {"pad_ms": n, "merge_ms": n} |
+   null, "languages": [codes the parent accepts], "threads": n}
+
+Speech regions (transcriber version 3, owner sync report): with vad_filter
+and speech_regions, Silero VAD finds the speech, each region is widened by
+pad_ms (unless the request's vad_parameters set speech_pad_ms), regions at
+most merge_ms apart are joined, and faster-whisper decodes every region IN
+PLACE (clip_timestamps, vad_filter off). Its own vad_filter instead joins
+all speech end to end before decoding and maps times back by the chunk that
+holds each word's middle, so a word next to a join could be placed in the
+wrong chunk (measured: 颜 placed 23 s before 面扫地) and one segment could
+span a long pause. Decoding in place cannot move a word out of its region.
+speech_regions null keeps the joined decoding (comparisons only).
 
 The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
 when it is processed (at most 630 s = 40 MB). Only arrays are passed to the
@@ -64,6 +75,15 @@ SR = 16_000
 DETECT_WINDOWS = 3            # up to 3 × 30 s of speech for the language check
 DETECT_MIN_SPEECH_S = 1.0     # less speech than this: no check in this block
 VAD_KEYS = {"threshold", "neg_threshold", "min_silence_duration_ms", "speech_pad_ms"}
+REGION_KEYS = {"pad_ms", "merge_ms"}
+# A segment of at least IMPLAUSIBLE_MIN_WORDS words whose median word lasts
+# less than IMPLAUSIBLE_MEDIAN_MS is not speech: Whisper hallucinates such
+# runs at the end of a region, over silence (measured on the owner's
+# recording: "优优独播剧场——YoYo Television Series Exclusive", 12 words in
+# 1 ms). Real segments there had medians of 100 ms or more. Such segments are
+# dropped and counted (stats.implausible_segments).
+IMPLAUSIBLE_MIN_WORDS = 3
+IMPLAUSIBLE_MEDIAN_MS = 60
 
 # The child runs with -I (isolated), which ignores PYTHONIOENCODING and
 # PYTHONUTF8, so on Windows a pipe would default to the ANSI code page
@@ -104,10 +124,23 @@ class FasterWhisperEngine:
                                   cpu_threads=int(req["threads"]), num_workers=1, local_files_only=True)
 
     def transcribe(self, audio, language, req):
-        segments, info = self.model.transcribe(
-            audio, language=language, beam_size=int(req["beam_size"]),
-            word_timestamps=True, vad_filter=bool(req["vad_filter"]),
-            vad_parameters=_vad_parameters(req), condition_on_previous_text=True)
+        regions = _speech_regions(req)
+        if req["vad_filter"] and regions:
+            from faster_whisper.vad import VadOptions, get_speech_timestamps
+            opts = _vad_parameters(req) or {}
+            opts.setdefault("speech_pad_ms", regions["pad_ms"])
+            clips = plan_regions(get_speech_timestamps(audio, VadOptions(**opts)), regions["merge_ms"], len(audio))
+            if not clips:
+                return iter(()), {"language": None, "probability": None}
+            segments, info = self.model.transcribe(
+                audio, language=language, beam_size=int(req["beam_size"]), word_timestamps=True,
+                vad_filter=False, clip_timestamps=[x / SR for c in clips for x in c],
+                condition_on_previous_text=True)
+        else:
+            segments, info = self.model.transcribe(
+                audio, language=language, beam_size=int(req["beam_size"]),
+                word_timestamps=True, vad_filter=bool(req["vad_filter"]),
+                vad_parameters=_vad_parameters(req), condition_on_previous_text=True)
 
         def gen():
             for s in segments:
@@ -195,6 +228,42 @@ def _vad_parameters(req):
     return dict(p)
 
 
+def _speech_regions(req):
+    r = req.get("speech_regions")
+    if not r:
+        return None
+    if not isinstance(r, dict) or set(r) != REGION_KEYS or not all(
+            isinstance(r[k], int) and 0 <= r[k] <= 10_000 for k in REGION_KEYS):
+        raise SystemExit("bad speech_regions")
+    return dict(r)
+
+
+def implausible(words) -> bool:
+    """[[start_ms, end_ms, text, p], …] too short to be speech (see IMPLAUSIBLE_*)."""
+    if len(words) < IMPLAUSIBLE_MIN_WORDS:
+        return False
+    d = sorted(b - a for a, b, _t, _p in words)
+    n = len(d)
+    median = d[n // 2] if n % 2 else (d[n // 2 - 1] + d[n // 2]) / 2
+    return median < IMPLAUSIBLE_MEDIAN_MS
+
+
+def plan_regions(chunks, merge_ms: int, n_samples: int):
+    """Speech chunks ({"start", "end"} in samples, in order) → [[start, end]]
+    regions: clamped to the audio, regions at most merge_ms apart joined."""
+    out = []
+    gap = merge_ms * SR // 1000
+    for c in chunks:
+        a, b = max(0, int(c["start"])), min(n_samples, int(c["end"]))
+        if b <= a:
+            continue
+        if out and a - out[-1][1] <= gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
 def check_language(engine, audio, req):
     """(language, probability, {code: probability}) from up to DETECT_WINDOWS
     × 30 s of the block's speech, or None when it has too little speech."""
@@ -268,7 +337,7 @@ def run(req) -> None:
     language = requested                  # the language each block is transcribed in
     checked = False
     stats = {"zero_length_words": 0, "words_outside_block": 0, "ends_clamped": 0,
-             "segments_without_words": 0, "load_s": round(time.monotonic() - t0, 2)}
+             "segments_without_words": 0, "implausible_segments": 0, "load_s": round(time.monotonic() - t0, 2)}
     for k, (bs, be) in enumerate(req["blocks"]):
         emit({"type": "block", "block": k})
         audio = np.asarray(pcm[bs:be], dtype=np.float32) / np.float32(32768.0)
@@ -307,6 +376,9 @@ def run(req) -> None:
             if not words:
                 if s["text"].strip():
                     stats["segments_without_words"] += 1
+                continue
+            if implausible(words):
+                stats["implausible_segments"] += 1
                 continue
             had_speech = True
             emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
