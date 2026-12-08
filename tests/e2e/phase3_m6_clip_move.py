@@ -226,10 +226,12 @@ def main() -> int:
             page.wait_for_timeout(300)
             chk["B_insert_preview_line_and_text"] = (seen["line"] == 1 and seen["ghost"] == 0
                                                     and "Insert before “talk.mp4”" in seen["status"]
-                                                    and "move 6.00 s later" in seen["status"])
+                                                    and "move 6.00 s later" in seen["status"]
+                                                    and "Other tracks, captions and markers stay where they are." in seen["status"])
             chk["B_preview_shows_clip1_and_sound_moved_later"] = abs(seen["talk_x"] - 6 * pps) < 2 and abs(seen["sound_x"] - 6 * pps) < 2
             info = notice_text()
-            chk["B_insert_reported_after_release"] = "Insert before “talk.mp4”" in info and "Undo" in info
+            chk["B_insert_reported_after_release"] = ("Insert before “talk.mp4”" in info and "Undo" in info
+                                                     and "Other tracks, captions and markers stay where they are." in info)
             d = wait_saved(sid_b, lambda d: items_of(d, "t_v1")["c_b"]["start_us"] == 0)
             v, a = items_of(d, "t_v1"), items_of(d, "t_a1")
             chk["B_clip2_before_clip1_nothing_lost"] = (v["c_b"]["start_us"] == 0 and v["c_t"]["start_us"] == 6 * S

@@ -76,7 +76,7 @@ describe('insert / reorder on occupied space', () => {
     expect(r.ok && r.insert).toMatchObject({ atUs: 0, shiftUs: 6 * S, shifted: 2, tracks: ['Video 1', 'Dialogue'],
       relative: { place: 'before', name: '“interview.mp4”' } })
     expect(insertSummary(r.ok ? r.insert! : (null as never))).toBe(
-      'Insert before “interview.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened.')
+      'Insert before “interview.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.')
   })
   it('a drop in the first half of a clip goes before it, in the second half after it', () => {
     const { doc, c1, c2 } = twoClips()

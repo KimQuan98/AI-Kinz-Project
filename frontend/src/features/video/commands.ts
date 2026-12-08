@@ -521,7 +521,7 @@ export function insertSummary(i: InsertInfo): string {
   const secs = (i.shiftUs / 1e6).toFixed(2)
   const where = i.relative ? `Insert ${i.relative.place} ${i.relative.name}` : 'Insert here'
   if (!i.shiftUs) return `${where}.`
-  return `${where}: ${i.shifted} clip${i.shifted === 1 ? '' : 's'} on ${i.tracks.join(', ')} move${i.shifted === 1 ? 's' : ''} ${secs} s later. Nothing is deleted or shortened.`
+  return `${where}: ${i.shifted} clip${i.shifted === 1 ? '' : 's'} on ${i.tracks.join(', ')} move${i.shifted === 1 ? 's' : ''} ${secs} s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.`
 }
 
 /**
