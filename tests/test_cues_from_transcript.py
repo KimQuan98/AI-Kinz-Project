@@ -185,6 +185,33 @@ def test_sentence_end_before_min_s_does_not_close():
     assert texts(gen(d, w)) == ["Hi. there friend"]
 
 
+def _segments(*segs):
+    """A transcript of several Whisper segments, each a list of (word, start, end)."""
+    return {"segments": [{"start": ws[0][1], "end": ws[-1][2], "text": "",
+                          "words": [{"start": s, "end": e, "word": t, "p": 0.9} for t, s, e in ws]} for ws in segs],
+            "blocks": []}
+
+
+def test_a_segment_end_closes_an_unpunctuated_cjk_cue():
+    """Owner test (S4 review follow-up): Whisper writes Chinese without punctuation and with
+    no pause between lines; the segment boundary is the only line break. Words and times from
+    the owner's recording (1:29–1:33; the burned-in subtitles split here too)."""
+    d = doc([clip(0, 0, 120)], lang="zh")
+    a = [(c, 89.06 + k * 0.25, 89.06 + (k + 1) * 0.25) for k, c in enumerate("想必他的死活")]
+    b = [(c, 90.58 + k * 0.3, 90.58 + (k + 1) * 0.3) for k, c in enumerate("对梦仙子来讲才更重要吧")]
+    out = cap.cues_from_transcript({k: v for k, v in d.items() if k != "_media_s"}, "t_a1", "t_c1", M,
+                                   _segments(a, b), None, None)
+    assert texts(out) == ["想必他的死活", "对梦仙子来讲才更重要吧"] and valid(d, out["cues"])
+    assert out["cues"][1]["start_us"] <= int(90.6 * S)                     # the second line starts when it is said
+
+
+def test_a_segment_shorter_than_min_s_does_not_close():
+    d = doc([clip(0, 0, 60)])
+    out = cap.cues_from_transcript({k: v for k, v in d.items() if k != "_media_s"}, "t_a1", "t_c1", M,
+                                   _segments([(" Oh", 1.0, 1.3)], [(" well", 1.35, 1.6), (" then", 1.65, 2.0)]), None, None)
+    assert texts(out) == ["Oh well then"]
+
+
 def test_comma_closes_when_over_sixty_percent_full():
     d = doc([clip(0, 0, 60)], mcpl=20)                  # 40 clusters → closes after 24
     w = spoken("alpha beta gamma delta epsilon, zeta eta", 1.0, step=0.25, dur=0.2)

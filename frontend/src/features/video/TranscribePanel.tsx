@@ -18,7 +18,7 @@ import type { EditResult } from './commands'
 import { CLIP_MOVE_WARNING, clock, languageLabel, languageName, languageNotice, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
 const SHOW_SEGMENTS = 300
-const QUIET_HINT = 'Evens out loud and quiet passages before recognition, so softer speech next to louder speech is less likely to be missed. Only the copy given to the speech recogniser is changed: your file and its playback stay as they are.'
+const QUIET_HINT = 'Evens out loud and quiet passages before recognition, so softer speech next to louder speech is less likely to be missed. Use it for conversations and talks; on films and videos with loud music or sound effects it raises those too and can make the result worse. Only the copy given to the speech recogniser is changed: your file and its playback stay as they are.'
 const LOW_P = 0.5
 
 function useTranscript(mediaId: string | null) {

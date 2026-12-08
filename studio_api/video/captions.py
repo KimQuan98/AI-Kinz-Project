@@ -156,8 +156,10 @@ def write_ass(track: dict, width: int, height: int) -> str:
 #     its words. Muted clips count (a caption shows what was said).
 #  2. Grouping: a clip (or loop pass) boundary always ends a cue; inside one,
 #     a cue closes before a word that would break the 2-line limit, pass
-#     max_s, or follow a pause ≥ pause_s; after a sentence end it closes once
-#     ≥ min_s; after a comma once it is over 60 % full.
+#     max_s, or follow a pause ≥ pause_s; after a sentence end — or the last
+#     word of a Whisper segment, the only line boundary in unpunctuated
+#     output such as Chinese — it closes once ≥ min_s; after a comma once it
+#     is over 60 % full.
 #  3. Timing: a cue that is too short or too fast is extended into the gap
 #     after it — never past its clip's end, never into the next cue (minus 2
 #     frames), never beyond max_s; then it may merge with a neighbour in the
@@ -252,7 +254,7 @@ def map_words(doc: dict, track: dict, media_id: str, words: list, rng=None) -> l
     loop pass) of the file, in timeline order: {start, end (timeline µs),
     words: [{t0, t1 (timeline µs), s0, s1 (source µs), text}]}."""
     rate = doc["settings"]["sample_rate"]
-    src = [(_us(w["start"]), _us(w["end"]), w["word"]) for w in words]
+    src = [(_us(w["start"]), _us(w["end"]), w["word"], bool(w.get("seg_end"))) for w in words]
     units = []
     for it in sorted((i for i in track.get("items", []) if i["media_id"] == media_id), key=lambda i: i["start_us"]):
         if loops.is_looped(it):
@@ -270,7 +272,7 @@ def map_words(doc: dict, track: dict, media_id: str, words: list, rng=None) -> l
                 if ua >= ub:
                     continue
             ws = []
-            for a, b, text in src:
+            for a, b, text, seg_end in src:
                 if not (si * 2 <= a + b < so * 2):              # midpoint inside [in, out)
                     continue
                 ca, cb = max(a, si), min(b, so)
@@ -282,7 +284,7 @@ def map_words(doc: dict, track: dict, media_id: str, words: list, rng=None) -> l
                     t1 = min(ub, t0 + 1)
                     if t1 <= t0:
                         continue
-                ws.append({"t0": t0, "t1": t1, "s0": a, "s1": b, "text": text})
+                ws.append({"t0": t0, "t1": t1, "s0": a, "s1": b, "text": text, "seg_end": seg_end})
             if ws:
                 units.append({"start": ua, "end": ub, "words": ws})
     units.sort(key=lambda u: u["start"])
@@ -307,7 +309,7 @@ def _group(unit: dict, r: dict) -> list:
         cur.append(w)
         text = join_words(cur)
         dur = cur[-1]["t1"] - cur[0]["t0"]
-        if text.endswith(SENTENCE_END) and dur >= min_us:
+        if (text.endswith(SENTENCE_END) or w["seg_end"]) and dur >= min_us:
             close()
         elif text.endswith(COMMA_END) and graphemes.count(text) > 0.6 * full:
             close()
@@ -404,7 +406,8 @@ def cues_from_transcript(doc: dict, audio_track_id: str, caption_track_id: str, 
     r = cue_rules(rules, ctrack)
     fps = (doc["settings"]["fps"]["num"], doc["settings"]["fps"]["den"])
     frame_us = time_of(1, *fps)
-    words = [w for s in transcript.get("segments", []) for w in s.get("words", [])]
+    words = [{**w, "seg_end": i == len(s["words"]) - 1}
+             for s in transcript.get("segments", []) for i, w in enumerate(s.get("words", []))]
     units = map_words(doc, atrack, media_id, words, rng)
     uncertain = []
     for b in transcript.get("blocks", []):
