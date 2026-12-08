@@ -12,7 +12,8 @@ Input: ONE JSON line on stdin:
    "blocks": [[start_sample, end_sample], …], "engine": "faster-whisper" |
    "openai-whisper", "model_dir": path, "model_digest": hex,
    "language": "auto" | code, "beam_size": 5 | 1, "vad_filter": bool,
-   "languages": [codes the parent accepts],
+   "vad_parameters": {threshold, neg_threshold, min_silence_duration_ms,
+   speech_pad_ms} | null, "languages": [codes the parent accepts],
    "threads": n}
 
 The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
@@ -40,7 +41,7 @@ validates every line strictly and fails the job on anything else.
 
 Language check (S4 review, owner decision 2026-12-08): before a block is
 transcribed — until one block has enough speech — the speech in it (found by
-Silero VAD) is passed to Whisper's language
+Silero VAD with the request's parameters) is passed to Whisper's language
 identification in up to DETECT_WINDOWS windows of 30 s and the probabilities
 are averaged. The line reports the most likely language, its probability and
 the probability of the language the user chose (method "check"). With
@@ -62,6 +63,7 @@ import time
 SR = 16_000
 DETECT_WINDOWS = 3            # up to 3 × 30 s of speech for the language check
 DETECT_MIN_SPEECH_S = 1.0     # less speech than this: no check in this block
+VAD_KEYS = {"threshold", "neg_threshold", "min_silence_duration_ms", "speech_pad_ms"}
 
 # The child runs with -I (isolated), which ignores PYTHONIOENCODING and
 # PYTHONUTF8, so on Windows a pipe would default to the ANSI code page
@@ -105,7 +107,7 @@ class FasterWhisperEngine:
         segments, info = self.model.transcribe(
             audio, language=language, beam_size=int(req["beam_size"]),
             word_timestamps=True, vad_filter=bool(req["vad_filter"]),
-            condition_on_previous_text=True)
+            vad_parameters=_vad_parameters(req), condition_on_previous_text=True)
 
         def gen():
             for s in segments:
@@ -114,10 +116,10 @@ class FasterWhisperEngine:
         return gen(), {"language": info.language, "probability": info.language_probability}
 
     def speech(self, audio, req):
-        """The speech of a block, joined (Silero VAD, default parameters)."""
+        """The speech of a block, joined (Silero VAD with the request's parameters)."""
         import numpy as np
         from faster_whisper.vad import VadOptions, collect_chunks, get_speech_timestamps
-        chunks = get_speech_timestamps(audio, VadOptions())
+        chunks = get_speech_timestamps(audio, VadOptions(**(_vad_parameters(req) or {})))
         if not chunks:
             return audio[:0]
         return np.concatenate(collect_chunks(audio, chunks)[0])
@@ -182,6 +184,15 @@ class FakeEngine:
 
     def language_probs(self, window):
         return self.mod.language_probs(window, self.block)
+
+
+def _vad_parameters(req):
+    p = req.get("vad_parameters")
+    if not p:
+        return None
+    if not isinstance(p, dict) or set(p) - VAD_KEYS:
+        raise SystemExit("bad vad_parameters")
+    return dict(p)
 
 
 def check_language(engine, audio, req):

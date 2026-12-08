@@ -27,7 +27,7 @@ from typing import Dict, Optional
 
 from .. import models
 
-# 2: language check in every request (S4 review)
+# 2: language check in every request (S4 review), Include quiet speech
 TRANSCRIBER_VERSION = 2
 BLOCK_STRIDE_S = 600
 BLOCK_OVERLAP_S = 30
@@ -70,6 +70,25 @@ MISMATCH_MAX_REQUESTED_P = 0.10
 CLOSE_LANGUAGES = frozenset(frozenset(p) for p in (("ms", "id"), ("no", "nn"), ("hr", "sr"), ("bs", "hr"),
                                                    ("bs", "sr"), ("cs", "sk"), ("gl", "pt"), ("be", "ru"),
                                                    ("uk", "ru"), ("hi", "ur"), ("da", "no")))
+
+# ── Include quiet speech (S4 review §3) ────────────────────────────────────
+# Off: Silero VAD with faster-whisper's defaults, audio as recorded.
+# On: an ASR-only level normalisation of the temporary PCM (the user's file
+# and playback are untouched), VAD unchanged. Measured (tests/asr_eval.py,
+# PHASE3_REPORT S4 review): a lower VAD threshold or no VAD worsened timing
+# and added words in background-only stretches, while normalisation with the
+# default VAD recovered quiet passages next to loud ones. QUIET_VAD stays a
+# hook (None = faster-whisper's defaults) so the comparison can be re-run.
+QUIET_VAD: Optional[dict] = None
+QUIET_FILTER = "dynaudnorm=f=250:g=15:p=0.9:m=20:s=0"
+
+
+def vad_parameters(quiet: bool) -> Optional[dict]:
+    return dict(QUIET_VAD) if (quiet and QUIET_VAD) else None
+
+
+def audio_filter(quiet: bool) -> Optional[str]:
+    return QUIET_FILTER if quiet else None
 
 
 def _version(dist: str) -> Optional[str]:

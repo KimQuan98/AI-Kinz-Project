@@ -819,14 +819,16 @@ def transcription_status():
 def transcribe_media(mid):
     """Queue a transcription of one of the caller's live video/audio files.
     The same request key returns the stored transcript (200) or the active
-    job (202); 422 engine_unavailable / model_not_installed /
+    job (202). quiet_speech (optional, default false) = Include quiet
+    speech (asr.QUIET_FILTER, default VAD). 422 engine_unavailable / model_not_installed /
     untested_combination / no_audio; 429 when the queue is full."""
     from .video import asr, transcribe as tr
     owner = current_owner_id()
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or set(body) != _TRANSCRIBE_KEYS:
-        return err("Expected exactly {engine, model, language, quality, vad_filter}.", 400)
+    if not isinstance(body, dict) or set(body) - {"quiet_speech"} != _TRANSCRIBE_KEYS:
+        return err("Expected exactly {engine, model, language, quality, vad_filter} and optionally quiet_speech.", 400)
     engine, model, language, quality, vad = (body[k] for k in ("engine", "model", "language", "quality", "vad_filter"))
+    quiet = body.get("quiet_speech", False)
     if engine not in asr.ENGINES:
         return err("Unknown engine.", 400)
     if not isinstance(model, str) or len(model) > 40:
@@ -837,13 +839,15 @@ def transcribe_media(mid):
         return err("quality must be 'standard' or 'fast'.", 400)
     if not isinstance(vad, bool):
         return err("vad_filter must be true or false.", 400)
+    if not isinstance(quiet, bool):
+        return err("quiet_speech must be true or false.", 400)
     m = _media_row(mid, owner)
     if not m or m["media_type"] not in ("video", "audio"):
         return err("Media not found.", 404)
     if not _facts(m).has_audio:
         return jsonify({"error": "This file has no sound to transcribe.", "code": "no_audio"}), 422
     try:
-        params = tr.request_params(mid, engine, model, language, quality, vad)
+        params = tr.request_params(mid, engine, model, language, quality, vad, quiet)
     except tr.TranscribeRefused as exc:
         return jsonify({"error": str(exc), "code": exc.code}), exc.status
     kind, value = tr.queue(db(), owner, m, params)

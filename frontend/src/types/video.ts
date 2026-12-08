@@ -337,7 +337,7 @@ export interface TranscriptResult {
   compute_type: string; beam_size: number; vad_filter: boolean; word_timestamps: boolean
   requested_language: string; language: string | null; language_probability: number | null
   /** absent in transcripts made before the language check (transcriber version 1) */
-  language_check?: LanguageCheck
+  language_check?: LanguageCheck; quiet_speech?: boolean
   duration_s: number; transcriber_version: number; untested_combination: boolean
   segments: TranscriptSegment[]
   blocks: { start: number; end: number; cut_after: number | null; cut_method: string | null; reliable: boolean }[]
@@ -355,6 +355,7 @@ export interface TranscriptionJob {
 export interface TranscriptState { transcript: Transcript | null; job: TranscriptionJob | null }
 export interface TranscribeRequest {
   engine: string; model: string; language: string; quality: 'standard' | 'fast'; vad_filter: boolean
+  quiet_speech: boolean
 }
 export interface CueRules {
   max_chars_per_line: number; max_lines: number; min_s: number; max_s: number; max_cps: number; pause_s: number

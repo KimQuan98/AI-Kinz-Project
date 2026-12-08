@@ -21,10 +21,10 @@ a heavy-lane, data-only job.
 
 Request key = SHA-256 of the canonical JSON of {media_id, engine,
 engine_versions, model, model_digest, requested_language, beam_size,
-vad_filter, word_timestamps: true, block_stride_s, block_overlap_s,
-transcriber_version}: the same key returns
+vad_filter, quiet_speech, vad_parameters, audio_filter, word_timestamps: true,
+block_stride_s, block_overlap_s, transcriber_version}: the same key returns
 the stored transcript or the active job; a different key (e.g. a changed
-bundle digest, another spoken language) makes a new job.
+bundle digest, another spoken language, Include quiet speech) makes a new job.
 
 Language check (S4 review): the child reports the language it hears
 (asr_worker.check_language) also when the user chose one; language_check()
@@ -69,7 +69,8 @@ def _canonical(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def request_params(media_id: str, engine: str, model: str, language: str, quality: str, vad_filter: bool) -> dict:
+def request_params(media_id: str, engine: str, model: str, language: str, quality: str, vad_filter: bool,
+                   quiet_speech: bool = False) -> dict:
     """The request identity (§5.1). Raises TranscribeRefused when the engine
     or model cannot run."""
     st = asr.engine_status(engine)
@@ -86,7 +87,10 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
     return {"media_id": media_id, "engine": engine,
             "engine_versions": {k: v for k, v in sorted(st["versions"].items())},
             "model": model, "model_digest": info["digest"], "requested_language": language,
-            "beam_size": QUALITY[quality], "vad_filter": bool(vad_filter), "word_timestamps": True,
+            "beam_size": QUALITY[quality], "vad_filter": bool(vad_filter),
+            "quiet_speech": bool(quiet_speech), "vad_parameters": asr.vad_parameters(bool(quiet_speech)),
+            "audio_filter": asr.audio_filter(bool(quiet_speech)),
+            "word_timestamps": True,
             "block_stride_s": asr.BLOCK_STRIDE_S, "block_overlap_s": asr.BLOCK_OVERLAP_S,
             "transcriber_version": asr.TRANSCRIBER_VERSION,
             "untested_combination": not st["tested_combination"]}
@@ -94,7 +98,8 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
 
 def request_key(params: dict) -> str:
     ident = {k: params[k] for k in ("media_id", "engine", "engine_versions", "model", "model_digest",
-                                    "requested_language", "beam_size", "vad_filter", "word_timestamps",
+                                    "requested_language", "beam_size", "vad_filter", "quiet_speech",
+                                    "vad_parameters", "audio_filter", "word_timestamps",
                                     "block_stride_s", "block_overlap_s", "transcriber_version")}
     return hashlib.sha256(_canonical(ident)).hexdigest()
 
@@ -290,6 +295,33 @@ def child_command() -> list:
     return [sys.executable, "-I", str(WORKER)]
 
 
+def decode_args(src, pcm, audio_filter=None, thread_args=()) -> list:
+    """FFmpeg arguments: the first audio stream → 16 kHz mono s16le PCM in
+    the job's temporary folder. The user's file is only read. An ASR-only
+    filter (Include quiet speech) runs after the downmix and resampling, so
+    its sample positions are the PCM's own (it must not delay the audio:
+    tests/test_quiet_speech.py checks the alignment)."""
+    if audio_filter:
+        conv = ["-af", f"aformat=sample_fmts=fltp:channel_layouts=mono,aresample={SR},{audio_filter}"]
+    else:
+        conv = ["-ac", "1", "-ar", str(SR)]
+    return ["-i", str(src), "-map", "0:a:0", "-vn", "-sn", "-dn", *conv,
+            "-acodec", "pcm_s16le", "-f", "s16le", *thread_args, str(pcm)]
+
+
+def worker_request(pcm, samples: int, params: dict, model_path: str, threads: int):
+    """(request for asr_worker, blocks in ms) for a decoded PCM file."""
+    dur_ms = samples * 1000 // SR
+    blocks_ms = tm.plan_blocks(dur_ms, int(params["block_stride_s"] * 1000), int(params["block_overlap_s"] * 1000))
+    blocks_samples = [[s * SR // 1000, min(samples, e * SR // 1000)] for s, e in blocks_ms]
+    req = {"pcm": str(pcm), "sample_rate": SR, "blocks": blocks_samples, "engine": params["engine"],
+           "model_dir": model_path, "model_digest": params["model_digest"],
+           "language": params["requested_language"], "beam_size": params["beam_size"],
+           "vad_filter": params["vad_filter"], "vad_parameters": params.get("vad_parameters"),
+           "languages": list(asr.LANGUAGES), "threads": threads}
+    return req, blocks_ms
+
+
 def _handler(ctx):
     items = ctx.input_items()
     if len(items) != 1:
@@ -316,8 +348,7 @@ def _handler(ctx):
         raise RuntimeError(f"Not enough free disk space for transcription ({need // (1 << 20)} MB needed).")
     t0 = time.monotonic()
     pcm = ctx.tmp_dir / "audio16k.pcm"
-    ctx.ffmpeg(["-i", str(src), "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "1", "-ar", str(SR),
-                "-acodec", "pcm_s16le", "-f", "s16le", *ctx.thread_args(), str(pcm)],
+    ctx.ffmpeg(decode_args(src, pcm, params.get("audio_filter"), ctx.thread_args()),
                duration_s=duration_s, step="Decoding audio", progress_span=DECODE_SPAN)
     if ctx.cancelled():
         raise procs.JobCancelled()
@@ -325,18 +356,13 @@ def _handler(ctx):
     if samples < SR // 10:
         raise RuntimeError("The file's audio is too short to transcribe.")
     dur_ms = samples * 1000 // SR
-    blocks_ms = tm.plan_blocks(dur_ms, int(params["block_stride_s"] * 1000), int(params["block_overlap_s"] * 1000))
-    blocks_samples = [[s * SR // 1000, min(samples, e * SR // 1000)] for s, e in blocks_ms]
+    req, blocks_ms = worker_request(pcm, samples, params, info["path"], ctx.threads)
     ctx.progress(DECODE_SPAN[1], "Transcribing")
     hi = 99.0
 
     def prog(end_ms):
         ctx.progress(min(hi, DECODE_SPAN[1] + (hi - DECODE_SPAN[1]) * end_ms / dur_ms))
     reader = OutputReader(blocks_ms, prog, dur_ms)
-    req = {"pcm": str(pcm), "sample_rate": SR, "blocks": blocks_samples, "engine": params["engine"],
-           "model_dir": info["path"], "model_digest": params["model_digest"],
-           "language": params["requested_language"], "beam_size": params["beam_size"],
-           "vad_filter": params["vad_filter"], "languages": list(asr.LANGUAGES), "threads": ctx.threads}
     run = procs.run_child(ctx.job_id, child_command(), stdin_text=json.dumps(req) + "\n",
                           on_line=reader.line, env=_child_env(), is_cancelled=ctx.cancelled, log=ctx.log,
                           timeout_s=ctx.remaining_s(), name="transcription process")
@@ -349,6 +375,7 @@ def _handler(ctx):
         "engine": params["engine"], "engine_versions": params["engine_versions"],
         "model": params["model"], "model_digest": params["model_digest"], "compute_type": "int8",
         "beam_size": params["beam_size"], "vad_filter": params["vad_filter"], "word_timestamps": True,
+        "quiet_speech": bool(params.get("quiet_speech")),
         "requested_language": params["requested_language"],
         "language_check": language_check(params["requested_language"], reader),
         "language": language,

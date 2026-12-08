@@ -1,5 +1,6 @@
 """
-The language check with a FAKE engine (S4 review §1, §2; always run). The real engine is measured in tests/test_asr_real.py
+The language check and Include quiet speech with a FAKE engine (S4 review
+§2, §3; always run). The real engine is measured in tests/test_asr_real.py
 (English SAPI) and tests/test_asr_multilingual.py (FLEURS, synthetic Chinese).
 
   * a chosen language is always used as given; the child still reports what
@@ -9,7 +10,8 @@ The language check with a FAKE engine (S4 review §1, §2; always run). The real
     engine's own fallback detection are never a definite mismatch
   * Detect automatically transcribes every block in the checked language
   * the check uses at most 3 windows of 30 s of speech, skips a short tail
-  * another spoken language is a distinct request
+  * another spoken language, or Include quiet speech, is a distinct request;
+    the quiet preset reaches FFmpeg (filter) and keeps the default VAD
 """
 import json
 import sys
@@ -131,13 +133,13 @@ def test_check_windows(speech_s, windows):
         assert out is None
 
 
-def test_another_language_is_a_distinct_request(make_user, worker, tone, fake, tmp_path):
+def test_language_and_quiet_speech_make_distinct_requests(make_user, worker, tone, fake, tmp_path):
     req = tmp_path / "req.json"
     fake("ok", detect={"probs": ZH}, reqfile=str(req))
     u = make_user()
     mid = upload(u, project(u), tone["wav"])
     keys = set()
-    for kw in ({"language": "en"}, {"language": "zh"}):
+    for kw in ({"language": "en"}, {"language": "zh"}, {"language": "zh", "quiet_speech": True}):
         r = start(u, mid, **kw)
         assert r.status_code == 202 and r.get_json()["cached"] is False
         drain(worker)
@@ -145,18 +147,42 @@ def test_another_language_is_a_distinct_request(make_user, worker, tone, fake, t
         keys.add(t["request_key"])
         sent = json.loads(req.read_text())
         assert sent["language"] == kw["language"] and sent["languages"] == 99
-    assert len(keys) == 2
+        assert sent["vad_parameters"] is None                              # Include quiet speech keeps the default VAD
+        assert t["result"]["quiet_speech"] is bool(kw.get("quiet_speech"))
+    assert len(keys) == 3
     # the same request again is the stored transcript
-    r = start(u, mid, language="zh")
+    r = start(u, mid, language="zh", quiet_speech=True)
     assert r.status_code == 200 and r.get_json()["cached"] is True
+    assert u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE,
+                  json={**BODY, "quiet_speech": "yes"}).status_code == 400
 
 
-def test_request_key_covers_the_language(monkeypatch):
+def test_quiet_preset_reaches_ffmpeg_and_the_original_is_untouched(make_user, worker, tone, fake, monkeypatch):
+    import hashlib
+    seen = []
+    real = tr.decode_args
+    monkeypatch.setattr(tr, "decode_args", lambda *a, **k: seen.append(a) or real(*a, **k))
+    before = hashlib.sha256(Path(tone["wav"]).read_bytes()).hexdigest()
+    u = make_user()
+    mid = upload(u, project(u), tone["wav"])
+    run(u, worker, mid, quiet_speech=True)
+    run(u, worker, mid, quiet_speech=False)
+    assert seen[0][2] == asr.QUIET_FILTER and seen[1][2] is None
+    args = tr.decode_args("in.wav", "out.pcm", asr.QUIET_FILTER)
+    af = args[args.index("-af") + 1]
+    assert af.endswith(asr.QUIET_FILTER) and "aresample=16000" in af and "channel_layouts=mono" in af
+    assert hashlib.sha256(Path(tone["wav"]).read_bytes()).hexdigest() == before
+
+
+def test_request_key_covers_the_presets(monkeypatch):
     base = {"media_id": "m", "engine": "faster-whisper", "engine_versions": {}, "model": "whisper_base",
             "model_digest": "d", "requested_language": "auto", "beam_size": 5, "vad_filter": True,
+            "quiet_speech": True, "vad_parameters": asr.vad_parameters(True), "audio_filter": asr.audio_filter(True),
             "word_timestamps": True, "block_stride_s": 600,
             "block_overlap_s": 30, "transcriber_version": 2}
     k = tr.request_key(base)
+    assert tr.request_key({**base, "vad_parameters": {"threshold": 0.2}}) != k
+    assert tr.request_key({**base, "audio_filter": "volume=2"}) != k
     assert tr.request_key({**base, "requested_language": "zh"}) != k
     assert asr.TRANSCRIBER_VERSION == 2
 

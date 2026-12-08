@@ -18,6 +18,7 @@ import type { EditResult } from './commands'
 import { CLIP_MOVE_WARNING, clock, languageLabel, languageName, languageNotice, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
 const SHOW_SEGMENTS = 300
+const QUIET_HINT = 'Evens out loud and quiet passages before recognition, so softer speech next to louder speech is less likely to be missed. Only the copy given to the speech recogniser is changed: your file and its playback stay as they are.'
 const LOW_P = 0.5
 
 function useTranscript(mediaId: string | null) {
@@ -135,6 +136,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
   const [language, setLanguage] = useState('auto')
   const [quality, setQuality] = useState<'standard' | 'fast'>('standard')
   const [vad, setVad] = useState(true)
+  const [quiet, setQuiet] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [busy, setBusy] = useState(false)
   const [proposed, setProposed] = useState<ProposedCues | null>(null)
@@ -149,7 +151,8 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
     if (!src || !engine || !chosenModel) return
     setBusy(true); setError(null)
     try {
-      const r = await api.transcribe(src.media.id, { engine: engine.id, model: chosenModel.name, language: lang, quality, vad_filter: vad })
+      const r = await api.transcribe(src.media.id, { engine: engine.id, model: chosenModel.name, language: lang, quality,
+        vad_filter: vad, quiet_speech: quiet })
       setState({ transcript: r.transcript ?? transcript, job: r.job })
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
@@ -229,6 +232,9 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
               <label className="check-row"><input type="radio" name="asr-quality" checked={quality === 'fast'} onChange={() => setQuality('fast')} /> Fast (less accurate)</label>
             </fieldset>
             <label className="check-row"><input type="checkbox" checked={vad} onChange={(e) => setVad(e.target.checked)} /> Skip parts without speech</label>
+            <label className="check-row" title={QUIET_HINT}><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)}
+              data-testid="asr-quiet" aria-describedby="asr-quiet-hint" /> Include quiet speech</label>
+            <p className="small muted" id="asr-quiet-hint">{QUIET_HINT}</p>
             {status?.status === 'untested' && <p className="small warn"><AlertTriangle size={12} /> {status.reason}</p>}
             {!active && (
               <Button size="sm" variant="primary" onClick={() => void start()} disabled={busy || !engine || !chosenModel} data-testid="transcribe-start">
@@ -274,6 +280,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             {res.language ? languageName(res.language) : 'No speech'}{res.language_probability != null ? ` (detected, ${Math.round(res.language_probability * 100)}%)` : ''}
             {check?.status === 'match' && check.probability != null ? ` (chosen; the speech sounds like it, ${Math.round(check.probability * 100)}%)` : ''}
             {check?.status === 'not_checked' && res.requested_language !== 'auto' ? ' (chosen; too little speech to check it)' : ''}
+            {res.quiet_speech ? ' · quiet speech included' : ''}
             {' '}· {res.stats.words} words · {transcript.model} · {res.beam_size === 1 ? 'Fast' : 'Standard'} · took {res.stats.wall_s} s
             {res.untested_combination ? ' · untested combination' : ''}. Words with a probability below {LOW_P} are underlined; select a word to show that moment.
           </p>
