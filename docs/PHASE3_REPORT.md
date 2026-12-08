@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) implemented in one commit (`c97073e`), with review corrections `c16929c` (ducking without a ready envelope is refused) and `588961e` (browser tests: phased loop, fader, Solo, reload); awaiting independent review** (section "S3: Audio" below). S4 and S5 not started; S4 is locked until S3 is accepted. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). S4 and S5 not started; S4 may start only on the owner's separate instruction (not yet given). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -53,7 +53,7 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
-| Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, awaiting review); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
+| Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
 | Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
@@ -2304,6 +2304,31 @@ As before, the regression reruns rewrite earlier screenshots and result files; t
 **Running app server:** after the final build, the server was stopped and restarted from this checkout with `python web_server.py` on port 5000. (The S3 section above said `python app.py`: that was wrong, as this checkout has no `app.py`; the server entry point is `web_server.py`, and that line is corrected.) The served `VideoStudioPage-iscNfwYz.js` is byte-identical (SHA-256) to the build and contains the new probe field, so the server serves this build. The live caption check above ran against this process.
 
 **Unchanged:** the approved architecture, the schema, the packages and dependencies. No ASR package or model, no use of `Testing123.mp4`, no Reels work or branch synchronisation. M6 S4, M6 S5, M7 and M8 not started. **S3 with these corrections awaits independent review; S4 stays locked until S3 is accepted.**
+
+### S3: formally accepted (2026-12-08)
+
+After an independent review, M6 S3 (audio) is **formally accepted**.
+
+- **Reviewed branch:** `phase3/video-studio`
+- **Accepted HEAD:** `815490a4e1fdc9ebb1e5bf6998877b86a3efbe98` (`815490a`)
+
+S3 is the implementation commit `c97073e`. The table lists the three review findings and the commits that closed them:
+
+| Finding | Commit | Fix |
+|---|---|---|
+| 1 | `c16929c` | The audio graph refuses configured ducking when the envelope is missing, is not ready, or does not cover every ducked track |
+| 2 | `588961e` | Real-browser coverage of Quick preview looping with a non-zero phase: the initial partial pass, seam timing, source offsets and continuous playback |
+| 3 | `588961e` | Real-browser coverage of the track fader, Solo, and both surviving a reload |
+| (report) | `815490a` | The corrections, fresh results and evidence (docs only) |
+
+**How the results were checked:** the reviewer reviewed the source changes and the committed evidence. They did **not** rerun the test suites. The test totals in the S3 sections above, including the 1014 pytest passes and the 17 browser suites, are therefore **Claude's own runs**, not results reproduced by the reviewer. The review raised no further blocking findings.
+
+- The statements above that say S3 is "awaiting independent review" describe the state at the time of each report. This acceptance supersedes them.
+- S3 acceptance meets the review condition for S4. It is **not authorisation to begin S4**. M6 S4 (transcription) starts only on the owner's separate instruction. Until then:
+  - no ASR package or model will be installed or downloaded;
+  - `Testing123.mp4` will not be processed.
+- M6 S5 (closeout), M7, M8 and the Reels work have not started. No branches were synchronised.
+- **M6 is not complete.** It is accepted only after S5 closeout.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
