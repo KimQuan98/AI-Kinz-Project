@@ -2588,6 +2588,353 @@ Authorised by the owner on 2026-12-08, starting from HEAD `abafdb7` (plan revisi
 
    This is for the owner and reviewer to decide (S5 or later).
 
+### S4 review corrections (follow-ups to `7d7f58b`, awaiting independent review)
+
+The independent review of `7d7f58b` did not accept S4 and asked for corrections in focused follow-up commits on `phase3/video-studio`. `7d7f58b` and the accepted S3 implementation are unchanged. **S4 is not accepted and M6 is not complete.** S5, M7, M8, Reels and the AI Generator were not started. `Testing123.mp4` was not processed. No schema change. The only new runtime file is a data table (`zh_t2s.json`); no package was added.
+
+| Commit | Review item | Content |
+|---|---|---|
+| `41687fdf691bd2bed6add2a024a066ba58650f28` | §5 | Generate captions dialog warns that cues do not follow moved or trimmed clips |
+| `bc67e5a96f28d2cc849a046210f176e1083c5043` | §1, §2 | "Spoken language", language check on every request, mismatch warning, "Use detected language" |
+| `60510df18539ad2db4be88f616d6b0ed2c19efbc` | §3 | "Include quiet speech": ASR-only level normalisation |
+| `be701c74c5e282c27938c61f350244a87e230787` | §4 | Chinese transcripts written in Simplified characters |
+| `ba6a003f9481570f13a0076dc306f0c6bb27430a` | §3, §4, §6 | Evaluation tooling: pinned FLEURS subset, synthetic Mandarin, `asr_eval.py`, real-engine multilingual tests |
+| (this commit) | §6, §7 | This report section and the plan status line (docs only) |
+
+**Test material** (owner decision 2026-12-08: "Both"; nothing generated is committed):
+
+- **Real speech:** FLEURS (Conneau et al. 2022, https://arxiv.org/abs/2205.12446), dataset `google/fleurs` at pinned revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd`, test split, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), attribution Google and the FLEURS authors.
+  - Subsets: the first 100 Mandarin clips (`cmn_hans_cn`, 1199.8 s) and the first 40 Malay clips (`ms_my`, 495.9 s).
+  - `tools/fetch_fleurs.py` streams only these members of the archives into `%LOCALAPPDATA%/aikinz-test-data/fleurs/<revision>` (outside the repository) with a `NOTICE.txt` carrying the attribution. Every WAV and transcript file is checked against the SHA-256 recorded in `tests/fixtures/fleurs_manifest.json` (committed; hashes only, no audio).
+  - The clips are used unmodified. The verified FLEURS transcripts are the reference.
+  - Limitation: the 40 Malay clips are all from male speakers.
+- **Synthetic Mandarin:** Windows OneCore zh-CN voices (Huihui, Yaoyao, Kangkang; `tests/speechlib_onecore.py`) speaking 40 FLEURS sentences, with word-level truth from the voice's own word boundaries (used for timing).
+- **English:** the existing SAPI fixtures (David, Zira) with word-level truth.
+
+**Conditions** (`tests/asr_eval.py`, built with NumPy from the material):
+
+- `normal`;
+- `quiet_-20dB`, `quiet_-30dB`, `quiet_-40dB` (everything quieter);
+- `mixed_-25dB` (every other unit 25 dB quieter);
+- `mixed_-25dB_noise` (the same over pink noise);
+- `quiet_noise` (quiet speech over noise);
+- `music`, `mixed_music` (a synthetic music bed);
+- each with a 15 s background-only gap in the middle, to count false words.
+
+Chinese is scored by characters (CER), Malay and English by words (WER). Substitutions (S), deletions (D) and insertions (I) are reported separately. Every number below went through the job's own path (FFmpeg decode with the ASR-only filter, the real `asr_worker.py` child, the output reader's validation, the block merge, the language check and the Simplified conversion); only the database is left out. Model `whisper_base`, int8 on the CPU, unless stated otherwise.
+
+#### §5: the clip-movement warning (`41687fdf691bd2bed6add2a024a066ba58650f28`)
+
+The Generate captions dialog now shows, above "Add captions" and before anything is applied:
+
+> Generated captions are placed at their current timeline positions. If you move or trim the source clips afterwards, the captions will not automatically follow them. Arrange your clips before generating captions.
+
+The S2 behaviour is unchanged: no schema change, no link between cues and clips. Tests:
+
+- vitest: the exact text;
+- browser (`phase3_m6_flow` step 6, check `s4r_generate_dialog_warns_clips_do_not_follow`): the warning is visible with the exact text while "Add captions" is shown and no cue exists yet.
+
+#### §1–§2: spoken language and the mismatch warning (`bc67e5a96f28d2cc849a046210f176e1083c5043`)
+
+- **Spoken language, not translation.** The field is labelled "Spoken language". Its hint says the transcript is written in the language spoken and that this is not a translation (no translation feature exists). Whisper's translate task is never used.
+- **Language check.** On the first block with at least 1 s of speech, the child takes the speech (Silero VAD), runs Whisper's language identification on up to 3 windows of 30 s and averages the probabilities.
+  - With **Detect automatically**, every block is transcribed in the detected language.
+  - With a **chosen language**, the check still runs, and the choice is **always used as given**: it is never silently overridden.
+- **Status** (`language_check` in the result):
+  - `match`;
+  - `mismatch`: the check is confident (p ≥ 0.80) and gives the chosen language at most 0.10;
+  - `uncertain`: a different language, but below those limits, or a closely related pair such as Malay/Indonesian. It is worded as a possibility only: "The speech may be …";
+  - `auto`;
+  - `not_checked`: too little speech.
+  The engine's own fallback detection is never a definite mismatch.
+- **Warning.** On a mismatch the panel shows the approved text, for example "You selected English, but the speech appears to be Chinese (zh, 100%). Transcribing with the wrong language may produce incorrect text and unreliable word timings.", with the button **Use detected language**. The same warning appears in the Generate captions dialog.
+- **Request key.** Another spoken language is a distinct request key. "Use detected language" therefore starts a new job rather than returning the old transcript. Transcriber version 2.
+
+**Detection calibration on single real clips** (`asr_eval.py detect`, each clip on its own, median about 10 s):
+
+| Truth | Clips | Detected | Probability of the detected language | Probability of the true language |
+|---|---|---|---|---|
+| Chinese (FLEURS) | 100 | zh 100 | min 0.959, median 0.997 | min 0.959 |
+| Malay (FLEURS) | 40 | ms 23, **id 17** | min 0.365, median 0.77 | min 0.047, median 0.467 |
+| English (SAPI) | 12 | en 12 | min 0.998 | min 0.998 |
+
+Whisper base often hears short Malay clips as Indonesian, with the Malay probability as low as 0.05. That is why ms/id is a "close" pair, and never a definite mismatch. On the whole Malay recording (496 s, three windows averaged), automatic detection chose **ms** (0.73).
+
+**Correct and wrong choices** (job path, real engine):
+
+| Recording | Chosen | Status | Detected | Transcribed in |
+|---|---|---|---|---|
+| FLEURS Chinese, 100 clips | auto | auto | zh 0.9988 | zh |
+| FLEURS Chinese, 100 clips | zh | match | zh 0.9988 | zh |
+| FLEURS Malay, 40 clips | auto | auto | ms 0.7337 | ms |
+| FLEURS Malay, 40 clips | ms | match | ms 0.7337 | ms |
+| FLEURS Chinese, 8 clips | en (wrong) | **mismatch** | zh 0.9972 | en (as chosen) |
+| SAPI English | zh (wrong) | **mismatch** | en 0.9991 | zh (as chosen) |
+
+The browser check repeats the last case in the real app. It chooses Chinese for English speech, gets the warning, and clicks "Use detected language", which gives a new English job with a different request key and status `match`.
+
+#### §3: quiet speech (`60510df18539ad2db4be88f616d6b0ed2c19efbc`)
+
+**What was measured.** Five configurations through the job path, on every condition, for real Chinese (FLEURS, 20 clips), synthetic Mandarin (40 sentences) and English (SAPI):
+
+- `vad_default`: faster-whisper's Silero defaults, the existing behaviour;
+- `vad_off`;
+- `vad_sensitive`: a less aggressive VAD (threshold 0.3, neg_threshold 0.15, 2 s minimum silence, 600 ms padding);
+- `norm_vad`: level normalisation and the default VAD;
+- plus further variants (normalisation with the sensitive VAD, FFmpeg `speechnorm`), dropped after the first rounds as no better than `norm_vad`.
+
+**Where speech is lost.** Uniformly quiet speech is not the problem: even at −40 dB the default loses nothing extra, because Whisper and the VAD work on relative levels. The real failure is **quiet speech next to loud speech**. There, the default drops most of the quiet passages.
+
+Quiet units are the clips or sentences made 25 dB quieter; "quiet lost" counts their characters or words that are missing.
+
+| Material, condition | Config | Error rate | S / D / I | Quiet lost | Units fully missed | False words in gap |
+|---|---|---|---|---|---|---|
+| FLEURS zh, `mixed_-25dB` | default VAD | 0.493 | 61 / 265 / 3 | **252 / 351** | 7 | 0 |
+| | VAD off | 0.228 | 106 / 37 / 9 | 25 / 351 | 1 | 0 |
+| | sensitive VAD | 0.498 | 63 / 267 / 2 | 254 / 351 | 7 | 0 |
+| | **Include quiet speech** | **0.196** | 108 / 16 / 7 | **4 / 351** | 0 | 0 |
+| FLEURS zh, `mixed_-25dB_noise` | default VAD | 0.580 | 46 / 339 / 2 | 327 / 351 | 8 | 0 |
+| | VAD off | 0.412 | 94 / 177 / 4 | 163 / 351 | 3 | 0 |
+| | sensitive VAD | 0.505 | 74 / 260 / 3 | 248 / 351 | 7 | 0 |
+| | **Include quiet speech** | **0.240** | 117 / 35 / 8 | **23 / 351** | 1 | 0 |
+| FLEURS zh, `mixed_music` | default VAD | 0.516 | 63 / 278 / 3 | 266 / 351 | 8 | 0 |
+| | VAD off | 0.235 | 116 / 34 / 7 | 21 / 351 | 1 | 0 |
+| | sensitive VAD | 0.531 | 67 / 285 / 2 | 272 / 351 | 8 | 0 |
+| | **Include quiet speech** | **0.196** | 107 / 16 / 8 | **4 / 351** | 0 | 0 |
+| Synthetic zh, `mixed_-25dB` | default VAD | 0.380 | 110 / 426 / 1 | 406 / 746 | 10 | 0 |
+| | VAD off | 0.206 | 128 / 163 / 1 | 142 / 746 | 4 | 0 |
+| | sensitive VAD | 0.320 | 113 / 339 / 1 | 318 / 746 | 7 | 0 |
+| | **Include quiet speech** | **0.117** | 117 / 48 / 0 | **27 / 746** | 0 | 0 |
+| Synthetic zh, `mixed_-25dB_noise` | default VAD | 0.508 | 73 / 645 / 0 | 619 / 746 | 16 | 0 |
+| | VAD off | 0.400 | 89 / 476 / 0 | 453 / 746 | 11 | 0 |
+| | sensitive VAD | 0.381 | 104 / 435 / 0 | 414 / 746 | 10 | 0 |
+| | **Include quiet speech** | **0.198** | 160 / 114 / 6 | **94 / 746** | 2 | 1 |
+| Synthetic zh, `mixed_music` | default VAD | 0.385 | 135 / 406 / 3 | 387 / 746 | 9 | 0 |
+| | VAD off | 0.398 | 118 / 441 / 3 | 406 / 746 | 11 | 9 |
+| | sensitive VAD | 0.316 | 147 / 297 / 3 | 268 / 746 | 8 | 0 |
+| | **Include quiet speech** | **0.126** | 133 / 41 / 4 | **19 / 746** | 0 | 1 |
+
+**Other conditions** (no quiet-after-loud passages). Include quiet speech stays within a few points of the default:
+
+| Material | Condition | Default VAD | VAD off | Sensitive VAD | Include quiet speech |
+|---|---|---|---|---|---|
+| FLEURS zh (CER) | normal | 0.189 | 0.258 | 0.181 | 0.190 |
+| | quiet −20 / −30 / −40 dB | 0.198 / 0.214 / 0.193 | 0.199 / **0.438** / **0.432** | 0.235 / 0.198 / 0.246 | 0.187 / 0.181 / 0.193 |
+| | quiet over noise | 0.261 | 0.241 | 0.243 | 0.265 |
+| | music | 0.187 | 0.255 | 0.190 | 0.204 |
+| Synthetic zh (CER) | normal | 0.119 | 0.117 | 0.126 | 0.117 |
+| | quiet −20 / −30 / −40 dB | 0.116 / 0.129 / 0.132 | 0.124 / 0.195 / 0.131 | 0.128 / 0.134 / 0.132 | 0.132 / 0.134 / 0.124 |
+| | quiet over noise | 0.159 | 0.152 | 0.161 | 0.153 |
+| | music | 0.127 | 0.131 | 0.182 | 0.158 |
+| English SAPI (WER) | all 9 conditions | 0.005–0.010 | 0.005–0.039 | 0.005–0.013 | 0.005–0.010 |
+
+Notes on these tables:
+
+- Under VAD off, FLEURS zh at −40 dB had 20 false characters in the gap.
+- In English, quiet words were never lost (0 of 195 in every mixed condition, for every config). The differences are in timing and false words:
+  - word-start p95 was 180–205 ms with Include quiet speech, against 185–485 ms with the default VAD and 480–580 ms with VAD off;
+  - VAD off added a false word in the gap in all 9 conditions and the sensitive VAD in 4; the default VAD and Include quiet speech added none.
+
+**Decision, and why:**
+
+- The **sensitive VAD was rejected.** A lower threshold does not recover quiet passages next to loud ones (252 → 254 of 351 lost). It also adds false words and worsens English timing.
+- **VAD off was rejected.** It sometimes helps, but it loses whole stretches in other conditions (FLEURS zh at −30/−40 dB: CER 0.44), invents words in background-only gaps, and has the worst timing.
+- **Level normalisation with the default VAD** is the only setting that consistently recovers quiet speech (72–93 % lost by default → 1–13 %) without false words or worse timing.
+- "Include quiet speech" is therefore FFmpeg `dynaudnorm=f=250:g=15:p=0.9:m=20:s=0`, the VAD unchanged (`asr.QUIET_VAD = None`, kept as a hook so the comparison can be re-run).
+
+**The ASR-only path.** The filter runs on the temporary 16 kHz mono PCM in the job's folder, after the downmix and resampling. Its properties are tested in `tests/test_quiet_speech.py` (FFmpeg only, always run):
+
+- the user's file is only read, and is byte-identical afterwards;
+- playback is unaffected;
+- the output has the same number of samples, and the cross-correlation lag is 0, so timestamps are preserved;
+- quiet bursts are raised by at least 10 dB, and a 25 dB loud/quiet difference shrinks below 12 dB;
+- the peak stays below 0 dBFS (no clipping);
+- the noise floor rises by no more than the filter's 26 dB maximum gain;
+- no noise reduction is applied.
+
+The option is off by default. It is part of the request key, recorded in the result, and shown in the transcript's summary line.
+
+**Include quiet speech also helped on ordinary real recordings.** The FLEURS speakers were recorded at different levels. On the 100 Chinese clips, Include quiet speech gave CER 0.199 against 0.218, with deletions down from 261 to 142, and recovered 4 whole clips the default dropped. On Malay it gave WER 0.358 against 0.387. **Recommendation for the owner and reviewer:** consider making it the default. This was **not** changed here, as it is outside the review's scope.
+
+#### §4: Chinese accuracy and Simplified characters (`be701c74c5e282c27938c61f350244a87e230787`)
+
+**Finding.** Whisper base writes Mandarin in a mixture of Traditional and Simplified characters. Against the Simplified FLEURS reference, that alone made more than half of the errors. An initial prompt in Simplified, the usual fix, was measured on the 100 real clips and **rejected**:
+
+| Model, variant (direct, 100 FLEURS clips) | CER | Deletions | Clips mostly missed |
+|---|---|---|---|
+| base, as written | 0.431 | 159 | 0 |
+| base, short Simplified prompt | 0.231 | **263** | **3** |
+| base, longer Simplified prompt | 0.227 | 238 | 2 |
+| base, `hotwords` | 0.454 (Traditional remained) | | 5 |
+| **base, as written + character conversion** | **0.195** | 160 | **0** |
+| small, as written (already Simplified) | 0.152 | 227 | 3 |
+
+The prompts make the model skip whole sentences. On 5 synthetic sentences, a prompt lost 38 s of speech. A character-for-character conversion after recognition fixes the script without changing what was recognised.
+
+**The conversion** (`studio_api/video/zh_script.py`, table `zh_t2s.json`, 2622 pairs):
+
+- It is applied to segment and word text when the transcript's language is zh, whether chosen or detected.
+- One character becomes one character, so word timings and lengths are unchanged.
+- The table is generated by `tools/gen_zh_t2s.py` from Windows `LCMapStringEx(LCMAP_SIMPLIFIED_CHINESE)`:
+  - with fixes for its gaps (後→后, 於→于, 麽/麼→么, 爲→为, 衆→众, 鍾→钟);
+  - without the characters that are also ordinary Simplified characters (著 瞭 乾 藉 徵 夥), which are left as written.
+- The result records `chinese_script: "simplified"` and `script_converted_chars`; `chinese_script` is part of the request key. The panel notes "Simplified characters".
+- **Limitation:** a character table cannot resolve phrase-dependent cases (for example 乾 in 乾坤 vs 干), so those stay as Whisper wrote them.
+
+**Accuracy on real Mandarin** (FLEURS `cmn_hans_cn`, 100 clips, 1199.8 s, so two blocks and one merge boundary; job path; auto and zh chosen gave identical text):
+
+| Model | Setup | CER | S / D / I | Low-confidence words (p < 0.5) | Clips fully missed | Wall time |
+|---|---|---|---|---|---|---|
+| base | as Whisper writes it | 0.446 | 1270 / 261 / 29 | 312 of 3270 | 4 | 70 s |
+| base | **Simplified (new default)** | **0.218** | 472 / 261 / 29 | 312 of 3270 | 4 | 63–70 s |
+| base | Simplified + Include quiet speech | **0.199** | 520 / 142 / 34 | 349 | 0 | 67–82 s |
+| small | Simplified | **0.126** | 289 / 135 / 17 | 186 | 0 | 185–202 s |
+
+**Accuracy on real Malay** (FLEURS `ms_my`, 40 clips, 495.9 s; reference lower-cased, punctuation removed):
+
+| Model | Setup | WER | S / D / I | Low-confidence words | Clips fully missed |
+|---|---|---|---|---|---|
+| base | default | 0.387 | 236 / 53 / 21 | 135 | 1 |
+| base | Include quiet speech | 0.358 | 219 / 48 / 20 | 122 | 1 |
+| small | default | **0.208** | 142 / 9 / 16 | 53 | 0 |
+
+**Timing.** FLEURS has no word times, so Chinese word timing was measured on synthetic Mandarin, against the voice's own word boundaries (40 sentences, `normal`): word-start error median 76 ms, p95 281 ms (English SAPI: median 80 ms, p95 205 ms). In the real-Chinese job runs:
+
+- every word lies inside its segment (`start ≤ word.start < word.end ≤ end`), and starts are in order;
+- the segment text equals the joined word text;
+- no words fell outside the speech, and none in background-only gaps.
+
+**Low-confidence words.** Words with p < 0.5 are underlined in the transcript. The browser check `s4r_low_confidence_words_underlined` verifies that the underlined words are exactly the API's words with p < 0.5, in order.
+
+**既如此 → 如此 (the owner's example).** The owner's recording was not used (Testing123.mp4). The phrase was reproduced with the synthetic voices:
+
+| Model | VAD on | VAD off | With hotwords | Confidence of the first character |
+|---|---|---|---|---|
+| base | 即如此 | 即如此 | 即如此 | 即 0.26 (underlined) |
+| small | 既如此 | 既如此 | 既如此 | 既 0.97 |
+
+The first character's sound was heard: what failed was which character to write. 既如此 is an uncommon literary phrase, and 既 (jì) has one-syllable homophones such as 即 and 记. The base model writes one of those, or drops it, as in the owner's case, and marks it with low confidence. It is **not** caused by speech detection (VAD on and off are identical) or by caption formatting. The common phrasing 既然如此 is correct with both models (0.98 and above). In the real-Chinese runs with the default VAD, the first character of a clip was lost in 4 of 100 clips, and in each case the whole clip was missed (with Include quiet speech: 2 clips, none missed). A dropped first character inside a clip is not a systematic loss. The fix for such cases is the small model (more accurate and about 3× slower), or editing the underlined word.
+
+**Honest summary.** With base, real Mandarin is about 1 character in 5 wrong, and Malay about 1 word in 3. That is usable for rough captions to be reviewed, not for unedited publishing. The small model roughly halves both error rates.
+
+#### Evaluation tooling and real-engine tests (`ba6a003f9481570f13a0076dc306f0c6bb27430a`)
+
+- `tools/fetch_fleurs.py` and `tests/fixtures/fleurs_manifest.json`: the pinned, hash-checked FLEURS subset (see above).
+- `tests/speechlib_onecore.py`: Windows OneCore voices through WinRT, with word boundaries. Skipped when no zh-CN voice is installed.
+- `tests/asr_eval.py`: the evaluation above. CLI only, not collected by pytest. Its functions are used by the tests.
+- `tests/test_asr_multilingual.py`: real-engine regression tests. They are skipped unless `AIKINZ_TEST_ASR` names an installed model and the FLEURS subset is fetched. The bounds are set from the measurements plus a margin:
+  - detection: Chinese at least 95 %, English 100 %, Malay as ms or id at least 90 %;
+  - a correct choice is a match, and a wrong choice is a definite mismatch transcribed as chosen;
+  - Chinese CER at most 0.25, through the job and the database, with:
+    - two blocks;
+    - Simplified output with none of the table's Traditional characters left;
+    - segment text equal to its words;
+    - valid, ordered word times;
+  - Malay WER at most 0.43;
+  - on real Chinese in the mixed quiet conditions, Include quiet speech loses at most 12 % of the quiet characters, where the default loses at least 50 %, with no more false words;
+  - on synthetic Mandarin: timing median at most 150 ms and p95 at most 400 ms; over noise, Include quiet speech loses at most 25 % of the quiet characters.
+
+**Commands** (each writes JSON lines; outputs outside the repository):
+
+```
+python tools/fetch_fleurs.py
+python tests/asr_eval.py detect --out detect.jsonl
+python tests/asr_eval.py fleurs --configs vad_default_as_written,vad_default,norm_vad --dump dump --out fleurs_base.jsonl
+python tests/asr_eval.py quiet --lang zh --units 20 --configs vad_default,vad_off,vad_sensitive,norm_vad --out quiet_zh.jsonl
+python tests/asr_eval.py quiet --lang zh_tts --configs vad_default,vad_off,vad_sensitive,norm_vad --out quiet_zh_tts.jsonl
+python tests/asr_eval.py quiet --lang en --configs vad_default,vad_off,vad_sensitive,norm_vad --out quiet_en.jsonl
+python tests/asr_eval.py fleurs --model whisper_small --configs vad_default --out fleurs_small.jsonl
+```
+
+#### S4 follow-ups from owner testing
+
+The owner tested the corrected S4 in the app on their own screen recording (a Chinese film clip with music and effects, `Screen_Recording_2026-01-10_125423…mp4`; not `Testing123.mp4`). Each follow-up below is its own commit. None of them changes the schema, the packages or the architecture.
+
+| Commit | Owner report | Change |
+|---|---|---|
+| `a898d73e9d9aacd329a6961504ddb97430480ecf` | "add the multiple selection or select ALL checkbox … delete the selected caption in one shot" | A tick box on each caption row and a Select all box. Shift+click ticks a range. "Delete selected (N)" removes them as one undo step. Ticks belong to the current caption track only. |
+| `2caf20276c7c13c8eda837dc7a7b3529c2caf08b` | "The text still not sync between the voice" | Generated captions also end where Whisper ends a segment (once the cue lasts the minimum duration), not only at punctuation. The Include quiet speech hint now warns about films. |
+| `95ca6a67ea8f72136263c49f032c68262dbc4627` | "如此" for "既如此", "趁其毕" for "趁其病" | Owner amendment A2: Whisper large-v3-turbo as an optional Model Center download |
+
+**Captions out of sync.** Whisper often writes Chinese without punctuation. Cues were closed only at a sentence end or at the maximum length, so one cue could run across a pause into the next line of dialogue, and appeared too early or stayed too long. A cue now also closes at the end of a Whisper segment once it lasts the minimum duration (Whisper segments follow pauses). On the owner's transcript this gives 159 cues instead of 109. Tests: `test_a_segment_end_closes_an_unpunctuated_cjk_cue` and `test_a_segment_shorter_than_min_s_does_not_close`.
+
+**Owner film evaluation** (0:25–2:05 of the owner's recording, 18 burned-in subtitle lines as the reference). A line counts as found when at least half its characters are recognised. "Characters" is the share of reference characters recognised. Measured outside the app, with the same engine and settings:
+
+| Model, setting | Lines found (of 18) | Characters | Wall time |
+|---|---|---|---|
+| base | 15 | 0.648 | 2.0 s |
+| base + Include quiet speech | 13 | 0.586 | |
+| base, VAD off | 16 | 0.688 | |
+| small | 13 | 0.711 | 5.7 s |
+| small + Include quiet speech | 11 | 0.680 | |
+| **large-v3-turbo** | 15 | **0.797** | 9.5 s |
+
+- Include quiet speech made the film **worse** with both models, because it raises the music and effects as well. Its hint now says: "Use it for conversations and talks; on films and videos with loud music or sound effects it raises those too and can make the result worse."
+- Turbo fixes 趁其病, 机会, 何尝不是 and other words base got wrong.
+- Every model still writes 如此 for 既如此. 所谓正道 and 也不过是背后偷袭的伪君子 are still missed in the full run.
+
+**Owner amendment A2: Whisper large-v3-turbo** (owner decision 2026-12-08, "yes" to adding it as an optional download; recorded in `PHASE3_M6_PLAN.md`).
+
+- Bundle `whisper_large_v3_turbo`:
+  - source `mobiuslabsgmbh/faster-whisper-large-v3-turbo` at pinned revision `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf`, MIT licence;
+  - 5 files and 1,621,665,983 bytes, each file with an exact size and SHA-256;
+  - digest `78205d5270f32160d139b004fa07589148ff3ee00df4267061c8f8b14a716f1d`.
+- It is optional and never the default. The per-bundle cap rises from 1 GiB to 2 GiB for it; the low-disk check is unchanged.
+- It was installed through the app's own downloader in 122 s, with every size and hash verified.
+- Speed (`tests/perf_transcribe.py`, the 10-minute fixture, 12 threads, int8 CPU):
+
+  | Quality | Real-time factor | Peak memory | Words recognised (reference 1225) |
+  |---|---|---|---|
+  | Standard | 0.228 | 1878 MB | 1226 |
+  | Fast | 0.209 | 1878 MB | 1225 |
+
+  `MEASURED_RTF` is 0.23, so the time limit is 15 min + 3 × 0.23 × the duration. That is about 5 × slower than base (0.045) and 2 × slower than small (0.11). On speech with long silences it is faster (0.076 on the film clip).
+
+Real-engine results with turbo (`AIKINZ_TEST_ASR=whisper_large_v3_turbo`, the same FLEURS and synthetic material as for base):
+
+| Measure | base | large-v3-turbo |
+|---|---|---|
+| Chinese CER, 100 FLEURS clips (S / D / I) | 0.218 (472 / 261 / 29) | **0.089** (162 / 129 / 19) |
+| Malay WER, 40 FLEURS clips (S / D / I) | 0.387 (236 / 53 / 21) | **0.125** (44 / 48 / 8) |
+| Low-confidence words, Chinese | 312 of 3270 | 45 of 3392 |
+| Clips fully missed, Chinese | 4 | 0 |
+| Detection: zh, en, Malay as ms or id | 100 %, 100 %, 100 % (ms 58 %) | 100 %, 100 %, 100 % (ms 75 %) |
+| Wrong choice (en for zh / zh for en) | mismatch, 0.997 / 0.999 | mismatch, 0.998 / 1.000 |
+| Synthetic Mandarin word start, median / p95 | 76 / 296 ms | 61 / **466** ms |
+| Quiet characters lost by default, FLEURS `mixed_-25dB` / `_noise` / `_music` | 252 / 327 / 266 of 351 | 63 / 89 / 193 of 351 |
+| Same, with Include quiet speech | 4 / 23 / 4 of 351 | 4 / 4 / 4 of 351 |
+
+- Turbo cuts Chinese errors by 60 % and Malay errors by 68 %.
+- Its word-start p95 is worse: 466 ms against 296 ms. A few word times are less precise, while the median is better.
+- On synthetic Mandarin turbo inserted 62 characters (base 0). 22 of its characters fall outside the spoken sentences; base had none. Reviewing the captions is still needed.
+- Turbo's limits in `tests/test_asr_multilingual.py`: CER ≤ 0.11, WER ≤ 0.16 and p95 ≤ 550 ms. The test's premise that the default loses quiet speech is lowered to ≥ 8 % for turbo, because turbo drops far less of it.
+- The 2 tests that hard-coded the old timing and quiet-loss limits now read them per model. The base limits are unchanged.
+
+#### Fresh results after the corrections
+
+Run on 2026-12-08 at `95ca6a67ea8f72136263c49f032c68262dbc4627` (A2) plus this docs commit. The machine is a 16-thread AMD CPU with no GPU in use; Python 3.12.10, faster-whisper 1.2.1, CTranslate2 4.9.0. The working directory is `video_editor`.
+
+| Command | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest -q` | **1234 passed, 37 skipped** (the skips are the real-engine and optional-tool tests) |
+| `.venv\Scripts\python -m pytest -q tests/test_model_bundles.py tests/test_transcribe_job.py tests/test_asr_multilingual.py tests/test_cues_from_transcript.py` (after A2) | 153 passed, 11 skipped |
+| `set AIKINZ_TEST_ASR=whisper_base` then `pytest tests/test_asr_multilingual.py -rs` | 11 passed (S4 corrections run) |
+| `set AIKINZ_TEST_ASR=whisper_large_v3_turbo` then `pytest tests/test_asr_multilingual.py -rs` | 8 passed, 3 failed against the base timing and quiet-loss bounds. With the per-model bounds of A2, those 3 passed (`-k "mixed_-25dB or synthetic"`) |
+| `.venv\Scripts\python tests/perf_transcribe.py --models whisper_large_v3_turbo` | RTF 0.228 Standard, 0.209 Fast, peak 1878 MB |
+| `cd frontend && npx vitest run` | **358 passed** |
+| `npx tsc -b --noEmit`, `npx oxlint`, `npm run build` | no errors, no warnings, built |
+| browser suites, `AIKINZ_TEST_ASR=whisper_base` | **17 of 17 suites pass**; `phase3_m6_flow` 61/61, no console errors |
+
+Browser suite notes:
+
+- `phase3_m6_flow` includes the S4 checks: the language mismatch and "Use detected language", the low-confidence underline, the clip-movement warning, and `caption_bulk_delete_ticked_one_undo`.
+- `phase3_m3_flow` (`zoom_stops_at_limit`) and `phase3_m6_keyboard_a11y` (`kb_select_all`, 28/29) failed once while the 33-minute turbo test was using the CPU. Rerun alone on an idle machine, they passed: m3 all checks, keyboard 29/29. Neither area changed in S4.
+- Screenshots 67–69 and `e2e-m6-results.json` are updated. The other suites' screenshots only re-render and were not committed.
+
+**Running app server:** the owner's `web_server.py` process started before these changes runs the old parent code, while each transcription child loads the new `asr_worker.py` from disk. The new language line therefore fails there with "the transcription engine produced an unexpected line". **The server must be restarted** (and the frontend rebuilt, which was done) before testing in the app.
+
+**Unchanged:** `7d7f58b`, the accepted S3 implementation, the schema, the packages and dependencies, and the approved architecture. **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

@@ -6,6 +6,7 @@
     "s2_vtt_import_with_report": true,
     "s2_import_undo_redo": true,
     "s2_import_checkpoint": true,
+    "caption_bulk_delete_ticked_one_undo": true,
     "s3_lane_drag_move_and_trim": true,
     "s3_time_fields_type_and_nudge": true,
     "s3_split_merge_delete_add": true,
@@ -41,6 +42,18 @@
     "ux_language_disabled_on_locked_track": true,
     "ux_fonts_only_needed_faces_are_fetched": true,
     "ux_font_menu_12_families_in_4_groups": true,
+    "s4_real_progress_then_transcript": true,
+    "s4r_low_confidence_words_underlined": true,
+    "s4r_generate_dialog_warns_clips_do_not_follow": true,
+    "s4_generated_captions_inside_clip_within_rules": true,
+    "s4_generate_is_one_undoable_edit": true,
+    "s4_generate_checkpoint": true,
+    "s4r_spoken_language_label_and_hint": true,
+    "s4r_wrong_language_is_warned": true,
+    "s4r_use_detected_language_retranscribes": true,
+    "s4_cancel_stops_child": true,
+    "s4_cancel_saves_nothing": true,
+    "s4_clear_during_run_leaves_nothing": true,
     "box_selects_3_clips_on_2_tracks": true,
     "box_add_with_ctrl_shift_and_escape_cancels": true,
     "plain_drag_still_moves_the_playhead": true,
@@ -142,29 +155,44 @@
         ]
       ]
     },
+    "bulk_delete": {
+      "range": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "mixed": true,
+      "all": " Delete selected (4)",
+      "kept": [
+        "The last one"
+      ],
+      "undo": 4,
+      "redo": 1
+    },
     "editing": {
       "after_drag": [
         {
           "end_us": 2000000,
-          "id": "q_2alkqv4x",
+          "id": "q_q3twv264",
           "start_us": 500000,
           "text": "Hello there & welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_6acndnf8",
+          "id": "q_byk7673r",
           "start_us": 2000000,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_f07ufwwr",
+          "id": "q_15wkqqiq",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_ltelhil7",
+          "id": "q_mbcwrs4p",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -172,25 +200,25 @@
       "after_fields": [
         {
           "end_us": 2000000,
-          "id": "q_2alkqv4x",
+          "id": "q_q3twv264",
           "start_us": 500000,
           "text": "Hello there and welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_6acndnf8",
+          "id": "q_byk7673r",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_f07ufwwr",
+          "id": "q_15wkqqiq",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_ltelhil7",
+          "id": "q_mbcwrs4p",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -201,25 +229,25 @@
       "final": [
         {
           "end_us": 2000000,
-          "id": "q_2alkqv4x",
+          "id": "q_q3twv264",
           "start_us": 500000,
           "text": "Hello there\nand welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_6acndnf8",
+          "id": "q_byk7673r",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 5500000,
-          "id": "q_9bu7xybq",
+          "id": "q_ekzuy2tw",
           "start_us": 4500000,
           "text": "New caption"
         },
         {
           "end_us": 6000000,
-          "id": "q_f07ufwwr",
+          "id": "q_15wkqqiq",
           "start_us": 5500000,
           "text": "\u4e2d\u6587 caption"
         }
@@ -227,327 +255,327 @@
     },
     "overlay": {
       "Inter|HHHH": {
-        "browser_h": 120.15,
+        "browser_h": 120.46,
         "libass_h": 120,
-        "ratio_h": 1.0012,
-        "browser_w": 462.1,
+        "ratio_h": 1.0038,
+        "browser_w": 462.46,
         "libass_w": 462,
-        "ratio_w": 1.0002,
+        "ratio_w": 1.001,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Inter"
       },
       "Noto Sans|HHHH": {
-        "browser_h": 93.74,
+        "browser_h": 94.15,
         "libass_h": 94,
-        "ratio_h": 0.9972,
-        "browser_w": 364.4,
+        "ratio_h": 1.0016,
+        "browser_w": 365.54,
         "libass_w": 365,
-        "ratio_w": 0.9984,
+        "ratio_w": 1.0015,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Noto Sans"
       },
       "Noto Sans SC|HHHH": {
-        "browser_h": 100.34,
+        "browser_h": 101.08,
         "libass_h": 101,
-        "ratio_h": 0.9935,
-        "browser_w": 374.96,
+        "ratio_h": 1.0008,
+        "browser_w": 373.85,
         "libass_w": 375,
-        "ratio_w": 0.9999,
+        "ratio_w": 0.9969,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Noto Sans SC"
       },
       "Inter|Hi \u4e2d\u6587": {
-        "browser_h": 135.99,
+        "browser_h": 135.69,
         "libass_h": 135,
-        "ratio_h": 1.0073,
-        "browser_w": 466.06,
+        "ratio_h": 1.0051,
+        "browser_w": 466.62,
         "libass_w": 466,
-        "ratio_w": 1.0001,
+        "ratio_w": 1.0013,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Inter"
       },
       "Inter|HHHH|bold": {
-        "browser_h": 120.15,
+        "browser_h": 120.46,
         "libass_h": 120,
-        "ratio_h": 1.0012,
-        "browser_w": 472.67,
+        "ratio_h": 1.0038,
+        "browser_w": 473.54,
         "libass_w": 472,
-        "ratio_w": 1.0014,
+        "ratio_w": 1.0033,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Inter"
       },
       "Roboto|HHHH": {
-        "browser_h": 108.26,
+        "browser_h": 108.0,
         "libass_h": 108,
-        "ratio_h": 1.0024,
-        "browser_w": 409.29,
+        "ratio_h": 1.0,
+        "browser_w": 409.85,
         "libass_w": 406,
-        "ratio_w": 1.0081,
+        "ratio_w": 1.0095,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Roboto"
       },
       "Roboto|HHHH|bold": {
-        "browser_h": 108.26,
+        "browser_h": 108.0,
         "libass_h": 108,
-        "ratio_h": 1.0024,
-        "browser_w": 411.93,
+        "ratio_h": 1.0,
+        "browser_w": 411.23,
         "libass_w": 407,
-        "ratio_w": 1.0121,
+        "ratio_w": 1.0104,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Roboto"
       },
       "Open Sans|HHHH": {
-        "browser_h": 99.02,
+        "browser_h": 99.69,
         "libass_h": 99,
-        "ratio_h": 1.0002,
-        "browser_w": 382.89,
+        "ratio_h": 1.007,
+        "browser_w": 382.15,
         "libass_w": 382,
-        "ratio_w": 1.0023,
+        "ratio_w": 1.0004,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Open Sans"
       },
       "Open Sans|HHHH|bold": {
-        "browser_h": 100.34,
+        "browser_h": 99.69,
         "libass_h": 99,
-        "ratio_h": 1.0136,
-        "browser_w": 401.37,
+        "ratio_h": 1.007,
+        "browser_w": 400.15,
         "libass_w": 400,
-        "ratio_w": 1.0034,
+        "ratio_w": 1.0004,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Open Sans"
       },
       "Lato|HHHH": {
-        "browser_h": 101.66,
+        "browser_h": 102.46,
         "libass_h": 101,
-        "ratio_h": 1.0066,
-        "browser_w": 406.65,
+        "ratio_h": 1.0145,
+        "browser_w": 407.08,
         "libass_w": 406,
-        "ratio_w": 1.0016,
+        "ratio_w": 1.0027,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Lato"
       },
       "Lato|HHHH|bold": {
-        "browser_h": 102.98,
+        "browser_h": 102.46,
         "libass_h": 102,
-        "ratio_h": 1.0096,
-        "browser_w": 413.25,
+        "ratio_h": 1.0045,
+        "browser_w": 412.62,
         "libass_w": 412,
-        "ratio_w": 1.003,
+        "ratio_w": 1.0015,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Lato"
       },
       "Montserrat|HHHH": {
-        "browser_h": 91.1,
+        "browser_h": 90.0,
         "libass_h": 90,
-        "ratio_h": 1.0122,
-        "browser_w": 390.81,
+        "ratio_h": 1.0,
+        "browser_w": 390.46,
         "libass_w": 386,
-        "ratio_w": 1.0125,
+        "ratio_w": 1.0116,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Montserrat"
       },
       "Montserrat|HHHH|bold": {
-        "browser_h": 89.78,
+        "browser_h": 90.0,
         "libass_h": 90,
-        "ratio_h": 0.9976,
-        "browser_w": 396.09,
+        "ratio_h": 1.0,
+        "browser_w": 396.0,
         "libass_w": 394,
-        "ratio_w": 1.0053,
+        "ratio_w": 1.0051,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Montserrat"
       },
       "Poppins|HHHH": {
-        "browser_h": 79.22,
+        "browser_h": 78.92,
         "libass_h": 79,
-        "ratio_h": 1.0028,
-        "browser_w": 295.75,
+        "ratio_h": 0.999,
+        "browser_w": 296.31,
         "libass_w": 295,
-        "ratio_w": 1.0025,
+        "ratio_w": 1.0044,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Poppins"
       },
       "Poppins|HHHH|bold": {
-        "browser_h": 79.22,
+        "browser_h": 80.31,
         "libass_h": 80,
-        "ratio_h": 0.9902,
-        "browser_w": 318.19,
+        "ratio_h": 1.0038,
+        "browser_w": 318.46,
         "libass_w": 318,
-        "ratio_w": 1.0006,
+        "ratio_w": 1.0015,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Poppins"
       },
       "Nunito Sans|HHHH": {
-        "browser_h": 97.7,
+        "browser_h": 98.31,
         "libass_h": 98,
-        "ratio_h": 0.997,
-        "browser_w": 398.73,
+        "ratio_h": 1.0031,
+        "browser_w": 398.77,
         "libass_w": 401,
-        "ratio_w": 0.9943,
+        "ratio_w": 0.9944,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Nunito Sans"
       },
       "Nunito Sans|HHHH|bold": {
-        "browser_h": 99.02,
+        "browser_h": 98.31,
         "libass_h": 98,
-        "ratio_h": 1.0104,
-        "browser_w": 409.29,
+        "ratio_h": 1.0031,
+        "browser_w": 409.85,
         "libass_w": 410,
-        "ratio_w": 0.9983,
+        "ratio_w": 0.9996,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Nunito Sans"
       },
       "Noto Sans|HHHH|bold": {
-        "browser_h": 93.74,
+        "browser_h": 94.15,
         "libass_h": 94,
-        "ratio_h": 0.9972,
-        "browser_w": 380.24,
+        "ratio_h": 1.0016,
+        "browser_w": 379.38,
         "libass_w": 380,
-        "ratio_w": 1.0006,
+        "ratio_w": 0.9984,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Noto Sans"
       },
       "Oswald|HHHH": {
-        "browser_h": 95.06,
+        "browser_h": 95.54,
         "libass_h": 95,
-        "ratio_h": 1.0006,
-        "browser_w": 248.22,
+        "ratio_h": 1.0057,
+        "browser_w": 249.23,
         "libass_w": 248,
-        "ratio_w": 1.0009,
+        "ratio_w": 1.005,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Oswald"
       },
       "Oswald|HHHH|bold": {
-        "browser_h": 95.06,
+        "browser_h": 95.54,
         "libass_h": 95,
-        "ratio_h": 1.0006,
-        "browser_w": 271.98,
+        "ratio_h": 1.0057,
+        "browser_w": 272.77,
         "libass_w": 272,
-        "ratio_w": 0.9999,
+        "ratio_w": 1.0028,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Oswald"
       },
       "Merriweather|HHHH": {
-        "browser_h": 97.7,
+        "browser_h": 96.92,
         "libass_h": 97,
-        "ratio_h": 1.0072,
-        "browser_w": 411.93,
+        "ratio_h": 0.9992,
+        "browser_w": 409.85,
         "libass_w": 411,
-        "ratio_w": 1.0023,
+        "ratio_w": 0.9972,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Merriweather"
       },
       "Merriweather|HHHH|bold": {
-        "browser_h": 97.7,
+        "browser_h": 96.92,
         "libass_h": 97,
-        "ratio_h": 1.0072,
-        "browser_w": 422.49,
+        "ratio_h": 0.9992,
+        "browser_w": 420.92,
         "libass_w": 420,
-        "ratio_w": 1.0059,
+        "ratio_w": 1.0022,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Merriweather"
       },
       "Playfair Display|HHHH": {
-        "browser_h": 100.34,
+        "browser_h": 99.69,
         "libass_h": 100,
-        "ratio_h": 1.0034,
-        "browser_w": 417.21,
+        "ratio_h": 0.9969,
+        "browser_w": 418.15,
         "libass_w": 416,
-        "ratio_w": 1.0029,
+        "ratio_w": 1.0052,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Playfair Display"
       },
       "Playfair Display|HHHH|bold": {
-        "browser_h": 100.34,
+        "browser_h": 99.69,
         "libass_h": 100,
-        "ratio_h": 1.0034,
-        "browser_w": 443.62,
+        "ratio_h": 0.9969,
+        "browser_w": 443.08,
         "libass_w": 444,
-        "ratio_w": 0.9991,
+        "ratio_w": 0.9979,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Playfair Display"
       },
       "Noto Sans SC|HHHH|bold": {
-        "browser_h": 101.66,
+        "browser_h": 102.46,
         "libass_h": 102,
-        "ratio_h": 0.9967,
-        "browser_w": 393.45,
+        "ratio_h": 1.0045,
+        "browser_w": 393.23,
         "libass_w": 394,
-        "ratio_w": 0.9986,
+        "ratio_w": 0.998,
         "frame_px": [
-          818,
-          1456
+          780,
+          1388
         ],
         "data_font": "Noto Sans SC"
       }
@@ -555,14 +583,14 @@
     "export": {
       "srt": {
         "status": 200,
-        "rev": "9",
+        "rev": "10",
         "disp": "attachment; filename=\"Captions-Captions.srt\"",
         "equal": true,
         "round_trip": true
       },
       "vtt": {
         "status": 200,
-        "rev": "9",
+        "rev": "10",
         "disp": "attachment; filename=\"Captions-Captions.vtt\"",
         "equal": true,
         "round_trip": true
@@ -1314,6 +1342,98 @@
       ],
       "sample": "Oswald loaded"
     },
+    "low_confidence": {
+      "words": 128,
+      "underlined": 5
+    },
+    "transcribe_progress": {
+      "percent_seen": [
+        0,
+        10,
+        15,
+        21,
+        30,
+        36,
+        40,
+        47,
+        54,
+        59,
+        66,
+        73,
+        77,
+        83,
+        90,
+        97,
+        99
+      ],
+      "words": 128
+    },
+    "generate": {
+      "summary": "11 captions from 74 of 128 words in 1 clip \u00b7 up to 2 lines of 42 characters, 1\u20137 s, 17 characters/s.",
+      "cues": 11,
+      "first": [
+        {
+          "end_us": 4366667,
+          "id": "q_08cj6o9u",
+          "start_us": 2000000,
+          "text": "A quiet garden explained a warm blanket,"
+        },
+        {
+          "end_us": 5866667,
+          "id": "q_1bl2e1tc",
+          "start_us": 4733334,
+          "text": "for the first time."
+        },
+        {
+          "end_us": 9366667,
+          "id": "q_xzn66q0f",
+          "start_us": 6600000,
+          "text": "A friendly teacher admired the tall tower,"
+        }
+      ]
+    },
+    "language_check": {
+      "mismatch_text": "You selected Chinese, but the speech appears to be English (en, 100%). Transcribing with the wrong language may produce incorrect text and unreliable word timings.Use detected language",
+      "zh": {
+        "detected": "en",
+        "method": "check",
+        "min_probability": 0.8,
+        "probability": 0.9996,
+        "requested": "zh",
+        "requested_probability": 0.0,
+        "status": "mismatch"
+      },
+      "en": {
+        "detected": "en",
+        "method": "check",
+        "min_probability": 0.8,
+        "probability": 0.9996,
+        "requested": "en",
+        "requested_probability": 0.9996,
+        "status": "match"
+      }
+    },
+    "transcribe_cancel": {
+      "children": [
+        13292,
+        31148,
+        34460
+      ],
+      "clear_children": [
+        8468,
+        24488,
+        30832
+      ],
+      "after_clear_job": {
+        "cancel_requested": true,
+        "error": null,
+        "id": "f602713f7f0a42909234cf81ca6d1f71",
+        "model": "whisper_base",
+        "progress": 17.073149088174468,
+        "status": "cancelled",
+        "step": "Transcribing"
+      }
+    },
     "box": {
       "first": [
         "c_t",
@@ -1389,6 +1509,6 @@
       ]
     }
   },
-  "passed": 48,
-  "total": 48
+  "passed": 61,
+  "total": 61
 }
