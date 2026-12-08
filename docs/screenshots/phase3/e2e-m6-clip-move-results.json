@@ -9,6 +9,7 @@
     "B_insert_preview_line_and_text": true,
     "B_preview_shows_clip1_and_sound_moved_later": true,
     "B_insert_reported_after_release": true,
+    "B_insert_is_one_revision": true,
     "B_clip2_before_clip1_nothing_lost": true,
     "B_durations_sources_links_kept": true,
     "B_undo_restores_redo_repeats": true,
@@ -23,6 +24,12 @@
     "E_no_drag_left_hanging": true,
     "F_narrow_clip_moves_not_trims": true,
     "F_narrower_clip_moves_too": true,
+    "H_insert_preview_and_back_no_edit": true,
+    "H_free_space_and_back_no_edit": true,
+    "H_linked_clip_and_back_no_edit": true,
+    "H_cancelled_no_edit": true,
+    "H_insert_preview_was_shown_before_returning": true,
+    "H_real_move_is_one_revision_and_undoable": true,
     "G_read_only_preview_says_why": true,
     "G_nothing_changed": true
   },
@@ -102,6 +109,56 @@
         3000000,
         4000000
       ]
+    },
+    "H": {
+      "revision_start": 2,
+      "undo_enabled_start": false,
+      "insert_preview_and_back": {
+        "insert_line": 1,
+        "status": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.",
+        "moved_px": -400,
+        "back_px": 0,
+        "revision": 2,
+        "writes": [],
+        "undo_enabled": false,
+        "notice": ""
+      },
+      "free_space_and_back": {
+        "insert_line": 0,
+        "status": "",
+        "moved_px": 200,
+        "back_px": 0,
+        "revision": 2,
+        "writes": [],
+        "undo_enabled": false,
+        "notice": ""
+      },
+      "linked_clip_and_back": {
+        "insert_line": 1,
+        "status": "Insert before “broll.mp4”: 1 clip on Video 1 moves 3.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.",
+        "moved_px": 120,
+        "back_px": 0,
+        "revision": 2,
+        "writes": [],
+        "undo_enabled": false,
+        "notice": ""
+      },
+      "cancelled": {
+        "insert_line": 1,
+        "status": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.",
+        "moved_px": -400,
+        "back_px": 0,
+        "revision": 2,
+        "writes": [],
+        "undo_enabled": false,
+        "notice": ""
+      },
+      "real_move": {
+        "start_us": 15000000,
+        "revision": 3,
+        "writes": 1,
+        "undo_enabled": true
+      }
     },
     "G": {
       "notice": "This is a preview of an Auto Edit plan: clips cannot be moved here. Go back to the sequence to edit it.\n×"
