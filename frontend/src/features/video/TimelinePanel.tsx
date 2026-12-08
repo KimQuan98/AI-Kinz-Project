@@ -9,7 +9,7 @@ import type { AudioItem, PrepareStatus, Timeline, Track } from '../../types/vide
 import * as loops from './loops'
 import { ClipFilmstrip, ClipWaveform } from './ClipVisuals'
 import {
-  type EditResult, type Item, type MediaInfo, boxSelect, itemEnd, itemLen, moveClips, sequenceEnd, snapDelta, snapPoints, trimClip,
+  type EditResult, type Item, type MediaInfo, boxSelect, insertSummary, itemEnd, itemLen, moveOrInsertClips, sequenceEnd, snapDelta, snapPoints, trimClip,
   withLinked,
 } from './commands'
 import { clipName, cueGroupName, cueName, rovingStops } from './a11y'
@@ -23,6 +23,7 @@ import { CLICK_SLOP_PX, nearPlayhead, trackPress } from './playheadDrag'
 import { type PlanShading, shadeGeometry } from './planOverlay'
 import { layoutCues, visibleItems, visibleTicks, visibleWindow } from './virtual'
 import { dragCue } from './captionCommands'
+import { EDGE_PX, edgeZonePx } from './dragZones'
 import { captionWarnings } from './captionRules'
 
 const HEIGHT_KEY = 'aikinz.video.timelineHeight'
@@ -30,7 +31,7 @@ const SNAP_KEY = 'aikinz.video.snap'
 const TRACK_H = 52
 const HEAD_H = 44
 const RULER_H = 26
-const EDGE_PX = 7                 // trim handle width
+// EDGE_PX (trim handle width) and edgeZonePx: ./dragZones
 // Caption resize handles (S2 UX follow-up): inside a cue's edges when the cue is at least
 // CUE_INSIDE_MIN_PX wide (as the old edge zones). A narrower cue shows them as two tabs hanging
 // below its body, in the lane's empty bottom strip (start tab left of the cue's middle, end tab
@@ -110,7 +111,13 @@ interface Drag {
   base: Timeline
   moved: boolean
   result: EditResult | null
+  /** Why this clip cannot be dragged at all (locked track, read-only preview): said once the pointer moves. */
+  blocked?: string
 }
+
+
+/** Ghost of the dragged clip where the pointer puts it, while that position is refused. */
+interface Ghost { left: number; width: number; row: number }
 
 /**
  * The timeline editor (PHASE3_PLAN §2.3, M3): tracks, clips with filmstrips
@@ -166,7 +173,11 @@ export function TimelinePanel(props: {
   // M4 analysis marks: hidden unless the user shows them (per sequence, this browser only).
   const [marksOn, setMarksOn] = useState(() => loadMarksVisible(sequenceId))
   // `cue`: the caption being dragged, drawn on its own until the drop (layoutCues `pinned`).
-  const [dragView, setDragView] = useState<{ doc: Timeline | null; error: string | null; snapAt: number | null; cue?: string } | null>(null)
+  const [dragView, setDragView] = useState<{ doc: Timeline | null; error: string | null; snapAt: number | null; cue?: string
+    info?: string | null; insertAt?: number | null; ghost?: Ghost | null } | null>(null)
+  // The outcome of the last clip drag that was refused (or inserted), kept after the pointer is released
+  // until it is dismissed or the next drag starts.
+  const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
   const [dropAt, setDropAt] = useState<{ track: string; us: number } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const cornerRef = useRef<HTMLDivElement>(null)
@@ -424,7 +435,8 @@ export function TimelinePanel(props: {
     }
     const rect = e.currentTarget.getBoundingClientRect()
     const off = e.clientX - rect.left
-    const mode: Drag['mode'] = off < EDGE_PX ? 'start' : off > rect.width - EDGE_PX ? 'end' : 'move'
+    const edge = edgeZonePx(rect.width)
+    const mode: Drag['mode'] = off < edge ? 'start' : off > rect.width - edge ? 'end' : 'move'
     let ids = selection
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
       ids = selection.includes(it.id) ? selection.filter((x) => x !== it.id) : [...selection, it.id]
@@ -432,18 +444,35 @@ export function TimelinePanel(props: {
       return
     }
     if (!selection.includes(it.id)) { ids = [it.id]; onSelect(ids) }
-    if (track.locked || readOnly) return
+    const blocked = readOnly ? 'This is a preview of an Auto Edit plan: clips cannot be moved here. Go back to the sequence to edit it.'
+      : track.locked ? `“${track.name}” is locked: its clips cannot be moved or trimmed. Unlock the track first.` : undefined
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { mode, id: it.id, ids: mode === 'move' ? [it.id, ...ids.filter((x) => x !== it.id)] : [it.id],
-      x0: e.clientX, y0: e.clientY, base: doc, moved: false, result: null }
+      x0: e.clientX, y0: e.clientY, base: doc, moved: false, result: null, blocked }
+    // Followed on the window, not the clip: the clip's element is replaced when it changes track, which
+    // ends its pointer capture, and the release must still finish the drag.
+    stopDragListen.current?.()
+    const move = (ev: globalThis.PointerEvent) => dragFns.current.move(ev.clientX, ev.clientY)
+    const up = (ev: globalThis.PointerEvent) => { stopDragListen.current?.(); dragFns.current.end(ev.type === 'pointercancel') }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    stopDragListen.current = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
+      stopDragListen.current = null
+    }
   }
   const onClipMove = (e: PointerEvent<HTMLSpanElement>) => {
-    if (clipScrub.current) { onPlayhead(scrubTime(e.clientX)); return }
+    if (clipScrub.current) onPlayhead(scrubTime(e.clientX))
+  }
+  const dragMove = (clientX: number, clientY: number) => {
     const d = drag.current
     if (!d) return
-    const dx = e.clientX - d.x0, dy = e.clientY - d.y0
+    const dx = clientX - d.x0, dy = clientY - d.y0
     if (!d.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return
+    if (!d.moved) setNotice(d.blocked ? { kind: 'error', text: d.blocked } : null)
     d.moved = true
+    if (d.blocked) return
     let dt = (dx / pps) * 1e6
     const group = withLinked(d.base, d.ids)
     const pts = snap ? snapPoints(d.base, group, playheadUs) : []
@@ -454,7 +483,24 @@ export function TimelinePanel(props: {
       for (const t of d.base.tracks) if (t.kind !== 'caption') for (const i of t.items as Item[]) if (group.has(i.id)) edges.push(i.start_us + dt, itemEnd(i) + dt)
       const s = snap ? snapDelta(edges, pts, thr) : null
       if (s) { dt += s.delta; snapAt = s.at }
-      d.result = moveClips(d.base, d.ids, dt, media, Math.round(dy / TRACK_H))
+      const shift = Math.round(dy / TRACK_H)
+      d.result = moveOrInsertClips(d.base, d.ids, dt, media, shift)
+      if (d.result.ok) {
+        const ins = d.result.insert
+        setDragView({ doc: d.result.doc, error: null, snapAt: ins ? null : snapAt, info: ins ? insertSummary(ins) : null,
+          insertAt: ins ? ins.atUs : null, ghost: null })
+      } else {
+        // Refused here: show the sequence as it is, the clip's outline where the pointer puts it, and why.
+        const f = d.base.tracks.findIndex((t) => t.kind !== 'caption' && (t.items as Item[]).some((i) => i.id === d.id))
+        const src = d.base.tracks[f]!
+        const same = d.base.tracks.map((t, i) => [t, i] as const).filter(([t]) => t.kind === src.kind)
+        const k = same.findIndex(([, i]) => i === f)
+        const row = same[Math.max(0, Math.min(same.length - 1, k + shift))]![1]
+        const it = (src.kind === 'caption' ? [] : (src.items as Item[])).find((i) => i.id === d.id)!
+        setDragView({ doc: null, error: d.result.error, snapAt, info: null, insertAt: null,
+          ghost: { left: usToPx(Math.max(0, it.start_us + dt)), width: Math.max(4, usToPx(itemLen(it))), row } })
+      }
+      return
     } else {
       const it = d.base.tracks.flatMap((t) => (t.kind === 'caption' ? [] : (t.items as Item[]))).find((i) => i.id === d.id)!
       let edge = (d.mode === 'start' ? it.start_us : itemEnd(it)) + dt
@@ -524,13 +570,28 @@ export function TimelinePanel(props: {
   }
 
   const onClipUp = () => {
-    if (clipScrub.current) { clipScrub.current = false; return }
+    if (clipScrub.current) clipScrub.current = false
+  }
+  /** The pointer was released (or the drag cancelled): commit the previewed edit, or say why nothing changed. */
+  const dragEnd = (cancelled: boolean) => {
     const d = drag.current
     drag.current = null
     setDragView(null)
-    if (d?.moved && d.result?.ok) onCommit(d.result)
-    else if (d && !d.moved && selection.length > 1) onSelect([d.id])
+    if (!d) return
+    if (!d.moved) { if (selection.length > 1) onSelect([d.id]); return }
+    if (d.blocked) return                                   // already said when the drag started
+    if (cancelled) return
+    if (d.result?.ok) {
+      onCommit(d.result)
+      setNotice(d.result.insert ? { kind: 'info', text: `${insertSummary(d.result.insert)} Undo with ${hint('undo')}.` } : null)
+    } else if (d.result) {
+      setNotice({ kind: 'error', text: `${d.mode === 'move' ? 'Not moved.' : 'Not trimmed.'} ${d.result.error}` })
+    }
   }
+  const dragFns = useRef({ move: dragMove, end: dragEnd })
+  useEffect(() => { dragFns.current = { move: dragMove, end: dragEnd } })
+  const stopDragListen = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopDragListen.current?.(), [])
 
   // ── ruler, empty lanes and Alt over clips: scrub the playhead (a view action: no edit, no revision) ──
   const scrubbing = useRef(false)
@@ -635,7 +696,14 @@ export function TimelinePanel(props: {
           </Button>
         </div>
       </header>
-      {dragView?.error && <div className="tl-drag-error" role="status">{dragView.error}</div>}
+      {dragView?.error || dragView?.info
+        ? <div className={`tl-drag-status${dragView.error ? ' error' : ' info'}`} role="status" data-testid="tl-drag-status">{dragView.error ?? dragView.info}</div>
+        : notice && (
+          <div className={`tl-drag-status persistent ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="tl-edit-notice">
+            <span>{notice.text}</span>
+            <button type="button" className="tl-notice-close" aria-label="Dismiss" title="Dismiss" onClick={() => setNotice(null)}>×</button>
+          </div>
+        )}
       <div className="tl-scroll" ref={scrollRef} onScroll={() => { persistView(); measureViewport() }}>
         <div className="tl-grid" style={{ width: `calc(${width}px + var(--tl-head-w))`, ['--tl-track-h' as string]: `${TRACK_H}px` }}>
           <div className="tl-corner" ref={cornerRef}>
@@ -864,7 +932,8 @@ export function TimelinePanel(props: {
                             {' '}{m?.filename ?? 'Missing media'}{it.speed !== 1 ? ` · ${it.speed}×` : ''}
                             {'loop' in it && it.loop ? ` · loops ×${loops.playsTimes(it as AudioItem, doc.settings.sample_rate).toFixed(1)}` : ''}
                           </span>
-                          <span className="clip-edge l" aria-hidden="true" /><span className="clip-edge r" aria-hidden="true" />
+                          <span className="clip-edge l" aria-hidden="true" style={{ width: edgeZonePx(w) }} />
+                          <span className="clip-edge r" aria-hidden="true" style={{ width: edgeZonePx(w) }} />
                         </span>
                       )
                     })}
@@ -877,6 +946,9 @@ export function TimelinePanel(props: {
               left: `calc(var(--tl-head-w) + ${usToPx(Math.min(box.t0, box.t1))}px)`, width: Math.max(1, usToPx(Math.abs(box.t1 - box.t0))),
               top: RULER_H + Math.min(box.r0, box.r1) * TRACK_H, height: (Math.abs(box.r1 - box.r0) + 1) * TRACK_H }} />
           )}
+          {dragView?.insertAt != null && <div className="tl-insertline" data-testid="tl-insert-line" style={{ left: `calc(var(--tl-head-w) + ${usToPx(dragView.insertAt)}px)` }} aria-hidden="true" />}
+          {dragView?.ghost && <div className="tl-ghost" data-testid="tl-drag-ghost" aria-hidden="true"
+            style={{ left: `calc(var(--tl-head-w) + ${dragView.ghost.left}px)`, width: dragView.ghost.width, top: RULER_H + dragView.ghost.row * TRACK_H + 6, height: TRACK_H - 12 }} />}
           {dragView?.snapAt != null && <div className="tl-snapline" style={{ left: `calc(var(--tl-head-w) + ${usToPx(dragView.snapAt)}px)` }} aria-hidden="true" />}
           <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true">
             {/* Grab the playhead by its knob in the ruler and drag it, like scrubbing the ruler. Only the knob

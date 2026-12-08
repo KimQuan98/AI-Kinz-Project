@@ -112,7 +112,18 @@
 .tl-snapline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--warning); pointer-events: none; z-index: 2; }
 .tl-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
 .tl-tbtn.wide { width: 30px; height: 28px; }
-.tl-drag-error { padding: 4px 14px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border-bottom: 1px solid var(--line); }
+/* Clip drag status (owner request after M6 S4): floats over the bottom of the timeline, so showing it never moves
+   the tracks under the pointer. While dragging it explains the preview; after a refused drag (or an insert) it stays
+   until it is dismissed or the next drag starts. */
+.tl-drag-status { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 8; max-width: min(860px, calc(100% - 40px));
+  display: flex; align-items: flex-start; gap: 10px; padding: 7px 12px; font-size: 12.5px; line-height: 1.4; border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.tl-drag-status.error { color: var(--ink); background: #3a2424; border: 1px solid var(--error); }
+.tl-drag-status.info { color: var(--ink); background: #222a3a; border: 1px solid var(--primary); }
+.tl-drag-status.persistent { pointer-events: auto; }
+.tl-notice-close { flex: none; border: 0; background: transparent; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.tl-insertline { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--primary); box-shadow: 0 0 6px var(--primary); pointer-events: none; z-index: 4; }
+.tl-ghost { position: absolute; z-index: 4; pointer-events: none; border: 2px dashed var(--error); border-radius: 4px; background: rgba(240, 80, 80, 0.12); }
 .tl-clip.video { background: var(--secondary-soft); border: 1px solid rgba(88, 169, 247, 0.55); }
 .tl-clip.audio { background: var(--success-soft); border: 1px solid rgba(71, 214, 160, 0.5); }
 .tl-clip.missing { border-color: var(--error); color: var(--error); background: var(--error-soft); }

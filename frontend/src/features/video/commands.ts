@@ -30,7 +30,21 @@ export interface MediaInfo {
   audio_channels?: number | null
 }
 
-export type EditResult = { ok: true; doc: Timeline; select?: string[]; note?: string }
+/** What an insert (dropping clips onto occupied space) did: where, and how far the clips after it moved. */
+export interface InsertInfo {
+  /** Start of the dragged clip after the insert. */
+  atUs: number
+  /** How far the clips after the insertion point moved later (0: there was room). */
+  shiftUs: number
+  /** Number of clips moved later to make room. */
+  shifted: number
+  /** Names of the tracks whose clips moved later. */
+  tracks: string[]
+  /** The clip the dragged clip was placed before or after (null: it overlapped only on a linked clip's track). */
+  relative: { place: 'before' | 'after'; name: string } | null
+}
+
+export type EditResult = { ok: true; doc: Timeline; select?: string[]; note?: string; insert?: InsertInfo }
   | { ok: false; error: string; code?: 'no_audio_track' }
 
 export const STILL_DEFAULT_US = 5_000_000
@@ -363,6 +377,151 @@ export function moveClips(doc0: Timeline, ids: string[], deltaUs: number, media:
   }
   editTracks(doc).forEach(sortItems)
   return finish(doc, media, [...moving])
+}
+
+/** Frame-snap upwards: the first frame boundary at or after `t`. */
+function frameCeil(t: number, fps: Fps): number {
+  let f = frameOf(Math.max(0, t), fps)
+  if (timeOf(f, fps) < t) f += 1
+  return timeOf(f, fps)
+}
+
+/** Does [a0, a1) meet [b0, b1) on the track's grid? */
+function meets(t: EditTrack, doc: Timeline, a: Item, b: Item): boolean {
+  const g = grid(t, doc)
+  const [as, ae] = itemFrames(a, g), [bs, be] = itemFrames(b, g)
+  return as < be && bs < ae
+}
+
+/**
+ * Drag-and-drop of clips (owner request after M6 S4): like moveClips, but a drop onto occupied space
+ * inserts instead of being refused. The dragged clip (ids[0]) lands before the clip it was dropped on
+ * (pointer in that clip's first half, or before it) or after it (second half); the clips from the
+ * insertion point on, on every track the moving clips land on, move later by exactly the room needed,
+ * together with their linked clips. Nothing is overwritten, shortened or deleted: durations, in/out
+ * points, speed and links are kept. Refused as a whole, with the reason, when a locked track would
+ * change, a clip on another track would have to be cut through, or the result breaks any rule.
+ * A drop into free space is the ordinary move (moveClips), unchanged.
+ */
+export function moveOrInsertClips(doc0: Timeline, ids: string[], deltaUs: number, media: Map<string, MediaInfo>, trackShift = 0): EditResult {
+  const plain = moveClips(doc0, ids, deltaUs, media, trackShift)
+  if (plain.ok) return plain
+  // Place the moving clips exactly as moveClips does, without the checks.
+  const doc = clone(doc0)
+  const moving = withLinked(doc, ids)
+  if (refuseLocked(doc, moving, ids)) return plain
+  const fps = doc.settings.fps
+  const minStart = Math.min(...[...moving].map((id) => findItem(doc, id)!.item.start_us))
+  let delta = Math.max(-minStart, toFrame(minStart + deltaUs, fps) - minStart)
+  const primaryKind = findItem(doc, ids[0]!)?.track.kind
+  const placed: { item: Item; dest: EditTrack }[] = []
+  for (const t of editTracks(doc)) {
+    const keep: Item[] = []
+    for (const it of t.items as Item[]) {
+      if (moving.has(it.id)) placed.push({ item: it, dest: t })
+      else keep.push(it)
+    }
+    ;(t as { items: Item[] }).items = keep
+  }
+  for (const p of placed) {
+    if (trackShift && p.dest.kind === primaryKind) {
+      const same = editTracks(doc).filter((t) => t.kind === p.dest.kind)
+      const cand = same[Math.max(0, Math.min(same.length - 1, same.indexOf(p.dest) + trackShift))]!
+      if (cand.locked) return { ok: false, error: `“${cand.name}” is locked.` }
+      p.dest = cand
+    }
+  }
+  const nameOf = (it: Item) => `“${media.get(it.media_id)?.filename ?? 'a clip'}”`
+  // Only an overlap makes this an insert; any other refusal of the move stands as it is.
+  const overlaps = placed.some((p) => (p.dest.items as Item[]).some((i) => meets(p.dest, doc, { ...p.item, start_us: p.item.start_us + delta }, i)))
+  if (!overlaps) return plain
+  // Where the dragged clip goes: before or after the first clip it was dropped on, on its own track.
+  const primary = placed.find((p) => p.item.id === ids[0])
+  if (!primary) return plain
+  const pStart = primary.item.start_us + delta
+  const pTry = { ...primary.item, start_us: pStart }
+  const hit = (primary.dest.items as Item[]).filter((i) => meets(primary.dest, doc, pTry, i)).sort((a, b) => a.start_us - b.start_us)[0]
+  let relative: InsertInfo['relative'] | null = null
+  if (hit) {
+    const after = pStart > hit.start_us && pStart >= hit.start_us + itemLen(hit) / 2
+    const target = after ? frameCeil(itemEnd(hit), fps) : Math.min(pStart, hit.start_us)
+    delta += target - pStart
+    relative = { place: after ? 'after' : 'before', name: nameOf(hit) }
+  }
+  if (minStart + delta < 0) return { ok: false, error: 'The clips cannot be inserted here: a linked or selected clip would start before 0.' }
+  for (const p of placed) p.item.start_us += delta
+  // On every track a moving clip lands on: no clip may be cut through by the insertion point.
+  const regions = new Map<EditTrack, { s: number; e: number }>()
+  for (const p of placed) {
+    const r = regions.get(p.dest) ?? { s: Infinity, e: -Infinity }
+    r.s = Math.min(r.s, p.item.start_us); r.e = Math.max(r.e, itemEnd(p.item))
+    regions.set(p.dest, r)
+  }
+  for (const [t, r] of regions) {
+    const g = grid(t, doc)
+    const cut = (t.items as Item[]).find((i) => frameOf(i.start_us, g) < frameOf(r.s, g) && frameOf(r.s, g) < itemFrames(i, g)[1])
+    if (cut) {
+      return { ok: false, error: `The clip cannot be inserted here: ${nameOf(cut)} on “${t.name}” would have to be cut in two. `
+        + 'Drop it where every track it moves on has a clip boundary, or unlink the clips first.' }
+    }
+  }
+  // The clips from the insertion point on (and everything linked to them, and everything after those on
+  // their tracks) move later together, so their order, gaps and links are kept.
+  const shiftSet = new Set<string>()
+  const fromOn = new Map<EditTrack, number>()
+  for (const [t, r] of regions) fromOn.set(t, r.s)
+  for (let changed = true; changed;) {
+    changed = false
+    for (const [t, from] of fromOn) {
+      for (const i of t.items as Item[]) if (i.start_us >= from && !shiftSet.has(i.id)) { shiftSet.add(i.id); changed = true }
+    }
+    for (const id of withLinked(doc, shiftSet)) {
+      if (shiftSet.has(id) || moving.has(id)) continue
+      shiftSet.add(id); changed = true
+    }
+    for (const id of shiftSet) {
+      const f = findItem(doc, id)
+      if (!f) continue
+      const cur = fromOn.get(f.track)
+      if (cur === undefined || f.item.start_us < cur) { fromOn.set(f.track, f.item.start_us); changed = true }
+    }
+  }
+  // The room needed: the first clip after the insertion point starts where the inserted clips end.
+  let need = 0
+  for (const [t, r] of regions) {
+    const firsts = (t.items as Item[]).filter((i) => shiftSet.has(i.id)).map((i) => i.start_us)
+    if (firsts.length) need = Math.max(need, r.e - Math.min(...firsts))
+  }
+  const shiftUs = need > 0 ? frameCeil(need, fps) : 0
+  const shiftedTracks: string[] = []
+  if (shiftUs > 0) {
+    for (const t of editTracks(doc)) {
+      const mine = (t.items as Item[]).filter((i) => shiftSet.has(i.id))
+      if (!mine.length) continue
+      if (t.locked) {
+        return { ok: false, error: `The clip cannot be inserted here: “${t.name}” is locked, so the clips after the insertion point cannot move later to make room. Unlock it first.` }
+      }
+      mine.forEach((i) => { i.start_us += shiftUs })
+      shiftedTracks.push(t.name)
+    }
+  }
+  for (const p of placed) (p.dest.items as Item[]).push(p.item)
+  editTracks(doc).forEach(sortItems)
+  const shifted = shiftUs > 0 ? shiftSet.size : 0
+  const res = finish(doc, media, [...moving])
+  if (!res.ok) return { ok: false, error: `The clip cannot be inserted here: ${res.error}` }
+  // The moving clips must not overlap anything left in place (a clip before the insertion point on a
+  // track that was not cut, but meets a moved clip): finish() already refused that as an overlap.
+  return { ...res, insert: { atUs: primary.item.start_us, shiftUs, shifted, tracks: shiftedTracks,
+    relative } }
+}
+
+/** One line describing an insert, for the timeline's status line and the screen reader. */
+export function insertSummary(i: InsertInfo): string {
+  const secs = (i.shiftUs / 1e6).toFixed(2)
+  const where = i.relative ? `Insert ${i.relative.place} ${i.relative.name}` : 'Insert here'
+  if (!i.shiftUs) return `${where}.`
+  return `${where}: ${i.shifted} clip${i.shifted === 1 ? '' : 's'} on ${i.tracks.join(', ')} move${i.shifted === 1 ? 's' : ''} ${secs} s later. Nothing is deleted or shortened.`
 }
 
 /**
