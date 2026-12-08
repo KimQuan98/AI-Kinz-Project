@@ -298,7 +298,8 @@ def test_ducking_follows_the_dialogue(tmp_path):
     rng = (0, 24_000_000)
     mix = render(tmp_path, full, src, rng, envelope=env, tag="mix")
     speech = render(tmp_path, duck_doc(bed_muted=True), src, rng, envelope=env, tag="speech")
-    ref = render(tmp_path, duck_doc(dialogue_muted=True), src, rng, envelope={"status": "ready", "tracks": {}},
+    ref = render(tmp_path, duck_doc(dialogue_muted=True), src, rng,
+                 envelope=duck.duck_envelope(duck_doc(dialogue_muted=True), {"tts": planning, "bed": None}),
                  tag="ref")
     ducked = (mix - speech)[:, 0]                       # the bed alone, as heard in the mix
     r0 = ref[:, 0]
@@ -351,6 +352,45 @@ def test_ducking_follows_the_dialogue(tmp_path):
     with pytest.raises(audiograph.GraphError) as ei:
         audiograph.build(full, {}, rng, envelope=env_n)
     assert ei.value.code == "needs_analysis"
+
+
+# ── configured ducking is never dropped silently ─────────────────────────
+
+def test_ducking_without_an_envelope_is_refused():
+    d = duck_doc()
+    with pytest.raises(audiograph.GraphError) as ei:
+        audiograph.build(d, {}, (0, 24_000_000))                    # envelope omitted
+    assert ei.value.code == "needs_analysis"
+    with pytest.raises(audiograph.GraphError) as ei:
+        audiograph.build(d, {}, (0, 24_000_000), envelope=None)     # envelope passed as None
+    assert ei.value.code == "needs_analysis"
+
+
+@pytest.mark.parametrize("status", ["needs_analysis", "pending", "error", None])
+def test_ducking_with_an_envelope_that_is_not_ready_is_refused(status):
+    env = {"status": status, "kind": None, "missing": ["tts"], "not_heard": [],
+           "tracks": {"t_m": {"ranges": [], "breakpoints": [], "steps": [[0, -12.0]]}}}
+    if status is None:
+        env.pop("status")
+    with pytest.raises(audiograph.GraphError) as ei:
+        audiograph.build(duck_doc(), {}, (0, 24_000_000), envelope=env)
+    assert ei.value.code == "needs_analysis"
+
+
+def test_ducking_with_a_ready_envelope_missing_the_track_is_refused():
+    with pytest.raises(audiograph.GraphError) as ei:
+        audiograph.build(duck_doc(), {}, (0, 24_000_000), envelope={"status": "ready", "tracks": {}})
+    assert ei.value.code == "needs_analysis"
+
+
+def test_no_ducking_needs_no_envelope():
+    d = doc([track("t_d", "dialogue", [item("c_d", "tts", 1_000_000, 0, 22_000_000)]),
+             track("t_m", "music", [item("c_m", "bed", 0, 0, 24_000_000)])])
+    assert all(not t.get("duck") for t in d["tracks"])
+    g = audiograph.build(d, {}, (0, 24_000_000))
+    assert "volume@d" not in g["filter_script"] and g["sendcmd_scripts"] == {}
+    g2 = audiograph.build(d, {}, (0, 24_000_000), envelope=None)
+    assert g2["filter_script"] == g["filter_script"]
 
 
 # ── master: loudness and limiter ──────────────────────────────────────────

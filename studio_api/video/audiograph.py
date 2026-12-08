@@ -108,8 +108,14 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
         raise GraphError("empty range")
     audio = [t for t in doc["tracks"] if t["kind"] == "audio"]
     solo = any(t["solo"] for t in audio)
-    if any(t.get("duck") for t in audio) and envelope is not None and envelope.get("status") != "ready":
-        raise GraphError("ducking needs the analysis of the dialogue it follows", code="needs_analysis")
+    # configured ducking is never dropped silently: every ducked track needs its
+    # entry in a ready envelope (duck.duck_envelope), or the graph is refused
+    ducked = [t["id"] for t in audio if t.get("duck")]
+    if ducked:
+        if envelope is None or envelope.get("status") != "ready":
+            raise GraphError("ducking needs the analysis of the dialogue it follows", code="needs_analysis")
+        if any(tid not in (envelope.get("tracks") or {}) for tid in ducked):
+            raise GraphError("the ducking envelope does not cover every ducked track", code="needs_analysis")
     # memory: every looped body is buffered whole by aloop
     total = sum(loops.cost_bytes(it, (media_facts.get(it["media_id"]) or Facts(None, None)).channels, rate)
                 for t in audio for it in t["items"] if loops.is_looped(it))
