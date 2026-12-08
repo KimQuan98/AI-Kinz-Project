@@ -22,8 +22,8 @@ REGISTERED: list = []          # names registered so far
 
 def register() -> None:
     """Called once by init_studio(). Milestones append their JobType here."""
-    from . import analyze, extract_audio, plan_job, prepare
-    for mod in (prepare, analyze, plan_job, extract_audio):
+    from . import analyze, extract_audio, plan_job, prepare, transcribe
+    for mod in (prepare, analyze, plan_job, extract_audio, transcribe):
         mod.register()
         if mod.TYPE not in REGISTERED:
             REGISTERED.append(mod.TYPE)

@@ -1,0 +1,254 @@
+"""
+The transcription child process (PHASE3_M6_PLAN.md §2.5, C1).
+
+Started by the video.transcribe job as
+    <venv python> -I asr_worker.py
+with a minimal environment (HF_HUB_OFFLINE=1, TRANSFORMERS_OFFLINE=1), so a
+crash, a hang or the model's memory stays in this process. It deliberately
+imports nothing from studio_api.
+
+Input: ONE JSON line on stdin:
+  {"pcm": path to 16 kHz mono s16le PCM, "sample_rate": 16000,
+   "blocks": [[start_sample, end_sample], …], "engine": "faster-whisper" |
+   "openai-whisper", "model_dir": path, "model_digest": hex,
+   "language": "auto" | code, "beam_size": 5 | 1, "vad_filter": bool,
+   "threads": n}
+
+The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
+when it is processed (at most 630 s = 40 MB). Only arrays are passed to the
+engine — never a path or a file object — and faster-whisper's PyAV decoder
+(`decode_audio`) is replaced by a function that raises, so PyAV can never
+decode audio here (§9.2; the tests prove the array path works with it
+blocked).
+
+Output: one JSON object per line on stdout:
+  {"type": "ready", "versions": {...}}
+  {"type": "block", "block": k}                       block started
+  {"type": "language", "block": k, "language": "en", "probability": 0.97}
+  {"type": "segment", "block": k, "start": ms, "end": ms, "text": "...",
+   "avg_logprob": x, "no_speech_prob": x, "words": [[start_ms, end_ms, "word", p], …]}
+  {"type": "block_done", "block": k}
+  {"type": "done", "stats": {...}}
+Times are integer milliseconds of the whole recording (the block offset is
+added here). Words whose start lies outside the block are discarded and a
+word end past the block end is clamped to it (both counted in stats); an
+engine word whose end is not after its start once in whole milliseconds is
+given 1 ms (counted in stats.zero_length_words — never silent). The parent
+validates every line strictly and fails the job on anything else.
+
+Automatic language detection runs on blocks until the first one that
+contains speech; that language is then used for every later block.
+"""
+from __future__ import annotations
+
+import importlib.metadata as md
+import json
+import math
+import os
+import sys
+import time
+
+SR = 16_000
+
+# The child runs with -I (isolated), which ignores PYTHONIOENCODING and
+# PYTHONUTF8, so on Windows a pipe would default to the ANSI code page
+# (cp1252) and any word outside it (CJK, ♪, emoji…) would crash the child.
+# The parent reads UTF-8: say so here, for both streams.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace" if _stream is sys.stderr else "strict")
+    except (AttributeError, ValueError):
+        pass
+
+
+def emit(obj) -> None:
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False, allow_nan=False) + "\n")
+    sys.stdout.flush()
+
+
+def _versions(names):
+    out = {}
+    for n in names:
+        try:
+            out[n] = md.version(n)
+        except md.PackageNotFoundError:
+            out[n] = None
+    return out
+
+
+class FasterWhisperEngine:
+    def __init__(self, req):
+        import faster_whisper.transcribe as fwt
+        from faster_whisper import WhisperModel
+
+        def _no_pyav(*_a, **_k):
+            raise RuntimeError("PyAV decoding is not allowed: audio must be a float32 array")
+        fwt.decode_audio = _no_pyav                       # never reached with arrays (§9.2)
+        self.versions = _versions(("faster-whisper", "ctranslate2", "av", "tokenizers", "onnxruntime", "numpy"))
+        self.model = WhisperModel(req["model_dir"], device="cpu", compute_type="int8",
+                                  cpu_threads=int(req["threads"]), num_workers=1, local_files_only=True)
+
+    def transcribe(self, audio, language, req):
+        segments, info = self.model.transcribe(
+            audio, language=language, beam_size=int(req["beam_size"]),
+            word_timestamps=True, vad_filter=bool(req["vad_filter"]),
+            condition_on_previous_text=True)
+
+        def gen():
+            for s in segments:
+                yield {"text": s.text, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob,
+                       "words": [(w.start, w.end, w.word, w.probability) for w in (s.words or [])]}
+        return gen(), {"language": info.language, "probability": info.language_probability}
+
+
+class OpenAIWhisperEngine:
+    """Adapter for an already-present, verified openai-whisper checkpoint
+    (C3). Labelled Untested: exercised with a fake module only."""
+
+    def __init__(self, req):
+        import whisper
+        self.versions = _versions(("openai-whisper", "torch", "numpy"))
+        self.model = whisper.load_model(req["model_dir"], device="cpu")
+
+    def transcribe(self, audio, language, req):
+        beam = int(req["beam_size"])
+        r = self.model.transcribe(audio, language=language, word_timestamps=True, fp16=False,
+                                  condition_on_previous_text=True, beam_size=beam if beam > 1 else None)
+
+        def gen():
+            for s in r.get("segments", []):
+                yield {"text": s.get("text", ""), "avg_logprob": s.get("avg_logprob"),
+                       "no_speech_prob": s.get("no_speech_prob"),
+                       "words": [(w["start"], w["end"], w["word"], w.get("probability", 0.0))
+                                 for w in s.get("words", [])]}
+        return gen(), {"language": r.get("language"), "probability": None}
+
+
+class FakeEngine:
+    """Tests only: AIKINZ_ASR_FAKE_ENGINE names a Python file defining
+    transcribe(audio, language, req, block_index, block_start_s) → (segments, info)
+    in block-local seconds. It may sleep, crash or print anything."""
+
+    def __init__(self, req, path):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("aikinz_fake_asr", path)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.versions = getattr(self.mod, "VERSIONS", {"fake": "1"})
+        self.block = 0
+        self.block_start_s = 0.0
+
+    def transcribe(self, audio, language, req):
+        return self.mod.transcribe(audio, language, req, self.block, self.block_start_s)
+
+
+def _engine(req):
+    fake = os.environ.get("AIKINZ_ASR_FAKE_ENGINE")
+    if fake:
+        return FakeEngine(req, fake)
+    if req["engine"] == "faster-whisper":
+        return FasterWhisperEngine(req)
+    if req["engine"] == "openai-whisper":
+        return OpenAIWhisperEngine(req)
+    raise SystemExit(f"unknown engine {req['engine']!r}")
+
+
+def _ms(x: float) -> int:
+    return int(math.floor(float(x) * 1000 + 0.5))
+
+
+def _own_peak_mb():
+    """This process's peak working set (Windows). The parent cannot read it
+    itself: on Windows a venv's python.exe is a launcher that starts the real
+    interpreter as ITS child, so the parent's handle is the launcher's."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("a", ctypes.c_size_t), ("b", ctypes.c_size_t), ("c", ctypes.c_size_t),
+                    ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t)]
+    c = PMC()
+    c.cb = ctypes.sizeof(PMC)
+    k32 = ctypes.WinDLL("kernel32")
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    fn = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+    fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+    fn.restype = wintypes.BOOL
+    if not fn(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+        return None
+    return round(c.PeakWorkingSetSize / (1 << 20), 1)
+
+
+def run(req) -> None:
+    import numpy as np
+    t0 = time.monotonic()
+    engine = _engine(req)
+    emit({"type": "ready", "versions": engine.versions})
+    pcm = np.memmap(req["pcm"], dtype=np.int16, mode="r")
+    language = None if req["language"] == "auto" else req["language"]
+    stats = {"zero_length_words": 0, "words_outside_block": 0, "ends_clamped": 0,
+             "segments_without_words": 0, "load_s": round(time.monotonic() - t0, 2)}
+    for k, (bs, be) in enumerate(req["blocks"]):
+        emit({"type": "block", "block": k})
+        audio = np.asarray(pcm[bs:be], dtype=np.float32) / np.float32(32768.0)
+        if audio.dtype != np.float32 or audio.ndim != 1 or SR != int(req["sample_rate"]):
+            raise SystemExit("audio must be float32, one-dimensional, 16 kHz")
+        if isinstance(engine, FakeEngine):
+            engine.block, engine.block_start_s = k, bs / SR
+        segs, info = engine.transcribe(audio, language, req)
+        off_ms = bs * 1000 // SR
+        b0, b1 = off_ms, be * 1000 // SR
+        had_speech = False
+        for s in segs:
+            words = []
+            for ws, we, text, p in s["words"]:
+                a, b = off_ms + _ms(ws), off_ms + _ms(we)
+                if not (b0 <= a < b1):
+                    stats["words_outside_block"] += 1
+                    continue
+                if b > b1:
+                    b = b1
+                    stats["ends_clamped"] += 1
+                if b <= a:
+                    b = a + 1
+                    stats["zero_length_words"] += 1
+                words.append([a, b, text, float(p)])
+            if not words:
+                if s["text"].strip():
+                    stats["segments_without_words"] += 1
+                continue
+            had_speech = True
+            emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
+                  "text": s["text"], "avg_logprob": s["avg_logprob"], "no_speech_prob": s["no_speech_prob"],
+                  "words": words})
+        if language is None and had_speech and info.get("language"):
+            language = info["language"]
+            prob = info.get("probability")
+            emit({"type": "language", "block": k, "language": language,
+                  "probability": None if prob is None else float(prob)})
+        emit({"type": "block_done", "block": k})
+        del audio
+    stats["wall_s"] = round(time.monotonic() - t0, 2)
+    peak = _own_peak_mb()
+    if peak is not None:
+        stats["peak_rss_mb"] = peak
+    emit({"type": "done", "stats": stats})
+
+
+def main() -> int:
+    line = sys.stdin.readline()
+    try:
+        req = json.loads(line)
+    except ValueError:
+        sys.stderr.write("bad request\n")
+        return 2
+    run(req)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

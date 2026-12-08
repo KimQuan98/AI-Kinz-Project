@@ -66,3 +66,6 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/
+
+# real-engine ASR test results (M6 S4; local evidence, not committed)
+tests/_asr_results.json

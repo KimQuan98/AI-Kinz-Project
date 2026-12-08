@@ -27,6 +27,11 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/video/fonts                     (caption font manifest, M6)
   POST /api/v2/sequences/<sid>/captions/parse  ({media_id} of a project subtitle file → cues + report; no write)
   GET  /api/v2/sequences/<sid>/captions/<track>.srt|.vtt?revision=N   (export a saved revision)
+  GET  /api/v2/video/transcription             (engines, Whisper models, languages; M6 S4)
+  POST /api/v2/media/<mid>/transcribe          (202 job / 200 stored transcript; 422 engine_unavailable,
+                                                model_not_installed, untested_combination, no_audio)
+  GET  /api/v2/media/<mid>/transcript          DELETE (clear: cancels and deletes in one transaction)
+  POST /api/v2/sequences/<sid>/captions/from-transcript   (proposed cues + report; no write; 409 stale)
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -794,3 +799,134 @@ def extract_audio(mid):
         return jsonify({"error": str(exc), "code": "no_audio"}), 422
     _emit_job(job_id)
     return jsonify({"job": ex.job_status(db(), owner, job_id), "job_id": job_id}), 202
+
+
+# ── transcription (M6 S4, PHASE3_M6_PLAN.md §2.3, §5.1, §5.4) ──────────────
+
+_TRANSCRIBE_KEYS = {"engine", "model", "language", "quality", "vad_filter"}
+
+
+@bp.get("/video/transcription")
+def transcription_status():
+    """Engines (installed versions, tested combination, reason), the Whisper
+    models (installed, size, digest, superseded folders), the languages and
+    an overall status. Never imports an ASR package."""
+    from .video import asr
+    return jsonify(asr.report())
+
+
+@bp.post("/media/<mid>/transcribe")
+def transcribe_media(mid):
+    """Queue a transcription of one of the caller's live video/audio files.
+    The same request key returns the stored transcript (200) or the active
+    job (202); 422 engine_unavailable / model_not_installed /
+    untested_combination / no_audio; 429 when the queue is full."""
+    from .video import asr, transcribe as tr
+    owner = current_owner_id()
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or set(body) != _TRANSCRIBE_KEYS:
+        return err("Expected exactly {engine, model, language, quality, vad_filter}.", 400)
+    engine, model, language, quality, vad = (body[k] for k in ("engine", "model", "language", "quality", "vad_filter"))
+    if engine not in asr.ENGINES:
+        return err("Unknown engine.", 400)
+    if not isinstance(model, str) or len(model) > 40:
+        return err("model must be a model name.", 400)
+    if language != "auto" and language not in asr.LANGUAGES:
+        return err("language must be 'auto' or a Whisper language code.", 400)
+    if quality not in tr.QUALITY:
+        return err("quality must be 'standard' or 'fast'.", 400)
+    if not isinstance(vad, bool):
+        return err("vad_filter must be true or false.", 400)
+    m = _media_row(mid, owner)
+    if not m or m["media_type"] not in ("video", "audio"):
+        return err("Media not found.", 404)
+    if not _facts(m).has_audio:
+        return jsonify({"error": "This file has no sound to transcribe.", "code": "no_audio"}), 422
+    try:
+        params = tr.request_params(mid, engine, model, language, quality, vad)
+    except tr.TranscribeRefused as exc:
+        return jsonify({"error": str(exc), "code": exc.code}), exc.status
+    kind, value = tr.queue(db(), owner, m, params)
+    if kind == "transcript":
+        return jsonify({"transcript": tr.transcript_dict(value), "job": None, "cached": True})
+    _emit_job(value)
+    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid), "job_id": value,
+                    "cached": False}), 202
+
+
+@bp.get("/media/<mid>/transcript")
+def media_transcript(mid):
+    """The latest transcript of the file (or null) and its latest
+    transcription job (with cancel_requested). A removed file still on disk
+    can be read; a purged or another user's file is 404."""
+    from .video import transcribe as tr
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    return jsonify({"transcript": tr.transcript_dict(tr.latest(db(), owner, mid)),
+                    "job": tr.job_status(db(), owner, mid)})
+
+
+@bp.delete("/media/<mid>/transcript")
+def media_transcript_clear(mid):
+    """Clear transcript: cancel every active transcription of the file and
+    delete its transcripts in one transaction (transcribe.clear), then stop
+    the running job's processes. The file itself is never touched."""
+    from .jobs import procs
+    from .video import transcribe as tr
+    owner = current_owner_id()
+    m = _av_media(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    out = tr.clear(db(), owner, mid)
+    for jid in out.pop("running"):
+        procs.kill_job(jid)
+    for c in out["cancelled_jobs"]:
+        _emit_job(c["id"])
+    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid), **out})
+
+
+_FROM_TRANSCRIPT_KEYS = {"base_revision", "audio_track_id", "caption_track_id", "media_id", "rules"}
+
+
+@bp.post("/sequences/<sid>/captions/from-transcript")
+def captions_from_transcript(sid):
+    """Proposed cues from the file's latest transcript (§3.2) and a report.
+    Writes nothing: the browser applies them as one edit. 409 when the
+    revision is stale; 422 for a wrong track kind or no transcript."""
+    from .video import captions, transcribe as tr
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not _FROM_TRANSCRIPT_KEYS <= set(body) <= _FROM_TRANSCRIPT_KEYS | {"range"}:
+        return err("Expected {base_revision, audio_track_id, caption_track_id, media_id, rules[, range]}.", 400)
+    rev = body["base_revision"]
+    if isinstance(rev, bool) or not isinstance(rev, int) or rev < 1:
+        return err("base_revision must be a revision number.", 400)
+    for k in ("audio_track_id", "caption_track_id", "media_id"):
+        if not isinstance(body[k], str) or len(body[k]) > 64:
+            return err(f"{k} must be an id.", 400)
+    rng = body.get("range")
+    if rng is not None:
+        if (not isinstance(rng, list) or len(rng) != 2 or any(isinstance(x, bool) or not isinstance(x, int) for x in rng)
+                or not 0 <= rng[0] < rng[1] <= LIMITS["duration_us"]):
+            return err("range must be [start_us, end_us].", 400)
+    if rev != row["revision"]:
+        return jsonify({"error": "The sequence changed since you opened it.", "code": "conflict",
+                        "current_revision": row["revision"]}), 409
+    m = _media_row(body["media_id"], owner)
+    if not m or m["project_id"] != row["project_id"] or m["media_type"] not in ("video", "audio"):
+        return err("Media not found in this project.", 404)
+    t = tr.latest(db(), owner, m["id"])
+    if not t:
+        return jsonify({"error": "This file has no transcript yet.", "code": "no_transcript"}), 422
+    doc = json.loads(row["timeline_json"])
+    try:
+        out = captions.cues_from_transcript(doc, body["audio_track_id"], body["caption_track_id"], m["id"],
+                                            json.loads(t["result_json"]), body["rules"], rng)
+    except captions.CueError as exc:
+        return jsonify({"error": str(exc), "code": "bad_request"}), 422
+    return jsonify({**out, "revision": row["revision"], "transcript_id": t["id"]})

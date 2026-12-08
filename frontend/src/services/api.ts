@@ -8,7 +8,7 @@ import type {
 } from '../types/api'
 import type {
   AnalysisState, ApplyReport, FontManifest, MediaMetadata, ParsedCaptions, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
-  SequenceFull, SequenceSummary, SequenceSettings, Timeline,
+  SequenceFull, SequenceSummary, SequenceSettings, Timeline, CueRules, ProposedCues, TranscribeRequest, TranscriptionStatus, TranscriptState,
 } from '../types/video'
 import type { DuckResult } from '../features/video/duck'
 
@@ -278,6 +278,22 @@ export const api = {
   clearVideoAnalysis: (id: string) =>
     request<AnalysisState & { cleared: number; cancelled_jobs: { id: string; status: string }[] }>('DELETE', `/api/v2/media/${id}/video-analysis`),
   mediaMetadata: (id: string) => request<MediaMetadata>('GET', `/api/v2/media/${id}/metadata`),
+
+  // Transcription (M6 S4): a job per request; the stored transcript feeds caption generation
+  transcription: () => request<TranscriptionStatus>('GET', '/api/v2/video/transcription'),
+  /** 202 → a job; 200 → the stored transcript of the same request (cached). */
+  transcribe: (id: string, body: TranscribeRequest) =>
+    request<TranscriptState & { cached: boolean; job_id?: string }>('POST', `/api/v2/media/${id}/transcribe`, body),
+  transcript: (id: string) => request<TranscriptState>('GET', `/api/v2/media/${id}/transcript`),
+  /** Cancels the file's transcription jobs and deletes its transcripts (one transaction); never the file. */
+  clearTranscript: (id: string) =>
+    request<TranscriptState & { cleared: number; cancelled_jobs: { id: string; status: string }[] }>('DELETE', `/api/v2/media/${id}/transcript`),
+  /** Proposed cues and a report; nothing is written. */
+  captionsFromTranscript: (sequenceId: string, body: { base_revision: number; audio_track_id: string; caption_track_id: string;
+    media_id: string; rules: Partial<CueRules> | null; range?: [number, number] }) =>
+    request<ProposedCues>('POST', `/api/v2/sequences/${sequenceId}/captions/from-transcript`, body),
+  removeSupersededModel: (name: string) =>
+    request<{ ok: true; removed: number; model: ModelStatus }>('POST', `/api/v2/models/${name}/remove-superseded`),
 
   // Auto Edit (M5): plans are made by the video.plan job and applied as a new revision
   createPlan: (sequenceId: string, goal: PlanGoal, params: Record<string, unknown>, baseRevision: number) =>

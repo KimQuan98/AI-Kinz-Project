@@ -1,9 +1,13 @@
 """
-Per-job FFmpeg process tracking.
+Per-job process tracking: FFmpeg and, since M6 S4, any child process.
 
 Each running job registers its subprocesses under its own job id, so a cancel
 kills only that job's processes (unlike the legacy single `_active_proc`).
 FFmpeg is run with `-progress pipe:1` so progress is real, not simulated.
+run_child() starts any other child process the same way (the transcription
+worker, PHASE3_M6_PLAN.md §2.5): registered under the job, killed by cancel,
+by its time limit and at shutdown, with its stderr tail kept for the job log
+and its peak memory measured (GetProcessMemoryInfo on Windows).
 """
 from __future__ import annotations
 
@@ -217,4 +221,104 @@ def run_ffmpeg_stream(job_id: str, ffmpeg: str, args: List[str], *,
         watchdog.cancel()
         if p.poll() is None:
             p.kill()
+        _unregister(job_id, p)
+
+
+# ── any child process (M6 S4) ───────────────────────────────────────────────
+
+def peak_memory_mb(p: subprocess.Popen) -> Optional[float]:
+    """Peak working set of a child process (Windows: GetProcessMemoryInfo
+    through ctypes; it stays readable while the Popen handle is open, also
+    after the process ended). None where unsupported."""
+    import sys
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+    handle = getattr(p, "_handle", None)
+    if not handle:
+        return None
+    c = PMC()
+    c.cb = ctypes.sizeof(PMC)
+    fn = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+    fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+    fn.restype = wintypes.BOOL
+    if not fn(wintypes.HANDLE(int(handle)), ctypes.byref(c), c.cb):
+        return None
+    return round(c.PeakWorkingSetSize / (1 << 20), 1)
+
+
+def run_child(job_id: str, cmd: List[str], *, stdin_text: str,
+              on_line: Callable[[str], None],
+              env: Optional[dict] = None,
+              is_cancelled: Callable[[], bool] = lambda: False,
+              log: Optional[Callable[[str], None]] = None,
+              timeout_s: int = 3600,
+              name: str = "child process") -> dict:
+    """Run a child process for a job: write `stdin_text`, hand every stdout
+    line to `on_line` (which may raise to fail the job: the child is then
+    killed), and return {"returncode", "stderr_tail", "peak_memory_mb"}.
+    Raises JobCancelled on cancel, TimeoutError when `timeout_s` passes
+    (a timer kills the child) and RuntimeError on a non-zero exit — a native
+    crash of the child fails only this job."""
+    import sys
+    flags = 0x08000000 if sys.platform == "win32" else 0          # CREATE_NO_WINDOW
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         shell=False, text=True, encoding="utf-8", errors="replace", env=env,
+                         creationflags=flags)
+    _register(job_id, p)
+    tail: List[str] = []
+    timed_out = threading.Event()
+
+    def _expire():
+        if p.poll() is None:
+            timed_out.set()
+            p.kill()
+
+    watchdog = threading.Timer(max(1, timeout_s), _expire)
+    watchdog.daemon = True
+    watchdog.start()
+    t = threading.Thread(target=_drain_stderr, args=(p, tail, None), daemon=True)
+    t.start()
+    peak = None
+    try:
+        try:
+            p.stdin.write(stdin_text)
+            p.stdin.close()
+        except OSError:
+            pass                                      # the child already ended; reported below
+        for line in p.stdout:
+            if is_cancelled():
+                kill_job(job_id)
+                raise JobCancelled()
+            on_line(line)
+        p.wait(timeout=timeout_s)
+        t.join(timeout=2)
+        peak = peak_memory_mb(p)
+        if is_cancelled():
+            raise JobCancelled()
+        if timed_out.is_set():
+            raise TimeoutError(f"The {name} was stopped after its {timeout_s} s time limit.")
+        if p.returncode != 0:
+            if log:
+                for l in tail:
+                    log(l)
+            raise RuntimeError(f"The {name} failed (exit {p.returncode}): "
+                               + (tail[-1] if tail else "no output"))
+        return {"returncode": p.returncode, "stderr_tail": list(tail), "peak_memory_mb": peak}
+    finally:
+        watchdog.cancel()
+        if p.poll() is None:
+            p.kill()
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
         _unregister(job_id, p)

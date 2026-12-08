@@ -155,12 +155,15 @@ class JobContext:
     def input_paths(self) -> list:
         return [p for _mid, p in self.input_items()]
 
-    def ffmpeg(self, args, duration_s=None, step=None, stderr_file=None):
+    def ffmpeg(self, args, duration_s=None, step=None, stderr_file=None, progress_span=(0.0, 100.0)):
+        """`progress_span`: where FFmpeg's real progress lands in the job's
+        percentage (default: the whole range, as before)."""
         from processors import FFMPEG
         if step:
             self.progress(self._last_pct if self._last_pct >= 0 else 0, step)
+        lo, hi = progress_span
         return procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
-                         on_progress=lambda p: self.progress(p),
+                         on_progress=lambda p: self.progress(lo + (hi - lo) * p / 100),
                          is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s(),
                          stderr_file=str(stderr_file) if stderr_file else None)
 

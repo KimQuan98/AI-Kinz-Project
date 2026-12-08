@@ -33,6 +33,8 @@ def init_studio(app: Flask, socketio, start_worker: bool = True) -> None:
         sweep_purged(conn)
         from .video.prepare import sweep_orphan_derivatives
         sweep_orphan_derivatives(conn)
+        from .models import cleanup_leftovers
+        cleanup_leftovers()                      # model .staging / .trash leftovers (M6 §2.2)
     finally:
         conn.close()
 

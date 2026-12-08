@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). S4 and S5 not started; S4 may start only on the owner's separate instruction (not yet given). M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription) authorised by the owner (2026-12-08) and implemented in one commit; awaiting independent review** (section "S4: Transcription" below). S5 not started. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -55,7 +55,7 @@ A living report: each milestone adds its section with the results that were actu
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
-| Speech-to-text (ASR transcription into captions) | **Not implemented** (M6 S4). Until then the Captions tab shows "Speech-to-text: Unavailable"; import, editing and export work without it. |
+| Speech-to-text (ASR transcription into captions) | **Implemented, awaiting review** (M6 S4). faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. Only English speech was measured, and no warning is shown when the chosen language differs from the speech. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -2329,6 +2329,264 @@ S3 is the implementation commit `c97073e`. The table lists the three review find
   - `Testing123.mp4` will not be processed.
 - M6 S5 (closeout), M7, M8 and the Reels work have not started. No branches were synchronised.
 - **M6 is not complete.** It is accepted only after S5 closeout.
+
+### S4: Transcription (speech-to-text into captions)
+
+Authorised by the owner on 2026-12-08, starting from HEAD `abafdb7` (plan revision 4, §§2, 3.2, 5.1, 5.2, 5.4, 9, 10.1, 10.2, 10.5 and 14). This authorisation included the approved ASR package installation and the three approved Whisper model downloads. **S4 is implemented in one commit (this one) and is awaiting independent review.** It is not accepted. M6 is not complete. S5 has not started. The accepted S3 implementation was not changed. `Testing123.mp4` was not used.
+
+**What was built:**
+
+- **A. Dependency lock** (`requirements-asr.lock.txt`, `tools/lock_asr.py`, `tests/test_asr_lock.py`, `tests/fixtures/asr_lock_report.json`):
+  - The lock is the complete, standalone closure for Windows x64 / CPython 3.12. It has 25 lines, every one with an exact version and a SHA-256 hash.
+  - Install with:
+    ```
+    .venv\Scripts\python -m pip install --require-hashes --only-binary=:all: --no-deps -r requirements-asr.lock.txt
+    .venv\Scripts\python -m pip check
+    ```
+    `pip check` reported "No broken requirements found".
+  - The approved versions are exact:
+
+    | Package | Version |
+    |---|---|
+    | faster-whisper | 1.2.1 |
+    | ctranslate2 | 4.9.0 |
+    | av | 19.0.2 |
+    | tokenizers | 0.23.3 |
+    | onnxruntime | 1.32.0 |
+    | numpy | 2.5.5 |
+    | regex | 2026.11.15 (the same as `requirements.txt`) |
+
+  - The install added 9 packages that the venv did not have before: PyYAML 6.0.3, av 19.0.2, ctranslate2 4.9.0, faster-whisper 1.2.1, filelock 4.2.11, fsspec 2026.9.0, hf-xet 1.8.0, huggingface_hub 2.4.0 and tokenizers 0.23.3. All the others were already installed at the locked version. A `pip freeze` before and after the install confirms this.
+  - The lock hashes:
+
+    | Package | Version | SHA-256 |
+    |---|---|---|
+    | anyio | 4.16.0 | `c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026` |
+    | av | 19.0.2 | `3ce5a1d7b916d13c16ac58f1756f0fee4af2d53f02bc1403e18550b50d375a22` |
+    | click | 8.5.1 | `8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37` |
+    | colorama | 0.4.6 | `4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6` |
+    | ctranslate2 | 4.9.0 | `ee930e984679ad16c5fb7bc8da2eaca8c269f86d02cb9eeec087baa1837b5bd2` |
+    | faster-whisper | 1.2.1 | `79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7` |
+    | filelock | 4.2.11 | `020e229e4bb9d410fc799c07ddf45fa217cba970278f40b30751d94f309b69e2` |
+    | flatbuffers | 25.12.19 | `7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4` |
+    | fsspec | 2026.9.0 | `8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f` |
+    | h11 | 0.16.0 | `63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86` |
+    | hf-xet | 1.8.0 | `92188598dedc1e1f5609bd718d4db8687a6c89915553912571e2f587892eecec` |
+    | httpcore2 | 2.17.0 | `72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f` |
+    | httpx2 | 2.17.0 | `4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1` |
+    | huggingface_hub | 2.4.0 | `42ecfd93ede47bdd333daebbf66a32d7bfe2e18752754fe4d2d4f98a0179d801` |
+    | idna | 3.20 | `ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c` |
+    | numpy | 2.5.5 | `919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30` |
+    | onnxruntime | 1.32.0 | `efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40` |
+    | packaging | 26.4 | `81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2` |
+    | protobuf | 7.36.2 | `a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353` |
+    | PyYAML | 6.0.3 | `5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b` |
+    | regex | 2026.11.15 | `3b896ba13443de0048e7adc18632ea04a163641a77e977a010cc178f45b2352c` |
+    | tokenizers | 0.23.3 | `1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3` |
+    | tqdm | 4.70.1 | `c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73` |
+    | truststore | 0.10.5 | `9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c` |
+    | typing_extensions | 4.16.0 | `481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8` |
+
+- **B. Model bundles** (`studio_api/models.py`, `image_api.py`, `ModelCenterPage.tsx`):
+  - Three Whisper bundles are available: `whisper_tiny`, `whisper_base` (the default) and `whisper_small`. Each bundle is an allow-listed set of file names, each with an exact size and SHA-256.
+  - A bundle has one **canonical digest**: the SHA-256 of its sorted `name\0size\0sha256\n` lines. The bundle installs to `models/<name>@<digest16>`.
+  - Downloads accept HTTPS only, and every redirect host must be on the allow-list. Files are staged first, and the bundle is installed with an atomic rename only when every file checks out.
+  - Before a download, free space is checked, and the bundle must be at most 1 GiB. A lock stops two downloads of the same bundle at once.
+  - An older digest folder is listed as **superseded**. It can be removed with `POST /api/v2/models/<name>/remove-superseded`.
+  - Downloads start only when the user asks. Nothing is downloaded automatically, and no openai-whisper package or model is ever downloaded. YuNet and Silero are unchanged.
+  - The Model Center shows each model's fingerprint (the first 16 characters of the digest), "(default)", and older copies with a Remove button.
+  - Downloaded on this machine (user-initiated, as authorised):
+
+    | Bundle | Canonical digest | Download time |
+    |---|---|---|
+    | whisper_tiny | `9403439b13986297966e3e10ffae54535bca31079abba0c6876ad9777b825454` | 6 s |
+    | whisper_base | `a5e57257abc574f70aa0766aca0d3ad8d862ef02e95e8b41721fc9d01fcc215f` | 10 s |
+    | whisper_small | `5bdd78139921aeb3f37dba8db79d8d48b4b3c8ffdd024e0ad417c56b25a5377a` | 31 s |
+
+- **C. The transcription child process** (`video/asr_worker.py`, `video/asr.py`, `jobs/procs.py`):
+  - **Decoding:** FFmpeg decodes the file to 16 kHz mono 16-bit PCM in the job's temporary folder. The child memory-maps that file and passes 1-D float32 arrays to faster-whisper (`word_timestamps=True`, int8, the heavy lane's 12 threads).
+  - **PyAV is blocked inside the child.** A test proves that faster-whisper never decodes audio itself.
+  - **Isolation:** the child runs with an offline Hugging Face environment (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, and no token). It loads only the installed bundle folder.
+  - **Communication:** the child writes progress and results as JSON lines, and the parent validates every line strictly (types, ranges, monotonic times, word inside its segment).
+  - **Cancel, time limit and crashes:** cancel and the time limit kill the whole process tree. A crash fails the job with a clear message and leaves nothing saved. The temporary PCM is always removed.
+  - **Time limit:** 15 min + 3 × the measured real-time factor × duration. The factors are set from the benchmark below (tiny 0.027, base 0.045, small 0.11).
+  - **Memory:** the child reports its own peak working set (see deviation 8).
+  - **Adapter normalisations:** zero-length words, words outside their block and clamped ends are counted in the stats, never hidden.
+- **D. Long files** (`video/transcript_merge.py`):
+  - Long files are split into blocks with a 600 s stride and 30 s overlap. The pieces are joined following the revision 4 merge rules:
+    - a cut in a joint gap where both sides agree;
+    - otherwise a cut at the overlap midpoint, marked `joint_gap_uncertain` with `possible_loss` / `possible_duplicate` counts;
+    - `reliable: false` and a visible note in the UI.
+  - All times are integer milliseconds. The inner-overlap margin is O/6 (deviation 1).
+- **E. Data and API:**
+  - **Migration `0006_transcripts.sql`** is additive only. It adds `request_key`, `params_json`, `transcriber_version` and `model_digest`, plus a unique index on (owner, media, request_key).
+  - **Request key:** a SHA-256 of the canonical request (media; engine and versions; model and digest; language; beam; VAD; word timestamps; stride/overlap; transcriber version). The same request returns the stored transcript instead of transcribing again.
+  - **Cleanup:** purging a file and deleting a project remove its transcripts (`media_delete.py`).
+  - **Routes** (login, CSRF and Origin checks; owner-only — another user gets 404):
+
+    | Route | Purpose |
+    |---|---|
+    | `GET /api/v2/video/transcription` | Engine status, the tested combination and installed models (the Captions tab reads availability from here) |
+    | `POST /api/v2/media/<mid>/transcribe` | Starts job `video.transcribe` (heavy lane); deduplicated by request key |
+    | `GET /api/v2/media/<mid>/transcript` | The stored transcript and any active job |
+    | `DELETE /api/v2/media/<mid>/transcript` | Clears it, and cancels an active job first |
+    | `POST /api/v2/sequences/<sid>/captions/from-transcript` | Proposes cues for a saved revision; it never writes the sequence |
+
+  - **Clear versus commit:** Clear cancels every active transcription job of the file and deletes its transcripts in one write transaction. A job's commit re-checks its cancel flag under the same write lock, so whichever comes first, a cleared transcript is never written back.
+- **F. UI** (`TranscribePanel.tsx`, `transcribeHelpers.ts`, `CaptionEditor.tsx`, `video-studio.css`):
+  - **Status line:** the Captions tab says "Speech-to-text: Available", "Untested" or "Unavailable", with the reason.
+  - **Form:**
+    - the file (one entry per audio track and file with sound);
+    - Language: Detect automatically, or one of the 99 codes by name;
+    - Model: installed models only, the default marked, with an estimate of minutes per 10 minutes;
+    - Standard or Fast quality;
+    - "Skip parts without speech".
+  - **Progress and transcript:**
+    - real progress (step and %), Cancel, and messages for cancelled and failed jobs;
+    - the transcript as segments with time buttons and clickable words: low-probability words are underlined, and choosing one moves the playhead to it;
+    - notes on uncertain block boundaries;
+    - Clear transcript, behind a confirmation dialog.
+  - **Generate captions:**
+    - The proposed cues come from the server with a report (counts per rule).
+    - Words outside the clips on the timeline are left out.
+    - Applying is **one undoable edit**, followed by a **pinned checkpoint** "Captions from transcript".
+    - If the sequence changed after the cues were proposed, applying is refused.
+  - **Screenshots:** `67-m6-transcript.png`, `68-m6-captions-from-transcript.png`.
+
+**Tests actually run** (Windows 11; the same venv; the commands are run from `video_editor`):
+
+- **S4 unit and integration tests** (no real engine; fakes for the child):
+  - `.venv\Scripts\python -m pytest tests/test_transcript_merge.py tests/test_transcribe_job.py tests/test_model_bundles.py tests/test_asr_lock.py tests/test_cues_from_transcript.py` → **193 passed**.
+  - By file: merge 41, job 42, bundles 40, lock 5, cues 65.
+  - `tests/test_migrations.py` covers 0006.
+- **Real engine** (`set AIKINZ_TEST_ASR=whisper_base`, then `.venv\Scripts\python -m pytest tests/test_asr_real.py`):
+  - The test speech is synthesised with Windows SAPI (`tests/speechlib.py`), so the exact words and word times are known. The fixtures are never committed.
+  - Result: **8 passed, 1 skipped** (the second-language test: only English SAPI voices are installed). Final run after the UTF-8 fix: 135 s.
+  - **10-minute gates (with pauses):**
+
+    | Measure | Result | Gate |
+    |---|---|---|
+    | WER | **0.9 %** (1225 reference words: 11 substitutions, 0 deletions, 0 insertions) | ≤ 10 % |
+    | Word start error, median | **85 ms** | ≤ 150 ms |
+    | Word start error, p95 | **350 ms** | ≤ 400 ms |
+    | Peak memory | 725 MB | reported |
+    | Real-time factor | 0.044 | reported |
+
+  - **Non-speech** (synthetic music and noise): 0 segments.
+  - **Language:** automatic detection gives "en". A chosen language is used as given.
+  - **21-minute continuous speech** (3 blocks, no pauses at the boundaries):
+    - WER 0.61 %.
+    - At 600 s: 201 words, 0 lost, 0 duplicated, median 75 ms, p95 160 ms.
+    - At 1200 s: 200 words, 0 lost, 0 duplicated, median 75 ms, p95 155 ms.
+    - The boundary at 621.08 s was cut as `joint_gap_uncertain` (`reliable: false`, `possible_loss: 1`), and the UI shows it as uncertain. Checked against the known words, no word was actually lost there.
+    - The boundary at 1210.86 s was a reliable `joint_gap`.
+  - Also tested: no PyAV decoding (two tests).
+- **Benchmark** (`.venv\Scripts\python tests/perf_transcribe.py --hours4`; reported, not gated). It runs the real job handler: FFmpeg decode → child → merge. Environment:
+  - Windows-11-10.0.26300, AMD64 Family 25 Model 97, 16 logical CPUs, heavy lane 12 threads;
+  - Python 3.12.10, int8 on the CPU;
+  - CTranslate2 sees 1 CUDA device, which is not used.
+
+  | Model | Quality | Audio | Wall | RTF | Peak RSS | Temp disk | Words | Blocks | Uncertain |
+  |---|---|---|---|---|---|---|---|---|---|
+  | tiny | Standard | 11:05 | 18.0 s | 0.027 | 690 MB | 20 MB | 1225 | 2 | 1 |
+  | tiny | Fast | 11:05 | 9.0 s | 0.014 | 690 MB | 20 MB | 1225 | 2 | 0 |
+  | base | Standard | 11:05 | 26.1 s | 0.039 | 725 MB | 20 MB | 1225 | 2 | 0 |
+  | base | Fast | 11:05 | 14.6 s | 0.022 | 726 MB | 20 MB | 1226 | 2 | 1 |
+  | small | Standard | 11:05 | 73.0 s | 0.110 | 894 MB | 20 MB | 1226 | 2 | 0 |
+  | small | Fast | 11:05 | 51.0 s | 0.077 | 893 MB | 20 MB | 1230 | 2 | 0 |
+  | base | Standard | 66:29 (6×) | 179.4 s | 0.045 | 847 MB | 122 MB | 7351 (6 × 1225 = 7350) | 7 | 1 |
+  | tiny | Standard | 4:25:57 (24×) | 345.4 s | 0.022 | 1176 MB | 487 MB | 29387 (24 × 1225 = 29400) | 27 | 12 |
+
+  - Temporary disk is 110 MB per hour of audio (the 16 kHz PCM), removed after each job.
+  - Some of the 10-minute runs overlapped the start of a browser test run, so those times may be slightly high.
+  - `MEASURED_RTF` takes the slower Standard figure per model: tiny 0.027, base 0.045 (the 66-minute run), small 0.11.
+  - The 4-hour tiny run joined 27 blocks with 12 uncertain boundaries and 13 fewer words than 24 × 1225 (0.04 %). The repeated fixture places a joint at a sentence join every 11 minutes, so this is reported as measured, not as a gate.
+- **Browser** (`set AIKINZ_TEST_ASR=whisper_base`, then `.venv\Scripts\python tests/e2e/phase3_m6_flow.py`): **55/55, 0 console errors**. Step 6 is new: it runs only with a real model, which it copies into the test's temporary data folder. It checks:
+
+  | Check | What it proves |
+  |---|---|
+  | `s4_real_progress_then_transcript` | Progress percentages between 0 and 100 are seen before the transcript (128 words) |
+  | `s4_generated_captions_inside_clip_within_rules` | Every cue lies inside the clip (2–42 s on the timeline), is at least 0.2 s long, has at most 2 lines of at most 42 characters, and the cues are in order |
+  | `s4_generate_is_one_undoable_edit` | Undo removes all the generated cues, and redo restores them |
+  | `s4_generate_checkpoint` | A pinned "Captions from transcript" checkpoint is created |
+  | `s4_cancel_stops_child` | Cancelling the 11-minute file leaves no `asr_worker.py` process |
+  | `s4_cancel_saves_nothing` | A cancelled job saves no transcript |
+  | `s4_clear_during_run_leaves_nothing` | Clearing during a run leaves no transcript |
+
+  Step 1's "Speech-to-text: Unavailable" check still passes, because that data folder has no model.
+- **Full regression** (the standard runs, without `AIKINZ_TEST_ASR`):
+
+  | Check | Command | Result |
+  |---|---|---|
+  | pytest | `.venv\Scripts\python -m pytest -q` | **1206 passed, 26 skipped** (the skips are the real-engine, SAPI and other machine-dependent tests) |
+  | vitest | `npx vitest run` | **346 passed** (13 files; `m6s4.test.ts` is new, with 7 tests) |
+  | tsc | `npx tsc -b` | clean |
+  | oxlint | `npx oxlint` | clean |
+  | build | `npm run build` | succeeded |
+
+  All 17 browser suites passed with 0 console errors:
+
+  | Suite | Result |
+  |---|---|
+  | M1, M2, M3 | all checks true |
+  | M3 closeout | 22/22 |
+  | M4 | 14/14 |
+  | M5 | 22/22 |
+  | M5 UX | 37/37 |
+  | M6 (standard run) | 48/48 |
+  | M6 keyboard/a11y | 29/29 |
+  | M6 caption low zoom | 15/15 |
+  | M6 caption duration | 11/11 |
+  | M6 audio | 25/25 |
+  | M6 audio review | 24/24 |
+  | Image Studio, upload progress, delete flow, screen capture | all checks true |
+
+  This pytest run preceded the UTF-8 fix below. The S4 suites were rerun after the fix: 193 passed, and the real engine 8 passed, 1 skipped.
+
+**Found in the owner's testing before the commit (fixed in this commit):**
+
+- **Problem:** the owner's first real recording failed with "The transcription process failed (exit 1): UnicodeEncodeError: 'charmap' codec can't encode characters…".
+- **Cause:** the child runs with `python -I` (isolated mode), which ignores the `PYTHONIOENCODING` and `PYTHONUTF8` set in its environment. On Windows its stdout pipe therefore used the ANSI code page (cp1252), and any word outside it crashed the child. The synthesised English test speech never contained such a word.
+- **Fix:** `asr_worker.py` now switches its stdout and stderr to UTF-8 at startup, and the parent already reads UTF-8.
+- **New test:** `test_text_outside_the_ansi_code_page_survives_the_child`. The real child process emits words containing 你好♪😀 and the stored transcript keeps them. Without the fix the job fails, as the owner saw. With it, the job completes.
+
+- **Second report: captions not in sync with the voice.** This was investigated in the owner's data (read-only); it is **not a timing defect in the transcription**. There were two causes:
+  1. **Wrong language.** The speech is Chinese: detection on one minute of the audio gave `zh` with probability 1.00. Language was set to English, so Whisper translated rather than transcribed. Translated text has no word-by-word match with the voice: 232 of 907 words came back with zero length, and the uncertain join near 10:08 has the same cause. Correct use is **Detect automatically**, or Chinese.
+  2. **The clips were moved after the captions were generated.** The captions were generated at revision 219, when the clips started at 0:00. They were correct then: the word "If" at 34.96 s in the source became a cue at 34.97 s on the timeline. At revision 220, 15 s later, both clips were moved 2.067 s later. Caption cues are not linked to clips (S2 design), so every cue became 2.07 s early.
+  - **Not fixed in this commit, by the owner's decision.** It is left for review: see "Open questions for the reviewer" below.
+
+**Skips and limitations:**
+
+- **Only English was tested.** This machine has only the David and Zira SAPI voices (en-US). The second-language detection test is skipped with that reason. A chosen language other than English is passed through to the engine but was not measured.
+- **openai-whisper** (the plan's optional second engine) is tested only with a fake. It is never installed or downloaded. With it present, the UI would label it "Untested".
+- The real-engine tests and the browser step 6 are skipped unless `AIKINZ_TEST_ASR` names an installed model. The standard pytest and browser runs therefore exercise only the fakes, and the "Unavailable" state.
+- **Real speech was not tested.** All accuracy figures are on synthesised speech. Real recordings (accents, music beds, crosstalk) will be less accurate. No real user media was used, and `Testing123.mp4` was excluded.
+- Transcription runs on the CPU (int8). The GPU is not used.
+
+**Deviations from the plan (for the reviewer):**
+
+1. **Inner-overlap margin O/6.** The merge searches for a joint gap only in the inner part of the 30 s overlap, leaving a 5 s margin at each side: block edges are where Whisper is least reliable.
+2. **The 14-day age rule** was applied only to packages new to the venv. Packages already installed at the locked version were kept as they were.
+3. **`regex` is an explicit root of the lock,** so that it stays pinned to `requirements.txt`'s 2026.11.15.
+4. **"yue" is excluded from the language list.** The list has the 99 codes the faster-whisper 1.2.1 multilingual models detect; "yue" exists only for large-v3.
+5. **`capabilities.py` was not changed.** Availability comes from `GET /api/v2/video/transcription`. Updating the capability summary is S5 closeout work.
+6. **Adapter normalisations.** Words that start outside their block are dropped; ends past the block's end are clamped to it; zero-length words get 1 ms. Each is counted in the job's stats and marked `clamped` where it applies.
+7. **Only English** was measured (see above).
+8. **The child reports its own peak memory.** In a venv on Windows, `python.exe` is a launcher that starts the real interpreter as a child, so the parent's process handle measured the launcher (4.4 MB). The worker now reads `GetProcessMemoryInfo(GetCurrentProcess())` itself. The job takes the larger of the two values. Killing the launcher was verified to also kill the real child.
+9. **The 21-minute test fixture was adjusted twice;** the merge code was not changed:
+   - The "no pauses" precondition now allows 1500 ms between word starts. That spacing includes the word itself: "repaired" takes about 1.3 s.
+   - The script is 23 minutes, with an assertion that the audio is longer than 1260 s. SAPI speaks about 5 % faster than estimated, so 21 minutes of script gave only 2 blocks.
+10. **The uncertain boundary at 621 s** is reported as the merge flagged it, even though the known words show no loss there.
+
+**Open questions for the reviewer** (raised by the owner's testing; not implemented):
+
+1. **A language-mismatch warning.** When the user chooses a language, the child could still run detection, and warn when the speech sounds like another language. For example: "You chose English, but the speech sounds like Chinese (zh, 100 %); Whisper may have translated it and word timings may be loose", with a "Transcribe as Chinese" action. This is within S4's components (child, result, panel). It was not built in this commit.
+2. **Captions do not follow a moved clip.** This is accepted S2 behaviour, so changing it would change accepted functionality. Possible directions:
+   - a "Shift captions with clip" option;
+   - linking generated cues to their source clip;
+   - a notice in the Generate dialog that cues stay at fixed times.
+
+   This is for the owner and reviewer to decide (S5 or later).
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

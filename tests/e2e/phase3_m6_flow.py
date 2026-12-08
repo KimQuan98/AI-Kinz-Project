@@ -30,16 +30,21 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
        refused, an old custom value shows as Other with its code; the regional warning for ja, ko and zh-Hant;
      - fonts: the overlay is within ±3% of libass for all 12 families, Regular and Bold; a fresh page fetches only the
        faces its captions use (Noto Sans SC only for Chinese text), and a font change fetches the new family.
+  6. Transcription (only with AIKINZ_TEST_ASR=<model>, copied from ~/.aikinz/models into the run's data folder):
+     real progress, then the transcript; Generate captions → report → Add: every cue inside its clip and within
+     the rules, one undoable edit, a pinned "Captions from transcript" checkpoint; Cancel mid-run stops the
+     transcription child process and saves nothing; Clear transcript during a run leaves nothing afterwards.
   9. Tracks: rename and reorder (video and audio) in the TrackInspector; reordering a locked track is
      refused with a message and changes nothing; a reload restores names, order and the lock.
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
-Added later: 6, 7 and 10 (S3–S5).
+Added later: 7 and 10 (S3–S5).
 
-Writes screenshots 53–55, 57–61 and 63–66 + e2e-m6-results.json to docs/screenshots/phase3/.
+Writes screenshots 53–55, 57–61, 63–66 and (step 6) 67–68 + e2e-m6-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_flow.py
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -770,6 +775,118 @@ def main() -> int:
                 first == ["Roboto-Regular.ttf"] and second == ["NotoSansSC-Regular.otf", "Roboto-Regular.ttf"]
                 and third == ["NotoSansSC-Regular.otf", "Oswald-Regular.ttf", "Roboto-Regular.ttf"] and sample_text == "Oswald loaded")
             chk["ux_font_menu_12_families_in_4_groups"] = groups == [["Sans-serif", 8], ["Condensed / display", 1], ["Serif", 2], ["CJK", 1]]
+
+            # ── 6. Transcription (only with AIKINZ_TEST_ASR; a separate project) ──
+            asr_model = os.environ.get("AIKINZ_TEST_ASR")
+            if asr_model:
+                import shutil
+                import speechlib
+                from studio_api import models as mdl
+                folder = f"{asr_model}@{mdl.bundle_digest(mdl.BUNDLES[asr_model])[:16]}"
+                real = Path(os.environ.get("AIKINZ_TEST_ASR_MODELS") or (Path.home() / ".aikinz" / "models")) / folder
+                shutil.copytree(real, tmp / "data" / "models" / folder)          # read-only source; the copy is verified by the server
+                short_wav, _ = speechlib.synthesize(speechlib.script_with_pauses(1, seed=3))
+                long_wav, _ = speechlib.synthesize(speechlib.script_with_pauses(10, seed=1))
+                apid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr, data={"name": "Transcribe", "kind": "video"}).json()["project"]["id"]
+                ids = {}
+                for nm, f in (("speech_short.wav", short_wav), ("speech_long.wav", long_wav)):
+                    r = page.request.post(f"{BASE}/api/v2/projects/{apid}/media", headers=hdr,
+                                          multipart={"file": {"name": nm, "mimeType": "audio/wav", "buffer": f.read_bytes()}})
+                    assert r.ok, r.text()[:300]
+                    ids[nm] = r.json()["media"]["id"]
+                # short file: 2 s on the timeline, source 0–40 s (words after 40 s are outside the clip); long file at 60 s
+                asid = make_seq(page, hdr, apid, "Transcribe", {"t_a1": [clip("c_s", ids["speech_short.wav"], 2, 0, 40),
+                                                                         clip("c_l", ids["speech_long.wav"], 60, 0, 600)]})
+                page.goto(f"{BASE}/studio/video?project={apid}&seq={asid}")
+                page.wait_for_selector(".tl-clip[data-clip=c_s]")
+                page.get_by_role("tab", name="Captions").click()
+                page.wait_for_function("() => document.querySelector('[data-testid=asr-status]')?.textContent.includes('Speech-to-text: Available')", timeout=120000)
+                page.evaluate("""() => { window.__tp = []; new MutationObserver(() => { const el = document.querySelector('[data-testid=transcribe-progress]')
+                  if (el) window.__tp.push(el.textContent.trim()) }).observe(document.body, { childList: true, characterData: true, subtree: true }) }""")
+                src_opts = page.locator("select[aria-label='File to transcribe'] option").all_text_contents()
+                short_opt = next(o for o in src_opts if o.startswith("speech_short.wav"))
+                long_opt = next(o for o in src_opts if o.startswith("speech_long.wav"))
+                page.locator("select[aria-label='File to transcribe']").select_option(label=short_opt)
+                page.locator("[data-testid=transcribe-start]").click()
+                page.wait_for_selector("[data-testid=transcript]", timeout=300000)
+                tp = page.evaluate("() => window.__tp")
+                pcts = sorted({int(m.group(1)) for x in tp for m in [re.search(r"(\d+)%", x)] if m})
+                words = page.locator("[data-testid=transcript] .tw").count()
+                page.screenshot(path=str(OUT / "67-m6-transcript.png"))
+                chk["s4_real_progress_then_transcript"] = any(0 < p < 100 for p in pcts) and words > 20
+                results["notes"]["transcribe_progress"] = {"percent_seen": pcts, "words": words}
+                # generate captions → report → confirmed apply (one edit) → pinned checkpoint
+                page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+                page.locator("[data-testid=generate-captions]").click()
+                page.wait_for_selector("[data-testid=generate-summary]")
+                gen_summary = page.locator("[data-testid=generate-summary]").text_content()
+                page.screenshot(path=str(OUT / "68-m6-captions-from-transcript.png"))
+                page.get_by_role("button", name="Add captions", exact=True).click()
+                page.wait_for_function("() => document.querySelectorAll('.tl-cue').length > 0", timeout=15000)
+                n_cues_ui = page.locator(".tl-cue").count()
+                page.evaluate("() => document.activeElement?.blur()")
+                page.keyboard.press("Control+z"); page.wait_for_timeout(300)
+                after_undo = page.locator(".tl-cue").count()
+                page.keyboard.press("Control+Shift+z"); page.wait_for_timeout(300)
+                after_redo = page.locator(".tl-cue").count()
+                page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+                page.wait_for_timeout(1500)
+                tl = page.request.get(f"{BASE}/api/v2/sequences/{asid}").json()["timeline"]
+                cues = next(t for t in tl["tracks"] if t["id"] == "t_c1")["cues"]
+                inside = all(2 * S <= c["start_us"] < c["end_us"] <= 42 * S for c in cues)
+                rules_ok = all(c["end_us"] - c["start_us"] >= 200_000 and len(c["text"].split("\n")) <= 2
+                               and all(len(line) <= 42 for line in c["text"].split("\n")) for c in cues)
+                ordered = all(a["end_us"] <= b["start_us"] for a, b in zip(cues, cues[1:]))
+                revs = page.request.get(f"{BASE}/api/v2/sequences/{asid}/revisions").json()["revisions"]
+                chk["s4_generated_captions_inside_clip_within_rules"] = bool(cues) and inside and rules_ok and ordered
+                chk["s4_generate_is_one_undoable_edit"] = after_undo == 0 and after_redo == n_cues_ui == len(cues)
+                chk["s4_generate_checkpoint"] = any(r["pinned"] and r["label"] == "Captions from transcript" for r in revs)
+                results["notes"]["generate"] = {"summary": gen_summary, "cues": len(cues), "first": cues[:3]}
+
+                def worker_pids():
+                    out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                          "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*asr_worker.py*' } | ForEach-Object { $_.ProcessId }"],
+                                         capture_output=True, text=True).stdout
+                    return {int(x) for x in out.split()}
+
+                def run_until(pct):
+                    before = worker_pids()
+                    page.locator("select[aria-label='File to transcribe']").select_option(label=long_opt)
+                    page.locator("[data-testid=transcribe-start]").click()
+                    page.wait_for_function(f"""() => {{ const t = document.querySelector('[data-testid=transcribe-progress]')?.textContent ?? ''
+                      const m = t.match(/(\\d+)%/); return t.includes('Transcribing') && m && +m[1] >= {pct} }}""", timeout=300000)
+                    return worker_pids() - before
+
+                def gone(pids, timeout=15):
+                    end = time.time() + timeout
+                    while time.time() < end:
+                        if not (pids & worker_pids()):
+                            return True
+                        time.sleep(0.5)
+                    return False
+
+                # cancel mid-run: the child process is gone
+                running = run_until(15)
+                page.get_by_role("button", name="Cancel transcription").click()
+                page.wait_for_selector("text=Transcription cancelled", timeout=30000)
+                chk["s4_cancel_stops_child"] = bool(running) and gone(running)
+                long_id = ids["speech_long.wav"]
+                chk["s4_cancel_saves_nothing"] = page.request.get(f"{BASE}/api/v2/media/{long_id}/transcript").json()["transcript"] is None
+                # Clear transcript during a run: nothing appears afterwards
+                running2 = run_until(15)
+                page.locator("[data-testid=transcript-clear]").click()
+                page.locator(".modal, [role=dialog]").get_by_role("button", name="Clear transcript", exact=True).click()
+                page.wait_for_function("() => !document.querySelector('[data-testid=transcribe-progress]')", timeout=30000)
+                stopped = gone(running2)
+                page.wait_for_timeout(5000)
+                after = page.request.get(f"{BASE}/api/v2/media/{long_id}/transcript").json()
+                chk["s4_clear_during_run_leaves_nothing"] = (stopped and after["transcript"] is None
+                                                             and after["job"]["status"] == "cancelled"
+                                                             and page.locator("[data-testid=transcript]").count() == 0)
+                results["notes"]["transcribe_cancel"] = {"children": sorted(running), "clear_children": sorted(running2),
+                                                         "after_clear_job": after["job"]}
+            else:
+                results["notes"]["transcription"] = "skipped: AIKINZ_TEST_ASR is not set"
 
             # Video 1: two pictures (0–5 s, 6–10 s); Dialogue: a tone from 3 s to 8 s, empty before it.
             sid = make_seq(page, hdr, pid, "Boxes", {"t_v1": [clip("c_v1", C, 0, 0, 5), clip("c_v2", C, 6, 0, 4)],

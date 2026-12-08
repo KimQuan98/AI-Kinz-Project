@@ -295,3 +295,67 @@ export interface ParsedCaptions {
   media_id: string
   name: string | null
 }
+
+// ── Transcription (M6 S4, PHASE3_M6_PLAN.md §2.3, §3.2, §5.1) ──────────────
+
+export interface AsrEngineStatus {
+  id: 'faster-whisper' | 'openai-whisper'
+  versions: Record<string, string | null>
+  installed: boolean
+  tested_combination: boolean
+  usable: boolean
+  reason: string | null
+}
+export interface AsrModelInfo {
+  name: string; title: string; engine: string; installed: boolean; size_bytes: number; digest: string
+  licence: string; superseded: string[]; default: boolean; minutes_per_10: number | null
+}
+export interface TranscriptionStatus {
+  engines: AsrEngineStatus[]
+  models: AsrModelInfo[]
+  languages: string[]
+  status: 'available' | 'untested' | 'unavailable'
+  reason: string | null
+  transcriber_version: number
+  block_stride_s: number
+  block_overlap_s: number
+}
+export interface TranscriptWord { start: number; end: number; word: string; p: number; clamped?: boolean }
+export interface TranscriptSegment {
+  start: number; end: number; text: string; avg_logprob: number | null; no_speech_prob: number | null
+  trimmed: boolean; words: TranscriptWord[]
+}
+export interface TranscriptBoundaryNote { at: number; cut_method: string; counts: Record<string, number>; message: string }
+export interface TranscriptResult {
+  engine: string; engine_versions: Record<string, string>; model: string; model_digest: string
+  compute_type: string; beam_size: number; vad_filter: boolean; word_timestamps: boolean
+  requested_language: string; language: string | null; language_probability: number | null
+  duration_s: number; transcriber_version: number; untested_combination: boolean
+  segments: TranscriptSegment[]
+  blocks: { start: number; end: number; cut_after: number | null; cut_method: string | null; reliable: boolean }[]
+  summary: { uncertain_boundaries: number; totals: Record<string, number>; boundaries: TranscriptBoundaryNote[] }
+  stats: { wall_s: number; rtf: number; threads: number; peak_rss_mb: number | null; boundary_flags: number; words: number }
+}
+export interface Transcript {
+  id: string; media_id: string; engine: string; model: string; language: string | null; created_at: string
+  request_key: string; model_digest: string; transcriber_version: number; result: TranscriptResult
+}
+export interface TranscriptionJob {
+  id: string; status: string; progress: number; step: string | null; error: string | null
+  cancel_requested: boolean; model: string | null
+}
+export interface TranscriptState { transcript: Transcript | null; job: TranscriptionJob | null }
+export interface TranscribeRequest {
+  engine: string; model: string; language: string; quality: 'standard' | 'fast'; vad_filter: boolean
+}
+export interface CueRules {
+  max_chars_per_line: number; max_lines: number; min_s: number; max_s: number; max_cps: number; pause_s: number
+}
+export interface ProposedCues {
+  cues: { start_us: number; end_us: number; text: string }[]
+  report: { cue: number | null; code: string; message: string }[]
+  rules: CueRules
+  stats: { words: number; words_used: number; clips: number; cues: number }
+  revision: number
+  transcript_id: string
+}

@@ -156,6 +156,13 @@ export interface ModelStatus {
   state: 'installed' | 'not_installed' | 'downloading' | 'failed'
   progress: number
   error: string | null
+  /** Whisper bundles (M6 S4): several files under one canonical digest. */
+  kind?: 'bundle'
+  engine?: string
+  digest?: string
+  default?: boolean
+  /** Folders of this bundle with an older digest: never used, removable. */
+  superseded?: string[]
 }
 
 export type Severity = 'good' | 'info' | 'minor' | 'major'

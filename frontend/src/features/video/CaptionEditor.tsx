@@ -1,7 +1,8 @@
 // The Captions tab (PHASE3_M6_PLAN.md §3.3–§3.5): caption tracks, SRT/VTT
 // import with its report, export of a saved revision, the style panel and a
-// virtualised cue list (up to 10,000 cues). Captions never need the optional
-// speech-to-text engine.
+// virtualised cue list (up to 10,000 cues), and transcription with captions
+// generated from it (M6 S4, TranscribePanel). Captions never need the
+// optional speech-to-text engine.
 import { AlertTriangle, Download, FileUp, Merge, Plus, Scissors, Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ModalDialog } from '../../components/Dialog'
@@ -17,6 +18,7 @@ import type { CaptionFontState } from './captionFonts'
 import { canonicalLanguage, LANG_MAX, LANGUAGES, languageChoice, OTHER, validLanguage } from './captionLanguages'
 import { captionWarnings, cps, isRegionalLang, lineCounts, REGIONAL_WARNING } from './captionRules'
 import { CaptionStylePanel } from './CaptionStyle'
+import { TranscribePanel } from './TranscribePanel'
 import type { EditResult } from './commands'
 import { frameOf, parseTime, timecode, timeOf } from './time'
 
@@ -299,11 +301,8 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
 
   return (
     <div className="cap-editor">
-      <div className="cap-asr notice" role="status" data-testid="asr-status">
-        <AlertTriangle size={14} aria-hidden="true" />
-        <span><strong>Speech-to-text: Unavailable.</strong> The optional transcription engine is not installed. Importing,
-          editing and exporting captions do not need it.</span>
-      </div>
+      <TranscribePanel doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} projectMedia={projectMedia}
+        track={track} onSeek={onSeek} onCommit={onCommit} onCheckpoint={onCheckpoint} />
       {fonts.status === 'unavailable' && <div className="notice err" role="alert">{fonts.reason} Editing and export still work.</div>}
 
       <div className="cap-tracks">

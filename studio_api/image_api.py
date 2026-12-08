@@ -13,6 +13,7 @@ validated, CSRF + Origin checked on every state-changing request.
   DELETE /api/v2/versions/<vid>          (remove from project; file kept on disk)
   POST /api/v2/media/<id>/export         (image.export job, 202)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
+  POST /api/v2/models/<name>/remove-superseded   (Whisper bundles, M6)
 """
 from __future__ import annotations
 
@@ -363,7 +364,21 @@ def list_models():
 
 @bp.post("/models/<name>/download")
 def download_model(name):
+    """Start a user-requested download of one allow-listed model or bundle
+    (by name only: no URL, path or file name ever comes from the request)."""
+    if name in models.BUNDLES:
+        result = models.start_bundle_download(name)
+        return jsonify({"ok": True, **result, "model": models.bundle_status(name)}), 202
     if name not in models.MODELS:
         return err("Unknown model.", 404)
     result = models.start_download(name)
     return jsonify({"ok": True, **result, "model": models.status(name)}), 202
+
+
+@bp.post("/models/<name>/remove-superseded")
+def remove_superseded_model(name):
+    """Delete folders of a bundle whose digest is not the current one (M6 §2.2)."""
+    if name not in models.BUNDLES:
+        return err("Unknown model.", 404)
+    n = models.remove_superseded(name)
+    return jsonify({"ok": True, "removed": n, "model": models.bundle_status(name)})

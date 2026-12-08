@@ -41,6 +41,16 @@ function ModelsCard({ onInstalled }: { onInstalled: () => void }) {
     }
   }
 
+  async function removeOld(m: ModelStatus) {
+    setError(null)
+    try {
+      await api.removeSupersededModel(m.name)
+      reload()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   return (
     <Card title={<><Download size={17} /> Downloadable models</>}>
       {list.loading && !list.data ? <LoadingRows rows={1} height={48} />
@@ -50,8 +60,15 @@ function ModelsCard({ onInstalled }: { onInstalled: () => void }) {
             {models.map((m) => (
               <div key={m.name} className="provider-row">
                 <div style={{ display: 'grid', gap: 4 }}>
-                  <strong>{m.title}</strong>
+                  <strong>{m.title}{m.default ? ' (default)' : ''}</strong>
                   <span className="small muted">{m.purpose} {formatBytes(m.size_bytes)} · {m.license}</span>
+                  {m.digest && <span className="small muted" title={m.digest}>Fingerprint {m.digest.slice(0, 16)}…</span>}
+                  {!!m.superseded?.length && (
+                    <span className="small muted" data-testid={`superseded-${m.name}`}>
+                      Older copy not used: {m.superseded.join(', ')}{' '}
+                      <Button size="sm" onClick={() => removeOld(m)}>Remove</Button>
+                    </span>
+                  )}
                   {m.state === 'downloading' && <ProgressBar value={m.progress} />}
                   {m.state === 'failed' && <span className="form-error">{m.error}</span>}
                 </div>
@@ -88,8 +105,9 @@ export default function ModelCenterPage() {
       <PageHeading title="AI Model Center" subtitle="What is really installed and working on this computer."
         actions={<Button onClick={() => setRefresh((r) => r + 1)} disabled={report.loading}><RefreshCw size={15} /> Re-check</Button>} />
       <UnavailableNotice tone="info" title="Large models are installed outside the app">
-        Small verified models can be downloaded below. Large optional components (PyTorch, Real-ESRGAN,
-        Stable Diffusion, Whisper) are still installed from <code>requirements-ai.txt</code>.
+        Small verified models, including the Whisper speech-to-text models, can be downloaded below. The speech-to-text
+        engine itself is installed from <code>requirements-asr.lock.txt</code>; large optional components (PyTorch,
+        Real-ESRGAN, Stable Diffusion) from <code>requirements-ai.txt</code>.
       </UnavailableNotice>
       <ModelsCard onInstalled={recheck} />
       <div className="split">
