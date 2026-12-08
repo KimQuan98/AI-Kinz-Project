@@ -3380,6 +3380,156 @@ Run on 2026-12-08 at `aaa64e1` (same machine as before).
 
 **Running app server:** PID 38976 on port 5000, started from this checkout after these commits (see 1. above). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
 
+### S4 owner review: timeline rows over the ruler; host check; insert wording (from `951d463`)
+
+The owner reviewed the S4 owner-testing corrections and found no data-loss problem in the insert algorithm. They asked for:
+1. rows scrolled up no longer drawn over the time ruler, with a corrected stacking order and a real-browser regression;
+2. a port check that works with an IPv6 `AIKINZ_HOST`, or a clear refusal;
+3. the insert limitation kept documented, and the insert messages not suggesting that the whole sequence moved;
+4. explicit evidence that the Windows exclusivity tests ran on Windows.
+
+What is unchanged:
+- S2, S3, the S4 transcription algorithm and its timing, and caption synchronisation (still an open issue);
+- the insert algorithm (`moveOrInsertClips`) and overwrite (still never done);
+- the default `127.0.0.1` behaviour and the exclusive-port protection.
+
+There is no schema change and no new dependency. `Testing123.mp4` was not processed. S5, M7, M8, Reels and the AI Generator were not started. **S4 is not accepted and M6 is not complete.**
+
+| Commit | Content |
+|---|---|
+| `699fb55` | Timeline: an opaque ruler, the new stacking order, the playhead knob in the ruler; `tests/e2e/phase3_m6_timeline_scroll.py` (new, port 5078); stacking unit tests |
+| `8b36b00` | Server: the port check uses the host's address family (IPv4 or IPv6) and explains a host it cannot listen on; `tests/test_serving.py` |
+| `88a7972` | The insert message says that other tracks, captions and markers stay where they are |
+| (this commit) | This section, screenshots 89–96, browser results (docs only) |
+
+#### 1. Rows drawn over the ruler
+
+**Cause (measured, not inferred):**
+- The ruler's CSS set `background-color: var(--panel)` and then the shorthand `background: repeating-linear-gradient(…)`. The shorthand resets the colour to transparent, so only the faint 40 px grid was drawn.
+- The rows scrolled up under the ruler therefore **showed through** it: clips, thumbnails, waveforms, the playhead line and drag previews. This matches the owner's screenshot, where the tick labels are drawn on top of the filmstrip.
+- The stacking order was not what let them through:
+  - the ruler (3) was already above clips (auto / 1) and selected clips (1);
+  - with the old code the new suite's hit tests found no element over the ruler, but 7,792–22,311 pixels of the ruler differed from the ruler at the top.
+- A second effect: the playhead knob was drawn at the top of the scrolled content, not in the sticky ruler. Scrolled down, it went out of view and could not be grabbed.
+- Separately, from the order the owner noted:
+  - the track names (6) were above the ruler (3); the corner (7) still covered the place where they meet, so this was not visible;
+  - a focused clip or cue (`:focus-visible`, 5) was below the names but above the ruler.
+
+**Fix (`video-studio.css`, `TimelinePanel.tsx`):**
+- The ruler is opaque: the gradient is drawn over `var(--panel)` in one `background`.
+- The stacking order, written down in the stylesheet:
+
+  | Layer | z-index |
+  |---|---|
+  | Timeline content and its overlays: clips, cues, playhead line, plan shading, snap / drop / insertion lines, selection box, drag outline (a focused clip or cue, 5 before, is now 4) | 1–4 |
+  | Sticky track names | 5 |
+  | Sticky ruler | 6 |
+  | Top-left corner | 7 |
+  | Drag status and notices | 8 |
+
+- The playhead's top part and its knob are drawn inside the sticky ruler, so they stay visible and draggable at every vertical scroll position.
+  - The line over the tracks is unchanged and still click-through.
+  - The ruler is still the keyboard control.
+- Unit tests (`analysisControls.test.ts`):
+  - every timeline layer, including selected, focused and hovered clips and cues, is below the track names;
+  - the names are below the ruler, the ruler below the corner, and the corner below the drag status;
+  - the ruler's background ends in `var(--panel)` and no later rule resets it.
+  - The pinned focus-ring rule in `m6s1.test.ts` now expects 4.
+
+**Browser regression (`phase3_m6_timeline_scroll.py`):** Edge, 1600×1000, real mouse events.
+- **Setup:** a sequence of 4 video, 4 audio and 3 caption tracks, 72 s long, with talk and b-roll clips (thumbnails and waveforms) and 78 caption cues. The scrolling area is 1368×239 px and the content 3856×598 px.
+- **1–5. Scroll sweep:** top → middle → bottom → back to the top, at scrollLeft 0 and 800. At every position:
+  - the ruler and the corner are at the top of the scrolling area, and the track names are at its left;
+  - a screenshot of the ruler, including its border, is **pixel-identical** to the ruler at the top, so no row, clip, thumbnail, waveform, cue or playhead line is drawn over it;
+  - the corner is pixel-identical everywhere;
+  - hit tests: every sampled point of the ruler is the ruler, of the corner the corner, and of the visible track names a track name.
+- **6. Horizontal scroll:** the track-name column is pixel-identical at scrollLeft 0 and 800, and stays at the left edge.
+- **7–8. Repeated with three clips selected** (a selected clip is lifted above the others) after the thumbnails and waveforms have loaded.
+- **Scrolled to the bottom:**
+  - the playhead knob is inside the ruler, is the element under the pointer, and dragging it 200 px moves the playhead 5 s; the line over the tracks follows it;
+  - a clip dragged onto its neighbour shows the insertion line and "Insert before …";
+  - the ruler, still pixel-identical, and the corner stay above the preview;
+  - the clip is then dragged back and released, and every clip's track, start and in/out points are unchanged.
+- **Result: 10/10 passed, 0 console errors.**
+- The same suite run against the code before this fix (`951d463`, rebuilt): **6/10**.
+  - The ruler changed by 7,792 pixels at the middle and 19,334 at the bottom (22,311 scrolled sideways).
+  - The playhead knob was out of the ruler and could not be dragged.
+  - The drag preview changed the ruler by 19,360 pixels.
+  - The track-name checks passed with the old code as well.
+
+Screenshots (with selected clips, thumbnails and waveforms):
+- `93-m6-timeline-scroll-top.png`: the timeline at the top.
+- `94-m6-timeline-scroll-middle.png`: the timeline at the middle.
+- `95-m6-timeline-scroll-bottom.png`: the timeline at the bottom. A row mostly scrolled under the ruler shows only its lower edge (for example a selected clip's outline) below the ruler's border, not over it.
+- `96-m6-timeline-scroll-drag-preview.png`: a clip drag preview at the bottom position.
+
+Existing checks still passing:
+- The clip move / insert suite: 24/24.
+- M5 UX: the playhead not drawn over the track names; knob, line and Alt-drag scrubbing.
+- Keyboard / accessibility, including focus rings.
+- Low zoom.
+- The full list is under Tests.
+
+#### 2. The port check with an IPv6 host
+
+- `port_in_use()` always made an IPv4 socket. With `AIKINZ_HOST=::1` the bind failed and was reported as "port in use", and so was any address the computer does not have.
+- Measured with `951d463`'s function:
+  - `port_in_use('::1', 5098)` on a free port → `True`;
+  - `port_in_use('192.0.2.1', 5098)` → `True`.
+- **Now** (`studio_api/serving.py`):
+  - The address family is chosen as werkzeug chooses it: IPv6 when the host contains ":", otherwise IPv4.
+  - The address is looked up in that family.
+  - Only "address in use" (WSAEADDRINUSE 10048) counts as in use.
+  - An unknown name, a malformed address or an address of another computer (10049) raises `HostError`. `web_server.py` then stops with exit code 2 and says "The server cannot start: AIKINZ_HOST='…', AIKINZ_PORT=…", gives the reason, and suggests 127.0.0.1 or ::1. It never says "already in use".
+  - The start-up line shows an IPv6 host in brackets (`http://[::1]:5000/studio`).
+- The default `127.0.0.1` is checked over IPv4 exactly as before.
+
+#### 3. Insert limitation and wording
+
+- The insert behaviour is unchanged:
+  - no clip is overwritten;
+  - durations and source ranges are kept;
+  - linked clips stay linked;
+  - locked tracks are refused;
+  - an insert is one undoable edit.
+- The preview and the notice after the drop now read, for example: "Insert before "talk.mp4": 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. **Other tracks, captions and markers stay where they are.**" The notice then adds "Undo with Ctrl+Z."
+- The message names the tracks that move and states that the rest does not, so it does not suggest the whole sequence moved. Checked in `moveInsert.test.ts` and in the clip move suite, during the drag and after the release.
+- **Limitation (kept):** when clips are inserted and later clips move, captions, markers and unrelated unlinked tracks do not follow them. Captions timed to the moved clips no longer line up. This follows the existing rule that generated captions do not follow moved clips. Caption synchronisation was not changed and remains an open issue.
+
+#### 4. The Windows tests ran on Windows
+
+`pytest tests/test_serving.py -v` on this machine (`platform win32 -- Python 3.12.10`): **12 passed, 0 skipped**, including:
+- `test_plain_werkzeug_lets_a_second_server_share_the_port`: **PASSED** (executed);
+- `test_an_exclusive_server_cannot_be_joined_and_cannot_join`: **PASSED** (executed);
+- `test_an_exclusive_ipv6_server_cannot_be_joined`: PASSED (executed; new);
+- `test_port_in_use_over_ipv6`, `test_default_host_is_checked_over_ipv4_as_before`, `test_an_address_that_cannot_be_listened_on_is_an_error_not_port_in_use` (3 cases), `test_web_server_explains_a_host_it_cannot_listen_on`: PASSED (new).
+
+The Windows-only tests are skipped on other systems, where SO_REUSEADDR does not let two servers listen on one port.
+
+#### Tests
+
+Run on 2026-12-08 at `88a7972` (same machine as before).
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 385 passed (18 files) |
+| `npx tsc -b --noEmit`, `npx oxlint src` | clean |
+| `npm run build` (production) | built |
+| `pytest` (main suite) | 1221 passed, 37 skipped |
+| `pytest` (transcription and sessions) | 52 passed |
+| `pytest tests/test_serving.py -v` (Windows) | 12 passed, 0 skipped |
+| 21 browser suites | all passed, 0 console errors. `phase3_m6_timeline_scroll` 10/10 (new), `phase3_m6_clip_move` 24/24, `phase3_m6_s4_ui` 28/28, caption nav 21/21, M6 flow 61/61, M5 UX 37/37 (playhead under the track names, knob and line scrubbing), keyboard / a11y 29/29, low zoom 15/15, duration 11/11, audio 25/25, audio review 24/24, M3 closeout 22/22, M4 14/14, M5 22/22, and M1, M2, M3, image, upload, delete and screens |
+
+#### Limitations
+
+- Caption synchronisation is unresolved and was not changed.
+- An insert does not move captions, markers or unrelated unlinked tracks (see 3.).
+- A clip dragged away and back to where it started is committed as an edit that changes nothing (a new revision and an undo step). This is how dragging has always behaved (`moveClips` before `b8f0ac5` did the same) and was not changed here.
+- The scroll suite compares screenshots of the ruler and the corner pixel for pixel. It runs in Edge on Windows; other browsers were not tested.
+- Analysis marks are drawn inside each clip (each clip is its own stacking context). They are covered by the unit tests and by the clip layer suites, but not drawn in the scroll suite.
+
+**Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

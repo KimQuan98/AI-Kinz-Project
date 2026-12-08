@@ -1,0 +1,261 @@
+{
+  "console_errors": [],
+  "checks": {
+    "timeline_is_vertically_and_horizontally_scrollable": true,
+    "plain_ruler_and_corner_stay_on_top_while_scrolling": true,
+    "plain_track_names_sticky_horizontally": true,
+    "three_clips_selected_with_thumbnails_and_waveforms": true,
+    "selected_ruler_and_corner_stay_on_top_while_scrolling": true,
+    "selected_track_names_sticky_horizontally": true,
+    "bottom_playhead_knob_visible_in_ruler_and_draggable": true,
+    "bottom_drag_preview_shown_under_the_ruler": true,
+    "bottom_drag_back_to_start_changes_nothing": true,
+    "no_console_errors": true
+  },
+  "notes": {
+    "layout": {
+      "tracks": 11,
+      "client_h": 239,
+      "scroll_h": 598,
+      "client_w": 1368,
+      "scroll_w": 3856
+    },
+    "plain": {
+      "left0_top": {
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_middle": {
+        "scrollTop": 179,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_bottom": {
+        "scrollTop": 359,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_back_top": {
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_top": {
+        "scrollTop": 0,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_middle": {
+        "scrollTop": 179,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_bottom": {
+        "scrollTop": 359,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_back_top": {
+        "scrollTop": 0,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "names_sticky_horizontally": {
+        "pixels_changed": 0,
+        "names_at_left": true,
+        "hit_test_failure_count": 0
+      }
+    },
+    "selected": {
+      "left0_top": {
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_middle": {
+        "scrollTop": 179,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_bottom": {
+        "scrollTop": 359,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left0_back_top": {
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_top": {
+        "scrollTop": 0,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_middle": {
+        "scrollTop": 179,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_bottom": {
+        "scrollTop": 359,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "left800_back_top": {
+        "scrollTop": 0,
+        "scrollLeft": 800,
+        "ruler_at_top": true,
+        "corner_at_top_left": true,
+        "names_at_left": true,
+        "ruler_pixels_changed": 0,
+        "corner_pixels_changed": 0,
+        "hit_test_failures": [],
+        "hit_test_failure_count": 0,
+        "ok": true
+      },
+      "names_sticky_horizontally": {
+        "pixels_changed": 0,
+        "names_at_left": true,
+        "hit_test_failure_count": 0
+      }
+    },
+    "playhead_at_bottom": {
+      "knob": {
+        "x": 402,
+        "y": 762.75,
+        "width": 12,
+        "height": 14
+      },
+      "knob_after": {
+        "x": 602,
+        "y": 762.75,
+        "width": 12,
+        "height": 14
+      },
+      "timecode": [
+        "0:00:00:00",
+        "0:00:05:00"
+      ],
+      "line_x": 607
+    },
+    "drag_preview_at_bottom": {
+      "insert_line": 1,
+      "status": "Insert before \u201ctalk.mp4\u201d: 3 clips on Audio 4 move 12.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.",
+      "ruler_pixels_changed_vs_top": 0,
+      "corner_pixels_changed": 0,
+      "hit_test_failures": [],
+      "returned_to_start": true,
+      "revision": [
+        2,
+        3
+      ]
+    }
+  }
+}

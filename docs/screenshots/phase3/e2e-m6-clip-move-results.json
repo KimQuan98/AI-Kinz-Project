@@ -47,13 +47,13 @@
     },
     "B": {
       "during": {
-        "status": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened.",
+        "status": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are.",
         "line": 1,
         "talk_x": 240,
         "sound_x": 240,
         "ghost": 0
       },
-      "notice": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Undo with Ctrl+Z.\n×",
+      "notice": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Other tracks, captions and markers stay where they are. Undo with Ctrl+Z.\n×",
       "after": {
         "c_b": [
           "t_v1",
