@@ -222,7 +222,7 @@ def test_package_but_no_model(make_user, tone, monkeypatch):
     mid = upload(u, project(u), tone["wav"])
     st = u.get("/api/v2/video/transcription", base_url=BASE).get_json()
     assert st["status"] == "unavailable" and "no Whisper model" in st["reason"]
-    assert {m["name"] for m in st["models"]} == {"whisper_tiny", "whisper_base", "whisper_small"}
+    assert {m["name"] for m in st["models"]} == {"whisper_tiny", "whisper_base", "whisper_small", "whisper_large_v3_turbo"}
     r = start(u, mid)
     assert r.status_code == 422 and r.get_json()["code"] == "model_not_installed"
 

@@ -56,7 +56,8 @@ assert len(LANGUAGES) == 99
 # Model 97, 16 logical CPUs; the slower of the 10-minute and long runs, see
 # PHASE3_REPORT "S4: Transcription"); None = not measured, and the time limit
 # falls back to 15 min + 2 × duration.
-MEASURED_RTF: Dict[str, Optional[float]] = {"whisper_tiny": 0.027, "whisper_base": 0.045, "whisper_small": 0.11}
+MEASURED_RTF: Dict[str, Optional[float]] = {"whisper_tiny": 0.027, "whisper_base": 0.045, "whisper_small": 0.11,
+                                               "whisper_large_v3_turbo": 0.23}  # A2: 0.228 measured, Standard, 10-min fixture
 
 
 # ── language check (S4 review §2) ──────────────────────────────────────────

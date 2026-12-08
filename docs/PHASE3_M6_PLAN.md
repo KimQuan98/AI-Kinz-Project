@@ -3,6 +3,7 @@
 Status: **revision 4, formally approved (2026-12-03); implementation in progress.** S1 and S2 (captions without transcription, with the `regex` core dependency) are formally accepted. The owner-requested S2 UX follow-up (caption resize handles, a Language menu, 12 bundled caption fonts; `85b7aff`, `2137e3e`, and S2 UX review 2: `e7a5178`, `af1e813`, `e979e92`) is **formally accepted (2026-12-03)**, including owner amendment A1 below. **S3 (audio) is formally accepted** (accepted HEAD `815490a`; `PHASE3_REPORT.md`, "S3: Audio" and "S3: formally accepted"). **S4 (transcription) is authorised by the owner and implemented in one commit, awaiting independent review**; deviations from this plan are listed in `PHASE3_REPORT.md`, "S4: Transcription". S5 has not started. M6 is accepted only after S5.
 - **Owner amendment (2026-12-03, S2 UX follow-up):** §4.1's font set grows from three families to 12 (Inter, Roboto, Open Sans, Lato, Montserrat, Poppins, Nunito Sans, Noto Sans, Oswald, Merriweather, Playfair Display, Noto Sans SC), all SIL OFL 1.1, Regular and Bold, each measured with libass; `FONTS` equals the manifest's 12 families and Inter stays the default. §3.3's language field becomes a menu of common languages plus "Other…" for any BCP 47 code. The ±3% overlay gate now covers all 12 families, Regular and Bold. Details: `PHASE3_REPORT.md`, "S2 UX follow-up". No speech-to-text package has been installed and no model downloaded (S4). Progress and test results: `PHASE3_REPORT.md`, "M6".
 - **Owner amendment A1 (2026-12-03, S2 UX review 2): no per-caption maximum.** The hard 20 s limit per cue is removed from the timeline validator (`timeline.py`), the caption commands (`captionCommands.ts`), this plan and the tests. A cue must last at least 0.2 s, stay inside 0 … 4 h (the sequence limit), sit on the frame grid and not overlap another cue on its track, so one cue may run up to the whole 4 hours. Typed times, lane drags and keyboard trims, merging, SRT/VTT import, saving, restoring and export all follow this rule. The text (≤ 500 code points, ≤ 3 lines), cue-count (10,000) and sequence-duration (4 h) limits are unchanged. Reading guidance stays separate from validation: 1–7 s and 17 characters per second remain warnings for typed and imported cues, and generated cues (§3.2) keep the planned 1–7 s grouping. This amendment did not start S3, S4, S5 or M7. **Accepted with the S2 UX follow-up (2026-12-03); part of the accepted caption behaviour.** Details: `PHASE3_REPORT.md`, "S2 UX review 2".
+- **Owner amendment A2 (2026-12-08, owner testing of the S4 follow-ups): Whisper large-v3-turbo as an optional model.** The owner's Chinese film recording, checked against its burned-in subtitles (0:25–2:05, 18 lines), showed recognition errors that no offered model fixed (base 65 % of characters, small 71 %). large-v3-turbo reached 80 % at 0.076 × real time on the owner's CPU, so it is added to the Model Center as `whisper_large_v3_turbo` (§2.2): `huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo` pinned at `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf`, five files with exact sizes and SHA-256 values, MIT. The bundle cap rises from 1 GiB to **2 GiB** to fit it (1,621,665,983 B); every other Model Center rule (HTTPS, exact host and redirect check, per-file size and hash, atomic install, user-started) is unchanged. `whisper_base` stays the default; no new dependency, no schema change. This amendment did not start S5, M7 or M8. Details: `PHASE3_REPORT.md`, "S4 follow-ups from owner testing".
 - **Revision 1** (`79f0c36`) was approved in principle, including its five-stage structure.
   - The review answered C1–C12 and Q1–Q5; the answers are recorded in §12.
 - **Revision 2** (`f8b9348`) made the requested corrections to dependencies and ASR, long-recording boundaries, the loop lifecycle, ducking, transcripts and captions, Model Center safeguards, and release gates. The review accepted them and C1–C12 and Q1–Q5.
@@ -90,15 +91,17 @@ Audited on `phase3/video-studio` at `d035a5b`, by reading the code and running c
 | `whisper_tiny` | `huggingface.co/Systran/faster-whisper-tiny` @ `d90ca5fe260221311c53c58e660288d3deb8d356` | 75,538,270 B, `dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1` | 2,249 B, `a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8` | 78,203,619 B |
 | `whisper_base` (**default**) | `…/faster-whisper-base` @ `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66` | 145,217,532 B, `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` | 2,309 B, `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a` | 147,882,941 B |
 | `whisper_small` | `…/faster-whisper-small` @ `536b0662742c02347bc0e980a01041f333bce120` | 483,546,902 B, `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | 2,370 B, `b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828` | 486,212,372 B |
+| `whisper_large_v3_turbo` (A2) | `huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo` @ `0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf` | 1,617,884,929 B, `e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da` | 2,263 B, `b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e` | 1,621,665,983 B |
 
-**Files every bundle also has** (identical in all three):
+**Files the three Systran bundles also have** (identical in all three):
 - `tokenizer.json`: 2,203,239 B, `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab`
 - `vocabulary.txt`: 459,861 B, `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913`
 
 **Origin of the values and choices:**
 - The values come from the Hugging Face API (LFS ids) plus a hash of the small files at the pinned revisions on 2026-12-02. The copies were deleted afterwards; **no model was downloaded**.
 - **Licence:** MIT (the Systran conversions and the OpenAI weights).
-- **Not offered:** `.en`, `medium` and `large` models (§12 C3 note).
+- **Not offered:** `.en`, `medium` and the other `large` models (§12 C3 note).
+- **`whisper_large_v3_turbo` (owner amendment A2)** has its own files instead: `preprocessor_config.json` 340 B, `7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711` (128 mel bins, read by faster-whisper); `tokenizer.json` 2,710,337 B, `297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd`; `vocabulary.json` 1,068,114 B, `c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1`. The `model.bin` hash equals the Hugging Face LFS id and was re-hashed from a download on 2026-12-08; the small files were hashed from that download at the pinned revision. Licence: MIT (OpenAI weights, Mobius Labs conversion). Digest: `78205d5270f32160d139b004fa07589148ff3ee00df4267061c8f8b14a716f1d`.
 
 **Bundle digest (correction 5).** Each bundle has a **canonical digest**:
 
@@ -124,7 +127,7 @@ digest = SHA-256( canonical JSON of
 |---|---|
 | Only allow-listed bundles | The API takes a model **name** only. No URL, path or file name ever comes from a request. |
 | Strict manifest | Each entry is a `ModelBundle(name, source, revision, files=(ModelFile(name, url, size, sha256), …), license, hosts)`. File names must match `^[A-Za-z0-9._-]{1,64}$`, contain no `/`, `\` or `..`, and be unique. URLs are built only as `https://huggingface.co/<source>/resolve/<revision>/<name>`. |
-| Size limits | **Exact** size per file (a larger body aborts at once); bundle total = the sum of the sizes; **≤ 1 GiB per bundle**; free space must be ≥ bundle total + 10% before starting. |
+| Size limits | **Exact** size per file (a larger body aborts at once); bundle total = the sum of the sizes; **≤ 2 GiB per bundle** (A2; 1 GiB before); free space must be ≥ bundle total + 10% before starting. |
 | HTTPS and hosts | The first request must be `https://huggingface.co/…`. **Redirects** (at most 4, each re-checked) may go only to `huggingface.co` or a host ending in **`.hf.co`**, matched on a label boundary (C2). There must be no user-info and no non-default port. Observed on 2026-12-02: `us.aws.cdn.hf.co`. |
 | Verify everything first | Every file is downloaded into a fresh **staging folder** `models/.staging/<name>-<pid>-<random>/`, written as `<file>.part`, and renamed inside staging only after its size and SHA-256 match. `bundle.json` (the digest and file list) is written last. Any failure deletes the whole staging folder, and nothing is installed. |
 | Atomic install on Windows | The target folder is **named by the digest**: `models/<name>@<digest[:16]>/`. |
@@ -1054,7 +1057,7 @@ Caption generation and editing must work without the optional transcription engi
 - **Model Center bundles:**
   - all four files verified, then the digest folder created;
   - one wrong hash, or one oversized body → nothing installed, staging removed;
-  - a bundle over 1 GiB or with too little free space → refused before downloading;
+  - a bundle over 2 GiB (A2) or with too little free space → refused before downloading;
   - redirects: `*.hf.co` and `huggingface.co` accepted; `evil.com`, `hf.co.evil.com`, `http://` and user-info URLs refused;
   - file names with `..`, `/` or `\` rejected when the spec loads;
   - existing valid target → staging discarded;
@@ -1435,7 +1438,7 @@ S1 and S3 need no new package. S2 adds one core package, `regex` (§9.4). S4 sta
    - `Testing123.mp4` processed only with your explicit approval.
 6. **Model Center:**
    - strict manifest with per-file hashes;
-   - exact sizes and a 1 GiB bundle cap;
+   - exact sizes and a 2 GiB bundle cap (A2; 1 GiB before);
    - free-space check;
    - validated hosts, with no user URLs or paths;
    - staging plus a digest-named folder, with a Windows-safe rename, trash for corrupt folders, and in-use handling;

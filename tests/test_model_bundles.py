@@ -4,7 +4,7 @@ bundle served by a fake opener, in a throwaway models folder.
 
   * every file verified, then the digest-named folder created (bundle.json last)
   * one wrong hash, one oversized body → nothing installed, staging removed
-  * over 1 GiB, or too little free space → refused before any download
+  * over 2 GiB (owner amendment A2), or too little free space → refused before any download
   * redirects: *.hf.co and huggingface.co accepted; evil.com, hf.co.evil.com,
     http:// and user-info refused
   * file names with .., / or \\ rejected when the spec is checked
@@ -91,6 +91,19 @@ def test_digest_formula_and_the_three_whisper_bundles():
     assert models.DEFAULT_BUNDLE == "whisper_base"
 
 
+def test_large_v3_turbo_bundle_owner_amendment_a2():
+    """Pinned at a commit; its own five files (128-mel preprocessor config, JSON vocabulary);
+    1,621,665,983 B, under the 2 GiB cap; the canonical digest is fixed."""
+    b = models.BUNDLES["whisper_large_v3_turbo"]
+    assert sorted(f.name for f in b.files) == ["config.json", "model.bin", "preprocessor_config.json",
+                                               "tokenizer.json", "vocabulary.json"]
+    assert b.size_bytes == 1_621_665_983 < models.BUNDLE_MAX_BYTES == 2 << 30
+    assert b.url(b.files[1]) == ("https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/"
+                                 "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf/model.bin")
+    assert models.bundle_digest(b) == "78205d5270f32160d139b004fa07589148ff3ee00df4267061c8f8b14a716f1d"
+    models.check_bundle(b)
+
+
 def test_all_files_verified_then_digest_folder(fake_bundle, mdir):
     b, payload, _, calls = fake_bundle
     target = models.download_bundle(b.name)
@@ -129,11 +142,11 @@ def test_oversized_body_aborts_at_once(fake_bundle, monkeypatch):
     assert big.reads <= 3                       # stopped after the first chunk past the size
 
 
-def test_over_1_gib_or_low_disk_refused_before_downloading(mdir, monkeypatch, fake_bundle):
+def test_over_2_gib_or_low_disk_refused_before_downloading(mdir, monkeypatch, fake_bundle):
     b, _, _, calls = fake_bundle
     huge = models.ModelBundle(**{**b.__dict__, "name": "hugeb",
-                                 "files": (models.ModelFile("model.bin", (1 << 30) + 1, "0" * 64),)})
-    with pytest.raises(ValueError, match="1 GiB"):
+                                 "files": (models.ModelFile("model.bin", (2 << 30) + 1, "0" * 64),)})
+    with pytest.raises(ValueError, match="2 GiB"):
         models.check_bundle(huge)
     monkeypatch.setitem(models.BUNDLES, "hugeb", huge)
     with pytest.raises(ValueError):
@@ -281,7 +294,7 @@ def test_single_file_models_are_unchanged(mdir):
     st = models.status("silero_vad")
     assert set(st) == {"name", "title", "purpose", "size_bytes", "license", "installed", "state", "progress", "error"}
     names = [s["name"] for s in models.all_status()]
-    assert names[:2] == ["yunet_face", "silero_vad"] and names[2:] == ["whisper_tiny", "whisper_base", "whisper_small"]
+    assert names[:2] == ["yunet_face", "silero_vad"] and names[2:] == ["whisper_tiny", "whisper_base", "whisper_small", "whisper_large_v3_turbo"]
     assert len(models.single_file_digest(models.MODELS["yunet_face"])) == 64
 
 

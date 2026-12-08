@@ -207,7 +207,7 @@ def start_download(name: str) -> dict:
 #     https://huggingface.co/<source>/resolve/<revision>/<file> from the
 #     allow-listed, revision-pinned manifest
 #   * exact size per file (a larger body aborts at once), SHA-256 per file,
-#     ≤ 1 GiB per bundle, free space ≥ bundle total + 10 % before starting
+#     ≤ 2 GiB per bundle (owner amendment A2; 1 GiB before), free space ≥ bundle total + 10 % before starting
 #   * HTTPS only; the first request goes to huggingface.co; at most 4
 #     redirects, each only to huggingface.co or a host ending in ".hf.co"
 #     (label boundary); no user-info, no non-default port
@@ -229,7 +229,7 @@ import shutil
 import sys
 import time
 
-BUNDLE_MAX_BYTES = 1 << 30
+BUNDLE_MAX_BYTES = 2 << 30
 FREE_SPACE_FACTOR = 1.10
 _FILE_NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _SOURCE = re.compile(r"^[A-Za-z0-9._-]{1,96}/[A-Za-z0-9._-]{1,96}$")
@@ -300,6 +300,20 @@ BUNDLES: Dict[str, ModelBundle] = {b.name: b for b in (
              (483_546_902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"),
              (2_370, "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"),
              "More accurate transcription, slower."),
+    # Owner amendment A2 (2026-12-08): large-v3-turbo, the only offered model that clearly improves
+    # Chinese film audio (owner recording, PHASE3_REPORT). Not a Systran conversion: its own
+    # tokenizer and vocabulary, and preprocessor_config.json (128 mel bins, read by faster-whisper).
+    ModelBundle(
+        name="whisper_large_v3_turbo", title="Whisper large-v3-turbo (speech to text)",
+        purpose="Most accurate transcription (best for Chinese and noisy audio); a 1.6 GB download, slower.",
+        engine="faster-whisper", source="mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+        revision="0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+        files=(ModelFile("config.json", 2_263, "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e"),
+               ModelFile("model.bin", 1_617_884_929, "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"),
+               ModelFile("preprocessor_config.json", 340, "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"),
+               ModelFile("tokenizer.json", 2_710_337, "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd"),
+               ModelFile("vocabulary.json", 1_068_114, "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1")),
+        license="MIT (OpenAI Whisper weights, Mobius Labs CTranslate2 conversion)"),
 )}
 DEFAULT_BUNDLE = "whisper_base"
 
@@ -323,7 +337,7 @@ def check_bundle(b: ModelBundle) -> None:
         if not (isinstance(f.size, int) and f.size > 0) or not _HEX64.match(f.sha256):
             raise ValueError(f"{b.name}: bad size or hash for {f.name}")
     if b.size_bytes > BUNDLE_MAX_BYTES:
-        raise ValueError(f"{b.name}: the bundle is larger than 1 GiB")
+        raise ValueError(f"{b.name}: the bundle is larger than 2 GiB")
 
 
 for _b in BUNDLES.values():
@@ -539,7 +553,7 @@ def download_bundle(name: str, timeout: int = 60) -> Path:
     b = BUNDLES[name]
     check_bundle(b)
     if b.size_bytes > BUNDLE_MAX_BYTES:
-        raise BundleError("The model is larger than 1 GiB.")
+        raise BundleError("The model is larger than 2 GiB.")
     root = models_dir()
     need = int(b.size_bytes * FREE_SPACE_FACTOR)
     if _disk_free(root) < need:

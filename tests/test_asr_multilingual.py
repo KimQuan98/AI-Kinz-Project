@@ -67,10 +67,19 @@ pytestmark = [
     pytest.mark.skipif(not _fleurs_ready(), reason="the FLEURS subset is not fetched: python tools/fetch_fleurs.py"),
 ]
 
-# Regression bounds (measured on whisper_base, 2026-12-08, + margin; see the report).
+# Regression bounds per model (measured 2026-12-08, + margin; see the report).
+# quiet_lost_by_default: the least share of quiet characters (after loud ones)
+# the DEFAULT settings must lose for the quiet-speech test to show a failure
+# that Include quiet speech then fixes; turbo drops far less by default.
 LIMITS = {
-    # measured: CER 0.218 (Simplified, default VAD), WER 0.387, detection 100/100 and 12/12
-    "whisper_base": {"cer_zh": 0.25, "wer_ms": 0.43, "detect_zh": 0.95, "detect_en": 1.0},
+    # measured: CER 0.218 (Simplified, default VAD), WER 0.387, detection 100/100 and 12/12,
+    # word timing median 76 ms / p95 296 ms, quiet characters lost by default 0.72-0.93
+    "whisper_base": {"cer_zh": 0.25, "wer_ms": 0.43, "detect_zh": 0.95, "detect_en": 1.0,
+                     "median_ms": 150, "p95_ms": 400, "quiet_lost_by_default": 0.5},
+    # owner amendment A2. measured: CER 0.089, WER 0.125, detection 100/100 and 12/12,
+    # word timing median 61 ms / p95 466 ms, quiet characters lost by default 0.10-0.55
+    "whisper_large_v3_turbo": {"cer_zh": 0.11, "wer_ms": 0.16, "detect_zh": 0.95, "detect_en": 1.0,
+                               "median_ms": 150, "p95_ms": 550, "quiet_lost_by_default": 0.08},
 }
 
 
@@ -252,7 +261,7 @@ def test_quiet_chinese_speech_with_and_without_include_quiet_speech(real, cond):
     assert q["false_positive_in_gap"] <= d["false_positive_in_gap"] + 2, rows
     if cond.startswith("mixed"):
         # the measured failure: quiet clips after loud ones are dropped by default ...
-        assert d["del_quiet"] >= 0.5 * d["ref_quiet"], rows
+        assert d["del_quiet"] >= limits()["quiet_lost_by_default"] * d["ref_quiet"], rows
         # ... and kept with Include quiet speech (measured 4–23 of 351 lost)
         assert q["del_quiet"] <= 0.12 * q["ref_quiet"], rows
         assert q["unit_missed"] <= 1, rows
@@ -277,10 +286,10 @@ def test_synthetic_mandarin_word_timing_and_quiet_sentences(real):
             rows[f"{cond}/{name}"] = ev.score(fx, res)
     _record(f"ml_zh_synthetic_{MODEL}", rows)
     n = rows["normal/default"]
-    # measured on 40 sentences: median 76 ms, p95 281 ms
-    assert n["median_ms"] <= 150 and n["p95_ms"] <= 400, n
+    # measured on 40 sentences: median 76 ms, p95 281 ms (whisper_base)
+    assert n["median_ms"] <= limits()["median_ms"] and n["p95_ms"] <= limits()["p95_ms"], n
     # quiet sentences after loud ones over noise: measured 619 of 746 quiet
     # characters lost by default, 94 with Include quiet speech
     d, q = rows["mixed_-25dB_noise/default"], rows["mixed_-25dB_noise/quiet"]
-    assert d["del_quiet"] >= 0.5 * d["ref_quiet"], rows
+    assert d["del_quiet"] >= limits()["quiet_lost_by_default"] * d["ref_quiet"], rows
     assert q["del_quiet"] <= 0.25 * q["ref_quiet"] and q["false_positive_in_gap"] <= 2, rows
