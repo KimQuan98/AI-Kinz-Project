@@ -160,3 +160,51 @@ def test_session_validation(make_user, worker, tone, fake):
     assert u.get(f"/api/v2/media/{mid}/transcript?sequence_id={sid}", base_url=BASE).status_code == 400
     assert u.delete(f"/api/v2/media/{mid}/transcript?caption_track_id=t_c1", base_url=BASE).status_code == 400
     assert stored(mid) == 0
+
+
+def test_the_current_client_request_is_accepted_and_stored_under_its_session(make_user, worker, tone, fake):
+    """Regression for the owner's report: the exact body the Captions tab sends (the five ASR fields and the
+    two session fields, with or without quiet_speech) is accepted, never refused as a schema error; the job
+    and its transcript belong to that sequence and track; unknown fields are still refused."""
+    import json
+
+    from studio_api.db import connect
+    u = make_user()
+    pid = project(u)
+    mid = upload(u, pid, tone["wav"])
+    sid, _ = _sequence(u, pid, mid, tracks=3)
+    seven = {"engine": "faster-whisper", "model": "whisper_base", "language": "auto", "quality": "standard",
+             "vad_filter": True, "sequence_id": sid, "caption_track_id": "t_c1"}
+    r = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json=seven)
+    assert r.status_code == 202, r.get_data(as_text=True)
+    j1 = r.get_json()["job_id"]
+    assert r.get_json()["job"]["session"] == {"sequence_id": sid, "caption_track_id": "t_c1"}
+    eight = {**seven, "caption_track_id": "t_c2", "quiet_speech": True}
+    r2 = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json=eight)
+    assert r2.status_code == 202, r2.get_data(as_text=True)
+    j2 = r2.get_json()["job_id"]
+    assert j2 != j1                                                     # another track: its own job
+    # the same request again, before the jobs ran: the same job, nothing new queued
+    again = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json=seven)
+    assert again.status_code == 202 and again.get_json()["job_id"] == j1
+    c = connect()
+    cfg = {row["id"]: json.loads(row["config_json"]) for row in c.execute("SELECT id, config_json FROM jobs WHERE id IN (?, ?)", (j1, j2))}
+    c.close()
+    assert cfg[j1]["params"]["session"] == {"sequence_id": sid, "caption_track_id": "t_c1"}
+    assert cfg[j2]["params"]["session"] == {"sequence_id": sid, "caption_track_id": "t_c2"} and cfg[j2]["params"]["quiet_speech"] is True
+    drain(worker)
+    one, two = _get(u, mid, sid, "t_c1").get_json(), _get(u, mid, sid, "t_c2").get_json()
+    assert one["job"]["id"] == j1 and one["job"]["status"] == "completed"
+    assert two["job"]["id"] == j2 and two["job"]["status"] == "completed"
+    assert one["transcript"]["session"]["caption_track_id"] == "t_c1"
+    assert two["transcript"]["session"]["caption_track_id"] == "t_c2"
+    assert one["transcript"]["id"] != two["transcript"]["id"]
+    assert _get(u, mid, sid, "t_c3").get_json() == {"transcript": None, "job": None}    # a third track: still clean
+    done = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json=seven)        # repeated after it finished
+    assert done.status_code == 200 and done.get_json()["cached"] is True and done.get_json()["transcript"]["id"] == one["transcript"]["id"]
+    assert stored(mid) == 2
+    for extra in ({"translate": True}, {"session": "x"}, {"track": "t_c1"}):
+        bad = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json={**seven, **extra})
+        assert bad.status_code == 400 and "sequence_id and caption_track_id" in bad.get_json()["error"]
+    assert u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE,
+                  json={k: v for k, v in seven.items() if k != "vad_filter"}).status_code == 400

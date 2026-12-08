@@ -51,6 +51,17 @@ def favicon():
 
 
 if __name__ == "__main__":
-    print(f"\n  AI Kinz Studio  ->  http://{studio_config.HOST}:{studio_config.PORT}/studio\n")
+    from pathlib import Path
+
+    from studio_api import serving
+    # One server per port: on Windows a second server could otherwise share the port with an older one,
+    # and the browser would reach either (studio_api/serving.py).
+    if serving.port_in_use(studio_config.HOST, studio_config.PORT):
+        print(f"\n  Port {studio_config.PORT} is already in use, probably by an AI Kinz Studio that is still running"
+              " (an older window or terminal).\n  Stop that server first (close its window or press Ctrl+C in it),"
+              " then start this one again.\n", file=sys.stderr)
+        sys.exit(1)
+    serving.use_exclusive_port()
+    print("\n" + serving.startup_line(Path(__file__).resolve().parent, studio_config.HOST, studio_config.PORT) + "\n")
     socketio.run(app, host=studio_config.HOST, port=studio_config.PORT,
                  debug=False, allow_unsafe_werkzeug=True)
