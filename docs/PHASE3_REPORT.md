@@ -3212,6 +3212,174 @@ Run on 2026-12-08 at `71e5e6a` (the commits above; same machine as before).
 
 **Running app server:** restarted from this checkout after the rebuild (see below). **S4 with these follow-ups awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
 
+### S4 owner testing: transcription refused by an old server; clips could not be moved or reordered (from `1635316`)
+
+The owner tested the S4 UI follow-up and reported two problems:
+1. Transcribe was refused with "Expected exactly {engine, model, language, quality, vad_filter} and optionally quiet_speech."
+2. Dragging a clip on the timeline sometimes did nothing, the reason vanished on release, and a clip could not be moved before another one.
+
+What is unchanged:
+- the S2, S3 and S4 implementations;
+- the transcription request schema, the algorithm and its timing;
+- `moveClips` (the keyboard nudge and every other caller).
+
+There is no timeline or database schema change and no new dependency. `Testing123.mp4` was not processed. S5, M7, M8, Reels and the AI Generator were not started. **S4 is not accepted and M6 is not complete.**
+
+| Commit | Content |
+|---|---|
+| `10fc458` | Server: one server per port on Windows; start-up line; `tests/test_serving.py`; transcription request regression in `tests/test_transcript_sessions.py` |
+| `b8f0ac5` | Timeline: reliable dragging, insert / reorder, refusal reasons that stay; `dragZones.ts`, `commands.moveOrInsertClips`, `moveInsert.test.ts` |
+| `aaa64e1` | Browser suite `tests/e2e/phase3_m6_clip_move.py` (new, port 5077); `phase3_m6_s4_ui.py` checks the request body against the server |
+| (this commit) | This section, screenshots 89–92, `e2e-m6-clip-move-results.json` (docs only) |
+
+#### 1. The transcription request reached an old server
+
+**Investigation (before any change):**
+
+`netstat -ano` showed **two** listeners on `127.0.0.1:5000`:
+
+| PID | Started | Executable | Command line | Working directory |
+|---|---|---|---|---|
+| 38900 (child of 39188, the venv launcher) | 20:11:51 | `…\Python312\python.exe` | `web_server.py` | the checkout `…\video_editor\` |
+| 16456 (child of 39504, the venv launcher) | 21:12:52 | `…\Python312\python.exe` | `web_server.py` | the checkout `…\video_editor\` |
+
+- 39188/38900 were started from a VS Code terminal; 39504/16456 is the server restarted after the follow-up.
+- The owner's browser connection (Chrome, local port 64541) was ESTABLISHED to **38900**.
+- The working directories were read from each process's PEB (`ReadProcessMemory`), since psutil is not installed.
+
+Both processes loaded the same checkout, at different times:
+- 38900 started at 20:11:51. That is after `7f0d19e` (20:09) and before the per-track session commits (`29c3c96`, 20:44).
+- `video_api.py` was last written at 20:30:34.
+- So 38900 held the `7f0d19e` backend in memory. Its refusal is word for word `7f0d19e`'s message; the current message adds "sequence_id and caption_track_id".
+- The built frontend is read from disk on every request, so the same process served the **new** bundle, which sends the session fields.
+- The browser was therefore sending the current request to an old backend. The checkout and the request schema were correct.
+
+**Cause:**
+- Werkzeug binds its socket with `SO_REUSEADDR`. On Windows this lets a second process bind a port that is already listening, and connections then go to either process.
+- Measured on this machine:
+  - a second `SO_REUSEADDR` bind next to a listener succeeds;
+  - an `SO_EXCLUSIVEADDRUSE` bind is refused (10048);
+  - a `SO_REUSEADDR` bind next to an exclusive listener is refused (13).
+
+**Fix (`studio_api/serving.py`, `web_server.py`):**
+- On Windows the server binds exclusively, so a second server cannot share the port and an older one cannot join.
+- `web_server.py` checks the port first and stops with: "Port 5000 is already in use, probably by an AI Kinz Studio that is still running … Stop that server first …".
+- On start it prints its process id, its commit (`git describe --dirty`) and its folder, so the console shows which code is running.
+
+**Stale listener:** stopped (39188/38900), as the owner asked.
+
+**Running server, after these commits:** after the rebuild, the port-5000 server was stopped (launcher 39504 / server 16456) and started again from the checkout in a new console window (`.venv\Scripts\python.exe web_server.py`):
+  - one listener on `127.0.0.1:5000`: PID **38976** (`…\Python312\python.exe web_server.py`, child of the venv launcher 29444), started 22:10:50, working directory the checkout `…\video_editor\`;
+  - it serves the new bundle (`VideoStudioPage-CYN0dgd3.js`, which contains `caption_track_id` and the insert line);
+  - starting a second `web_server.py` while it runs exits 1 with "Port 5000 is already in use …", and 38976 stays the only listener.
+
+**Regression tests:**
+- `tests/test_transcript_sessions.py::test_the_current_client_request_is_accepted_and_stored_under_its_session`:
+  - the exact body the Captions tab sends (five ASR fields, `sequence_id`, `caption_track_id`) gets 202, and so does the same body with `quiet_speech: true`;
+  - each job's `config_json` holds its own session, and each completed transcript is stored under it;
+  - another track gets its own job, and a third track stays clean;
+  - the same request again returns the same active job, then the stored transcript (200, `cached: true`);
+  - `translate`, `session` and `track` fields are refused (400), and so is a missing `vad_filter`.
+- `tests/test_serving.py` covers:
+  - the cause (plain werkzeug shares the port);
+  - the fix (an exclusive server cannot be joined and cannot join);
+  - `port_in_use`;
+  - `web_server.py` exiting 1 with the message on a taken port;
+  - the start-up line.
+- Browser (`phase3_m6_s4_ui.py`, new check `F_request_body_is_the_session_schema_and_accepted`):
+  - both real Transcribe requests carry exactly the five ASR fields plus `sequence_id` and `caption_track_id`;
+  - the server answers 202;
+  - the panel never shows "Expected exactly".
+  - Recorded keys: `caption_track_id, engine, language, model, quality, quiet_speech, sequence_id, vad_filter` (real `whisper_base` on FLEURS speech; Captions 1 and Captions 2 each got their own job and transcript).
+
+#### 2. Moving and reordering clips
+
+**What went wrong (found in `TimelinePanel.tsx` and `commands.ts`):**
+1. **Narrow clips could not be moved.** The trim zones were a fixed 7 px at each end, and clips are drawn at least 4 px wide. A clip under 14 px wide (for example 0.3 s at the default zoom) was all trim zone, so pressing its middle trimmed it.
+2. **A drag onto another track could be lost.** The drag listened on the clip's element with pointer capture. Moving to another track replaces that element, which ends the capture, so the release never finished the drag.
+3. **A refused position was unclear.** The preview stayed at the last allowed position instead of following the pointer. The reason was shown only while the button was held, in a bar that pushed the tracks down under the pointer.
+4. **No reordering.** Any overlap refused the move, so Clip 2 could never go before Clip 1 without deleting or shortening something first.
+
+**Ordinary movement** (a drop into free space means what it did before, and gives the same result as `moveClips`):
+- The middle of a clip always moves it. The trim zones are 7 px, but never more than a quarter of the clip (`dragZones.ts`).
+- The drag is followed on the window from the press to the release.
+- When a position is refused:
+  - the sequence is shown unchanged, with a dashed red outline of the clip where the pointer is;
+  - the reason is shown while dragging;
+  - after the release it stays as "Not moved. …" until it is dismissed or the next drag starts.
+- A clip on a locked track, or in the read-only Auto Edit preview ("Show result"), says why it cannot move. Nothing changes and no revision is made.
+- The status floats over the bottom of the timeline, so it never moves the tracks.
+
+**Insert / reorder** (`commands.moveOrInsertClips`, used by the drag):
+- A drop onto occupied space inserts:
+  - **before** the clip it was dropped on, when the dragged clip's start is before that clip's middle;
+  - **after** it, when the start is in its second half.
+- The clips from the insertion point on, on every track the moving clips land on, move later by exactly the room needed, together with everything linked to them. Gaps between them are kept.
+- Durations, in/out points, speed and links are unchanged. No clip is overwritten, shortened or deleted.
+- The place the dragged clip left stays empty, as with an ordinary move.
+- During the drag the preview shows the result, an insertion line, and for example: "Insert before "talk.mp4": 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened."
+- After the drop that line stays with "Undo with Ctrl+Z". The insert is one undoable edit.
+- Refused as a whole, with the reason, when:
+  - a clip that would have to move later is on a locked track ("… "Dialogue" is locked, so the clips after the insertion point cannot move later to make room. Unlock it first.");
+  - a clip on a track the moving clips land on would have to be cut in two ("… "music.mp3" on "Dialogue" would have to be cut in two. Drop it where every track it moves on has a clip boundary, or unlink the clips first.");
+  - the result breaks any timeline rule (4 h, transitions, …).
+
+#### Evidence
+
+Browser suite `phase3_m6_clip_move.py` (Edge, 1600×1000, real pointer events through `page.mouse`, the real server with autosave): **24/24 passed, 0 console errors**.
+
+| Check | Result |
+|---|---|
+| A. Clip 2 dragged by its middle from 10 s into the empty space at 6 s | The clip followed the pointer at every step (−13.3, −26.7, −40 … px at 40 px/s). It was saved at 6 s (revision +1) with in/out 1–5 s, and is still at 6 s after a reload. No notice for a plain move. |
+| B. Clip 2 (b-roll, 10–16 s) dropped at 0 s, before Clip 1 (talk.mp4 linked to its sound, 0–10 s) | During the drag: the insertion line, "Insert before "talk.mp4": 2 clips on Video 1, Dialogue move 6.00 s later …", and the preview with Clip 1 and its sound 240 px (6 s) later. Saved: b-roll at 0, talk picture and sound at 6 s, still 3 clips, every source, in/out, speed and link identical. |
+| B. Undo / Redo / reload | Undo puts the b-roll back 10 s after the talk clip, and Redo repeats the insert. Saved, and identical after a reload. |
+| C. Linked clip | The talk clip (picture and sound) dragged back to 0: both parts at 0, b-roll at 10 s, link `l_t` kept |
+| D. Refusals | With "Dialogue" locked, the same insert is refused: red outline and reason while dragging; "Not moved. The clip cannot be inserted here: "Dialogue" is locked, …" still shown 1.5 s after the release; no new revision. A clip on the locked track says ""Dialogue" is locked: its clips cannot be moved or trimmed". The notice can be dismissed. |
+| E. Another track | The b-roll dragged down onto a new video track and released there is committed and saved; no drag is left hanging |
+| F. Low zoom | 0.3 s clips 12 px and then 8 px wide (the old code trimmed both): pressing the middle moved them (5 → 3 s, then later), with in/out unchanged |
+| G. Auto Edit preview | Dragging a clip of "Show result" says "This is a preview of an Auto Edit plan: clips cannot be moved here …"; no revision |
+
+Vitest `moveInsert.test.ts` (13 tests):
+- ordinary moves are identical to `moveClips`;
+- inserting before and after (first and second half), with the linked sound moving together;
+- the dragged linked clip and its sound inserted together;
+- gaps kept;
+- inserting on another track of the same kind;
+- refused: a clip cut in two on a linked track, a locked track that would have to move, a clip on a locked track, a drop onto a locked track;
+- a refusal changes nothing;
+- the input document is never changed (undo keeps it);
+- every drop of Clip 2 from 0 to 20 s in 1/3 s steps gives a valid document with the same clips, sources and links;
+- the trim-zone widths.
+
+Screenshots:
+- `89-m6-clip-moved-to-empty-space.png`: Clip 2 moved into the empty space.
+- `90-m6-clip-insert-preview.png`: during the drag, the insertion line, the preview and the summary.
+- `91-m6-clip-inserted-before-clip1.png`: after the drop, b-roll first, talk clip and sound after it.
+- `92-m6-clip-move-refused-reason.png`: the refusal reason that stays after the release.
+
+#### Tests
+
+Run on 2026-12-08 at `aaa64e1` (same machine as before).
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 384 passed (18 files), including `moveInsert.test.ts` (13) |
+| `npx tsc --noEmit`, `npx oxlint` | clean |
+| `pytest` (main suite) | 1214 passed, 37 skipped |
+| `pytest` (transcription, sessions, serving) | 52 passed |
+| 20 browser suites (`phase3_m6_clip_move`, `phase3_m6_s4_ui`, caption nav, M6 flow, M1–M5, keyboard / a11y, low zoom, duration, audio, audio review, image, upload, delete, screens) | all passed, 0 console errors; `phase3_m6_clip_move` 24/24, `phase3_m6_s4_ui` 28/28 |
+
+#### Limitations
+
+- **Caption synchronisation is still unresolved** (see "S4 owner follow-up: caption synchronisation"). It was not changed here.
+- Insert happens on a plain drag whenever the drop overlaps a clip. There is no modifier key for "overwrite": overwriting is never done.
+- Insert moves later every clip from the insertion point on, on the tracks the moved clips land on (and their linked tracks). Clips on other tracks, captions and markers do not move, so captions timed to the clips that moved later no longer line up. This matches the existing rule that generated captions do not follow moved clips.
+- Moving a clip earlier does not close the gap it leaves. Ripple delete does that, as before.
+- A drop is "before" or "after" a clip depending on the half of that clip the dragged clip's start is in. A very short clip may need zooming in to choose.
+- The port fix applies to servers started from now on. A server started from an older checkout still binds with `SO_REUSEADDR`. The new server refuses to join it and says so; the old one is not stopped automatically.
+
+**Running app server:** PID 38976 on port 5000, started from this checkout after these commits (see 1. above). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

@@ -1,0 +1,110 @@
+{
+  "console_errors": [],
+  "checks": {
+    "A_clip_follows_the_pointer": true,
+    "A_moved_and_saved": true,
+    "A_duration_and_source_kept": true,
+    "A_no_notice_for_a_plain_move": true,
+    "A_after_reload": true,
+    "B_insert_preview_line_and_text": true,
+    "B_preview_shows_clip1_and_sound_moved_later": true,
+    "B_insert_reported_after_release": true,
+    "B_clip2_before_clip1_nothing_lost": true,
+    "B_durations_sources_links_kept": true,
+    "B_undo_restores_redo_repeats": true,
+    "B_after_reload": true,
+    "C_linked_clip_inserted_with_its_sound": true,
+    "D_refused_shows_outline_and_reason_while_dragging": true,
+    "D_reason_stays_after_release": true,
+    "D_nothing_changed": true,
+    "D_locked_track_clip_says_why": true,
+    "D_notice_can_be_dismissed": true,
+    "E_drag_to_another_track_commits": true,
+    "E_no_drag_left_hanging": true,
+    "F_narrow_clip_moves_not_trims": true,
+    "F_narrower_clip_moves_too": true,
+    "G_read_only_preview_says_why": true,
+    "G_nothing_changed": true
+  },
+  "notes": {
+    "A": {
+      "pps": 40.0,
+      "trail_px": [
+        -13.3,
+        -26.7,
+        -40,
+        -53.3,
+        -66.7,
+        -80,
+        -93.3,
+        -106.7,
+        -120,
+        -133.3,
+        -146.7,
+        -160
+      ],
+      "saved_start_us": 6000000
+    },
+    "B": {
+      "during": {
+        "status": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened.",
+        "line": 1,
+        "talk_x": 240,
+        "sound_x": 240,
+        "ghost": 0
+      },
+      "notice": "Insert before “talk.mp4”: 2 clips on Video 1, Dialogue move 6.00 s later. Nothing is deleted or shortened. Undo with Ctrl+Z.\n×",
+      "after": {
+        "c_b": [
+          "t_v1",
+          0
+        ],
+        "c_t": [
+          "t_v1",
+          6000000
+        ],
+        "c_ta": [
+          "t_a1",
+          6000000
+        ]
+      },
+      "undo_px": 400,
+      "redo_px": 240
+    },
+    "C": {
+      "c_t": [
+        "t_v1",
+        0
+      ],
+      "c_b": [
+        "t_v1",
+        10000000
+      ],
+      "c_ta": [
+        "t_a1",
+        0
+      ]
+    },
+    "D": {
+      "while": {
+        "status": "The clip cannot be inserted here: “Dialogue” is locked, so the clips after the insertion point cannot move later to make room. Unlock it first.",
+        "ghost": 1
+      },
+      "after_release": "Not moved. The clip cannot be inserted here: “Dialogue” is locked, so the clips after the insertion point cannot move later to make room. Unlock it first.\n×",
+      "locked_track": "“Dialogue” is locked: its clips cannot be moved or trimmed. Unlock the track first.\n×"
+    },
+    "F": {
+      "width_px": [
+        12,
+        8
+      ],
+      "starts_us": [
+        3000000,
+        4000000
+      ]
+    },
+    "G": {
+      "notice": "This is a preview of an Auto Edit plan: clips cannot be moved here. Go back to the sequence to edit it.\n×"
+    }
+  }
+}

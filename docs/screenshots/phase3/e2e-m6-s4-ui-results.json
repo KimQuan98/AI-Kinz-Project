@@ -22,6 +22,7 @@
   "F_the_panel_asked_only_for_captions_2s_own_transcript": true,
   "F_switching_shows_each_tracks_own_state": true,
   "F_transcribe_names_captions_2_and_is_a_new_job": true,
+  "F_request_body_is_the_session_schema_and_accepted": true,
   "F_generated_only_into_captions_2_captions_1_unchanged": true,
   "H_heading_after_generating_into_captions_2": true,
   "H_switching_between_three_tracks": true,
@@ -440,28 +441,38 @@
   "requests_after_creating_captions_2": [
    {
     "method": "GET",
-    "url": "/api/v2/media/7292653279404196a6f74887988d653e/transcript?sequence_id=5f505652fdd84a0898a2fff7dda40a92&caption_track_id=t_cfnudznu",
+    "url": "/api/v2/media/76487068461246cc9a6698ad57bfdb31/transcript?sequence_id=0db984d1c0ab42a5907ecbdfe1310b62&caption_track_id=t_eto2t4ag",
     "body": null
    }
   ],
+  "transcribe_request_keys": [
+   "caption_track_id",
+   "engine",
+   "language",
+   "model",
+   "quality",
+   "quiet_speech",
+   "sequence_id",
+   "vad_filter"
+  ],
   "transcripts": {
    "captions_1": {
-    "id": "8bc4382000ad43fbbfc58d6469c490fb",
+    "id": "734498deb33e4a619292aace3c664d8e",
     "session": {
      "caption_track_id": "t_c1",
-     "sequence_id": "5f505652fdd84a0898a2fff7dda40a92"
+     "sequence_id": "0db984d1c0ab42a5907ecbdfe1310b62"
     }
    },
    "captions_2": {
-    "id": "2c53c928de51488c9ee298d6c702da98",
+    "id": "dffaf696383244e3b75aed0fcaeb410f",
     "session": {
-     "caption_track_id": "t_cfnudznu",
-     "sequence_id": "5f505652fdd84a0898a2fff7dda40a92"
+     "caption_track_id": "t_eto2t4ag",
+     "sequence_id": "0db984d1c0ab42a5907ecbdfe1310b62"
     }
    }
   },
   "switches": {
-   "t_iv4dpqer:0": {
+   "t_h6q6bdw8:0": {
     "heading": "Captions 126 (0)",
     "ok": true
    },
@@ -469,11 +480,11 @@
     "heading": "Captions 1 (8)",
     "ok": true
    },
-   "t_cfnudznu:2": {
+   "t_eto2t4ag:2": {
     "heading": "Captions 2 (8)",
     "ok": true
    },
-   "t_iv4dpqer:3": {
+   "t_h6q6bdw8:3": {
     "heading": "Captions 126 (0)",
     "ok": true
    }
@@ -484,6 +495,6 @@
    "Captions 126": 0
   }
  },
- "passed": 27,
- "total": 27
+ "passed": 28,
+ "total": 28
 }
