@@ -6,6 +6,7 @@
 import { AlertTriangle, Download, FileUp, Merge, Plus, Scissors, Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ModalDialog } from '../../components/Dialog'
+import { FieldRow } from '../../components/InfoTip'
 import { Button } from '../../components/ui'
 import { ApiError, api } from '../../services/api'
 import type { Media } from '../../types/api'
@@ -23,6 +24,9 @@ import { TranscribePanel } from './TranscribePanel'
 import type { EditResult } from './commands'
 import { frameOf, parseTime, timecode, timeOf } from './time'
 
+const CAPTION_TRACK_HELP = 'The track you are viewing and editing. Generated and imported captions go into it, and each track has its own transcription.'
+const TRACK_LANGUAGE_HELP = 'Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text.'
+const LANGUAGE_CODE_HELP = 'Enter a standard language code for another language.'
 const ROW_H = 168
 const LIST_H = 430
 
@@ -197,9 +201,10 @@ function LanguageField({ doc, track, onCommit }: {
     if (code !== track.language && onCommit(setCaptionLanguage(doc, track.id, code), { say: `Language set to ${code}` })) setOtherOpen(languageChoice(code) === OTHER)
   }
   return (
-    <div className="cap-lang-block">
-      <label className="ci-field cap-lang"><span>Track language</span>
-        <select className="select sm" value={choice} disabled={track.locked} aria-describedby={`${ids}-help`} data-testid="caption-language"
+    <div className="cap-lang-block field-form">
+      <FieldRow label="Track language" htmlFor={`${ids}-lang`} help={TRACK_LANGUAGE_HELP} helpId={`${ids}-help`} helpTestId="help-track-language"
+        testId="row-track-language">
+        <select id={`${ids}-lang`} className="select sm" value={choice} disabled={track.locked} aria-describedby={`${ids}-help`} data-testid="caption-language"
           onChange={(e) => {
             const v = e.target.value
             setErr(null); setDraft(null)
@@ -210,22 +215,18 @@ function LanguageField({ doc, track, onCommit }: {
           {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
           <option value={OTHER}>Other…</option>
         </select>
-      </label>
+      </FieldRow>
       {choice === OTHER && (
-        <div className="cap-lang-custom">
-          <label className="ci-field"><span>Enter language code</span>
-            <input className="input sm" value={custom} disabled={track.locked} placeholder="e.g. fil, sw, pt-PT" maxLength={LANG_MAX}
-              spellCheck={false} autoComplete="off" aria-invalid={err ? true : undefined} data-testid="caption-language-code"
-              aria-describedby={`${ids}-custom ${ids}-err`}
-              onChange={(e) => { setDraft(e.target.value); setErr(null) }} onBlur={commitCustom}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitCustom() } if (e.key === 'Escape') { setDraft(null); setErr(null) } }} />
-          </label>
-          <p id={`${ids}-custom`} className="small muted">Enter a standard language code for another language.</p>
+        <FieldRow label="Enter language code" htmlFor={`${ids}-code`} help={LANGUAGE_CODE_HELP} helpId={`${ids}-custom`}
+          helpTestId="help-language-code" testId="row-language-code">
+          <input id={`${ids}-code`} className="input sm" value={custom} disabled={track.locked} placeholder="e.g. fil, sw, pt-PT" maxLength={LANG_MAX}
+            spellCheck={false} autoComplete="off" aria-invalid={err ? true : undefined} data-testid="caption-language-code"
+            aria-describedby={`${ids}-custom ${ids}-err`}
+            onChange={(e) => { setDraft(e.target.value); setErr(null) }} onBlur={commitCustom}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitCustom() } if (e.key === 'Escape') { setDraft(null); setErr(null) } }} />
           {err && <p id={`${ids}-err`} className="form-error" role="alert" data-testid="caption-language-error">{err}</p>}
-        </div>
+        </FieldRow>
       )}
-      <p id={`${ids}-help`} className="small muted cap-lang-help">Identifies the language used in this subtitle track. Helps AI Kinz check font
-        and regional character support. It does not translate the text.</p>
     </div>
   )
 }
@@ -244,6 +245,7 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
   onCommit: (r: EditResult, opts?: { group?: string; say?: string }) => boolean
   onCheckpoint: (label: string) => Promise<void>; onMediaAdded?: () => void
 }) {
+  const hid = useId()
   const tracks = captionTracks(doc)
   const track = tracks.find((t) => t.id === trackId) ?? tracks[0] ?? null
   const setTrackId = onTrackId
@@ -353,18 +355,18 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
   return (
     <div className="cap-editor">
       {/* The caption track first: everything below (transcription, Generate captions, import, the list) works on it. */}
-      <section className="cap-section cap-track-head" aria-label="Caption track" data-testid="caption-track-head">
-        <div className="cap-tracks">
-          <label className="ci-field"><span>Caption track</span>
-            <select className="select sm" value={track.id} onChange={(e) => setTrackId(e.target.value)} aria-label="Caption track"
-              data-testid="caption-track-select">
-              {tracks.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.cues.length}){t.locked ? ' · locked' : ''}</option>)}
-            </select>
-          </label>
+      <section className="cap-section cap-track-head field-form" aria-label="Caption track" data-testid="caption-track-head">
+        <FieldRow label="Caption track" htmlFor={`${hid}-track`} help={CAPTION_TRACK_HELP} helpId={`${hid}-track-help`}
+          helpTestId="help-caption-track" testId="row-caption-track">
+          <select id={`${hid}-track`} aria-label="Caption track" className="select sm" value={track.id} onChange={(e) => setTrackId(e.target.value)}
+            aria-describedby={`${hid}-track-help`} data-testid="caption-track-select">
+            {tracks.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.cues.length}){t.locked ? ' · locked' : ''}</option>)}
+          </select>
           <Button size="sm" disabled={tracks.length >= 4} title={tracks.length >= 4 ? 'At most 4 caption tracks' : 'Add another caption track (for another language)'}
+            data-testid="add-caption-track"
             onClick={() => { const r = addCaptionTrack(doc); if (onCommit(r) && r.ok) setTrackId(captionTracks(r.doc).at(-1)!.id) }}>
             <Plus size={13} /> Track</Button>
-        </div>
+        </FieldRow>
         <LanguageField key={track.id} doc={doc} track={track} onCommit={onCommit} />
         {isRegionalLang(track.language) && <div className="notice" role="status" data-testid="regional-warning"><AlertTriangle size={14} /> {REGIONAL_WARNING}.
           Japanese, Korean, Traditional Chinese and Cantonese are not fully supported: the bundled Chinese font, Noto Sans SC, is Simplified

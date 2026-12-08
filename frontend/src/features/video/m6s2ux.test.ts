@@ -48,12 +48,13 @@ describe('caption language menu', () => {
   it('"Other…" is always the last option, and the help text says what the field is for', () => {
     const ed = src('CaptionEditor.tsx')
     expect(ed).toMatch(/\{LANGUAGES\.map\(\(l\) => <option key=\{l\.code\} value=\{l\.code\}>\{l\.label\}<\/option>\)\}\s*<option value=\{OTHER\}>Other…<\/option>\s*<\/select>/)
-    expect(ed).toContain('<span>Enter language code</span>')
+    // S4 owner UI follow-up: the same texts, now in the fields' information icons (FieldRow help)
+    expect(ed).toContain('<FieldRow label="Enter language code"')
     expect(ed).toContain('placeholder="e.g. fil, sw, pt-PT"')
-    expect(ed).toContain('Enter a standard language code for another language.')
+    expect(ed).toContain("LANGUAGE_CODE_HELP = 'Enter a standard language code for another language.'")
     expect(ed.replace(/\s+/g, ' ')).toContain('Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text.')
-    expect(ed).toMatch(/<select className="select sm" value=\{choice\} disabled=\{track\.locked\}/)
-    expect(ed).toMatch(/<input className="input sm" value=\{custom\} disabled=\{track\.locked\}/)
+    expect(ed).toMatch(/<select id=\{`\$\{ids\}-lang`\} className="select sm" value=\{choice\} disabled=\{track\.locked\}/)
+    expect(ed).toMatch(/<input id=\{`\$\{ids\}-code`\} className="input sm" value=\{custom\} disabled=\{track\.locked\}/)
   })
 
   it('a stored code shows as its menu entry; anything else shows as Other with the code kept', () => {

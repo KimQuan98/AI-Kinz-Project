@@ -10,8 +10,9 @@
 // caption_track_id), so a new track starts with no transcript and no job, and
 // a transcript, job or proposal of another track is never shown or applied here.
 import { AlertTriangle, Ban, Captions, Loader2, Mic, Square, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ConfirmDialog, ModalDialog } from '../../components/Dialog'
+import { FieldRow } from '../../components/InfoTip'
 import { Button } from '../../components/ui'
 import { api } from '../../services/api'
 import { onJobUpdate } from '../../services/socket'
@@ -23,7 +24,16 @@ import type { EditResult } from './commands'
 import { CLIP_MOVE_WARNING, clock, languageLabel, languageName, languageNotice, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
 const SHOW_SEGMENTS = 300
-const QUIET_HINT = 'Evens out loud and quiet passages before recognition, so softer speech next to louder speech is less likely to be missed. Use it for conversations and talks; on films and videos with loud music or sound effects it raises those too and can make the result worse. Only the copy given to the speech recogniser is changed: your file and its playback stay as they are.'
+// Field help, shown from the information icons (FieldRow).
+const HELP = {
+  file: 'The clip on the timeline whose sound is transcribed. Word times are placed where that clip sits on the timeline.',
+  language: 'The language people speak in the recording. The transcript is written in that language; it is not a translation (translating captions into another language is not available).',
+  languageChosen: ' A chosen language is used as given; you are warned if the speech sounds like another language.',
+  model: 'Larger models are more accurate but slower. More models can be installed in the AI Model Center.',
+  quality: 'Standard compares more possible wordings and is more accurate. Fast is quicker but less accurate.',
+  vad: 'Finds the parts with speech first and transcribes only those, so music and silence do not turn into invented text.',
+  quiet: 'Evens out loud and quiet passages first, so softer speech is less likely to be missed. Good for talks and conversations; on films with loud music or effects it can make the result worse. Only the copy sent to the recogniser changes, not your file.',
+}
 const LOW_P = 0.5
 
 /** The transcript and job of one file for one caption track. State is kept with the session it belongs to:
@@ -149,6 +159,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
     [sequenceId, track?.id])  // eslint-disable-line react-hooks/exhaustive-deps -- the session is the track's id, not its contents
   const { key: sessionKey, state, setState, setStateFor, error, setErrorFor, reload } = useTranscript(src?.media.id ?? null, session)
   const setError = (e: string | null) => setErrorFor(sessionKey, e)
+  const fid = useId()
 
   const engine = status?.engines.find((e) => e.id === 'faster-whisper' && e.usable) ?? status?.engines.find((e) => e.usable) ?? null
   const installed = (status?.models ?? []).filter((m) => m.installed && m.engine === (engine?.id ?? 'faster-whisper'))
@@ -170,7 +181,6 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
 
   const sessionKeyRef = useRef(sessionKey)
   useEffect(() => { sessionKeyRef.current = sessionKey })
-
   const job = state?.job ?? null
   const active = isActiveJob(job)
   const transcript = state?.transcript ?? null
@@ -245,33 +255,35 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
 
       {ready && (
         sources.length === 0 ? <p className="small muted">Put a video or audio clip with sound on an audio track to transcribe it.</p> : (
-          <div className="transcribe-form">
-            <label className="ci-field"><span>File</span>
-              <select className="select sm" value={src?.key ?? ''} onChange={(e) => { setSrcKey(e.target.value); setShowAll(false) }} aria-label="File to transcribe">
+          <div className="transcribe-form field-form">
+            <FieldRow label="File" htmlFor={`${fid}-file`} help={HELP.file} helpId={`${fid}-file-help`} helpTestId="help-file" testId="row-file">
+              <select id={`${fid}-file`} aria-label="File to transcribe" className="select sm" value={src?.key ?? ''} onChange={(e) => { setSrcKey(e.target.value); setShowAll(false) }}
+                aria-describedby={`${fid}-file-help`} data-testid="asr-file">
                 {sources.map((x) => <option key={x.key} value={x.key}>{x.media.filename ?? x.media.id} · {x.track.name}</option>)}
-              </select></label>
-            <label className="ci-field"><span>Spoken language</span>
-              <select className="select sm" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Spoken language"
-                aria-describedby="asr-language-hint" data-testid="asr-language">
+              </select></FieldRow>
+            <FieldRow label="Spoken language" htmlFor={`${fid}-lang`} help={<>{HELP.language}{language !== 'auto' && HELP.languageChosen}</>}
+              helpId={`${fid}-lang-help`} helpTestId="asr-language-hint" testId="row-spoken-language">
+              <select id={`${fid}-lang`} aria-label="Spoken language" className="select sm" value={language} onChange={(e) => setLanguage(e.target.value)}
+                aria-describedby={`${fid}-lang-help`} data-testid="asr-language">
                 <option value="auto">Detect automatically</option>
                 {(status?.languages ?? []).map((c) => <option key={c} value={c}>{languageName(c)}</option>)}
-              </select></label>
-            <p className="small muted" id="asr-language-hint" data-testid="asr-language-hint">The language people speak in the recording.
-              The transcript is written in that language; this is not a translation (translating captions into another language is not available).
-              {language !== 'auto' && ' Your choice is used as given; if the speech sounds like another language, you will be warned.'}</p>
-            <label className="ci-field"><span>Model</span>
-              <select className="select sm" value={chosenModel?.name ?? ''} onChange={(e) => setModel(e.target.value)} aria-label="Whisper model">
+              </select></FieldRow>
+            <FieldRow label="Model" htmlFor={`${fid}-model`} help={HELP.model} helpId={`${fid}-model-help`} helpTestId="help-model" testId="row-model">
+              <select id={`${fid}-model`} aria-label="Whisper model" className="select sm" value={chosenModel?.name ?? ''} onChange={(e) => setModel(e.target.value)}
+                aria-describedby={`${fid}-model-help`} data-testid="asr-model">
                 {installed.map((m) => <option key={m.name} value={m.name}>{m.title}{m.default ? ' (default)' : ''}{m.minutes_per_10 != null ? ` · about ${m.minutes_per_10} min per 10 min` : ''}</option>)}
-              </select></label>
-            <fieldset className="cap-mode">
-              <legend className="small">Quality</legend>
-              <label className="check-row"><input type="radio" name="asr-quality" checked={quality === 'standard'} onChange={() => setQuality('standard')} /> Standard</label>
-              <label className="check-row"><input type="radio" name="asr-quality" checked={quality === 'fast'} onChange={() => setQuality('fast')} /> Fast (less accurate)</label>
-            </fieldset>
-            <label className="check-row"><input type="checkbox" checked={vad} onChange={(e) => setVad(e.target.checked)} /> Skip parts without speech</label>
-            <label className="check-row" title={QUIET_HINT}><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)}
-              data-testid="asr-quiet" aria-describedby="asr-quiet-hint" /> Include quiet speech</label>
-            <p className="small muted" id="asr-quiet-hint">{QUIET_HINT}</p>
+              </select></FieldRow>
+            <FieldRow label="Quality" labelId={`${fid}-q`} help={HELP.quality} helpId={`${fid}-q-help`} helpTestId="help-quality" testId="row-quality">
+              <div role="radiogroup" aria-labelledby={`${fid}-q`} aria-describedby={`${fid}-q-help`} className="field-radios">
+                <label className="check-row"><input type="radio" name="asr-quality" checked={quality === 'standard'} onChange={() => setQuality('standard')} /> Standard</label>
+                <label className="check-row"><input type="radio" name="asr-quality" checked={quality === 'fast'} onChange={() => setQuality('fast')} /> Fast (less accurate)</label>
+              </div></FieldRow>
+            <FieldRow label="Skip parts without speech" htmlFor={`${fid}-vad`} help={HELP.vad} helpId={`${fid}-vad-help`} helpTestId="help-vad" testId="row-vad">
+              <input id={`${fid}-vad`} type="checkbox" checked={vad} onChange={(e) => setVad(e.target.checked)} aria-describedby={`${fid}-vad-help`}
+                data-testid="asr-vad" /></FieldRow>
+            <FieldRow label="Include quiet speech" htmlFor={`${fid}-quiet`} help={HELP.quiet} helpId={`${fid}-quiet-help`} helpTestId="asr-quiet-hint" testId="row-quiet">
+              <input id={`${fid}-quiet`} type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)}
+                data-testid="asr-quiet" aria-describedby={`${fid}-quiet-help`} /></FieldRow>
             {status?.status === 'untested' && <p className="small warn"><AlertTriangle size={12} /> {status.reason}</p>}
             {!active && (
               <div className="transcribe-start-row">

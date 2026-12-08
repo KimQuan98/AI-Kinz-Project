@@ -377,11 +377,8 @@
 .tl-panel.alt-scrub .tl-cue-cluster { cursor: ew-resize; }
 
 /* Caption language (S2 UX follow-up) */
-.cap-lang-block { display: grid; gap: 4px; }
-.cap-lang-block .cap-lang select { min-width: 220px; }
-.cap-lang-custom { display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--line); }
-.cap-lang-custom input { max-width: 220px; }
-.cap-lang-block p { margin: 0; }
+.cap-lang-block { display: grid; gap: 6px; }
+.cap-lang-block p, .field-row p { margin: 0; }
 
 /* Caption font sample (S2 UX follow-up) */
 .cs-sample { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 10px; border: 1px solid var(--line);
@@ -433,3 +430,26 @@
 .notice.small { padding: 8px 10px; gap: 8px; font-size: 12px; }
 .lang-notice { flex-wrap: wrap; align-items: center; }
 .lang-notice > span { flex: 1 1 220px; }
+
+/* Field rows with compact help (M6 S4 owner UI follow-up): label | fixed info-icon slot | control.
+   The slot is kept when a field has no help, so every control has the same left edge and width. */
+/* Label and icon are centred on the first line of the control (--field-line, the height of a select). */
+.field-row { --field-line: 38px; display: grid; grid-template-columns: var(--field-label-w, 104px) 18px minmax(0, 1fr); column-gap: 6px; align-items: start; }
+.field-row-label { font-size: 12.5px; color: var(--ink-2); line-height: 1.25; min-height: var(--field-line); display: flex; align-items: center; }
+.field-row-info { display: flex; align-items: center; justify-content: center; width: 18px; height: var(--field-line); }
+.field-row-control { min-width: 0; min-height: var(--field-line); display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
+.field-row-control > .select, .field-row-control > .input { width: 100%; min-width: 0; }
+.field-row-control > .btn { align-self: flex-start; }
+.field-row-control > input[type='checkbox'] { align-self: flex-start; margin: 0; width: 16px; height: 16px; accent-color: var(--primary); }
+.field-row-control .check-row { align-items: center; }
+.field-row-control .check-row input { margin-top: 0; }
+.field-form { display: grid; gap: 6px; }
+.info-tip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-3); cursor: help; }
+.info-tip:hover, .info-tip.open { color: var(--ink); background: var(--hover, rgba(127, 127, 127, 0.18)); }
+.info-tip:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.info-tip-pop { position: fixed; z-index: 1000; max-width: min(280px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font-size: 12px; line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); pointer-events: auto; }
+.field-radios { display: grid; gap: 2px; }
+.transcribe-start-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
