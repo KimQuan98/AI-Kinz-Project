@@ -26,6 +26,15 @@ word_timestamps: true, block_stride_s, block_overlap_s, transcriber_version}: th
 the stored transcript or the active job; a different key (e.g. a changed
 bundle digest, another spoken language, Include quiet speech) makes a new job.
 
+Transcription sessions (owner UI follow-up): a request may name the caption
+track it is made for, session = {sequence_id, caption_track_id}. The session
+is part of the request identity (added to the key only when present, so
+requests without one keep their keys): each caption track has its own
+transcript and jobs, a new track starts with none, and the same request for
+the same track is still deduplicated (stored transcript or active job).
+latest / job_status / clear take the session and see only that track's
+transcripts and jobs; without one they behave as before (the whole file).
+
 Language check (S4 review): the child reports the language it hears
 (asr_worker.check_language) also when the user chose one; language_check()
 turns that into match / mismatch / uncertain / not_checked. A chosen
@@ -69,8 +78,14 @@ def _canonical(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
+def session_of(sequence_id: Optional[str], caption_track_id: Optional[str]) -> Optional[dict]:
+    if sequence_id is None and caption_track_id is None:
+        return None
+    return {"sequence_id": sequence_id, "caption_track_id": caption_track_id}
+
+
 def request_params(media_id: str, engine: str, model: str, language: str, quality: str, vad_filter: bool,
-                   quiet_speech: bool = False) -> dict:
+                   quiet_speech: bool = False, session: Optional[dict] = None) -> dict:
     """The request identity (§5.1). Raises TranscribeRefused when the engine
     or model cannot run."""
     st = asr.engine_status(engine)
@@ -94,7 +109,7 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
             "word_timestamps": True,
             "block_stride_s": asr.BLOCK_STRIDE_S, "block_overlap_s": asr.BLOCK_OVERLAP_S,
             "transcriber_version": asr.TRANSCRIBER_VERSION,
-            "untested_combination": not st["tested_combination"]}
+            "untested_combination": not st["tested_combination"], "session": session}
 
 
 def request_key(params: dict) -> str:
@@ -103,6 +118,8 @@ def request_key(params: dict) -> str:
                                     "vad_parameters", "speech_regions", "audio_filter", "chinese_script",
                                     "word_timestamps", "block_stride_s", "block_overlap_s",
                                     "transcriber_version")}
+    if params.get("session") is not None:
+        ident["session"] = params["session"]
     return hashlib.sha256(_canonical(ident)).hexdigest()
 
 
@@ -440,12 +457,21 @@ def register() -> None:
 
 # ── API helpers ────────────────────────────────────────────────────────────
 
-def _active_jobs(conn, owner: int, media_id: str):
+def _session_where(column: str, path: str, session: Optional[dict]) -> tuple[str, list]:
+    """SQL that keeps one caption track's rows (session given) or every row (None)."""
+    if session is None:
+        return "", []
+    return (f" AND json_extract({column},'{path}.sequence_id')=? AND json_extract({column},'{path}.caption_track_id')=?",
+            [session["sequence_id"], session["caption_track_id"]])
+
+
+def _active_jobs(conn, owner: int, media_id: str, session: Optional[dict] = None):
+    where, args = _session_where("j.config_json", "$.params.session", session)
     return conn.execute(
         f"SELECT j.* FROM jobs j JOIN job_inputs i ON i.job_id=j.id AND i.owner_user_id=j.owner_user_id"
         f" WHERE j.owner_user_id=? AND j.type=? AND i.media_id=?"
-        f" AND j.status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)})"
-        f" ORDER BY j.created_at DESC", (owner, TYPE, media_id)).fetchall()
+        f" AND j.status IN ('queued',{','.join(repr(s) for s in repo.ACTIVE)}){where}"
+        f" ORDER BY j.created_at DESC", (owner, TYPE, media_id, *args)).fetchall()
 
 
 def queue(conn, owner: int, media_row, params: dict):
@@ -470,43 +496,66 @@ def transcript_dict(row) -> Optional[dict]:
     if not row:
         return None
     result = json.loads(row["result_json"])
-    return {"id": row["id"], "media_id": row["media_id"], "engine": row["engine"], "model": row["model"],
+    params = json.loads(row["params_json"]) if row["params_json"] else {}
+    return {"session": params.get("session"), "id": row["id"], "media_id": row["media_id"], "engine": row["engine"], "model": row["model"],
             "language": row["language"], "created_at": row["created_at"], "request_key": row["request_key"],
             "model_digest": row["model_digest"], "transcriber_version": row["transcriber_version"],
             "result": result}
 
 
-def latest(conn, owner: int, media_id: str):
+def latest(conn, owner: int, media_id: str, session: Optional[dict] = None):
+    """The newest transcript of the file; with a session, the newest of that caption track only."""
+    where, args = _session_where("params_json", "$.session", session)
+    return conn.execute(f"SELECT * FROM transcripts WHERE owner_user_id=? AND media_id=?{where}"
+                        " ORDER BY created_at DESC, rowid DESC LIMIT 1", (owner, media_id, *args)).fetchone()
+
+
+def latest_without_session(conn, owner: int, media_id: str):
+    """The newest transcript made without a caption track (an older client or the API alone)."""
     return conn.execute("SELECT * FROM transcripts WHERE owner_user_id=? AND media_id=?"
+                        " AND json_extract(params_json,'$.session') IS NULL"
                         " ORDER BY created_at DESC, rowid DESC LIMIT 1", (owner, media_id)).fetchone()
 
 
-def job_status(conn, owner: int, media_id: str) -> Optional[dict]:
-    rows = _active_jobs(conn, owner, media_id)
+def by_id(conn, owner: int, media_id: str, transcript_id: str):
+    return conn.execute("SELECT * FROM transcripts WHERE owner_user_id=? AND media_id=? AND id=?",
+                        (owner, media_id, transcript_id)).fetchone()
+
+
+def session_matches(row, session: dict) -> bool:
+    params = json.loads(row["params_json"]) if row["params_json"] else {}
+    return params.get("session") == session
+
+
+def job_status(conn, owner: int, media_id: str, session: Optional[dict] = None) -> Optional[dict]:
+    rows = _active_jobs(conn, owner, media_id, session)
+    where, args = _session_where("j.config_json", "$.params.session", session)
     j = rows[0] if rows else conn.execute(
         "SELECT j.* FROM jobs j JOIN job_inputs i ON i.job_id=j.id AND i.owner_user_id=j.owner_user_id"
-        " WHERE j.owner_user_id=? AND j.type=? AND i.media_id=? ORDER BY j.created_at DESC LIMIT 1",
-        (owner, TYPE, media_id)).fetchone()
+        f" WHERE j.owner_user_id=? AND j.type=? AND i.media_id=?{where} ORDER BY j.created_at DESC LIMIT 1",
+        (owner, TYPE, media_id, *args)).fetchone()
     if not j:
         return None
     cfg = json.loads(j["config_json"])
     return {"id": j["id"], "status": j["status"], "progress": j["progress"], "step": j["current_step"],
             "error": j["error_summary"], "cancel_requested": bool(j["cancel_requested"]),
-            "model": cfg.get("params", {}).get("model")}
+            "model": cfg.get("params", {}).get("model"), "session": cfg.get("params", {}).get("session")}
 
 
-def clear(conn, owner: int, media_id: str) -> dict:
+def clear(conn, owner: int, media_id: str, session: Optional[dict] = None) -> dict:
     """Clear transcript (§5.1): in ONE write transaction, cancel every active
     transcription job of the file and delete all of its transcripts. The
     job's commit re-checks its cancel flag under the same write lock, so
     whichever comes first a cleared transcript is never written back.
     Returns {cleared, cancelled_jobs, running}; the caller stops the running
-    jobs' processes after the commit."""
+    jobs' processes after the commit. With a session, only that caption
+    track's jobs and transcripts."""
+    where, args = _session_where("params_json", "$.session", session)
     with transaction(conn):
-        jobs = _active_jobs(conn, owner, media_id)
+        jobs = _active_jobs(conn, owner, media_id, session)
         cancelled = [{"id": j["id"], "status": repo.cancel_in_tx(conn, j["id"], owner, "because the transcript was cleared")}
                      for j in jobs]
-        n = conn.execute("DELETE FROM transcripts WHERE owner_user_id=? AND media_id=?",
-                         (owner, media_id)).rowcount
+        n = conn.execute(f"DELETE FROM transcripts WHERE owner_user_id=? AND media_id=?{where}",
+                         (owner, media_id, *args)).rowcount
     running = [c["id"] for c in cancelled if c["status"] not in ("cancelled", None, "queued")]
     return {"cleared": n, "cancelled_jobs": cancelled, "running": running}

@@ -31,6 +31,7 @@ state-changing request, and other users' sequences answer 404.
   POST /api/v2/media/<mid>/transcribe          (202 job / 200 stored transcript; 422 engine_unavailable,
                                                 model_not_installed, untested_combination, no_audio)
   GET  /api/v2/media/<mid>/transcript          DELETE (clear: cancels and deletes in one transaction)
+       (all three take an optional caption track session: sequence_id + caption_track_id)
   POST /api/v2/sequences/<sid>/captions/from-transcript   (proposed cues + report; no write; 409 stale)
 
 Every save re-validates the whole document (video/timeline.py) against a
@@ -804,6 +805,24 @@ def extract_audio(mid):
 # ── transcription (M6 S4, PHASE3_M6_PLAN.md §2.3, §5.1, §5.4) ──────────────
 
 _TRANSCRIBE_KEYS = {"engine", "model", "language", "quality", "vad_filter"}
+_SESSION_KEYS = {"sequence_id", "caption_track_id"}
+_TRACK_ID = re.compile(r"^[a-z]_[0-9a-z]{1,24}$")
+
+
+def _transcript_session(values, media_row):
+    """The caption track a transcription belongs to: (session, None), (None, None)
+    when neither key is given, or (None, error response). The sequence must be
+    the caller's and in the file's project; the track may not be saved yet."""
+    from .video import transcribe as tr
+    sid, tid = values.get("sequence_id"), values.get("caption_track_id")
+    if sid is None and tid is None:
+        return None, None
+    if not isinstance(sid, str) or not isinstance(tid, str) or not _TRACK_ID.fullmatch(tid):
+        return None, err("sequence_id and caption_track_id go together: a sequence id and a caption track id.", 400)
+    row = _sequence_or_404(sid)
+    if not row or row["project_id"] != media_row["project_id"]:
+        return None, err("Sequence not found in this file's project.", 404)
+    return tr.session_of(sid, tid), None
 
 
 @bp.get("/video/transcription")
@@ -825,8 +844,9 @@ def transcribe_media(mid):
     from .video import asr, transcribe as tr
     owner = current_owner_id()
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or set(body) - {"quiet_speech"} != _TRANSCRIBE_KEYS:
-        return err("Expected exactly {engine, model, language, quality, vad_filter} and optionally quiet_speech.", 400)
+    if not isinstance(body, dict) or set(body) - {"quiet_speech"} - _SESSION_KEYS != _TRANSCRIBE_KEYS:
+        return err("Expected exactly {engine, model, language, quality, vad_filter} and optionally quiet_speech,"
+                   " sequence_id and caption_track_id.", 400)
     engine, model, language, quality, vad = (body[k] for k in ("engine", "model", "language", "quality", "vad_filter"))
     quiet = body.get("quiet_speech", False)
     if engine not in asr.ENGINES:
@@ -844,51 +864,62 @@ def transcribe_media(mid):
     m = _media_row(mid, owner)
     if not m or m["media_type"] not in ("video", "audio"):
         return err("Media not found.", 404)
+    session, bad = _transcript_session(body, m)
+    if bad:
+        return bad
     if not _facts(m).has_audio:
         return jsonify({"error": "This file has no sound to transcribe.", "code": "no_audio"}), 422
     try:
-        params = tr.request_params(mid, engine, model, language, quality, vad, quiet)
+        params = tr.request_params(mid, engine, model, language, quality, vad, quiet, session)
     except tr.TranscribeRefused as exc:
         return jsonify({"error": str(exc), "code": exc.code}), exc.status
     kind, value = tr.queue(db(), owner, m, params)
     if kind == "transcript":
         return jsonify({"transcript": tr.transcript_dict(value), "job": None, "cached": True})
     _emit_job(value)
-    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid), "job_id": value,
+    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid, session), "job_id": value,
                     "cached": False}), 202
 
 
 @bp.get("/media/<mid>/transcript")
 def media_transcript(mid):
     """The latest transcript of the file (or null) and its latest
-    transcription job (with cancel_requested). A removed file still on disk
-    can be read; a purged or another user's file is 404."""
+    transcription job (with cancel_requested). With ?sequence_id=&caption_track_id=,
+    only that caption track's transcript and jobs (a new track has none).
+    A removed file still on disk can be read; a purged or another user's file is 404."""
     from .video import transcribe as tr
     owner = current_owner_id()
     m = _av_media(mid, owner)
     if not m:
         return err("Media not found.", 404)
-    return jsonify({"transcript": tr.transcript_dict(tr.latest(db(), owner, mid)),
-                    "job": tr.job_status(db(), owner, mid)})
+    session, bad = _transcript_session(request.args, m)
+    if bad:
+        return bad
+    return jsonify({"transcript": tr.transcript_dict(tr.latest(db(), owner, mid, session)),
+                    "job": tr.job_status(db(), owner, mid, session)})
 
 
 @bp.delete("/media/<mid>/transcript")
 def media_transcript_clear(mid):
     """Clear transcript: cancel every active transcription of the file and
     delete its transcripts in one transaction (transcribe.clear), then stop
-    the running job's processes. The file itself is never touched."""
+    the running job's processes. The file itself is never touched. With
+    ?sequence_id=&caption_track_id=, only that caption track's transcription."""
     from .jobs import procs
     from .video import transcribe as tr
     owner = current_owner_id()
     m = _av_media(mid, owner)
     if not m:
         return err("Media not found.", 404)
-    out = tr.clear(db(), owner, mid)
+    session, bad = _transcript_session(request.args, m)
+    if bad:
+        return bad
+    out = tr.clear(db(), owner, mid, session)
     for jid in out.pop("running"):
         procs.kill_job(jid)
     for c in out["cancelled_jobs"]:
         _emit_job(c["id"])
-    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid), **out})
+    return jsonify({"transcript": None, "job": tr.job_status(db(), owner, mid, session), **out})
 
 
 _FROM_TRANSCRIPT_KEYS = {"base_revision", "audio_track_id", "caption_track_id", "media_id", "rules"}
@@ -896,17 +927,22 @@ _FROM_TRANSCRIPT_KEYS = {"base_revision", "audio_track_id", "caption_track_id", 
 
 @bp.post("/sequences/<sid>/captions/from-transcript")
 def captions_from_transcript(sid):
-    """Proposed cues from the file's latest transcript (§3.2) and a report.
-    Writes nothing: the browser applies them as one edit. 409 when the
-    revision is stale; 422 for a wrong track kind or no transcript."""
+    """Proposed cues from a transcript (§3.2) and a report: transcript_id names
+    the one the browser shows, which must belong to this caption track
+    (422 transcript_other_track); without it, the caption track's newest
+    transcript, else the newest made without a caption track — never
+    another track's. Writes nothing: the browser applies them as one edit.
+    409 when the revision is stale; 422 for a wrong track kind or no transcript."""
     from .video import captions, transcribe as tr
     owner = current_owner_id()
     row = _sequence_or_404(sid)
     if not row:
         return err("Sequence not found.", 404)
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or not _FROM_TRANSCRIPT_KEYS <= set(body) <= _FROM_TRANSCRIPT_KEYS | {"range"}:
-        return err("Expected {base_revision, audio_track_id, caption_track_id, media_id, rules[, range]}.", 400)
+    if not isinstance(body, dict) or not _FROM_TRANSCRIPT_KEYS <= set(body) <= _FROM_TRANSCRIPT_KEYS | {"range", "transcript_id"}:
+        return err("Expected {base_revision, audio_track_id, caption_track_id, media_id, rules[, range, transcript_id]}.", 400)
+    if "transcript_id" in body and (not isinstance(body["transcript_id"], str) or not _valid_id(body["transcript_id"])):
+        return err("transcript_id must be an id.", 400)
     rev = body["base_revision"]
     if isinstance(rev, bool) or not isinstance(rev, int) or rev < 1:
         return err("base_revision must be a revision number.", 400)
@@ -924,7 +960,14 @@ def captions_from_transcript(sid):
     m = _media_row(body["media_id"], owner)
     if not m or m["project_id"] != row["project_id"] or m["media_type"] not in ("video", "audio"):
         return err("Media not found in this project.", 404)
-    t = tr.latest(db(), owner, m["id"])
+    session = tr.session_of(sid, body["caption_track_id"])
+    if "transcript_id" in body:
+        t = tr.by_id(db(), owner, m["id"], body["transcript_id"])
+        if t and not tr.session_matches(t, session):
+            return jsonify({"error": "That transcript was made for another caption track. Transcribe for this track first.",
+                            "code": "transcript_other_track"}), 422
+    else:
+        t = tr.latest(db(), owner, m["id"], session) or tr.latest_without_session(db(), owner, m["id"])
     if not t:
         return jsonify({"error": "This file has no transcript yet.", "code": "no_transcript"}), 422
     doc = json.loads(row["timeline_json"])
