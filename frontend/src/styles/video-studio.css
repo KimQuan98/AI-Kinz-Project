@@ -58,20 +58,27 @@
 .tl-scroll { overflow: auto; position: relative; min-height: 0; }
 .tl-grid { --tl-head-w: 176px; position: relative; display: grid; grid-template-columns: var(--tl-head-w) max-content;
   grid-template-rows: 26px; grid-auto-rows: var(--tl-track-h, 46px); }
-/* The sticky track-name column sits above every timeline layer (playhead 3, plan shading 3–4, snap/drop lines 2),
-   so nothing scrolled to the left of the view is drawn over the track names; the corner sits above both. */
+/* Timeline stacking order (owner review after the S4 owner-testing corrections):
+     timeline content and its overlays (clips, cues, playhead line, plan shading, snap / drop / insertion lines,
+       selection box, drag outline): 1–4
+     < sticky track-name column (5): nothing scrolled sideways is drawn over the track names
+     < sticky ruler (6): nothing scrolled vertically is drawn over the ruler
+     < top-left corner (7): above both
+     < drag status / notice (8, in .tl-panel). */
 .tl-corner { position: sticky; left: 0; top: 0; z-index: 7; background: var(--sidebar); border-bottom: 1px solid var(--line);
   border-right: 1px solid var(--line); height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 6px; }
 .tl-add { background: none; border: 1px solid var(--line); border-radius: 5px; color: var(--ink-3); font-size: 11px; padding: 1px 6px; cursor: pointer; }
 .tl-add:hover { color: var(--ink); border-color: var(--line-strong); }
-.tl-ruler { position: sticky; top: 0; z-index: 3; background-color: var(--panel); height: 26px; border-bottom: 1px solid var(--line); cursor: pointer;
-  background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255, 255, 255, 0.04) 39px 40px); }
+.tl-ruler { position: sticky; top: 0; z-index: 6; height: 26px; border-bottom: 1px solid var(--line); cursor: pointer;
+  /* Opaque: the gradient is drawn over the panel colour. (A `background` shorthand after `background-color`
+     reset the colour to transparent, so rows scrolled under the ruler showed through it.) */
+  background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255, 255, 255, 0.04) 39px 40px), var(--panel); }
 .tl-ruler:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .tl-tick { position: absolute; top: 0; bottom: 0; padding: 5px 0 0 4px; font-size: 10.5px; color: var(--ink-3);
   border-left: 1px solid var(--line-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-row { display: contents; }
 .tl-track-head {
-  position: sticky; left: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  position: sticky; left: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 0 8px 0 10px; background: var(--sidebar); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
   font-size: 12px; color: var(--ink-2);
 }
@@ -129,15 +136,16 @@
 .tl-clip.missing { border-color: var(--error); color: var(--error); background: var(--error-soft); }
 .tl-cue { top: 9px; bottom: 9px; background: var(--warning-soft); border: 1px solid rgba(245, 184, 74, 0.45); }
 .tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); pointer-events: none; z-index: 3; }
-/* The draggable part of the playhead: its knob, in the ruler row only. The line over the tracks stays
-   click-through, so drops from the media bin, clip moves and edge trims under the playhead are unaffected. */
+/* The playhead in the ruler: its line and the draggable knob live inside the sticky ruler, so they stay at the top
+   when the tracks are scrolled down. The line over the tracks (.tl-playhead) stays click-through, so drops from the
+   media bin, clip moves and edge trims under the playhead are unaffected. */
+.tl-ruler-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); pointer-events: none; z-index: 3; }
 .tl-playhead-grip { position: absolute; top: 0; height: 26px; left: -5px; width: 12px; pointer-events: auto; cursor: ew-resize; touch-action: none; }
 .tl-playhead-knob { position: absolute; top: 2px; left: 0; width: 12px; height: 14px; border-radius: 3px 3px 6px 6px;
   background: var(--error); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
 .tl-playhead-grip:hover .tl-playhead-knob, .tl-playhead-grip:active .tl-playhead-knob { filter: brightness(1.15); }
 /* Alt held: dragging over a clip moves the playhead (TimelinePanel), so show the scrub cursor. */
 .tl-panel.alt-scrub .tl-clip, .tl-panel.alt-scrub .tl-clip .clip-edge { cursor: ew-resize; }
-.tl-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--error); }
 .tl-empty { position: sticky; left: 0; padding: 10px 14px; }
 .tl-banner { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 12.5px; color: var(--ink-2);
   background: var(--secondary-soft); border-bottom: 1px solid var(--line); }
@@ -292,7 +300,7 @@
 .tl-track-head.current { background: color-mix(in srgb, var(--primary) 10%, var(--sidebar)); }
 /* Keyboard focus on clips and captions: a ring outside the clip, drawn above its neighbours and never clipped
    (the clip's own overflow does not clip its box-shadow; z-index lifts it over the next clip). */
-.tl-clip:focus-visible, .tl-cue:focus-visible { z-index: 5; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
+.tl-clip:focus-visible, .tl-cue:focus-visible { z-index: 4; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
 .tl-cue { cursor: pointer; }
 .tl-cue.selected { outline: 2px solid var(--primary); z-index: 1; }
 .tl-cue.warn { border-bottom: 2px dashed var(--warning); }
@@ -384,7 +392,7 @@
   color: var(--bg); font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;
   overflow: hidden; cursor: zoom-in; touch-action: none; user-select: none; }
 .tl-cue-cluster.selected { outline: 2px solid var(--primary); z-index: 1; }
-.tl-cue-cluster:focus-visible { z-index: 5; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
+.tl-cue-cluster:focus-visible { z-index: 4; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring); outline: none; }
 .tl-panel.alt-scrub .tl-cue-cluster { cursor: ew-resize; }
 
 /* Caption language (S2 UX follow-up) */

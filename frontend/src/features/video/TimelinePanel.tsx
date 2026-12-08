@@ -726,6 +726,22 @@ export function TimelinePanel(props: {
             {shade?.ticks.filter((k) => k.at >= win.t0 && k.at < win.t1).map((k) => (
               <span key={k.id} className={`tl-plan-tick ${k.kind}`} style={{ left: usToPx(k.at) }} title={`${k.kind === 'marker' ? 'New marker' : 'Split'}: ${k.label}`} />
             ))}
+            <span className="tl-ruler-playhead" style={{ left: usToPx(playheadUs) }} aria-hidden="true">
+              {/* Grab the playhead by its knob in the ruler and drag it, like scrubbing the ruler. Only the knob
+                  takes the pointer: the line over the tracks never blocks drops, moves or trims. The ruler stays
+                  the keyboard control (role="slider"). */}
+              <span className="tl-playhead-grip" title="Drag to move the playhead"
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return
+                  e.stopPropagation(); e.preventDefault()
+                  scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId)
+                }}
+                onPointerMove={(e) => { e.stopPropagation(); if (scrubbing.current && rulerRef.current) onPlayhead(timeAt(e.clientX, rulerRef.current)) }}
+                onPointerUp={(e) => { e.stopPropagation(); scrubbing.current = false }}
+                onPointerCancel={() => { scrubbing.current = false }}>
+                <span className="tl-playhead-knob" />
+              </span>
+            </span>
           </div>
           {shown.tracks.map((t) => {
             const kindCount = shown.tracks.filter((x) => x.kind === t.kind).length
@@ -950,22 +966,9 @@ export function TimelinePanel(props: {
           {dragView?.ghost && <div className="tl-ghost" data-testid="tl-drag-ghost" aria-hidden="true"
             style={{ left: `calc(var(--tl-head-w) + ${dragView.ghost.left}px)`, width: dragView.ghost.width, top: RULER_H + dragView.ghost.row * TRACK_H + 6, height: TRACK_H - 12 }} />}
           {dragView?.snapAt != null && <div className="tl-snapline" style={{ left: `calc(var(--tl-head-w) + ${usToPx(dragView.snapAt)}px)` }} aria-hidden="true" />}
-          <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true">
-            {/* Grab the playhead by its knob in the ruler and drag it, like scrubbing the ruler. Only the knob
-                takes the pointer: the line over the tracks never blocks drops, moves or trims. The ruler stays
-                the keyboard control (role="slider"). */}
-            <span className="tl-playhead-grip" title="Drag to move the playhead"
-              onPointerDown={(e) => {
-                if (e.button !== 0) return
-                e.stopPropagation(); e.preventDefault()
-                scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId)
-              }}
-              onPointerMove={(e) => { if (scrubbing.current && rulerRef.current) onPlayhead(timeAt(e.clientX, rulerRef.current)) }}
-              onPointerUp={() => { scrubbing.current = false }}
-              onPointerCancel={() => { scrubbing.current = false }}>
-              <span className="tl-playhead-knob" />
-            </span>
-          </div>
+          {/* The playhead line over the tracks (click-through). Its top part and the knob are drawn in the
+              sticky ruler, so they stay visible when the tracks are scrolled down. */}
+          <div className="tl-playhead" style={{ left: `calc(var(--tl-head-w) + ${usToPx(playheadUs)}px)` }} aria-hidden="true" />
         </div>
         {empty && (
           <p className="tl-empty small muted">

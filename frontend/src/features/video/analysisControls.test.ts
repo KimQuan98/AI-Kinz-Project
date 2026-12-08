@@ -101,11 +101,22 @@ describe('clip layers (video-studio.css)', () => {
     expect(z('.clip-edge')).toBeGreaterThan(z('.clip-label'))
   })
 
-  it('the track-name column covers everything scrolled under it (playhead, plan shading, snap and drop lines)', () => {
+  it('stacking: timeline content < track-name column < ruler < corner < drag status', () => {
     const head = z('.tl-track-head')
-    for (const sel of ['.tl-playhead', '.tl-plan-cut', '.tl-plan-cut.hl', '.tl-snapline', '.tl-drop', '.tl-ruler'])
-      expect(head).toBeGreaterThan(z(sel))
-    expect(z('.tl-corner')).toBeGreaterThan(head)
+    // Every timeline layer, including focused / hovered clips and cues, stays under the sticky track names.
+    for (const sel of ['.tl-playhead', '.tl-plan-cut', '.tl-plan-cut.hl', '.tl-plan-note', '.tl-snapline', '.tl-drop',
+      '.tl-insertline', '.tl-ghost', '.tl-box', '.tl-marker, .tl-plan-tick', '.tl-clip.selected', '.tl-cue.selected',
+      '.tl-clip:focus-visible, .tl-cue:focus-visible', '.tl-cue-cluster:focus-visible', '.tl-cue-wrap:hover, .tl-cue-wrap:focus-within'])
+      expect(z(sel), sel).toBeLessThan(head)
+    expect(z('.tl-ruler')).toBeGreaterThan(head)                    // rows scrolled up never paint over the ruler
+    expect(z('.tl-corner')).toBeGreaterThan(z('.tl-ruler'))
+    expect(z('.tl-drag-status')).toBeGreaterThan(z('.tl-corner'))
+  })
+
+  it('the ruler is opaque, so rows scrolled under it never show through', () => {
+    const r = rule('.tl-ruler')
+    expect(r).not.toMatch(/background-color:/)                      // a later `background` shorthand would reset it
+    expect(/background:([^;]*);/.exec(r)?.[1]).toMatch(/var\(--panel\)\s*$/)
   })
 
   it('the Analyze tab button never shrinks below its text (a long file name wraps instead)', () => {

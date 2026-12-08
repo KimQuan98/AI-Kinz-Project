@@ -306,7 +306,7 @@ describe('focus-ring CSS rules', () => {
   })
   it('clips, cues and clipped containers draw a ring that is not cut off', () => {
     const vs = css('video-studio.css')
-    expect(vs).toMatch(/\.tl-clip:focus-visible, \.tl-cue:focus-visible \{ z-index: 5; box-shadow: 0 0 0 2px var\(--bg\), 0 0 0 4px var\(--focus-ring\)/)
+    expect(vs).toMatch(/\.tl-clip:focus-visible, \.tl-cue:focus-visible \{ z-index: 4; box-shadow: 0 0 0 2px var\(--bg\), 0 0 0 4px var\(--focus-ring\)/)
     expect(vs).toMatch(/\.view-tab:focus-visible \{ box-shadow: inset/)
     expect(vs).toMatch(/\.tl-add:focus-visible, \.tl-resize:focus-visible \{ box-shadow: inset/)
     expect(css('global.css')).toMatch(/\.tab:focus-visible \{ box-shadow: inset/)
