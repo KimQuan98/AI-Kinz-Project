@@ -2,6 +2,9 @@
 import type { Media } from '../../types/api'
 import type { AudioTrack, Timeline } from '../../types/video'
 
+/** Shown in the Generate captions dialog before captions are applied (S4 review §5). */
+export const CLIP_MOVE_WARNING = 'Generated captions are placed at their current timeline positions. If you move or trim the source clips afterwards, the captions will not automatically follow them. Arrange your clips before generating captions.'
+
 export function clock(s: number): string {
   const t = Math.max(0, Math.floor(s))
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60

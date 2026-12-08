@@ -15,7 +15,7 @@ import type { CaptionTrack, ProposedCues, Timeline, TranscriptionStatus, Transcr
 import { isActiveJob, isTerminal } from './analysisControls'
 import { replaceCues } from './captionCommands'
 import type { EditResult } from './commands'
-import { clock, languageName, timelineUsOf, transcribeSources } from './transcribeHelpers'
+import { CLIP_MOVE_WARNING, clock, languageName, timelineUsOf, transcribeSources } from './transcribeHelpers'
 
 const SHOW_SEGMENTS = 300
 const LOW_P = 0.5
@@ -78,6 +78,8 @@ function GenerateDialog({ proposed, track, onApply, onClose }: {
         {' '}{proposed.stats.words_used} of {proposed.stats.words} words in {proposed.stats.clips} clip{proposed.stats.clips === 1 ? '' : 's'} ·
         {' '}up to {proposed.rules.max_lines} line{proposed.rules.max_lines === 1 ? '' : 's'} of {proposed.rules.max_chars_per_line} characters,
         {' '}{proposed.rules.min_s}–{proposed.rules.max_s} s, {proposed.rules.max_cps} characters/s.</p>
+      <p className="notice warn small" role="note" data-testid="generate-clip-warning">
+        <AlertTriangle size={13} aria-hidden="true" /> <span>{CLIP_MOVE_WARNING}</span></p>
       <p className="muted">Nothing is changed until you apply it. Applying replaces the
         {track.cues.length ? ` ${track.cues.length} captions now in` : ' (empty)'} “{track.name}”; it is one edit you can undo, saved as a checkpoint.
         Words outside the clips on the timeline are left out.</p>

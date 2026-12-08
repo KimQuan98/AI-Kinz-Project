@@ -34,6 +34,8 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      real progress, then the transcript; Generate captions → report → Add: every cue inside its clip and within
      the rules, one undoable edit, a pinned "Captions from transcript" checkpoint; Cancel mid-run stops the
      transcription child process and saves nothing; Clear transcript during a run leaves nothing afterwards.
+     S4 review: the Generate dialog warns, before Add, that captions do not
+     follow clips moved or trimmed later.
   9. Tracks: rename and reorder (video and audio) in the TrackInspector; reordering a locked track is
      refused with a message and changes nothing; a reload restores names, order and the lock.
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
@@ -820,6 +822,14 @@ def main() -> int:
                 page.locator("[data-testid=generate-captions]").click()
                 page.wait_for_selector("[data-testid=generate-summary]")
                 gen_summary = page.locator("[data-testid=generate-summary]").text_content()
+                # S4 review §5: the clip-movement warning is visible BEFORE the captions are applied
+                clip_warn = page.locator("[data-testid=generate-clip-warning]")
+                apply_btn = page.get_by_role("button", name="Add captions", exact=True)
+                chk["s4r_generate_dialog_warns_clips_do_not_follow"] = (
+                    clip_warn.is_visible() and apply_btn.is_visible() and page.locator(".tl-cue").count() == 0
+                    and clip_warn.text_content().strip() == (
+                        "Generated captions are placed at their current timeline positions. If you move or trim the source clips "
+                        "afterwards, the captions will not automatically follow them. Arrange your clips before generating captions."))
                 page.screenshot(path=str(OUT / "68-m6-captions-from-transcript.png"))
                 page.get_by_role("button", name="Add captions", exact=True).click()
                 page.wait_for_function("() => document.querySelectorAll('.tl-cue').length > 0", timeout=15000)

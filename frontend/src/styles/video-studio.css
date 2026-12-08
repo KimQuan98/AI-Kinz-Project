@@ -425,3 +425,5 @@
 .transcript-flags { margin: 0; padding-left: 4px; list-style: none; color: var(--warn, #b26b00); }
 .transcript-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .gen-report { max-height: 200px; overflow-y: auto; }
+/* S4 review: clip-movement warning */
+.notice.small { padding: 8px 10px; gap: 8px; font-size: 12px; }
