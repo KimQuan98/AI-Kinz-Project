@@ -178,11 +178,46 @@ def test_request_key_covers_the_presets(monkeypatch):
     base = {"media_id": "m", "engine": "faster-whisper", "engine_versions": {}, "model": "whisper_base",
             "model_digest": "d", "requested_language": "auto", "beam_size": 5, "vad_filter": True,
             "quiet_speech": True, "vad_parameters": asr.vad_parameters(True), "audio_filter": asr.audio_filter(True),
-            "word_timestamps": True, "block_stride_s": 600,
+            "chinese_script": asr.CHINESE_SCRIPT, "word_timestamps": True, "block_stride_s": 600,
             "block_overlap_s": 30, "transcriber_version": 2}
     k = tr.request_key(base)
     assert tr.request_key({**base, "vad_parameters": {"threshold": 0.2}}) != k
+    assert tr.request_key({**base, "chinese_script": None}) != k          # a changed written form is a new job
     assert tr.request_key({**base, "audio_filter": "volume=2"}) != k
     assert tr.request_key({**base, "requested_language": "zh"}) != k
     assert asr.TRANSCRIBER_VERSION == 2
 
+
+def test_chinese_is_written_in_simplified_characters(make_user, worker, tone, fake):
+    """Traditional characters from the engine are stored in Simplified when the
+    transcript is Chinese — chosen, or detected under Detect automatically —
+    with every word's time unchanged; other languages are left as written."""
+    fake("traditional", detect={"probs": ZH})
+    u = make_user()
+    mid = upload(u, project(u), tone["wav"])
+    out = {}
+    for lang in ("en", "zh", "auto"):
+        assert start(u, mid, language=lang).status_code == 202
+        drain(worker)
+        out[lang] = u.get(f"/api/v2/media/{mid}/transcript", base_url=BASE).get_json()["transcript"]["result"]
+    words = {k: [w for s in r["segments"] for w in s["words"]] for k, r in out.items()}
+    assert all("這並不是後來" in w["word"] for w in words["en"]) and out["en"]["script_converted_chars"] == 0
+    for k in ("zh", "auto"):
+        r = out[k]
+        assert r["language"] == "zh" and r["chinese_script"] == "simplified"
+        assert all("这并不是后来" in w["word"] for w in words[k])
+        assert all("这并不是后来" in s["text"] and "這" not in s["text"] for s in r["segments"])
+        assert r["script_converted_chars"] == 4 * len(words[k])              # 這並後來 (不是 are the same in both)
+        assert [(w["start"], w["end"]) for w in words[k]] == [(w["start"], w["end"]) for w in words["en"]]
+    assert out["en"]["chinese_script"] is None
+
+
+def test_the_simplified_table():
+    from studio_api.video import zh_script
+    assert zh_script.to_simplified("這並不是告別，這是一個篇章的結束。後來於是麼爲衆") == "这并不是告别，这是一个篇章的结束。后来于是么为众"
+    # characters that are also ordinary Simplified characters stay (著名, 瞭望, 乾坤)
+    assert zh_script.to_simplified("著名 瞭望 乾坤") == "著名 瞭望 乾坤"
+    assert zh_script.to_simplified("Hello, 你好 123") == "Hello, 你好 123"
+    t = json.loads(zh_script.TABLE.read_text(encoding="utf-8"))
+    assert len(t) > 2500 and all(len(k) == len(v) == 1 for k, v in t.items())
+    assert all(t.get(v, v) == v for v in t.values())                     # one pass is enough: no chains

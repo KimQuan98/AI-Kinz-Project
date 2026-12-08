@@ -89,6 +89,8 @@ def transcribe(audio, language, req, block, block_start_s):
             name = "z" + name
         if mode == "unicode":
             name += "你好♪😀"          # 你好♪😀: none of these is in cp1252
+        if mode == "traditional":
+            name += "這並不是後來"      # Traditional characters, as Whisper often writes Mandarin
         words.append((t, t + 0.3, " " + name, 0.9))
         if len(words) == 5:
             text = "".join(w[2] for w in words)

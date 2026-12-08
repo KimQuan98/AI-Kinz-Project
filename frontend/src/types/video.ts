@@ -338,6 +338,8 @@ export interface TranscriptResult {
   requested_language: string; language: string | null; language_probability: number | null
   /** absent in transcripts made before the language check (transcriber version 1) */
   language_check?: LanguageCheck; quiet_speech?: boolean
+  /** 'simplified' for a Chinese transcript (characters converted from Traditional where Whisper wrote them) */
+  chinese_script?: string | null; script_converted_chars?: number
   duration_s: number; transcriber_version: number; untested_combination: boolean
   segments: TranscriptSegment[]
   blocks: { start: number; end: number; cut_after: number | null; cut_method: string | null; reliable: boolean }[]

@@ -82,6 +82,12 @@ CLOSE_LANGUAGES = frozenset(frozenset(p) for p in (("ms", "id"), ("no", "nn"), (
 QUIET_VAD: Optional[dict] = None
 QUIET_FILTER = "dynaudnorm=f=250:g=15:p=0.9:m=20:s=0"
 
+# ── Written script (S4 review §4) ──────────────────────────────────────────
+# Chinese transcripts are written in Simplified characters (zh_script.py).
+# Whisper mixes Traditional and Simplified; an initial prompt in Simplified
+# was measured and rejected because it made the model skip whole sentences.
+CHINESE_SCRIPT = "simplified"
+
 
 def vad_parameters(quiet: bool) -> Optional[dict]:
     return dict(QUIET_VAD) if (quiet and QUIET_VAD) else None

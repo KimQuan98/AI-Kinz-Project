@@ -34,7 +34,7 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      real progress, then the transcript; Generate captions → report → Add: every cue inside its clip and within
      the rules, one undoable edit, a pinned "Captions from transcript" checkpoint; Cancel mid-run stops the
      transcription child process and saves nothing; Clear transcript during a run leaves nothing afterwards.
-     S4 review: the Generate dialog warns, before Add, that captions do not
+     S4 review: low-confidence words are underlined; the Generate dialog warns, before Add, that captions do not
      follow clips moved or trimmed later; the "Spoken language" label says it is not a translation; choosing
      Chinese for English speech shows the mismatch warning (zh still used as chosen) and "Use detected language"
      transcribes again as English (a new request key, status match).
@@ -818,6 +818,13 @@ def main() -> int:
                 words = page.locator("[data-testid=transcript] .tw").count()
                 page.screenshot(path=str(OUT / "67-m6-transcript.png"))
                 chk["s4_real_progress_then_transcript"] = any(0 < p < 100 for p in pcts) and words > 20
+                # S4 review §4: the underlined (low-confidence) words are exactly those with p < 0.5, in order
+                api_words = [w for s in page.request.get(f"{BASE}/api/v2/media/{ids['speech_short.wav']}/transcript").json()
+                             ["transcript"]["result"]["segments"] for w in s["words"]]
+                ui_low = page.locator("[data-testid=transcript] .tw.low").all_text_contents()
+                chk["s4r_low_confidence_words_underlined"] = (
+                    words == len(api_words) and ui_low == [w["word"] for w in api_words if w["p"] < 0.5])
+                results["notes"]["low_confidence"] = {"words": len(api_words), "underlined": len(ui_low)}
                 results["notes"]["transcribe_progress"] = {"percent_seen": pcts, "words": words}
                 # generate captions → report → confirmed apply (one edit) → pinned checkpoint
                 page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)

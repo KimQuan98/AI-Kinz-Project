@@ -21,7 +21,7 @@ a heavy-lane, data-only job.
 
 Request key = SHA-256 of the canonical JSON of {media_id, engine,
 engine_versions, model, model_digest, requested_language, beam_size,
-vad_filter, quiet_speech, vad_parameters, audio_filter, word_timestamps: true,
+vad_filter, quiet_speech, vad_parameters, audio_filter, chinese_script, word_timestamps: true,
 block_stride_s, block_overlap_s, transcriber_version}: the same key returns
 the stored transcript or the active job; a different key (e.g. a changed
 bundle digest, another spoken language, Include quiet speech) makes a new job.
@@ -49,7 +49,7 @@ from .. import models
 from ..db import transaction, utcnow
 from ..jobs import procs, repository as repo
 from ..jobs.runner import JobType, register_job_type
-from . import asr, probe, transcript_merge as tm
+from . import asr, probe, transcript_merge as tm, zh_script
 
 TYPE = "video.transcribe"
 QUALITY = {"standard": 5, "fast": 1}
@@ -89,7 +89,7 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
             "model": model, "model_digest": info["digest"], "requested_language": language,
             "beam_size": QUALITY[quality], "vad_filter": bool(vad_filter),
             "quiet_speech": bool(quiet_speech), "vad_parameters": asr.vad_parameters(bool(quiet_speech)),
-            "audio_filter": asr.audio_filter(bool(quiet_speech)),
+            "audio_filter": asr.audio_filter(bool(quiet_speech)), "chinese_script": asr.CHINESE_SCRIPT,
             "word_timestamps": True,
             "block_stride_s": asr.BLOCK_STRIDE_S, "block_overlap_s": asr.BLOCK_OVERLAP_S,
             "transcriber_version": asr.TRANSCRIBER_VERSION,
@@ -99,7 +99,7 @@ def request_params(media_id: str, engine: str, model: str, language: str, qualit
 def request_key(params: dict) -> str:
     ident = {k: params[k] for k in ("media_id", "engine", "engine_versions", "model", "model_digest",
                                     "requested_language", "beam_size", "vad_filter", "quiet_speech",
-                                    "vad_parameters", "audio_filter", "word_timestamps",
+                                    "vad_parameters", "audio_filter", "chinese_script", "word_timestamps",
                                     "block_stride_s", "block_overlap_s", "transcriber_version")}
     return hashlib.sha256(_canonical(ident)).hexdigest()
 
@@ -369,6 +369,8 @@ def _handler(ctx):
     if reader.stats is None:
         raise BadOutput("the transcription engine ended without finishing")
     language = reader.language if params["requested_language"] == "auto" else params["requested_language"]
+    simplified = (zh_script.simplify_blocks(reader.blocks)
+                  if language == "zh" and params.get("chinese_script") == "simplified" else 0)
     merged = tm.merge_blocks(reader.blocks)
     wall = time.monotonic() - t0
     result = {
@@ -378,7 +380,8 @@ def _handler(ctx):
         "quiet_speech": bool(params.get("quiet_speech")),
         "requested_language": params["requested_language"],
         "language_check": language_check(params["requested_language"], reader),
-        "language": language,
+        "language": language, "chinese_script": params.get("chinese_script") if language == "zh" else None,
+        "script_converted_chars": simplified,
         "language_probability": reader.language_probability if params["requested_language"] == "auto" else None,
         "duration_s": round(dur_ms / 1000, 3), "transcriber_version": asr.TRANSCRIBER_VERSION,
         "untested_combination": bool(params.get("untested_combination")),

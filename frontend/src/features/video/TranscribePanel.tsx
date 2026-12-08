@@ -281,6 +281,7 @@ export function TranscribePanel({ doc, sequenceId, revision, saved, projectMedia
             {check?.status === 'match' && check.probability != null ? ` (chosen; the speech sounds like it, ${Math.round(check.probability * 100)}%)` : ''}
             {check?.status === 'not_checked' && res.requested_language !== 'auto' ? ' (chosen; too little speech to check it)' : ''}
             {res.quiet_speech ? ' · quiet speech included' : ''}
+            {res.chinese_script === 'simplified' ? <span data-testid="chinese-script" title="Whisper writes Mandarin in Traditional or Simplified characters unpredictably; AI Kinz writes it in Simplified. Only the characters change, not the words or their timing."> · Simplified characters</span> : null}
             {' '}· {res.stats.words} words · {transcript.model} · {res.beam_size === 1 ? 'Fast' : 'Standard'} · took {res.stats.wall_s} s
             {res.untested_combination ? ' · untested combination' : ''}. Words with a probability below {LOW_P} are underlined; select a word to show that moment.
           </p>
