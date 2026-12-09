@@ -38,7 +38,15 @@ q_3 "Third one" 4–6 s (track style: bottom, margin 60, Inter 54).
   L. Caption numbers in the caption list: text / background contrast at least 4.5 : 1 when normal, hovered,
      focused, pressed and selected (also selected and hovered); numbering and selection unchanged.
 
-Writes screenshots 98–105 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
+  M. Default placement (owner correction): Position and Vertical margin are only in Caption position's
+     Default placement subsection (none in Caption style). With no position set they place the captions:
+     Top, then margin 100, each one revision, the preview's text box top at 60 / 1080 then 100 / 1080 of the
+     frame, the Top-centre preset shown as current; Middle disables the margin. A preset makes the subsection
+     visibly not in use (fields disabled, "Not in use" note); Undo / Redo switch it back and forth; Reset
+     position brings the captions back to the default placement (Top, margin 100) in one revision, the
+     style itself unchanged.
+
+Writes screenshots 98–107 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_caption_position.py
 """
 import copy
@@ -567,7 +575,10 @@ def main() -> int:
                 const secs = [...document.querySelector('.cap-editor').children].filter((e) => e.classList.contains('cap-section'))
                 const name = (e) => e.dataset.testid || e.getAttribute('aria-label') || [...e.classList].join('.')
                 return { next_is_position: !!st && st.nextElementSibling === cp, order: secs.map(name),
-                         pos_fields_in_style: st ? st.querySelectorAll('[data-testid^=caption-pos], [data-testid^=track-pos]').length : -1,
+                         pos_fields_in_style: st ? st.querySelectorAll('[data-testid^=caption-pos], [data-testid^=track-pos], [data-testid^=caption-default], select option[value=middle]').length
+                           + [...st.querySelectorAll('label span')].filter((e) => /^(Position|Vertical margin)/.test(e.textContent.trim())).length : -1,
+                         default_first: !!cp && !!cp.querySelector('[data-testid=caption-default-placement]')
+                           && !!(cp.querySelector('[data-testid=caption-default-placement]').compareDocumentPosition(cp.querySelector('[data-testid=caption-presets]')) & Node.DOCUMENT_POSITION_FOLLOWING),
                          style_heading: st && st.querySelector('summary').textContent, position_heading: cp && cp.querySelector('summary').textContent }
             }""")
             layout_ok = True
@@ -577,7 +588,7 @@ def main() -> int:
                 sec = page.locator("[data-testid=caption-position]").bounding_box()
                 sty = page.locator(".cap-style").bounding_box()
                 parts = {k: page.locator(f"[data-testid={k}]").bounding_box() for k in (
-                    "caption-presets", "caption-pos-x-slider", "caption-pos-x", "caption-pos-y-slider", "caption-pos-y", "caption-pos-reset", "caption-pos-status")}
+                    "caption-default-position", "caption-default-margin", "caption-presets", "caption-pos-x-slider", "caption-pos-x", "caption-pos-y-slider", "caption-pos-y", "caption-pos-reset", "caption-pos-status")}
                 inside = all(b_["x"] >= sec["x"] - 0.5 and b_["x"] + b_["width"] <= sec["x"] + sec["width"] + 0.5 and b_["y"] >= sec["y"] - 0.5
                              and b_["y"] + b_["height"] <= sec["y"] + sec["height"] + 0.5 for b_ in parts.values())
                 xs, ys = parts["caption-pos-x"], parts["caption-pos-y"]
@@ -604,7 +615,7 @@ def main() -> int:
             notes["J"] = J
             order = J["structure"]["order"]
             chk["J_style_has_no_position_fields_position_section_directly_below"] = (
-                J["structure"]["next_is_position"] and J["structure"]["pos_fields_in_style"] == 0
+                J["structure"]["next_is_position"] and J["structure"]["pos_fields_in_style"] == 0 and J["structure"]["default_first"]
                 and J["structure"]["style_heading"] == "Caption style" and J["structure"]["position_heading"] == "Caption position"
                 and order[:3] == ["caption-track-head", "cap-section.cap-style", "caption-position"]
                 and order[-1] == "Caption list" and len(order) > 4)
@@ -747,6 +758,73 @@ def main() -> int:
             chk["L_numbering_and_selection_unchanged"] = (L["numbers"] == ["1", "2", "3"] and L["selected_hover"][3] == "true"
                                                          and page.locator("[data-cue-row=q_1] .cue-num").get_attribute("aria-pressed") == "false")
             page.locator(".cue-list").screenshot(path=str(OUT / "105-m6-caption-numbers-readable.png"))
+
+            # ── M. Default placement in Caption position ─────────────────────────────────────
+            M = {}
+            dsel, dmar = page.locator("[data-testid=caption-default-position]"), page.locator("[data-testid=caption-default-margin]")
+            dbox, dnote = page.locator("[data-testid=caption-default-placement]"), page.locator("[data-testid=caption-default-note]")
+
+            def dstate():
+                return {"active": dbox.get_attribute("data-active"), "sel_off": dsel.is_disabled(), "mar_off": dmar.is_disabled(),
+                        "note": dnote.inner_text()}
+
+            def top_frac(cid):
+                f, b = frame(), text_box(cid)
+                return (b["y"] - f["y"]) / f["height"]
+
+            def rev():
+                return saved()["sequence"]["revision"]
+
+            select_cue("q_1")
+            page.locator("[data-testid=caption-default-placement]").scroll_into_view_if_needed()
+            M["start"] = dstate()
+            r0 = rev()
+            dsel.select_option("top")
+            d = wait_saved(lambda d: track_of(d)["style"].get("position") == "top")
+            page.wait_for_timeout(700)
+            M["top"] = {"style": {k: track_of(d)["style"].get(k) for k in ("position", "margin_v", "pos")}, "revs": d["sequence"]["revision"] - r0,
+                        "top_frac": top_frac("q_1"), "want": 60 / 1080, "pressed": pressed(), "src": src("q_1")}
+            r0 = rev()
+            dmar.fill("100"); dmar.press("Enter")
+            d = wait_saved(lambda d: track_of(d)["style"].get("margin_v") == 100)
+            page.wait_for_timeout(700)
+            M["margin"] = {"revs": d["sequence"]["revision"] - r0, "top_frac": top_frac("q_1"), "want": 100 / 1080}
+            dsel.select_option("middle"); wait_saved(lambda d: track_of(d)["style"].get("position") == "middle"); page.wait_for_timeout(300)
+            M["middle"] = {"mar_off": dmar.is_disabled(), "pressed": pressed()}
+            dsel.select_option("top"); wait_saved(lambda d: track_of(d)["style"].get("position") == "top"); page.wait_for_timeout(300)
+            page.evaluate("() => document.querySelector('[data-testid=caption-position]').scrollIntoView({ block: 'start' })"); page.wait_for_timeout(200)
+            page.locator("[data-testid=caption-position]").screenshot(path=str(OUT / "106-m6-caption-default-placement-in-use.png"))
+            page.locator("[data-testid=caption-preset-3]").click()
+            d = wait_saved(lambda d: (track_of(d)["style"].get("pos") or {}).get("anchor") == 3)
+            page.wait_for_timeout(500)
+            M["preset"] = dstate()
+            page.mouse.move(5, 5)
+            page.locator("[data-testid=caption-position]").screenshot(path=str(OUT / "107-m6-caption-default-placement-not-in-use.png"))
+            undo.click(); wait_saved(lambda d: "pos" not in track_of(d)["style"]); page.wait_for_timeout(400)
+            M["undo"] = dstate()
+            redo.click(); wait_saved(lambda d: "pos" in track_of(d)["style"]); page.wait_for_timeout(400)
+            M["redo"] = dstate()
+            r0 = rev()
+            page.locator("[data-testid=caption-pos-reset]").click()
+            d = wait_saved(lambda d: "pos" not in track_of(d)["style"])
+            page.wait_for_timeout(700)
+            M["reset"] = {**dstate(), "revs": d["sequence"]["revision"] - r0, "style": {k: track_of(d)["style"].get(k) for k in ("position", "margin_v")},
+                          "top_frac": top_frac("q_1"), "src": src("q_1"), "pressed": pressed()}
+            notes["M"] = M
+            tol = 0.006
+            chk["M_default_placement_only_in_caption_position_and_in_use"] = (
+                M["start"]["active"] == "true" and not M["start"]["sel_off"] and not M["start"]["mar_off"] and "Not in use" not in M["start"]["note"])
+            chk["M_default_placement_places_captions"] = (
+                M["top"]["style"] == {"position": "top", "margin_v": 60, "pos": None} and M["top"]["revs"] == 1 and M["top"]["src"] == "style"
+                and abs(M["top"]["top_frac"] - M["top"]["want"]) < tol and M["top"]["pressed"] == [8]
+                and M["margin"]["revs"] == 1 and abs(M["margin"]["top_frac"] - M["margin"]["want"]) < tol
+                and M["middle"]["mar_off"] and M["middle"]["pressed"] == [5])
+            not_used = lambda st_: st_["active"] == "false" and st_["sel_off"] and st_["mar_off"] and "Not in use" in st_["note"]
+            used = lambda st_: st_["active"] == "true" and not st_["sel_off"] and not st_["mar_off"] and "Not in use" not in st_["note"]
+            chk["M_position_set_shows_default_placement_not_in_use"] = not_used(M["preset"]) and used(M["undo"]) and not_used(M["redo"])
+            chk["M_reset_position_restores_default_placement"] = (
+                used(M["reset"]) and M["reset"]["revs"] == 1 and M["reset"]["style"] == {"position": "top", "margin_v": 100}
+                and M["reset"]["src"] == "style" and abs(M["reset"]["top_frac"] - 100 / 1080) < tol and M["reset"]["pressed"] == [8])
             chk["no_console_errors"] = not results["console_errors"]
             browser.close()
     finally:

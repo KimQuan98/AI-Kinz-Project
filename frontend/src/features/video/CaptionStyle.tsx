@@ -1,19 +1,17 @@
-// Caption style panel (PHASE3_M6_PLAN.md §3.3, §4): font (the 12 bundled
-// families, grouped; a sample line in the chosen face, loaded on demand), size, bold, text colour, outline colour and width, box with
-// colour and opacity, position, vertical margin and characters per line. Where captions sit in the frame
-// as a whole is set in the Caption position section below (CaptionPosition.tsx); while it is set,
-// Position and Vertical margin are not used and are disabled.
-// Ranges are the schema's; side margins are fixed at 5% of the width. Each
-// change is one undoable command.
+// Caption style panel (PHASE3_M6_PLAN.md §3.3, §4): appearance only: font (the 12 bundled families,
+// grouped; a sample line in the chosen face, loaded on demand), size, bold, text colour, outline colour and
+// width, box with colour and opacity, and characters per line. Where captions sit in the frame, including
+// the style's Position and Vertical margin ("Default placement"), is in the Caption position section below
+// (CaptionPosition.tsx). Ranges are the schema's. Each change is one undoable command.
 import { useState } from 'react'
 import type { CaptionTrack, Timeline } from '../../types/video'
 import { type CaptionStyle, FONT_CHOICES, FONT_GROUPS, STYLE_RANGES, setCaptionStyle, styleOf } from './captionCommands'
 import { type CaptionFontState, captionFontFamily, useCaptionFaces } from './captionFonts'
 import type { EditResult } from './commands'
 
-function NumberInput({ label, value, range, step = 1, disabled, onCommit, suffix }: {
+export function NumberInput({ label, value, range, step = 1, disabled, onCommit, suffix, title, testId }: {
   label: string; value: number; range: readonly [number, number]; step?: number; disabled: boolean
-  onCommit: (v: number) => void; suffix?: string
+  onCommit: (v: number) => void; suffix?: string; title?: string; testId?: string
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => {
@@ -23,9 +21,9 @@ function NumberInput({ label, value, range, step = 1, disabled, onCommit, suffix
     if (Number.isFinite(v) && v !== value) onCommit(Math.min(range[1], Math.max(range[0], v)))
   }
   return (
-    <label className="ci-field cs-field">
+    <label className="ci-field cs-field" title={title}>
       <span>{label}{suffix ? <span className="muted"> ({suffix})</span> : null}</span>
-      <input className="input sm" type="number" min={range[0]} max={range[1]} step={step} disabled={disabled}
+      <input className="input sm" type="number" min={range[0]} max={range[1]} step={step} disabled={disabled} data-testid={testId}
         value={draft ?? String(value)} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft(null) }} />
     </label>
@@ -49,8 +47,6 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
   const off = track.locked
   const face = useCaptionFaces(fonts, [{ family: st.font, bold: st.bold }])
   const set = (patch: Partial<CaptionStyle>, group?: string) => onCommit(setCaptionStyle(doc, track.id, patch), group ? { group } : undefined)
-  const placed = !!st.pos
-  const placedNote = placed ? 'Not used: Caption position (below) places the captions' : undefined
   return (
     <details className="cap-section cap-style" open>
       <summary className="meta-title">Caption style</summary>
@@ -82,17 +78,10 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
         <ColorInput label="Box colour" value={st.box_color} disabled={off || !st.box} onCommit={(v) => set({ box_color: v }, `cap-box:${track.id}`)} />
         <NumberInput label="Box opacity" value={Math.round(st.box_opacity * 100)} range={[0, 100]} disabled={off || !st.box}
           onCommit={(v) => set({ box_opacity: Math.round(v) / 100 })} suffix="%" />
-        <label className="ci-field cs-field">
-          <span>Position</span>
-          <select className="select sm" value={st.position} disabled={off || placed} title={placedNote} onChange={(e) => set({ position: e.target.value as CaptionStyle['position'] })}>
-            <option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option>
-          </select>
-        </label>
-        <NumberInput label="Vertical margin" value={st.margin_v} range={STYLE_RANGES.margin_v} disabled={off || st.position === 'middle' || placed} onCommit={(v) => set({ margin_v: v })} suffix="px" />
         <NumberInput label="Characters per line" value={st.max_chars_per_line} range={STYLE_RANGES.max_chars_per_line} disabled={off}
           onCommit={(v) => set({ max_chars_per_line: v })} suffix="reading rule" />
       </div>
-      <p className="small muted">Side margins are 5% of the width. Lines break only where the caption has a line break.
+      <p className="small muted">Lines break only where the caption has a line break.
         {fonts.status === 'failed' && ` ${fonts.reason ?? 'A caption font did not load'}: the preview uses a fallback.`}
         {' '}Caption preview: final rendering (M7) uses the same font files.</p>
     </details>

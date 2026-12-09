@@ -140,7 +140,7 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
           <Trash2 size={12} /> Delete</Button>
         {cue.pos && (
           <Button size="sm" icon disabled={track.locked} data-testid="cue-default-position" aria-label="Default position"
-            title={`Default position: this caption was moved in the frame (${Math.round(cue.pos.x * 100)}% across, ${Math.round(cue.pos.y * 100)}% down). Put it back with the other captions (Caption position, or Position in Style).`}
+            title={`Default position: this caption was moved in the frame (${Math.round(cue.pos.x * 100)}% across, ${Math.round(cue.pos.y * 100)}% down). Put it back with the other captions (Caption position).`}
             onClick={() => onCommit(setCuePosition(doc, cue.id, null))}>
             <LocateFixed size={13} /></Button>)}
       </div>
