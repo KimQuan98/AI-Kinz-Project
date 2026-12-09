@@ -14,7 +14,8 @@ Input: ONE JSON line on stdin:
    "language": "auto" | code, "beam_size": 5 | 1, "vad_filter": bool,
    "vad_parameters": {threshold, neg_threshold, min_silence_duration_ms,
    speech_pad_ms} | null, "speech_regions": {"pad_ms": n, "merge_ms": n} |
-   null, "languages": [codes the parent accepts], "threads": n}
+   null, "first_word_onset": {see below} | null,
+   "languages": [codes the parent accepts], "threads": n}
 
 Speech regions (transcriber version 3, owner sync report): with vad_filter
 and speech_regions, Silero VAD finds the speech, each region is widened by
@@ -26,6 +27,15 @@ holds each word's middle, so a word next to a join could be placed in the
 wrong chunk (measured: 颜 placed 23 s before 面扫地) and one segment could
 span a long pause. Decoding in place cannot move a word out of its region.
 speech_regions null keeps the joined decoding (comparisons only).
+
+First-word onset (transcriber version 4, S5 follow-up T1): request field
+"first_word_onset": {"silence_dbfs", "max_shift_ms", "min_silence_ms",
+"sustain_ms", "min_word_ms"} | null. Whisper's word alignment can start a
+segment's first word up to ~0.7 s early, inside the silence before it. When
+that start lies in genuine silence (onset_in_silence), only that word's
+start moves later, to where the sound begins; no other word, no end, no
+order changes, and the word never leaves its speech region (counted in
+stats.first_word_onsets). Over music, noise or effects nothing moves.
 
 The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
 when it is processed (at most 630 s = 40 MB). Only arrays are passed to the
@@ -76,6 +86,8 @@ DETECT_WINDOWS = 3            # up to 3 × 30 s of speech for the language check
 DETECT_MIN_SPEECH_S = 1.0     # less speech than this: no check in this block
 VAD_KEYS = {"threshold", "neg_threshold", "min_silence_duration_ms", "speech_pad_ms"}
 REGION_KEYS = {"pad_ms", "merge_ms"}
+ONSET_KEYS = {"silence_dbfs", "max_shift_ms", "min_silence_ms", "sustain_ms", "min_word_ms"}
+FRAME_MS = 10                 # level frames for the first-word onset
 # A segment of at least IMPLAUSIBLE_MIN_WORDS words whose median word lasts
 # less than IMPLAUSIBLE_MEDIAN_MS is not speech: Whisper hallucinates such
 # runs at the end of a region, over silence (measured on the owner's
@@ -131,12 +143,14 @@ class FasterWhisperEngine:
             opts.setdefault("speech_pad_ms", regions["pad_ms"])
             clips = plan_regions(get_speech_timestamps(audio, VadOptions(**opts)), regions["merge_ms"], len(audio))
             if not clips:
-                return iter(()), {"language": None, "probability": None}
+                return iter(()), {"language": None, "probability": None, "regions_ms": []}
+            regions_ms = [[a * 1000 // SR, b * 1000 // SR] for a, b in clips]
             segments, info = self.model.transcribe(
                 audio, language=language, beam_size=int(req["beam_size"]), word_timestamps=True,
                 vad_filter=False, clip_timestamps=[x / SR for c in clips for x in c],
                 condition_on_previous_text=True)
         else:
+            regions_ms = None
             segments, info = self.model.transcribe(
                 audio, language=language, beam_size=int(req["beam_size"]),
                 word_timestamps=True, vad_filter=bool(req["vad_filter"]),
@@ -146,7 +160,8 @@ class FasterWhisperEngine:
             for s in segments:
                 yield {"text": s.text, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob,
                        "words": [(w.start, w.end, w.word, w.probability) for w in (s.words or [])]}
-        return gen(), {"language": info.language, "probability": info.language_probability}
+        return gen(), {"language": info.language, "probability": info.language_probability,
+                       "regions_ms": regions_ms}
 
     def speech(self, audio, req):
         """The speech of a block, joined (Silero VAD with the request's parameters)."""
@@ -264,6 +279,77 @@ def plan_regions(chunks, merge_ms: int, n_samples: int):
     return out
 
 
+def _first_word_onset(req):
+    p = req.get("first_word_onset")
+    if not p:
+        return None
+    if (not isinstance(p, dict) or set(p) != ONSET_KEYS
+            or not all(isinstance(p[k], int) and not isinstance(p[k], bool) for k in ONSET_KEYS)
+            or not -120 <= p["silence_dbfs"] <= 0
+            or not all(0 <= p[k] <= 10_000 for k in ONSET_KEYS - {"silence_dbfs"})
+            or p["sustain_ms"] < FRAME_MS):
+        raise SystemExit("bad first_word_onset")
+    return dict(p)
+
+
+def frame_levels(audio):
+    """Level of each whole 10 ms frame of a block, in dBFS (silence → about -200)."""
+    import numpy as np
+    step = SR * FRAME_MS // 1000
+    n = len(audio) // step
+    f = np.asarray(audio[: n * step], dtype=np.float64).reshape(n, step)
+    return 10 * np.log10((f * f).mean(axis=1) + 1e-20)
+
+
+def region_end(regions_ms, start_ms: int, block_ms: int):
+    """End (block ms) of the speech region holding start_ms: the block when
+    there are no regions (vad off / joined decoding), None outside them."""
+    if regions_ms is None:
+        return block_ms
+    for a, b in regions_ms:
+        if a <= start_ms < b:
+            return b
+    return None
+
+
+def onset_in_silence(levels, start_ms: int, end_ms: int, bound_ms: int, p: dict):
+    """The later start (block ms) for a segment's first word [start_ms,
+    end_ms), or None to leave it. It moves only on clear evidence:
+      - the frame holding start_ms is at or below silence_dbfs, inside a run
+        of such frames at least min_silence_ms long (a pause, not the closure
+        of a consonant);
+      - within max_shift_ms after it, the sound starts (the first frame above
+        the threshold) and every frame of the next sustain_ms is above it (a
+        click alone is not an onset);
+      - the onset is before end_ms - min_word_ms and before bound_ms (the end
+        of the word's speech region).
+    The result is always later than start_ms."""
+    thr = p["silence_dbfs"]
+    n = len(levels)
+    f0 = start_ms // FRAME_MS
+    if f0 < 0 or f0 >= n or levels[f0] > thr:
+        return None
+    need = -(-p["min_silence_ms"] // FRAME_MS)
+    first = f0
+    while first > 0 and levels[first - 1] <= thr and f0 - first < need:
+        first -= 1
+    limit = min(n, (start_ms + p["max_shift_ms"]) // FRAME_MS + 1)
+    f = f0
+    while f < limit and levels[f] <= thr:
+        f += 1
+    if f >= limit or f - first < need:
+        return None
+    sustain = p["sustain_ms"] // FRAME_MS
+    if f + sustain > n or not all(levels[i] > thr for i in range(f, f + sustain)):
+        return None
+    new = f * FRAME_MS
+    if new <= start_ms or new > start_ms + p["max_shift_ms"]:
+        return None
+    if new > end_ms - p["min_word_ms"] or new >= bound_ms:
+        return None
+    return new
+
+
 def check_language(engine, audio, req):
     """(language, probability, {code: probability}) from up to DETECT_WINDOWS
     × 30 s of the block's speech, or None when it has too little speech."""
@@ -337,7 +423,9 @@ def run(req) -> None:
     language = requested                  # the language each block is transcribed in
     checked = False
     stats = {"zero_length_words": 0, "words_outside_block": 0, "ends_clamped": 0,
-             "segments_without_words": 0, "implausible_segments": 0, "load_s": round(time.monotonic() - t0, 2)}
+             "segments_without_words": 0, "implausible_segments": 0, "first_word_onsets": 0,
+             "load_s": round(time.monotonic() - t0, 2)}
+    onset = _first_word_onset(req)
     for k, (bs, be) in enumerate(req["blocks"]):
         emit({"type": "block", "block": k})
         audio = np.asarray(pcm[bs:be], dtype=np.float32) / np.float32(32768.0)
@@ -358,6 +446,8 @@ def run(req) -> None:
         segs, info = engine.transcribe(audio, language, req)
         off_ms = bs * 1000 // SR
         b0, b1 = off_ms, be * 1000 // SR
+        levels = frame_levels(audio) if onset else None
+        regions_ms = info.get("regions_ms")
         had_speech = False
         for s in segs:
             words = []
@@ -380,6 +470,13 @@ def run(req) -> None:
             if implausible(words):
                 stats["implausible_segments"] += 1
                 continue
+            if levels is not None:
+                a, b = words[0][0] - off_ms, words[0][1] - off_ms
+                bound = region_end(regions_ms, a, b1 - off_ms)
+                new = None if bound is None else onset_in_silence(levels, a, b, bound, onset)
+                if new is not None:
+                    words[0][0] = off_ms + new
+                    stats["first_word_onsets"] += 1
             had_speech = True
             emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
                   "text": s["text"], "avg_logprob": s["avg_logprob"], "no_speech_prob": s["no_speech_prob"],

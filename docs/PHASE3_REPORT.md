@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"): one §10.7 row, T1 (word-timing p95), fails since the S4 region decoding and, by the owner's decision, stays open with the gate unchanged until the caption/audio synchronisation work is separately authorised. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo, and it is **awaiting independent review** (section "S5 follow-up: T1 correction"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -55,7 +55,7 @@ A living report: each milestone adds its section with the results that were actu
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
-| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). |
+| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). The S5 follow-up T1 correction (transcriber version 4, awaiting independent review) moves a segment's first word that starts in genuine silence to the speech onset. The gate now passes (p95 150 ms), and the owner's film is unchanged (section "S5 follow-up: T1 correction"). |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -4396,7 +4396,7 @@ The frontend was built once, before any browser run, and was not rebuilt during 
 
 #### Remaining limitations
 
-- **T1** (above): the word-timing p95 gate fails since region decoding (535 ms against 400 ms). By the owner's decision it stays open, with the gate unchanged, until the caption/audio synchronisation work is separately authorised.
+- **T1** (above): corrected in the S5 follow-up (transcriber version 4). The unchanged gate passes: p95 150 ms, median 65 ms, WER 0.0033. The correction is **awaiting independent review** (section "S5 follow-up: T1 correction"). *Earlier status, kept as history: "the word-timing p95 gate fails since region decoding (535 ms against 400 ms). By the owner's decision it stays open, with the gate unchanged, until the caption/audio synchronisation work is separately authorised."*
 - **T5:** the transcription child's memory grows by about 18 MB per 10-minute block (1202 MB after 4 h 26 min with tiny). This is bounded and was reported the same way at S4, but it is not strictly flat. These are measurements, not an acceptance gate; the reviewer decides whether they meet "flat memory".
 - **Caption/audio synchronisation** on the owner's film is deferred and unresolved.
 - **M7 is not built:**
@@ -4405,6 +4405,179 @@ The frontend was built once, before any browser run, and was not rebuilt during 
   - every control says so.
 - **One moderate axe finding** (`heading-order` while an in-panel confirm is open) is accepted for M6 and recorded for M8.
 - **Tested on Windows 11 with Edge only.**
+
+### S5 follow-up: T1 correction (transcriber version 4), awaiting independent review
+
+The owner authorised a targeted fix for the T1 failure ("M6 S5 Follow-up — Authorisation to Fix T1 Word-Timing Failure"), starting from `0d40337`. The gate is unchanged (word-start median ≤ 150 ms, p95 ≤ 400 ms, WER ≤ 0.10), and so are the fixture, the region decoding (`SPEECH_REGIONS` pad 1000 ms, merge 3000 ms) and every other decoding constant. The diagnostic findings and the decision recorded under "Failure found: the word-timing gate (T1)" above are kept as history. **S5 and M6 are not accepted by this fix;** it is submitted for independent review.
+
+#### The rule
+
+The worker (`asr_worker.py`, `onset_in_silence`) applies the rule to each segment's first word, after the implausible-segment filter and before the blocks are merged, on the same block audio Whisper decoded. It moves the start **only later**, and only when all of these hold:
+
+- **The start lies in genuine silence:** the 10 ms frame holding it is at or below **−70 dBFS** (`silence_dbfs`), inside a run of such frames at least **150 ms** long (`min_silence_ms`). A shorter dip, such as a stop consonant's closure, is not a pause.
+- **The sound clearly starts:** the first frame above −70 dBFS within **1000 ms** (`max_shift_ms`) is followed by at least **30 ms** of sound (`sustain_ms`). A click shorter than that is not an onset. If no such onset exists, the word stays where it is.
+- **The word stays intact:** the new start is at most the word's end minus **30 ms** (`min_word_ms`).
+- **The word stays in its speech region:** the new start is before the end of the Silero region the start lies in (or of the block, when there are no regions). A start between regions is never moved.
+
+The new start is that onset frame. The segment's start follows its first word, as before. No other word changes. Word order, region boundaries, block overlap handling and the merge are unchanged. A segment that starts in both blocks of an overlap is corrected the same way in each copy, so the merge pairs them as before (test below). The settings are `asr.FIRST_WORD_ONSET`. They are sent to the worker in the request, validated there (exact keys, integers, ranges) and are part of the request key.
+
+#### Why −70 dBFS: the first setting failed
+
+- **The first implementation used −60 dBFS.** It passed T1 and moved no word on the owner's film.
+- **The FLEURS run showed it was wrong.** On "mixed_music" (a −55 dBFS music bed under quiet speech), it moved 11 first words: the music dipped to −61…−68 dBFS between notes and passed for silence. It also moved 1–3 words over the −60 dBFS noise beds. That breaks the requirement that captions do not shift where music or background sound is present.
+- **Measured on every evaluation file:**
+  - **Music and noise beds** never stay at or below −62.3 dBFS for 150 ms. Not one 150 ms window in them is at or below −65 dBFS.
+  - **Pauses in speech** (the SAPI fixture, the quiet FLEURS recordings, the owner's film) have hundreds to thousands of windows at or below −75 dBFS.
+- **The simulated sweep on the stored transcripts** (T1, the owner's film with both models, English and Chinese under 8 conditions) gave the same improvement at every threshold from −65 to −75 dBFS. At −80 the Chinese normal-speech p95 starts to lose part of its gain.
+- **−70 dBFS was chosen.** It is about 8 dB below the deepest background dip and inside the range where the improvement is unchanged.
+- **All results below are with −70 dBFS.** The −60 runs were stopped and are not counted.
+
+#### Results (2026-12-09, `0d40337` plus this change, base unless stated)
+
+**T1, the gate (10-minute SAPI fixture, `tests/test_asr_real.py`):**
+
+| | WER | word-start median | word-start p95 | first words moved | result |
+|---|---|---|---|---|---|
+| version 3 (S5) | 0.0033 | 85 ms | **535 ms** | – | fail |
+| version 4 | 0.0033 | **65 ms** | **150 ms** | 143 | **pass** (9 of 9 tests) |
+
+**The owner's film** (`sync_eval` measurements, the same windows and reference as S4; owner baseline: base cue-start p95 667 ms with 3 starts over 0.5 s early, turbo 1150 ms with 11):
+
+| model, run | cue-start p95 (one clip) | starts > 0.5 s early | starts > 0.5 s late | cue-start p95 (three clips) | word-start median / p95 | CER | segments | first words moved |
+|---|---|---|---|---|---|---|---|---|
+| base, version 3 | 667 ms | 3 | 0 | 1333 ms | 190 / 640 ms | 0.3424 | 172 | – |
+| base, version 4 | **667 ms** | **3** | 0 | 1333 ms | 190 / 640 ms | 0.3424 | 172 | **0** |
+| turbo, version 3, three runs | 1150 ms | 11 | 0 | 1292 ms | 175 / 550 ms | 0.202, 0.197, 0.2118 | 210, 207, 203 | – |
+| turbo, version 4, three runs | **1150 ms** | **11** | 0 | 1292 ms | 175 / 550 ms | 0.197 in each | 205, 205, 203 | **0** in each |
+
+- **Neither model is worse than its baseline.** The correction moved no word on the film: no segment's first word starts below −45.5 dBFS there, far above −70.
+- **Turbo varies between runs, independently of this change.**
+  - The same version and settings give a slightly different transcript each time (segment count and CER differ above).
+  - In a first, stopped series a version 3 run scored 983 ms with 9 early starts; the version 4 run after it scored 1150 ms with 11, the baseline.
+  - The rule moves no word in either of those transcripts or in the stored S5 transcript, so the difference is the decoding, not the correction.
+  - Base gives the same transcript every time.
+
+**FLEURS Chinese, 30 sentences at known positions** (`sync_eval` cue starts, one clip):
+
+| condition | version 3 p95 / median / late > 0.5 s | version 4 | CER | first words moved |
+|---|---|---|---|---|
+| normal | 3313 / 417 ms / 12 | identical | 0.1931 | 0 |
+| mixed −25 dB (every other sentence 25 dB quieter) | 3313 / 400 ms / 8 | **3480 / 377 ms / 9** | 0.4257 | 9 |
+| music (−35 dBFS bed) | 3347 / 427 ms / 12 | identical | 0.2144 | 0 |
+| mixed music (−55 dBFS bed) | 3567 / 440 ms / 10 | identical | 0.3913 | 0 |
+
+- **No word moves under music** (it was 11 at −60 dBFS).
+- **In mixed −25 dB, all 9 moves are in quiet sentences.** Each word started in room tone at −72 to −96 dBFS and now starts where the sound rises.
+- **Per line:**
+  - Line 21's start error went from 0.41 s early to 0.01 s.
+  - Lines 5, 7, 15 and 17 came out 0.13–0.33 s later. Recognition missed the opening of these quiet sentences, so their first recognised word was already 1.6–3.5 s after the sentence onset, and that word now starts on its own sound.
+  - That is what raises the p95 and adds one late start. The words themselves are placed correctly, at the sound.
+- These measurements are not a gate, and they are reported as measured.
+
+**English and Chinese, 8 conditions each** (`asr_eval`, word starts against the synthetic voice's word boundaries; `tests/asr_eval.py` conditions):
+
+| condition | English p95 / median, v3 → v4 | moved | Chinese p95 / median, v3 → v4 | moved |
+|---|---|---|---|---|
+| normal | 560 / 85 → **145 / 65** | 43 | 296 / 76 → **226 / 71** | 29 |
+| mixed −25 dB | 570 / 90 → **500 / 70** | 40 | 286 / 76 → **206 / 71** | 27 |
+| mixed −25 dB + noise | 560 / 90 → same | 0 | 456 / 81 → same | 0 |
+| mixed −25 dB + noise, Include quiet speech | 550 / 80 → same | 0 | 471 / 81 → same | 0 |
+| quiet + noise | 585 / 90 → same | 0 | 476 / 81 → same | 0 |
+| music | 470 / 80 → same | 0 | 311 / 76 → same | 0 |
+| mixed music | 535 / 85 → same | 0 | 451 / 81 → same | 0 |
+| mixed music, Include quiet speech | 530 / 80 → same | 0 | 486 / 81 → same | 0 |
+
+- The error rates are unchanged in every condition.
+- No condition is worse.
+- Under music and noise nothing moves.
+
+#### Tests
+
+- **New: `tests/test_first_word_onset.py`** (31 tests, no model needed). It covers:
+  - the reviewed settings and the version;
+  - a start in silence moves later, to the onset;
+  - a start already on sound never moves;
+  - nothing moves over music or quiet beds at −35, −55, −62, −65 and −69 dBFS;
+  - a −55 dBFS music bed with lulls to −68 dBFS (the FLEURS failure) is not silence;
+  - room tone at −80 dBFS is silence;
+  - a 100 ms gap is not a pause, but a 150 ms gap is;
+  - a 20 ms click is not an onset;
+  - the 1000 ms shift limit;
+  - the word end and the region end are never crossed;
+  - block edges;
+  - 3000 random level patterns: a start only ever moves later, within every bound, from silence to sound;
+  - the frame levels;
+  - the region lookup;
+  - 9 invalid settings, each stopping the child;
+  - the settings in the request, the worker request and the request key.
+- **End to end with a stub engine and the real block merge:**
+  - only eligible first words move, and the same words without the correction keep their version 3 times;
+  - no word moves over tones of −37, −55 and −62 dBFS;
+  - words do move over −77 dBFS room tone;
+  - a first word never leaves its speech region;
+  - in two overlapping blocks, a segment that is first in both is corrected alike, merged once and in order, with no uncertain boundary.
+- **Changed:** `test_language_check.py` (the request key includes the settings, and changing them changes the key; version 4) and `test_speech_regions.py` (version 4).
+- **`tests/asr_eval.py`:** `transcribe` sends the app's settings by default (`first_word_onset="app"`). `None` gives the version 3 behaviour for comparisons. `sync_eval` uses it.
+
+#### Versioning and existing transcripts
+
+- **Version and key:** `TRANSCRIBER_VERSION` is 4, and the request key includes the version and the `first_word_onset` settings. A new transcription request therefore never reuses a version 3 job or stored transcript.
+- **Existing transcripts and captions are unchanged.** Version 3 transcripts stay stored and are still shown as the latest transcription of their track until the user transcribes again. Captions already made from them keep their times.
+- **Getting the corrected times:** transcribe the file again, with the same model and language. The job then runs fresh.
+- **No migration:** no database schema change, no new dependency and no change to the front end.
+
+#### Tests run (2026-12-09, at `0d40337` plus this change)
+
+The frontend was built once, before any browser run, and was not rebuilt during the browser runs (the same runner as the S5 full run, `PHASE3_M6_PLAN.md` §10.6).
+
+| Command | Result |
+|---|---|
+| `cd frontend && npx vitest run` | **419 passed** |
+| `npx tsc -b` | exit 0, no output |
+| `npx oxlint src` | exit 0, no warnings |
+| `npm run build` | built |
+| `.venv\Scripts\python -m pytest -q -rs` without `AIKINZ_TEST_SILERO`, `AIKINZ_TEST_YUNET` or `AIKINZ_TEST_ASR` | **1391 passed, 37 skipped** (S5: 1360 + 31 new) |
+| the same with Silero, YuNet and `AIKINZ_TEST_ASR=whisper_base`, without the two files below | **1372 passed, 0 failed** (S5: 1340 passed, 1 failed, T1) |
+| `pytest tests/test_transcribe_job.py`, same settings, in its own process | **45 passed** |
+| `pytest tests/test_asr_multilingual.py`, same settings, in its own process | **11 passed** (also 11 passed in the measurement run before it) |
+| `pip check` | "No broken requirements found." |
+| `.venv\Scripts\python tools/check_core_install.py` (fresh venv from `requirements.txt`) | exit 0 |
+| every browser suite in `tests/e2e/` (Edge, `AIKINZ_TEST_ASR=whisper_base`) | **23 of 24 passed in the full run; `phase3_m5_ux_flow` failed once and passed 37/37 when run alone.** 0 unexpected console errors |
+
+- **Browser suites, counts:**
+  - `phase3_m6_flow` 65/65;
+  - `phase3_m6_keyboard_a11y` 30/30;
+  - `phase3_m6_caption_position` 41/41;
+  - `phase3_m6_clip_move` 31/31;
+  - `phase3_m6_s4_ui` 28/28;
+  - `phase3_m6_audio_flow` 25/25;
+  - `phase3_m6_audio_review` 24/24;
+  - `phase3_m6_caption_nav` 21/21;
+  - `phase3_m6_caption_rows_responsive` 17/17;
+  - `phase3_m6_caption_lowzoom` 15/15;
+  - `phase3_m6_caption_duration` 11/11;
+  - `phase3_m6_timeline_scroll` 10/10;
+  - `phase3_m6_caption_drag_live` 9/9;
+  - `phase3_m5_flow` 23/23;
+  - `phase3_m4_flow` 14/14;
+  - `phase3_m3_closeout` 22/22;
+  - `phase3_m1_flow`, `phase3_m2_flow`, `phase3_m3_flow`, `phase2_image_flow`, `upload_progress_check`, `delete_flow_check` and `capture_screens`: every check true.
+- **`phase3_m5_ux_flow` in the full run:** the script stopped with a Playwright timeout before printing its checks: `wait_for_selector(".analysis-cancelled")` after "Cancel analysis", in the M5 Auto Edit step, which cancels a Silero video analysis. The step does not use transcription. Run alone straight after, it passed 37/37 with 0 console errors.
+- **Not in the regression:** `tests/e2e/m5_timeline_perf.py` (measurements only, as in S5).
+- **Screenshots and results files:** the browser runs re-render the committed screenshots and results files. Nothing in them depends on this change, so they were restored and are not part of this commit.
+
+Commands for the measurements above, from the repository root:
+
+- `AIKINZ_TEST_SILERO=… AIKINZ_TEST_YUNET=… AIKINZ_TEST_ASR=whisper_base .venv\Scripts\python -m pytest -q -rs tests/test_asr_real.py` → 9 passed (T1: WER 0.0033, median 65 ms, p95 150 ms, in `tests/_asr_results.json`).
+- `sync_eval.run_owner(model, "regions")` and `sync_eval.run_fleurs("whisper_base", "regions")`, with `asr_eval.transcribe` once as is (version 4) and once with `first_word_onset=None` (version 3).
+- `asr_eval.transcribe` + `asr_eval.score` on `asr_eval.mandarin(30)` and `asr_eval.english(3.0)` under the 8 conditions above, version 3 and version 4.
+- The `Testing123.mp4` file was not used.
+
+#### Still open
+
+- **Review:** S5 and M6 remain unaccepted until the independent review of this change.
+- **Caption/audio synchronisation** on the owner's film stays deferred. This change does not alter it: no word moves there.
+- **Coverage:** the correction helps where pauses are genuinely silent: synthetic voices, edited gaps and quiet recordings. Under music or a noise floor above −70 dBFS, Whisper's early first-word starts remain as before.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

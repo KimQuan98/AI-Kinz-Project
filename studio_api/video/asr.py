@@ -29,7 +29,9 @@ from .. import models
 
 # 2: language check in every request (S4 review), Include quiet speech
 # 3: speech regions decoded in place (owner sync report; asr_worker docstring)
-TRANSCRIBER_VERSION = 3
+# 4: a segment's first word starting in genuine silence starts at the speech
+#    onset (S5 follow-up, T1; FIRST_WORD_ONSET below)
+TRANSCRIBER_VERSION = 4
 BLOCK_STRIDE_S = 600
 BLOCK_OVERLAP_S = 30
 ENGINES = ("faster-whisper", "openai-whisper")
@@ -93,6 +95,23 @@ QUIET_FILTER = "dynaudnorm=f=250:g=15:p=0.9:m=20:s=0"
 # gave twice the cue start p95 and more cues starting early); one
 # quiet-over-noise test case is worse with it. Measured: PHASE3_REPORT "S4 owner follow-up: caption synchronisation".
 SPEECH_REGIONS = {"pad_ms": 1000, "merge_ms": 3000}
+
+# ── First-word onset (S5 follow-up, T1, transcriber version 4) ─────────────
+# Whisper's word alignment can start the first word of a segment up to about
+# 0.7 s early, inside the pause before it (faster-whisper add_word_timestamps
+# caps a word at twice the median word length). When that start lies in
+# GENUINE silence (every 10 ms frame at or below silence_dbfs, in a silent run
+# of at least min_silence_ms) and the sound then starts and lasts sustain_ms,
+# the start moves later to that onset: at most max_shift_ms, never past the
+# word's end minus min_word_ms, never out of its speech region, never earlier.
+# No other word changes. The threshold is set below the quietest background
+# measured: the music and noise beds of the evaluation sets never stay at or
+# below -62.3 dBFS for 150 ms (and at -60 the correction moved words under a
+# -55 dBFS music bed), while pauses in speech recordings reach -75 to -200 dBFS.
+# On the owner's film no segment start is below -47.6 dBFS and the correction
+# moves no word (PHASE3_REPORT "S5 follow-up: T1 correction").
+FIRST_WORD_ONSET = {"silence_dbfs": -70, "max_shift_ms": 1000, "min_silence_ms": 150, "sustain_ms": 30,
+                    "min_word_ms": 30}
 
 # ── Written script (S4 review §4) ──────────────────────────────────────────
 # Chinese transcripts are written in Simplified characters (zh_script.py).

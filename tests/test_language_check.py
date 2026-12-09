@@ -179,15 +179,16 @@ def test_request_key_covers_the_presets(monkeypatch):
             "model_digest": "d", "requested_language": "auto", "beam_size": 5, "vad_filter": True,
             "quiet_speech": True, "vad_parameters": asr.vad_parameters(True), "audio_filter": asr.audio_filter(True),
             "chinese_script": asr.CHINESE_SCRIPT, "word_timestamps": True, "block_stride_s": 600,
-            "block_overlap_s": 30, "transcriber_version": 3,
-            "speech_regions": dict(asr.SPEECH_REGIONS)}
+            "block_overlap_s": 30, "transcriber_version": 4,
+            "speech_regions": dict(asr.SPEECH_REGIONS), "first_word_onset": dict(asr.FIRST_WORD_ONSET)}
     k = tr.request_key(base)
     assert tr.request_key({**base, "vad_parameters": {"threshold": 0.2}}) != k
     assert tr.request_key({**base, "chinese_script": None}) != k          # a changed written form is a new job
     assert tr.request_key({**base, "audio_filter": "volume=2"}) != k
     assert tr.request_key({**base, "requested_language": "zh"}) != k
     assert tr.request_key({**base, "speech_regions": None}) != k          # joined decoding (version 2) is another job
-    assert asr.TRANSCRIBER_VERSION == 3
+    assert tr.request_key({**base, "first_word_onset": None}) != k        # version 3 timing is another job
+    assert asr.TRANSCRIBER_VERSION == 4
 
 
 def test_chinese_is_written_in_simplified_characters(make_user, worker, tone, fake):

@@ -49,7 +49,7 @@ def test_request_identity_carries_speech_regions(monkeypatch):
     off = tr.request_params("m" * 32, "faster-whisper", "whisper_base", "zh", "standard", False)
     assert on["speech_regions"] == asr.SPEECH_REGIONS == {"pad_ms": 1000, "merge_ms": 3000}
     assert off["speech_regions"] is None
-    assert on["transcriber_version"] == asr.TRANSCRIBER_VERSION == 3
+    assert on["transcriber_version"] == asr.TRANSCRIBER_VERSION == 4
     other = dict(on, speech_regions=None)
     assert tr.request_key(on) != tr.request_key(other)
     req, _ = tr.worker_request("p.pcm", 10 * SR, on, "model", 4)
