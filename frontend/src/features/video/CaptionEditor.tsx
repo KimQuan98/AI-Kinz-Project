@@ -28,7 +28,9 @@ import { frameOf, parseTime, timecode, timeOf } from './time'
 const CAPTION_TRACK_HELP = 'The track you are viewing and editing. Generated and imported captions go into it, and each track has its own transcription.'
 const TRACK_LANGUAGE_HELP = 'Identifies the language used in this subtitle track. Helps AI Kinz check font and regional character support. It does not translate the text.'
 const LANGUAGE_CODE_HELP = 'Enter a standard language code for another language.'
-const ROW_H = 168
+// Row pitch of the virtualised caption list: every row has room for its time fields, text, line counts,
+// warning line and buttons (8 px of it is the gap between rows).
+const ROW_H = 204
 const LIST_H = 430
 
 /** A cue time field: the timecode; ↑/↓ one frame, Shift+↑/↓ one second;
@@ -81,6 +83,8 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
   const text = draft ?? cue.text
   const warnings = captionWarnings(text, cue.start_us, cue.end_us, style, track.language, coverage)
   const counts = lineCounts(text)
+  const cpsNow = cps(text, cue.start_us, cue.end_us)
+  const metaTitle = [...counts.map((n, i) => `Line ${i + 1}: ${n} of at most ${style.max_chars_per_line} characters`), `${cpsNow} characters per second`].join('\n')
   const lockedNote = track.locked ? ' (track locked)' : ''
   const commitText = () => {
     if (draft == null) return
@@ -94,12 +98,14 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
       // box away between mouse-down and mouse-up.
       onFocus={(e) => { if (!e.target.classList.contains('cue-check')) onSelect(cue.id, false) }}>
       <div className="cue-row-head">
-        <input type="checkbox" className="cue-check" checked={checked} disabled={track.locked}
-          aria-label={`Tick caption ${index + 1}`} title="Tick to delete several captions at once (Shift+click ticks a range)"
-          data-testid="cue-check"
-          onChange={(e) => onCheck((e.nativeEvent as MouseEvent).shiftKey === true)} />
-        <button type="button" className="cue-num" aria-pressed={selected} title="Select this caption and move the playhead to it"
-          onClick={() => onSelect(cue.id, true)}>{index + 1}</button>
+        <div className="cue-pick">
+          <input type="checkbox" className="cue-check" checked={checked} disabled={track.locked}
+            aria-label={`Tick caption ${index + 1}`} title="Tick to delete several captions at once (Shift+click ticks a range)"
+            data-testid="cue-check"
+            onChange={(e) => onCheck((e.nativeEvent as MouseEvent).shiftKey === true)} />
+          <button type="button" className="cue-num" aria-pressed={selected} title="Select this caption and move the playhead to it"
+            onClick={() => onSelect(cue.id, true)}>{index + 1}</button>
+        </div>
         <CueTimeField label="Start" valueUs={cue.start_us} fps={fps} disabled={track.locked}
           onCommit={(us) => onCommit(setCueTimes(doc, cue.id, us, cue.end_us))} />
         <CueTimeField label="End" valueUs={cue.end_us} fps={fps} disabled={track.locked}
@@ -114,11 +120,11 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
           if (e.key === 'Escape') { e.preventDefault(); setDraft(null) }
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitText() }
         }} />
-      <div className="cue-meta small muted" id={`${id}-meta`}>
+      <div className="cue-meta small muted" id={`${id}-meta`} title={metaTitle}>
         {counts.map((n, i) => (
           <span key={i} className={n > style.max_chars_per_line ? 'warn' : undefined}>Line {i + 1}: {n}/{style.max_chars_per_line}</span>
         ))}
-        <span className={cps(text, cue.start_us, cue.end_us) > 17 ? 'warn' : undefined}>{cps(text, cue.start_us, cue.end_us)} characters/s</span>
+        <span className={cpsNow > 17 ? 'warn' : undefined}>{cpsNow} characters/s</span>
       </div>
       <div className="cue-warn small" id={`${id}-warn`} title={warnings.map((w) => w.message).join('\n')}>
         {warnings.length > 0 && <><AlertTriangle size={12} aria-hidden="true" /> {warnings[0]!.message}{warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}</>}

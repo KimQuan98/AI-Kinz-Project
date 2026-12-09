@@ -367,17 +367,20 @@
 .cp-input .input { flex: 1; min-width: 0; }
 .cs-color input[type='color'] { width: 100%; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
 .cue-list { overflow-y: auto; position: relative; border: 1px solid var(--line); border-radius: 8px; }
-.cue-row { box-sizing: border-box; margin: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; grid-template-rows: auto 1fr auto auto; overflow: hidden; background: var(--panel); }
+.cue-row { box-sizing: border-box; margin: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto; overflow: hidden; background: var(--panel); }
 .cue-row.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-/* The number and the tick box line up with the time fields (not with their labels above them). */
-.cue-row-head { display: flex; gap: 6px; align-items: flex-end; }
-.cue-row-head .cue-time .input { height: 38px; box-sizing: border-box; }
-.cue-row-head .cue-num { margin-bottom: 4px; }
-.cue-row-head .cue-check { margin-bottom: 11px; }
+/* Head: the tick box sits above the number, level with the Start / End labels, so the time fields get the
+   rest of the width; the number is centred on the time fields. */
+.cue-row-head { display: flex; gap: 4px; align-items: stretch; }
+.cue-pick { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.cue-pick .cue-check { margin-top: 1px; }
+.cue-pick .cue-num { margin-bottom: 4px; }
+.cue-row-head .cue-time .input { height: 38px; box-sizing: border-box; padding: 0 5px; }
 /* The caption number is a button: give it its own colours so it never falls back to the browser's grey
    button face (grey text on grey was unreadable). Contrast ≥ 4.5 : 1 in every state. */
 .cue-num { font: inherit; font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; flex: none;
-  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 30px; min-width: 30px;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 30px; min-width: 28px;
   padding: 0 6px; line-height: 1; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
 .cue-num:hover { background: var(--card-hover); border-color: var(--primary); color: var(--ink); }
 .cue-num:active { background: var(--line-strong); color: var(--ink); }
@@ -389,8 +392,12 @@
 .cap-check-all { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
 .cue-time { width: 9.5em; font-variant-numeric: tabular-nums; }
 .cue-text { width: 100%; box-sizing: border-box; resize: none; min-height: 44px; font: inherit; }
-.cue-meta { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cue-warn { color: var(--warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cue-meta, .cue-warn { height: 16px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cue-meta { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cue-meta > span + span::before { content: ' · '; color: var(--ink-3); font-weight: 400; }
+.cue-meta .warn { color: var(--warning); font-weight: 600; }
+.cue-warn { color: var(--warning); }
+.cue-warn svg { vertical-align: -2px; }
 /* Caption actions never squeeze below their content (that hid the icons and pushed the text past the
    borders). As the row gets narrower: "Merge with next" shows as "Merge" (its name for screen readers
    stays the same), then the buttons get tighter padding, then (only with the extra Default position
