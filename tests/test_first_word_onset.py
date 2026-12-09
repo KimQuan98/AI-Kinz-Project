@@ -37,7 +37,7 @@ def levels(spans, n_ms, floor=QUIET):
 def test_the_settings_are_the_reviewed_ones():
     assert P == {"silence_dbfs": -70, "max_shift_ms": 1000, "min_silence_ms": 150, "sustain_ms": 30,
                  "min_word_ms": 30}
-    assert asr.TRANSCRIBER_VERSION == 4
+    assert asr.TRANSCRIBER_VERSION == 5
 
 
 def test_a_start_in_silence_moves_later_to_the_onset():
@@ -164,11 +164,11 @@ def test_the_request_carries_the_settings_and_they_are_part_of_its_identity(monk
     monkeypatch.setattr(asr, "model_info", lambda e, m: {"digest": "d" * 64, "path": "x"})
     for vad in (True, False):
         p = tr.request_params("m" * 32, "faster-whisper", "whisper_base", "zh", "standard", vad)
-        assert p["first_word_onset"] == asr.FIRST_WORD_ONSET and p["transcriber_version"] == 4
+        assert p["first_word_onset"] == asr.FIRST_WORD_ONSET and p["transcriber_version"] == 5
         req, _ = tr.worker_request("p.pcm", 10 * SR, p, "model", 4)
         assert req["first_word_onset"] == asr.FIRST_WORD_ONSET
         assert tr.request_key(p) != tr.request_key(dict(p, first_word_onset=None))
-        assert tr.request_key(p) != tr.request_key(dict(p, transcriber_version=3))
+        assert tr.request_key(p) != tr.request_key(dict(p, transcriber_version=4))
 
 
 # ── the worker, end to end with a stub engine and the real merge ──────────
@@ -298,3 +298,157 @@ def test_words_in_overlapping_blocks_are_corrected_alike_and_merged_once(tmp_pat
     starts = [s for _t, s, _e in flat(merged)]
     assert starts == sorted(starts)
     assert merged["boundary_flags"] == 0 and all(b.get("reliable", True) for b in merged["blocks"])
+
+
+# ── version 5 (S5 follow-up review): the engine's own first word, never past the next word ──
+
+def test_first_word_start_refuses_a_start_past_the_next_word():
+    lv = levels([(2000, 2600, LOUD)], 4000)
+    word = [1450, 2300, "one", 0.9]
+    assert w.first_word_start(lv, None, 0, 4000, word, None, P) == 2000
+    assert w.first_word_start(lv, None, 0, 4000, word, 2000, P) == 2000      # equal: allowed, as the parent allows it
+    assert w.first_word_start(lv, None, 0, 4000, word, 1999, P) is False     # past it: refused
+    assert w.first_word_start(lv, None, 0, 4000, word, 1500, P) is False
+    # absolute times: a block starting at 10 s
+    assert w.first_word_start(lv, None, 10_000, 14_000, [11_450, 12_300, "one", 0.9], 11_990, P) is False
+    assert w.first_word_start(lv, None, 10_000, 14_000, [11_450, 12_300, "one", 0.9], 12_000, P) == 12_000
+    # no candidate: None whatever the next word
+    assert w.first_word_start(lv, None, 0, 4000, [2100, 2300, "on", 0.9], 1000, P) is None
+
+
+def test_a_dropped_engine_first_word_does_not_make_the_next_word_first(tmp_path, monkeypatch):
+    """The engine's first word starts before the block and is dropped; the
+    next word starts in silence before its sound, but it is NOT the segment's
+    first word to the engine and must keep its start (version 4 moved it)."""
+    pcm, n = write_pcm(tmp_path, [(1.0, 1.8), (4.0, 5.0)], 6)
+    plan = [[
+        [(-0.3, 0.2, "was"), (0.45, 1.3, "one"), (1.3, 1.8, "two")],     # "was" lies before the block
+        [(3.6, 4.4, "three"), (4.4, 5.0, "four")],                      # a normal correction, still made
+    ]]
+    reader, merged = run_worker(monkeypatch, pcm, n, StubEngine(plan), 600, 30)
+    assert reader.stats["words_outside_block"] == 1
+    assert flat(merged) == [("one", 450, 1300), ("two", 1300, 1800), ("three", 4000, 4400), ("four", 4400, 5000)]
+    assert reader.stats["first_word_onsets"] == 1 and reader.stats["first_word_onsets_refused_order"] == 0
+
+
+def test_a_dropped_first_word_at_an_overlap_block_start(tmp_path, monkeypatch):
+    """The realistic case: a segment that began in the previous block is cut at
+    the start of the next block, so its engine-first word lies before that
+    block. The surviving words keep their starts; the merge still keeps one
+    copy of each word, in order."""
+    spans = [(2.0, 2.8), (9.5, 10.2), (12.0, 12.9)]
+    pcm, n = write_pcm(tmp_path, spans, 20)
+    plan = [
+        [[(1.5, 2.4, "alpha"), (2.4, 2.8, "beta")],
+         [(9.5, 10.0, "gamma"), (10.0, 10.2, "delta")],
+         [(11.5, 12.4, "eps"), (12.4, 12.9, "zeta")]],                   # block 0 (local = absolute)
+        [[(-0.3, 0.0, "delta"), (1.5, 2.4, "eps"), (2.4, 2.9, "zeta")]],   # block 1 at 10 s
+    ]
+    reader, merged = run_worker(monkeypatch, pcm, n, StubEngine(plan), 10, 6)
+    b1 = [(x["word"].strip(), x["start"]) for s in reader.blocks[1]["segments"] for x in s["words"]]
+    # "eps" starts in silence 0.5 s before its sound, but in block 1 it is not
+    # the engine's first word ("delta" was, before the block): not moved there
+    assert b1 == [("eps", 11_500), ("zeta", 12_400)]
+    b0 = [(x["word"].strip(), x["start"]) for s in reader.blocks[0]["segments"] for x in s["words"]]
+    assert ("eps", 12_000) in b0                                        # in block 0 it IS engine-first: moved
+    assert reader.stats["words_outside_block"] == 1
+    starts = [s for _t, s, _e in flat(merged)]
+    assert starts == sorted(starts)
+    assert [t for t, _s, _e in flat(merged)] == ["alpha", "beta", "gamma", "delta", "eps", "zeta"]
+
+
+def test_a_correction_past_the_next_word_in_the_segment_is_refused(tmp_path, monkeypatch):
+    pcm, n = write_pcm(tmp_path, [(1.0, 1.8), (4.0, 5.0)], 6)
+    plan = [[
+        [(0.45, 1.3, "one"), (0.9, 1.8, "two")],         # onset 1.0 would pass "two" at 0.9
+        [(3.6, 4.4, "three"), (4.0, 5.0, "four")],       # onset 4.0 equals "four": allowed
+    ]]
+    reader, merged = run_worker(monkeypatch, pcm, n, StubEngine(plan), 600, 30)
+    assert flat(merged) == [("one", 450, 1300), ("two", 900, 1800), ("three", 4000, 4400), ("four", 4000, 5000)]
+    assert reader.stats["first_word_onsets"] == 1 and reader.stats["first_word_onsets_refused_order"] == 1
+
+
+def test_a_correction_past_the_next_segment_is_refused(tmp_path, monkeypatch):
+    """A one-word segment: the next word is the next segment's first word."""
+    pcm, n = write_pcm(tmp_path, [(1.0, 1.8), (4.0, 5.0)], 6)
+    plan = [[
+        [(0.45, 1.3, "one")],
+        [(0.95, 1.8, "two")],                             # onset 1.0 for "one" would pass it
+        [(3.6, 4.4, "three")],                            # last segment of the block: bounded by nothing else
+    ]]
+    reader, merged = run_worker(monkeypatch, pcm, n, StubEngine(plan), 600, 30)
+    # "one" is refused (1.0 s would pass "two" at 0.95 s, its ORIGINAL start: a
+    # later correction only moves "two" later still); "two" is itself an
+    # engine-first word in silence and moves to its onset; "three" moves.
+    assert flat(merged) == [("one", 450, 1300), ("two", 1000, 1800), ("three", 4000, 4400)]
+    assert [s["start"] for s in reader.blocks[0]["segments"]] == [450, 1000, 4000]
+    assert reader.stats["first_word_onsets"] == 2 and reader.stats["first_word_onsets_refused_order"] == 1
+
+
+def test_the_version_4_output_for_that_case_is_rejected_by_the_parent():
+    """Why the refusal matters: version 4 would have emitted "one" at 1.0 s
+    before "two" at 0.9 s, and the real OutputReader fails the job."""
+    reader = tr.OutputReader([(0, 6000)])
+    for obj in ({"type": "ready", "versions": {"stub": "1"}}, {"type": "block", "block": 0}):
+        reader.line(json.dumps(obj))
+    bad = {"type": "segment", "block": 0, "start": 1000, "end": 1800, "text": "one two", "avg_logprob": -0.1,
+           "no_speech_prob": 0.01, "words": [[1000, 1300, "one", 0.9], [900, 1800, "two", 0.9]]}
+    with pytest.raises(tr.BadOutput):
+        reader.line(json.dumps(bad))
+    # across segments: "one" alone at 1.0 s, then "two" at 0.95 s
+    reader = tr.OutputReader([(0, 6000)])
+    for obj in ({"type": "ready", "versions": {"stub": "1"}}, {"type": "block", "block": 0}):
+        reader.line(json.dumps(obj))
+    seg = {"type": "segment", "block": 0, "avg_logprob": -0.1, "no_speech_prob": 0.01}
+    reader.line(json.dumps({**seg, "start": 1000, "end": 1300, "text": "one", "words": [[1000, 1300, "one", 0.9]]}))
+    with pytest.raises(tr.BadOutput, match="backwards"):
+        reader.line(json.dumps({**seg, "start": 950, "end": 1800, "text": "two", "words": [[950, 1800, "two", 0.9]]}))
+
+
+def test_a_dropped_segment_does_not_bound_the_previous_one(tmp_path, monkeypatch):
+    """Only SURVIVING words bound a correction: an implausible segment that the
+    worker drops does not block the one before it."""
+    pcm, n = write_pcm(tmp_path, [(1.0, 1.8), (4.0, 5.0)], 6)
+    junk = [(0.5 + i * 0.01, 0.505 + i * 0.01, "x") for i in range(w.IMPLAUSIBLE_MIN_WORDS)]
+    plan = [[[(0.45, 1.3, "one")], junk, [(3.6, 4.4, "three")]]]
+    reader, merged = run_worker(monkeypatch, pcm, n, StubEngine(plan), 600, 30)
+    assert reader.stats["implausible_segments"] == 1
+    assert flat(merged) == [("one", 1000, 1300), ("three", 4000, 4400)]
+
+
+def test_random_plans_stay_valid_and_only_engine_first_words_move_later(tmp_path, monkeypatch):
+    """Random segments, overlapping words, dropped first words and one-word
+    segments: the real parent accepts every output, and against the same plan
+    without the correction only engine-first words differ, only later."""
+    rng = random.Random(5)
+    pcm, n = write_pcm(tmp_path, [(1.0, 1.6), (2.4, 3.0), (4.0, 4.5), (5.2, 5.9), (7.0, 7.8)], 9)
+    moved_total = refused_total = 0
+    for _ in range(150):
+        segs, t = [], rng.uniform(-0.4, 0.3)
+        for _s in range(rng.randint(1, 6)):
+            words = []
+            for _w in range(rng.randint(1, 4)):
+                d = rng.uniform(0.05, 0.9)
+                words.append((round(t, 3), round(t + d, 3), f"w{len(words)}"))
+                t += d * rng.uniform(0.3, 1.2)                         # words may overlap
+            segs.append(words)
+            t += rng.uniform(0.0, 1.2)
+        if t > 9:
+            continue
+        reader, _m = run_worker(monkeypatch, pcm, n, StubEngine([[list(s) for s in segs]]), 600, 30)
+        ref, _m = run_worker(monkeypatch, pcm, n, StubEngine([[list(s) for s in segs]]), 600, 30, onset=False)
+        got = [[(x["start"], x["end"]) for x in s["words"]] for s in reader.blocks[0]["segments"]]
+        old = [[(x["start"], x["end"]) for x in s["words"]] for s in ref.blocks[0]["segments"]]
+        assert len(got) == len(old)
+        starts = [a for s in got for a, _b in s]
+        assert starts == sorted(starts)
+        firsts = [s[0][0] < 0 for s in segs]                           # engine-first word dropped
+        kept = [f for s, f in zip(segs, firsts) if any(a >= 0 for a, _b, _t in s)]
+        for g, o, dropped in zip(got, old, kept):
+            assert g[1:] == o[1:] and g[0][1] == o[0][1]
+            assert g[0][0] >= o[0][0]
+            if dropped:
+                assert g[0][0] == o[0][0]
+        moved_total += reader.stats["first_word_onsets"]
+        refused_total += reader.stats["first_word_onsets_refused_order"]
+    assert moved_total > 0 and refused_total > 0                       # both paths were exercised

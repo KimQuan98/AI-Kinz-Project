@@ -31,7 +31,10 @@ from .. import models
 # 3: speech regions decoded in place (owner sync report; asr_worker docstring)
 # 4: a segment's first word starting in genuine silence starts at the speech
 #    onset (S5 follow-up, T1; FIRST_WORD_ONSET below)
-TRANSCRIBER_VERSION = 4
+# 5: that correction only for the engine's own first word of the segment, and
+#    never past the next word's start (S5 follow-up review; asr_worker
+#    first_word_start). Version 4 results are not reused.
+TRANSCRIBER_VERSION = 5
 BLOCK_STRIDE_S = 600
 BLOCK_OVERLAP_S = 30
 ENGINES = ("faster-whisper", "openai-whisper")

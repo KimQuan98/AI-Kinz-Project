@@ -28,7 +28,7 @@ wrong chunk (measured: 颜 placed 23 s before 面扫地) and one segment could
 span a long pause. Decoding in place cannot move a word out of its region.
 speech_regions null keeps the joined decoding (comparisons only).
 
-First-word onset (transcriber version 4, S5 follow-up T1): request field
+First-word onset (transcriber version 4 and 5, S5 follow-up T1): request field
 "first_word_onset": {"silence_dbfs", "max_shift_ms", "min_silence_ms",
 "sustain_ms", "min_word_ms"} | null. Whisper's word alignment can start a
 segment's first word up to ~0.7 s early, inside the silence before it. When
@@ -36,6 +36,12 @@ that start lies in genuine silence (onset_in_silence), only that word's
 start moves later, to where the sound begins; no other word, no end, no
 order changes, and the word never leaves its speech region (counted in
 stats.first_word_onsets). Over music, noise or effects nothing moves.
+Version 5 (S5 follow-up review): only the engine's own first word of a
+segment is corrected (when it was dropped as outside the block, the next
+word is not treated as first), and never past the next surviving word's
+start, in the segment or the next segment of the block (refused, counted
+in stats.first_word_onsets_refused_order), so word times never go
+backwards. Each segment is emitted once the next one is decoded.
 
 The PCM is memory-mapped; each block becomes a NumPy float32 1-D array only
 when it is processed (at most 630 s = 40 MB). Only arrays are passed to the
@@ -350,6 +356,26 @@ def onset_in_silence(levels, start_ms: int, end_ms: int, bound_ms: int, p: dict)
     return new
 
 
+def first_word_start(levels, regions_ms, off_ms: int, block_end_ms: int, word, next_start, p: dict):
+    """The corrected start (absolute ms) of a segment's first word, or None
+    to leave it. `word` must be the engine's ORIGINAL first word of the
+    segment (the caller passes nothing when that word was dropped, so the
+    next surviving word is never treated as first). next_start is the start
+    of the next surviving word after it, in this segment or the next
+    surviving segment of the block (None: none). A start that would pass it
+    is refused, so word times never go backwards (the parent rejects that);
+    an equal start is allowed, as the parent allows it."""
+    a, b = word[0] - off_ms, word[1] - off_ms
+    bound = region_end(regions_ms, a, block_end_ms - off_ms)
+    new = None if bound is None else onset_in_silence(levels, a, b, bound, p)
+    if new is None:
+        return None
+    new += off_ms
+    if next_start is not None and new > next_start:
+        return False
+    return new
+
+
 def check_language(engine, audio, req):
     """(language, probability, {code: probability}) from up to DETECT_WINDOWS
     × 30 s of the block's speech, or None when it has too little speech."""
@@ -424,7 +450,7 @@ def run(req) -> None:
     checked = False
     stats = {"zero_length_words": 0, "words_outside_block": 0, "ends_clamped": 0,
              "segments_without_words": 0, "implausible_segments": 0, "first_word_onsets": 0,
-             "load_s": round(time.monotonic() - t0, 2)}
+             "first_word_onsets_refused_order": 0, "load_s": round(time.monotonic() - t0, 2)}
     onset = _first_word_onset(req)
     for k, (bs, be) in enumerate(req["blocks"]):
         emit({"type": "block", "block": k})
@@ -449,13 +475,37 @@ def run(req) -> None:
         levels = frame_levels(audio) if onset else None
         regions_ms = info.get("regions_ms")
         had_speech = False
+
+        def finish(item, after):
+            """Correct (when eligible) and emit one held segment; after is the
+            first word start of the next surviving segment (None: none)."""
+            s, words, engine_first = item
+            if levels is not None and engine_first:
+                nxt = words[1][0] if len(words) > 1 else after
+                new = first_word_start(levels, regions_ms, off_ms, b1, words[0], nxt, onset)
+                if new is False:
+                    stats["first_word_onsets_refused_order"] += 1
+                elif new is not None:
+                    words[0][0] = new
+                    stats["first_word_onsets"] += 1
+            emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
+                  "text": s["text"], "avg_logprob": s["avg_logprob"], "no_speech_prob": s["no_speech_prob"],
+                  "words": words})
+
+        # One segment is held back until the next surviving one is known (its
+        # first word bounds the held segment's correction); segments are still
+        # emitted as they are decoded, in order, one behind.
+        held = None
         for s in segs:
             words = []
-            for ws, we, text, p in s["words"]:
+            engine_first = False          # the engine's own first word survived
+            for i, (ws, we, text, p) in enumerate(s["words"]):
                 a, b = off_ms + _ms(ws), off_ms + _ms(we)
                 if not (b0 <= a < b1):
                     stats["words_outside_block"] += 1
                     continue
+                if i == 0:
+                    engine_first = True
                 if b > b1:
                     b = b1
                     stats["ends_clamped"] += 1
@@ -470,17 +520,12 @@ def run(req) -> None:
             if implausible(words):
                 stats["implausible_segments"] += 1
                 continue
-            if levels is not None:
-                a, b = words[0][0] - off_ms, words[0][1] - off_ms
-                bound = region_end(regions_ms, a, b1 - off_ms)
-                new = None if bound is None else onset_in_silence(levels, a, b, bound, onset)
-                if new is not None:
-                    words[0][0] = off_ms + new
-                    stats["first_word_onsets"] += 1
             had_speech = True
-            emit({"type": "segment", "block": k, "start": words[0][0], "end": max(w[1] for w in words),
-                  "text": s["text"], "avg_logprob": s["avg_logprob"], "no_speech_prob": s["no_speech_prob"],
-                  "words": words})
+            if held is not None:
+                finish(held, words[0][0])
+            held = (s, words, engine_first)
+        if held is not None:
+            finish(held, None)
         if language is None and not checked and had_speech and info.get("language"):
             language = info["language"]
             prob = info.get("probability")
