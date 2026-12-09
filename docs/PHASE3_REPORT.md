@@ -3970,9 +3970,21 @@ The owner reported overlapping text in the caption list buttons and off-centre l
   - the number and tick box are 0 px off the time field's centre.
   - The row's heights are unchanged.
 - **Checks:** vitest 419; tsc and oxlint clean; build OK; `phase3_m6_caption_position` 37/37, `phase3_m6_caption_duration` 11/11 and `phase3_m6_flow` 61/61 (both find the button by the name "Merge with next").
-- **Existing, not changed here:**
-  - The fixed row height leaves no room for a caption's line counts and warning line; both are 0 px tall in the list rows.
-  - Below a 1200 px window the time fields are slightly narrower than their text.
+- **Found while measuring, fixed in the next commit (owner request):** the fixed row height left no room for a caption's line counts and warning line (both 0 px tall in every row), and below a 1200 px window each time field was 17 px narrower than its text.
+
+#### Follow-up: line counts, warnings and time fields visible (owner request, 2026-12-09)
+
+- **Row height.** The caption list's row pitch is 204 px, up from 168 px. The line counts and the warning line each have one fixed 16 px line, even when empty, so typing never moves the buttons. The text box keeps its 44 px.
+- **Line counts.**
+  - The counts are separated by "·"; they used to run together, as in "Line 1: 2/421 characters/s".
+  - A count over its limit is shown in the warning colour.
+  - A long line ends in "…", and hovering shows every count in full. The warning line already listed all warnings on hover.
+- **Time fields.** The tick box now sits above the number, beside the Start / End labels, and the fields' inner padding is 5 px. Each time field has 9 px to spare below a 1200 px window and 29 px above.
+- **Measured** at 1100 to 2200 px wide, with a short caption, a moved caption and a two-line caption with two warnings:
+  - both lines are 16 px tall and show their text;
+  - no time text is clipped;
+  - the number stays centred on the time fields;
+  - the buttons still fit.
 
 **Running app server:** restarted from this checkout after this commit. **The caption position adjustment (the single-caption drag and Caption position) and the caption-number fix await independent review.** S4 awaits independent review. S4 is not accepted; M6 is not complete. **S5 (closeout) has not started.** It does not start until these are reviewed and accepted. M7 and M8 have not started.
 
