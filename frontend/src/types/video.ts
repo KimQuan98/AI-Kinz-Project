@@ -45,7 +45,10 @@ export interface AudioItem extends ItemBase {
   loop?: { length_us: number; phase_us: number } | null
 }
 
-export interface CaptionCue { id: string; start_us: number; end_us: number; text: string }
+/** Where a caption moved in the frame is drawn: the centre of its text block as fractions of the frame
+ *  (0 = left / top, 1 = right / bottom). Absent: the track style places it (position, margin_v). */
+export interface CuePos { x: number; y: number }
+export interface CaptionCue { id: string; start_us: number; end_us: number; text: string; pos?: CuePos }
 
 export interface VideoTrack { id: string; kind: 'video'; name: string; hidden: boolean; locked: boolean; items: VideoItem[] }
 export interface AudioTrack {

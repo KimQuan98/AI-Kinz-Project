@@ -22,7 +22,7 @@ import { REVERSE_STEP_MS, dialogOpen, matchKey, nextShuttle, ownsKeys, pressesOw
 import { KeyboardHelp } from '../../features/video/KeyboardHelp'
 import { TrackInspector } from '../../features/video/TrackInspector'
 import { CaptionEditor, type OpenCueRequest } from '../../features/video/CaptionEditor'
-import { captionTracks, deleteCues, splitCue } from '../../features/video/captionCommands'
+import { captionTracks, deleteCues, setCuePosition, splitCue } from '../../features/video/captionCommands'
 import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
@@ -520,7 +520,8 @@ export default function VideoStudioPage() {
               </UnavailableNotice>
             ) : view === 'quick' && doc ? (
               <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing} rate={rate}
-                onTime={setPlayheadUs} onPlaying={onPreviewPlaying} envelope={envelope} />
+                onTime={setPlayheadUs} onPlaying={onPreviewPlaying} envelope={envelope} selection={liveSelection}
+                onMoveCue={previewing ? undefined : (id, pos) => { commit(setCuePosition(doc, id, pos)) }} />
             ) : view === 'quick' ? (
               <EmptyState icon={<Film size={22} />} title="Open a sequence to preview it">
                 Quick preview plays the timeline. Create a sequence with “New” under Sequences, then drag files onto it.

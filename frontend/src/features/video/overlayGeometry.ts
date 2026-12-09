@@ -6,7 +6,7 @@
 // automatic wrapping (WrapStyle 2: only the cue's own line breaks); side
 // margins 5% of the width; the outline is a stroke of outline_px, or a box.
 import type { CSSProperties } from 'react'
-import type { CaptionTrack, Timeline } from '../../types/video'
+import type { CaptionTrack, CuePos, Timeline } from '../../types/video'
 import { captionTracks, cueAt, type CaptionStyle } from './captionCommands'
 import { captionFontFamily } from './captionFonts'
 import { type FontCoverage, fontRuns } from './captionRules'
@@ -41,9 +41,14 @@ export function overlayGeometry(style: CaptionStyle, frameH: number, seqW: numbe
   }
 }
 
-export function overlayStyles(style: CaptionStyle, g: OverlayGeometry): { block: CSSProperties; text: CSSProperties } {
-  const block: CSSProperties = { position: 'absolute', left: g.sidePx, right: g.sidePx, textAlign: 'center', pointerEvents: 'none',
-    ...(style.position === 'bottom' ? { bottom: g.marginPx } : style.position === 'top' ? { top: g.marginPx } : { top: '50%', transform: 'translateY(-50%)' }) }
+/** A caption moved in the frame (`pos`, fractions of the frame) is centred on that point, as the ASS
+ *  writer's {\an5\pos(x,y)} centres it for libass; without `pos` the style places it, as before. */
+export function overlayStyles(style: CaptionStyle, g: OverlayGeometry, pos?: CuePos | null): { block: CSSProperties; text: CSSProperties } {
+  const block: CSSProperties = pos
+    ? { position: 'absolute', left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, transform: 'translate(-50%, -50%)', width: 'max-content',
+        textAlign: 'center', pointerEvents: 'none' }
+    : { position: 'absolute', left: g.sidePx, right: g.sidePx, textAlign: 'center', pointerEvents: 'none',
+        ...(style.position === 'bottom' ? { bottom: g.marginPx } : style.position === 'top' ? { top: g.marginPx } : { top: '50%', transform: 'translateY(-50%)' }) }
   const text: CSSProperties = {
     fontFamily: captionFontFamily(style.font), fontWeight: style.bold ? 700 : 400, fontSize: `${g.fontPx}px`,
     lineHeight: `${g.lineHeightPx}px`, color: style.color, whiteSpace: 'pre',
@@ -69,12 +74,23 @@ export function overlayRuns(text: string, style: CaptionStyle, cov: FontCoverage
 }
 
 /** The visible cue of every shown caption track at the playhead. */
-export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string }[] {
-  const out: { track: CaptionTrack; text: string; id: string }[] = []
+export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string; pos: CuePos | null }[] {
+  const out: { track: CaptionTrack; text: string; id: string; pos: CuePos | null }[] = []
   for (const t of captionTracks(doc)) {
     if (t.hidden) continue
     const c = cueAt(t, atUs)
-    if (c) out.push({ track: t, text: c.text, id: c.id })
+    if (c) out.push({ track: t, text: c.text, id: c.id, pos: c.pos ?? null })
   }
   return out
+}
+
+/** The centre a dragged caption block may take so that the whole block stays in the frame: `w`×`h` is the
+ *  block and `fw`×`fh` the frame (any unit). A block larger than the frame is centred on that axis. */
+export function clampCaptionPos(p: CuePos, w: number, h: number, fw: number, fh: number): CuePos {
+  const axis = (v: number, size: number, frame: number) => {
+    if (frame <= 0) return 0.5
+    const half = size / 2 / frame
+    return half >= 0.5 ? 0.5 : Math.min(1 - half, Math.max(half, v))
+  }
+  return { x: axis(p.x, w, fw), y: axis(p.y, h, fh) }
 }

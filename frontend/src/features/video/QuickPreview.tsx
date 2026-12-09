@@ -1,7 +1,7 @@
 import { Pause, Play, SkipBack } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui'
-import type { PrepareStatus, Timeline } from '../../types/video'
+import type { CuePos, PrepareStatus, Timeline } from '../../types/video'
 import { type MediaInfo, itemEnd as itemEndUs, sequenceEnd } from './commands'
 import { audioGraph, level, newMeter, pruneBuses, setAudioProbe, setMasterGain, setStep, trackBus, unlockAudio } from './audioEngine'
 import { type DuckResult, stepAt } from './duck'
@@ -74,7 +74,7 @@ type Url = (mediaId: string) => string
  * resumes it and starts the clips under the playhead inside the click itself,
  * so browser autoplay rules never leave the preview silent.
  */
-export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, onTime, onPlaying, envelope = null }: {
+export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, onTime, onPlaying, envelope = null, selection, onMoveCue }: {
   doc: Timeline
   /** Analysis-based ducking (duckEnvelope of this document); applied only when ready — never a partial envelope. */
   envelope?: DuckResult | null
@@ -86,6 +86,10 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   rate?: number
   onTime: (us: number) => void
   onPlaying: (p: boolean) => void
+  /** Selected ids: a selected caption can be dragged to another place in the frame. */
+  selection?: string[]
+  /** Commit a caption's new place in the frame; absent in read-only views. */
+  onMoveCue?: (cueId: string, pos: CuePos) => void
 }) {
   const videoA = useRef<HTMLVideoElement>(null)
   const videoB = useRef<HTMLVideoElement>(null)
@@ -414,7 +418,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
         <video ref={videoA} className="qp-media" muted playsInline preload="auto" aria-label="Quick preview of the timeline" style={{ visibility: 'hidden' }} />
         <video ref={videoB} className="qp-media" muted playsInline preload="auto" aria-hidden="true" style={{ visibility: 'hidden' }} />
         <img ref={imgRef} className="qp-media" alt="" style={{ visibility: 'hidden' }} />
-        <CaptionOverlay doc={doc} playheadUs={playheadUs} frameH={frameH} fonts={captionFonts} />
+        <CaptionOverlay doc={doc} playheadUs={playheadUs} frameH={frameH} fonts={captionFonts} selection={selection} onMoveCue={onMoveCue} />
         {end === 0 && <span className="qp-empty small muted">The timeline is empty.</span>}
       </div>
       <div className="qp-bar">

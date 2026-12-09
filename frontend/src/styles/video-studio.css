@@ -190,6 +190,10 @@
 .qp-empty { position: absolute; inset: 0; display: grid; place-items: center; }
 .qp-captions { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .qp-caption-text { display: inline; }
+/* A selected caption can be dragged in the frame; the outline is preview-only (never rendered). */
+.qp-caption-movable { cursor: move; touch-action: none; user-select: none; }
+.qp-caption-movable .qp-caption-text { outline: 1px dashed var(--primary); outline-offset: 3px; }
+.qp-caption-movable.dragging { cursor: grabbing; }
 .qp-caption-warn { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.7); color: #ffd28a; padding: 2px 6px; border-radius: 4px; }
 .qp-bar { display: flex; align-items: center; gap: 8px; }
 .qp-note { max-width: 640px; text-align: center; margin: 0; }

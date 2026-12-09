@@ -347,13 +347,21 @@ def _caption_style(v, path):
             "max_chars_per_line": _int(v.get("max_chars_per_line", 42), f"{path}.max_chars_per_line", 16, 80)}
 
 
+def _cue_pos(v, path):
+    """Where one caption is drawn: the centre of its text block as fractions of the frame (0 = left / top,
+    1 = right / bottom), so it is the same at every preview size and output resolution. Without it the
+    caption is placed by its track's style (position and margin_v), as before."""
+    v = _obj(v, path, ("x", "y"), ("x", "y"))
+    return {"x": _num(v["x"], f"{path}.x", 0, 1), "y": _num(v["y"], f"{path}.y", 0, 1)}
+
+
 def _cues(v, path, ids):
     if not isinstance(v, list):
         raise TimelineError("must be a list", path)
     out = []
     for i, c in enumerate(v):
         p = f"{path}[{i}]"
-        c = _obj(c, p, ("id", "start_us", "end_us", "text"), ("id", "start_us", "end_us", "text"))
+        c = _obj(c, p, ("id", "start_us", "end_us", "text", "pos"), ("id", "start_us", "end_us", "text"))
         s = _int(c["start_us"], f"{p}.start_us", 0, LIMITS["duration_us"])
         e = _int(c["end_us"], f"{p}.end_us", 1, LIMITS["duration_us"])
         if e - s < LIMITS["cue_min_us"]:
@@ -361,7 +369,10 @@ def _cues(v, path, ids):
         text = _text(c["text"], f"{p}.text", LIMITS["cue_text"], allow_newlines=True)
         if text.count("\n") > 2:
             raise TimelineError("a caption has at most 3 lines", f"{p}.text")
-        out.append({"id": ids.take(c["id"], f"{p}.id"), "start_us": s, "end_us": e, "text": text})
+        cue = {"id": ids.take(c["id"], f"{p}.id"), "start_us": s, "end_us": e, "text": text}
+        if c.get("pos") is not None:                   # a caption moved in the frame (owner request before S5)
+            cue["pos"] = _cue_pos(c["pos"], f"{p}.pos")
+        out.append(cue)
     out.sort(key=lambda c: (c["start_us"], c["end_us"], c["id"]))
     for a, b in zip(out, out[1:]):
         if b["start_us"] < a["end_us"]:

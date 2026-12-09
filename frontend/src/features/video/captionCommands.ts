@@ -9,7 +9,7 @@
 // Times land on the sequence frame grid. A locked track refuses every edit.
 // Text is only ever split between grapheme clusters.
 import { canonicalLanguage, validLanguage } from './captionLanguages'
-import type { CaptionCue, CaptionTrack, Timeline } from '../../types/video'
+import type { CaptionCue, CaptionTrack, CuePos, Timeline } from '../../types/video'
 import { allIds, type EditResult, MAX_DURATION_US, newId, toFrame } from './commands'
 import { clusters, nearestSplit } from './captionRules'
 import { frameOf, timeOf } from './time'
@@ -135,6 +135,26 @@ export function setCueText(doc0: Timeline, id: string, raw: string): EditResult 
   return { ok: true, doc }
 }
 
+/** Move a caption in the video frame (owner request before S5): `pos` is the centre of its text block as
+ *  fractions of the frame, kept in 0 … 1 and rounded to 1/10,000; null puts it back in the place its
+ *  track style gives it. Only the position changes: text, times and track stay as they are. The same
+ *  place (or none, twice) is no edit. */
+export function setCuePosition(doc0: Timeline, id: string, pos: CuePos | null): EditResult {
+  const f = cueTrack(doc0, id)
+  if (!f) return { ok: false, error: 'Caption not found.' }
+  if (f.track.locked) return locked(f.track)
+  const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000
+  if (pos && !(Number.isFinite(pos.x) && Number.isFinite(pos.y))) return { ok: false, error: 'That is not a place in the frame.' }
+  const next = pos ? { x: clamp(pos.x), y: clamp(pos.y) } : null
+  const cur = f.cue.pos ?? null
+  if (next === null ? cur === null : cur !== null && cur.x === next.x && cur.y === next.y) return { ok: true, doc: doc0 }
+  const doc = clone(doc0)
+  const g = cueTrack(doc, id)!
+  if (next) g.cue.pos = next
+  else delete g.cue.pos
+  return { ok: true, doc }
+}
+
 /** Exact times (frame-snapped): at least 0.2 s, within 0 … 4 h, no overlap. */
 export function setCueTimes(doc0: Timeline, id: string, startUs: number, endUs: number): EditResult {
   const f = cueTrack(doc0, id)
@@ -217,7 +237,8 @@ export function splitCue(doc0: Timeline, id: string, atUs: number | null, caret?
   const g = cueTrack(doc, id)!
   const nid = newId('q', allIds(doc))
   g.cue.end_us = at; g.cue.text = parts[0]
-  g.track.cues.splice(g.index + 1, 0, { id: nid, start_us: at, end_us: e, text: parts[1] })
+  // The second part stays where the caption was moved to (if it was).
+  g.track.cues.splice(g.index + 1, 0, { id: nid, start_us: at, end_us: e, text: parts[1], ...(g.cue.pos ? { pos: { ...g.cue.pos } } : {}) })
   return { ok: true, doc, select: [id, nid] }
 }
 
@@ -290,11 +311,11 @@ export function addCuesAtOffset(doc0: Timeline, trackId: string, cues: NewCue[],
   const all = [...t0.cues.map((c) => ({ start_us: c.start_us, end_us: c.end_us, text: c.text })), ...shifted]
   const r = replaceCues(doc0, trackId, all)
   if (!r.ok) return r
-  // Existing cues keep their ids.
+  // Existing cues keep their ids, and their place in the frame if they were moved.
   const t = track(r.doc, trackId)!
   for (const c of t.cues) {
     const old = t0.cues.find((x) => x.start_us === c.start_us && x.end_us === c.end_us && x.text === c.text)
-    if (old) c.id = old.id
+    if (old) { c.id = old.id; if (old.pos) c.pos = { ...old.pos } }
   }
   return r
 }

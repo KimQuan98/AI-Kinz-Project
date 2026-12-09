@@ -3,7 +3,7 @@
 // virtualised cue list (up to 10,000 cues), and transcription with captions
 // generated from it (M6 S4, TranscribePanel). Captions never need the
 // optional speech-to-text engine.
-import { AlertTriangle, Download, FileUp, Merge, Plus, Scissors, Trash2 } from 'lucide-react'
+import { AlertTriangle, Download, FileUp, LocateFixed, Merge, Plus, Scissors, Trash2 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ModalDialog } from '../../components/Dialog'
 import { FieldRow } from '../../components/InfoTip'
@@ -13,7 +13,7 @@ import type { Media } from '../../types/api'
 import type { CaptionCue, CaptionTrack, Fps, ParsedCaptions, Timeline } from '../../types/video'
 import {
   addCaptionTrack, addCue, addCuesAtOffset, captionTracks, deleteCues, mergeWithNext, replaceCues, setCaptionLanguage,
-  setCueText, setCueTimes, splitCue, styleOf,
+  setCuePosition, setCueText, setCueTimes, splitCue, styleOf,
 } from './captionCommands'
 import type { CaptionFontState } from './captionFonts'
 import { allState, liveChecks, toggleCheck } from './cueChecks'
@@ -130,6 +130,11 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
           <Merge size={12} /> Merge with next</Button>
         <Button size="sm" variant="danger" disabled={track.locked} onClick={() => onCommit(deleteCues(doc, [cue.id]))}>
           <Trash2 size={12} /> Delete</Button>
+        {cue.pos && (
+          <Button size="sm" icon disabled={track.locked} data-testid="cue-default-position" aria-label="Default position"
+            title={`Default position: this caption was moved in the frame (${Math.round(cue.pos.x * 100)}% across, ${Math.round(cue.pos.y * 100)}% down). Put it back where the track style places it.`}
+            onClick={() => onCommit(setCuePosition(doc, cue.id, null))}>
+            <LocateFixed size={13} /></Button>)}
       </div>
     </div>
   )

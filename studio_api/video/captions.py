@@ -13,7 +13,9 @@ two equal.
 ASS writer (§3.6): the file M7 gives to libass. User text can never form an
 override tag: every backslash is followed by U+2060 WORD JOINER, braces become
 libass's literal-brace escapes, and the only tags in a dialogue line are the
-writer's own {\\fnNoto Sans SC}…{\\fn} fallback runs, made from the font cmap.
+writer's own {\\fnNoto Sans SC}…{\\fn} fallback runs, made from the font cmap,
+and, for a caption moved in the frame, one leading {\\an5\\pos(x,y)} made from
+its validated position in whole pixels of the output size.
 """
 from __future__ import annotations
 
@@ -122,6 +124,18 @@ def style_line(style: dict, width: int) -> str:
     return "Style: " + ",".join(fields)
 
 
+def position_tag(pos, width: int, height: int) -> str:
+    """The override for a caption moved in the frame (owner request before S5): its text block centred
+    (\\an5) on the stored point, the frame fractions turned into whole pixels of the output size, so the
+    place is the same at every resolution. "" for a caption without a position: the style places it, as
+    before. Only numbers from the validated document go into the tag."""
+    if not pos:
+        return ""
+    x = round(min(max(float(pos["x"]), 0.0), 1.0) * int(width))
+    y = round(min(max(float(pos["y"]), 0.0), 1.0) * int(height))
+    return "{\\an5\\pos(" + str(x) + "," + str(y) + ")}"
+
+
 def write_ass(track: dict, width: int, height: int) -> str:
     """The ASS file for one validated caption track at the output size."""
     style = track["style"]
@@ -137,7 +151,7 @@ def write_ass(track: dict, width: int, height: int) -> str:
              "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for c in track["cues"]:
         lines.append(f"Dialogue: 0,{_ts(c['start_us'])},{_ts(c['end_us'])},Default,,0,0,0,,"
-                     + dialogue_text(c["text"], style["font"]))
+                     + position_tag(c.get("pos"), width, height) + dialogue_text(c["text"], style["font"]))
     return "\n".join(lines) + "\n"
 
 
