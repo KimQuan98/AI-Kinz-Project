@@ -356,7 +356,14 @@
 .cue-row { box-sizing: border-box; margin: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; grid-template-rows: auto 1fr auto auto; overflow: hidden; background: var(--panel); }
 .cue-row.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .cue-row-head { display: flex; gap: 6px; align-items: center; }
-.cue-num { font-variant-numeric: tabular-nums; color: var(--ink-3); min-width: 2ch; }
+/* The caption number is a button: give it its own colours so it never falls back to the browser's grey
+   button face (grey text on grey was unreadable). Contrast ≥ 4.5 : 1 in every state. */
+.cue-num { font: inherit; font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2ch;
+  padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
+.cue-num:hover { background: var(--card-hover); border-color: var(--primary); color: var(--ink); }
+.cue-num:active { background: var(--line-strong); color: var(--ink); }
+.cue-num:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.cue-num[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--bg); }
 .cue-check, .cap-check-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--error); cursor: pointer; flex: none; }
 .cue-row.checked { border-color: var(--error); }
 .cap-bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 28px; margin: 4px 0; }
