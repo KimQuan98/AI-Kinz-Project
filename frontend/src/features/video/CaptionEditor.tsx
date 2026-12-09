@@ -19,6 +19,7 @@ import type { CaptionFontState } from './captionFonts'
 import { allState, liveChecks, toggleCheck } from './cueChecks'
 import { canonicalLanguage, LANG_MAX, LANGUAGES, languageChoice, OTHER, validLanguage } from './captionLanguages'
 import { captionWarnings, cps, isRegionalLang, lineCounts, REGIONAL_WARNING } from './captionRules'
+import { CaptionPositionPanel } from './CaptionPosition'
 import { CaptionStylePanel } from './CaptionStyle'
 import { TranscribePanel } from './TranscribePanel'
 import type { EditResult } from './commands'
@@ -132,7 +133,7 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
           <Trash2 size={12} /> Delete</Button>
         {cue.pos && (
           <Button size="sm" icon disabled={track.locked} data-testid="cue-default-position" aria-label="Default position"
-            title={`Default position: this caption was moved in the frame (${Math.round(cue.pos.x * 100)}% across, ${Math.round(cue.pos.y * 100)}% down). Put it back where its track places it (X / Y in Style, else Position).`}
+            title={`Default position: this caption was moved in the frame (${Math.round(cue.pos.x * 100)}% across, ${Math.round(cue.pos.y * 100)}% down). Put it back with the other captions (Caption position, or Position in Style).`}
             onClick={() => onCommit(setCuePosition(doc, cue.id, null))}>
             <LocateFixed size={13} /></Button>)}
       </div>
@@ -415,6 +416,7 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
       </section>
 
       <CaptionStylePanel doc={doc} track={track} fonts={fonts} onCommit={onCommit} />
+      <CaptionPositionPanel doc={doc} track={track} onCommit={onCommit} />
 
       <section className="cap-section" aria-label="Caption list">
         <div className="cap-list-head">

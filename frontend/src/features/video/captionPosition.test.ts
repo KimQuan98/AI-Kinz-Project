@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { Timeline } from '../../types/video'
 import { sameTimeline, type EditResult } from './commands'
-import { addCaptionTrack, addCuesAtOffset, captionTracks, mergeWithNext, resolvedPos, setCaptionStyle, setCuePosition, setCueText, setTrackPosition, splitCue, styleOf, stylePlaceCentre } from './captionCommands'
+import { addCaptionTrack, addCuesAtOffset, captionTracks, mergeWithNext, resolvedPos, sequencePosition, setCaptionStyle, setCuePosition, setCueText, setSequencePosition, setTrackPosition, splitCue, styleOf, stylePlaceCentre } from './captionCommands'
 import { clampCaptionPos, overlayGeometry, overlayStyles, visibleCaptions } from './overlayGeometry'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -195,5 +195,54 @@ describe('setTrackPosition: the track position in Style (owner amendment A3)', (
     expect(stylePlaceCentre(st, 1080)).toEqual({ x: 0.5, y: Math.round((1080 - 60 - 27) / 1080 * 10_000) / 10_000 })
     expect(stylePlaceCentre({ ...st, position: 'top' }, 1080).y).toBe(Math.round(87 / 1080 * 10_000) / 10_000)
     expect(stylePlaceCentre({ ...st, position: 'middle' }, 1080).y).toBe(0.5)
+  })
+})
+
+describe('setSequencePosition: the Caption position section moves every caption in the sequence', () => {
+  const twoTracks = () => {
+    const d = ok(addCaptionTrack(withCues()))
+    captionTracks(d)[1]!.cues = [{ id: 'q_9', start_us: 0, end_us: S, text: 'Other track', pos: { x: 0.9, y: 0.1 } }]
+    return d
+  }
+  it('one edit places every caption of every caption track and clears their own places', () => {
+    const d0 = ok(setCuePosition(twoTracks(), 'q_1', { x: 0.1, y: 0.1 }))
+    const d1 = ok(setSequencePosition(d0, { x: 0.5, y: 0.2 }))
+    for (const t of captionTracks(d1)) {
+      expect(styleOf(t).pos).toEqual({ x: 0.5, y: 0.2 })
+      expect(t.cues.every((c) => !('pos' in c))).toBe(true)
+    }
+    expect(visibleCaptions(d1, 0.5 * S).map((v) => v.pos)).toEqual([{ x: 0.5, y: 0.2 }, { x: 0.5, y: 0.2 }])
+    expect(sequencePosition(d1)).toEqual({ pos: { x: 0.5, y: 0.2 }, mixed: false, locked: 0, own: 0 })
+    const strip = (d: Timeline) => JSON.stringify(captionTracks(d).map((t) => t.cues.map(({ pos: _p, ...c }) => c)))
+    expect(strip(d1)).toBe(strip(d0))                                       // text, times, ids, tracks unchanged
+  })
+  it('a caption dragged afterwards moves alone; null restores the document from before', () => {
+    const d0 = twoTracks()
+    const d1 = ok(setSequencePosition(d0, { x: 0.5, y: 0.2 }))
+    const d2 = ok(setCuePosition(d1, 'q_2', { x: 0.7, y: 0.6 }))
+    expect(sequencePosition(d2).own).toBe(1)
+    expect(visibleCaptions(d2, 3 * S)[0]!.pos).toEqual({ x: 0.7, y: 0.6 })
+    expect(visibleCaptions(d2, 1 * S)[0]!.pos).toEqual({ x: 0.5, y: 0.2 })
+    const d3 = ok(setSequencePosition(d2, null))
+    expect(captionTracks(d3).every((t) => !('pos' in t.style) && t.cues.every((c) => !c.pos))).toBe(true)
+    const noOwn = structuredClone(d0); for (const t of captionTracks(noOwn)) for (const c of t.cues) delete c.pos
+    expect(sameTimeline(d3, noOwn)).toBe(true)
+  })
+  it('locked tracks are left alone and reported; all locked is refused; no change is no edit', () => {
+    const d0 = twoTracks()
+    captionTracks(d0)[1]!.locked = true
+    const d1 = ok(setSequencePosition(d0, { x: 0.3, y: 0.3 }))
+    expect(styleOf(captionTracks(d1)[0]!).pos).toEqual({ x: 0.3, y: 0.3 })
+    expect(JSON.stringify(captionTracks(d1)[1])).toBe(JSON.stringify(captionTracks(d0)[1]))
+    expect(sequencePosition(d1)).toMatchObject({ pos: { x: 0.3, y: 0.3 }, locked: 1 })
+    expect(ok(setSequencePosition(d1, { x: 0.3, y: 0.3 }))).toBe(d1)
+    captionTracks(d0)[0]!.locked = true
+    expect(setSequencePosition(d0, { x: 0.5, y: 0.5 }).ok).toBe(false)
+  })
+  it('tracks placed differently are reported as mixed', () => {
+    const d = twoTracks()
+    const [a] = captionTracks(d)
+    expect(sequencePosition(d)).toMatchObject({ pos: null, mixed: false, own: 1 })
+    expect(sequencePosition(ok(setTrackPosition(d, a!.id, { x: 0.5, y: 0.5 })))).toMatchObject({ pos: null, mixed: true })
   })
 })

@@ -194,6 +194,33 @@ export function setTrackPosition(doc0: Timeline, trackId: string, pos: CuePos | 
   return { ok: true, doc }
 }
 
+/** The Caption position section: the position shared by the sequence's unlocked caption tracks. `pos` is
+ *  their common track position (null when none is set), `mixed` is true when they differ. */
+export function sequencePosition(doc: Timeline): { pos: CuePos | null; mixed: boolean; locked: number; own: number } {
+  const all = captionTracks(doc)
+  const open = all.filter((t) => !t.locked)
+  const key = (t: CaptionTrack) => { const p = styleOf(t).pos; return p ? `${p.x},${p.y}` : '' }
+  const keys = new Set(open.map(key))
+  const first = open[0] ? styleOf(open[0]).pos ?? null : null
+  return { pos: keys.size === 1 ? first : null, mixed: keys.size > 1, locked: all.length - open.length,
+    own: open.reduce((n, t) => n + t.cues.filter((c) => c.pos).length, 0) }
+}
+
+/** Caption position for the whole sequence, one edit: every unlocked caption track gets the track position
+ *  (setTrackPosition: its captions' own places are cleared too); `null` restores the style place on all of
+ *  them. Locked tracks are left as they are. Nothing to change = no edit. */
+export function setSequencePosition(doc0: Timeline, pos: CuePos | null): EditResult {
+  const open = captionTracks(doc0).filter((t) => !t.locked)
+  if (!open.length) return { ok: false, error: captionTracks(doc0).length ? 'Every caption track is locked.' : 'There are no caption tracks.' }
+  let doc = doc0
+  for (const t of open) {
+    const r = setTrackPosition(doc, t.id, pos)
+    if (!r.ok) return r
+    doc = r.doc
+  }
+  return { ok: true, doc }
+}
+
 /** Exact times (frame-snapped): at least 0.2 s, within 0 … 4 h, no overlap. */
 export function setCueTimes(doc0: Timeline, id: string, startUs: number, endUs: number): EditResult {
   const f = cueTrack(doc0, id)

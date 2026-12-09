@@ -20,14 +20,16 @@ q_3 "Third one" 4–6 s (track style: bottom, margin 60, Inter 54).
   H. Export path: the saved timeline's ASS file (captions.write_ass at the sequence size, the file M7 burns
      in) rendered with libass onto 1920×1080 and 1280×720 frames puts the caption's ink at the same
      frame-relative place as the preview (moved q_1 and default q_2).
-  I. Track position (owner amendment A3), in the Style panel: empty X / Y at first; typing X and then Y
-     moves every caption of the track (one revision each, autosaved), and q_1's own dragged place is cleared
-     so it moves too; text, times, clips unchanged. Dragging q_2 afterwards moves only q_2. Undo / Redo for
-     the drag and for the track position. Changing X / Y again brings q_2 back with the others. Reload keeps
-     it. Preview at two window sizes and libass at 1920×1080 and 1280×720 agree. "Default position" in Style
-     puts every caption back at the style place in one revision, and Undo brings the track position back.
+  I. Caption position section (owner amendment A3), directly below Style: empty fields at first; typing
+     Horizontal and then Vertical moves every caption (one revision each, autosaved), and q_1's own dragged
+     place is replaced so it moves too; text, times, clips unchanged. Dragging q_2 afterwards moves only q_2.
+     Undo / Redo for the drag and for the position. A new value brings q_2 back with the others. Reload keeps
+     it. Preview at two window sizes and libass at 1920×1080 and 1280×720 agree. "Reset to default" puts
+     every caption back at the style place in one revision, and Undo brings the position back.
+  J. Layout: Style has no position fields; Caption position is a separate section directly below it; at
+     windows 1400×900, 1600×1000 and 2200×1400 its fields and button fit inside it without overlapping.
 
-Writes screenshots 98–101 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
+Writes screenshots 98–102 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_caption_position.py
 """
 import io
@@ -388,8 +390,8 @@ def main() -> int:
             canvas = Image.new("RGB", (1940, 560), (40, 40, 48))
             canvas.paste(pv, (10, 10)); canvas.paste(lb, (970, 10))
             canvas.save(OUT / "100-m6-caption-position-preview-vs-libass.png")
-            # ── I. Track position in the Style panel (owner amendment A3) ────────────────────
-            px, py = page.locator("[data-testid=track-pos-x]"), page.locator("[data-testid=track-pos-y]")
+            # ── I. Caption position section (owner amendment A3) ─────────────────────────────
+            px, py = page.locator("[data-testid=caption-pos-x]"), page.locator("[data-testid=caption-pos-y]")
 
             def src(cid):
                 return page.locator(f"[data-cue-overlay={cid}]").get_attribute("data-pos-source")
@@ -436,8 +438,8 @@ def main() -> int:
             chk["I_only_positions_changed"] = (strip(d2) == strip(d0) and clips_of(d2) == clips_of(d0)
                                                and [t["id"] for t in d2["timeline"]["tracks"]] == [t["id"] for t in d0["timeline"]["tracks"]]
                                                and {k: v for k, v in track_of(d2)["style"].items() if k != "pos"} == track_of(d0)["style"])
-            page.locator("[data-testid=track-default-position]").scroll_into_view_if_needed(); page.wait_for_timeout(300)
-            page.screenshot(path=str(OUT / "101-m6-caption-track-position.png"))
+            page.evaluate("() => document.querySelector('[data-testid=caption-position]').scrollIntoView({ block: 'center' })"); page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT / "101-m6-caption-position-section.png"))
 
             # drag one caption afterwards: only it moves
             select_cue("q_2")
@@ -523,9 +525,9 @@ def main() -> int:
                 cmp_[c][f"max_diff_{w}x{h}"][0] <= 0.006 and cmp_[c][f"max_diff_{w}x{h}"][1] <= 0.008
                 for c in ("q_1", "q_3") for (w, h) in ((1920, 1080), (1280, 720)))
 
-            # Default position in Style: every caption back at the style place, one revision; Undo restores
+            # Reset to default: every caption back at the style place, one revision; Undo restores
             rb = saved()["sequence"]["revision"]
-            page.locator("[data-testid=track-default-position]").click(); page.wait_for_timeout(300)
+            page.locator("[data-testid=caption-pos-reset]").click(); page.wait_for_timeout(300)
             d6 = wait_saved(lambda d: "pos" not in track_of(d)["style"])
             page.wait_for_timeout(1200)
             d6 = saved()
@@ -542,6 +544,38 @@ def main() -> int:
                 and src("q_2") == "track" and close(rel("q_2"), want, 0.003) and track_of(d7)["style"]["pos"] == {"x": 0.5, "y": 0.8})
             notes["I"] = I
             page.wait_for_timeout(2500)
+            # ── J. Layout: Style and Caption position are separate; the section fits ──────────
+            J = {}
+            J["structure"] = page.evaluate("""() => {
+                const st = document.querySelector('.cap-style'), cp = document.querySelector('[data-testid=caption-position]')
+                return { next_is_position: !!st && st.nextElementSibling === cp,
+                         pos_fields_in_style: st ? st.querySelectorAll('[data-testid^=caption-pos], [data-testid^=track-pos]').length : -1,
+                         style_heading: st && st.querySelector('summary').textContent, position_heading: cp && cp.querySelector('summary').textContent }
+            }""")
+            layout_ok = True
+            for vw, vh in ((1400, 900), (1600, 1000), (2200, 1400)):
+                page.set_viewport_size({"width": vw, "height": vh}); page.wait_for_timeout(600)
+                page.locator("[data-testid=caption-pos-reset]").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+                sec = page.locator("[data-testid=caption-position]").bounding_box()
+                sty = page.locator(".cap-style").bounding_box()
+                parts = {k: page.locator(f"[data-testid={k}]").bounding_box() for k in ("caption-pos-x", "caption-pos-y", "caption-pos-reset", "caption-pos-status")}
+                inside = all(b_["x"] >= sec["x"] - 0.5 and b_["x"] + b_["width"] <= sec["x"] + sec["width"] + 0.5 and b_["y"] >= sec["y"] - 0.5
+                             and b_["y"] + b_["height"] <= sec["y"] + sec["height"] + 0.5 for b_ in parts.values())
+                xs, ys = parts["caption-pos-x"], parts["caption-pos-y"]
+                level = abs(xs["y"] - ys["y"]) < 1
+                apart = xs["x"] + xs["width"] <= ys["x"] or xs["y"] + xs["height"] <= ys["y"]
+                below = sec["y"] >= sty["y"] + sty["height"] - 0.5 and sec["y"] - (sty["y"] + sty["height"]) < 40
+                wide = xs["width"] >= 60 and ys["width"] >= 60
+                J[f"{vw}x{vh}"] = {"style": sty, "section": sec, "parts": parts, "inside": inside, "apart": apart, "below": below, "wide": wide, "level": level}
+                layout_ok = layout_ok and inside and apart and below and wide and level
+                if (vw, vh) == (1400, 900):
+                    page.screenshot(path=str(OUT / "102-m6-caption-position-small-window.png"))
+            page.set_viewport_size({"width": 1600, "height": 1000}); page.wait_for_timeout(600)
+            notes["J"] = J
+            chk["J_style_has_no_position_fields_position_section_directly_below"] = (
+                J["structure"]["next_is_position"] and J["structure"]["pos_fields_in_style"] == 0
+                and J["structure"]["position_heading"] == "Caption position")
+            chk["J_section_fits_at_three_window_sizes"] = layout_ok
             chk["no_console_errors"] = not results["console_errors"]
             browser.close()
     finally:
