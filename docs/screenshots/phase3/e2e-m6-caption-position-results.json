@@ -18,6 +18,25 @@
     "F_position_kept_after_reload": true,
     "G_same_place_at_other_preview_sizes": true,
     "H_rendered_caption_matches_the_preview_position": true,
+    "I_default_shown_while_unset": true,
+    "I_preset_then_y_moves_every_caption_one_revision_each": true,
+    "I_individually_moved_caption_adopts_the_global_position": true,
+    "I_only_positions_changed": true,
+    "I_drag_after_global_moves_only_that_caption": true,
+    "I_undo_redo_drag_and_global": true,
+    "I_reapplying_clears_later_drags": true,
+    "I_kept_after_reload": true,
+    "I_preview_and_libass_match_at_several_sizes": true,
+    "I_reset_position_restores_the_style_place_then_undo": true,
+    "J_style_has_no_position_fields_position_section_directly_below": true,
+    "J_section_fits_at_three_window_sizes": true,
+    "K_nine_presets_each_one_edit_shown_and_inside_the_frame": true,
+    "K_presets_preview_matches_libass": true,
+    "K_long_caption_stays_inside_at_the_corners": true,
+    "K_fine_adjustment_slider_one_undo_step_and_number_field": true,
+    "K_reset_position_returns_to_the_default": true,
+    "L_caption_numbers_readable_in_every_state": true,
+    "L_numbering_and_selection_unchanged": true,
     "no_console_errors": true
   },
   "notes": {
@@ -266,6 +285,872 @@
           0.0043
         ]
       }
+    },
+    "second_click_needed": [
+      "q_3",
+      "q_3",
+      "q_3",
+      "q_3",
+      "q_3"
+    ],
+    "I": {
+      "default_view": {
+        "x": "50",
+        "y": "94.4",
+        "pressed": [
+          2
+        ],
+        "status": "Default: bottom centre, where Caption style puts captions. 1 caption was moved on its own; any change here moves it too."
+      },
+      "after_preset": {
+        "style_pos": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "revision": 11
+      },
+      "after_xy": {
+        "style_pos": {
+          "x": 0.5,
+          "y": 0.2
+        },
+        "revision": 12,
+        "each": {
+          "q_1": [
+            "track",
+            [
+              0.5,
+              0.19868505452212956
+            ]
+          ],
+          "q_2": [
+            "track",
+            [
+              0.5,
+              0.19868505452212956
+            ]
+          ],
+          "q_3": [
+            "track",
+            [
+              0.5,
+              0.19868505452212956
+            ]
+          ]
+        }
+      },
+      "drag_q2": {
+        "own": {
+          "x": 0.7,
+          "y": 0.5987
+        },
+        "rel": [
+          0.699981959227855,
+          0.5973781270044901
+        ],
+        "others": {
+          "q_1": [
+            "track",
+            [
+              0.5,
+              0.19868505452212956
+            ]
+          ],
+          "q_3": [
+            "track",
+            [
+              0.5,
+              0.19868505452212956
+            ]
+          ]
+        },
+        "revision": 13
+      },
+      "undo_redo": {
+        "u1": [
+          "track",
+          [
+            0.5,
+            0.19868505452212956
+          ]
+        ],
+        "u2": [
+          "track",
+          [
+            0.5,
+            0.49871712636305326
+          ]
+        ],
+        "r1": [
+          "track",
+          [
+            0.5,
+            0.19868505452212956
+          ]
+        ],
+        "r2": [
+          "cue",
+          [
+            0.699981959227855,
+            0.5973781270044901
+          ]
+        ],
+        "y_field_after_undo": "50",
+        "saved": [
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          {
+            "x": 0.5,
+            "y": 0.2
+          },
+          {
+            "x": 0.7,
+            "y": 0.5987
+          }
+        ]
+      },
+      "reapply": {
+        "each": {
+          "q_1": [
+            "track",
+            [
+              0.5,
+              0.7987091084028223
+            ]
+          ],
+          "q_2": [
+            "track",
+            [
+              0.5,
+              0.7987091084028223
+            ]
+          ],
+          "q_3": [
+            "track",
+            [
+              0.5,
+              0.7987091084028223
+            ]
+          ]
+        },
+        "revision": 18
+      },
+      "reload": {
+        "q_1": [
+          "track",
+          [
+            0.5,
+            0.7987091084028223
+          ]
+        ],
+        "q_2": [
+          "track",
+          [
+            0.5,
+            0.7987091084028223
+          ]
+        ],
+        "q_3": [
+          "track",
+          [
+            0.5,
+            0.7987091084028223
+          ]
+        ]
+      },
+      "export": {
+        "q_1": {
+          "preview_ink_rel": {
+            "1600x1000": [
+              0.4992795389048991,
+              0.7987179487179488
+            ],
+            "2200x1400": [
+              0.5,
+              0.7981012658227848
+            ]
+          },
+          "libass_1920x1080_rel": [
+            0.5002604166666667,
+            0.8
+          ],
+          "max_diff_1920x1080": [
+            0.001,
+            0.0019
+          ],
+          "libass_1280x720_rel": [
+            0.5,
+            0.7993055555555556
+          ],
+          "max_diff_1280x720": [
+            0.0007,
+            0.0012
+          ]
+        },
+        "q_3": {
+          "preview_ink_rel": {
+            "1600x1000": [
+              0.5,
+              0.7987179487179488
+            ],
+            "2200x1400": [
+              0.4996274217585693,
+              0.7974683544303798
+            ]
+          },
+          "libass_1920x1080_rel": [
+            0.49973958333333335,
+            0.799537037037037
+          ],
+          "max_diff_1920x1080": [
+            0.0003,
+            0.0021
+          ],
+          "libass_1280x720_rel": [
+            0.499609375,
+            0.7986111111111112
+          ],
+          "max_diff_1280x720": [
+            0.0004,
+            0.0011
+          ]
+        }
+      },
+      "default": {
+        "back": {
+          "q_1": [
+            "style",
+            [
+              0.5,
+              0.9162123155869147
+            ]
+          ],
+          "q_2": [
+            "style",
+            [
+              0.5,
+              0.9162123155869147
+            ]
+          ]
+        },
+        "revision": 19
+      }
+    },
+    "J": {
+      "structure": {
+        "next_is_position": true,
+        "order": [
+          "caption-track-head",
+          "cap-section.cap-style",
+          "caption-position",
+          "Import captions",
+          "Export captions",
+          "Caption list"
+        ],
+        "pos_fields_in_style": 0,
+        "style_heading": "Caption style",
+        "position_heading": "Caption position"
+      },
+      "1400x900": {
+        "style": {
+          "x": 1087,
+          "y": -624.25,
+          "width": 297,
+          "height": 687
+        },
+        "section": {
+          "x": 1087,
+          "y": 72.75,
+          "width": 297,
+          "height": 305.5
+        },
+        "parts": {
+          "caption-presets": {
+            "x": 1087,
+            "y": 190.25,
+            "width": 100,
+            "height": 76
+          },
+          "caption-pos-x-slider": {
+            "x": 1181,
+            "y": 277.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-x": {
+            "x": 1300,
+            "y": 266.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-y-slider": {
+            "x": 1181,
+            "y": 321.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-y": {
+            "x": 1300,
+            "y": 310.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-reset": {
+            "x": 1087,
+            "y": 348.25,
+            "width": 127.703125,
+            "height": 30
+          },
+          "caption-pos-status": {
+            "x": 1199,
+            "y": 190.25,
+            "width": 185,
+            "height": 37.5
+          }
+        },
+        "inside": true,
+        "apart": true,
+        "below": true,
+        "wide": true,
+        "level": true
+      },
+      "1600x1000": {
+        "style": {
+          "x": 1287,
+          "y": -624.25,
+          "width": 297,
+          "height": 687
+        },
+        "section": {
+          "x": 1287,
+          "y": 72.75,
+          "width": 297,
+          "height": 305.5
+        },
+        "parts": {
+          "caption-presets": {
+            "x": 1287,
+            "y": 190.25,
+            "width": 100,
+            "height": 76
+          },
+          "caption-pos-x-slider": {
+            "x": 1381,
+            "y": 277.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-x": {
+            "x": 1500,
+            "y": 266.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-y-slider": {
+            "x": 1381,
+            "y": 321.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-y": {
+            "x": 1500,
+            "y": 310.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-reset": {
+            "x": 1287,
+            "y": 348.25,
+            "width": 127.703125,
+            "height": 30
+          },
+          "caption-pos-status": {
+            "x": 1399,
+            "y": 190.25,
+            "width": 185,
+            "height": 37.5
+          }
+        },
+        "inside": true,
+        "apart": true,
+        "below": true,
+        "wide": true,
+        "level": true
+      },
+      "2200x1400": {
+        "style": {
+          "x": 1887,
+          "y": -624.25,
+          "width": 297,
+          "height": 687
+        },
+        "section": {
+          "x": 1887,
+          "y": 72.75,
+          "width": 297,
+          "height": 305.5
+        },
+        "parts": {
+          "caption-presets": {
+            "x": 1887,
+            "y": 190.25,
+            "width": 100,
+            "height": 76
+          },
+          "caption-pos-x-slider": {
+            "x": 1981,
+            "y": 277.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-x": {
+            "x": 2100,
+            "y": 266.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-y-slider": {
+            "x": 1981,
+            "y": 321.25,
+            "width": 113,
+            "height": 16
+          },
+          "caption-pos-y": {
+            "x": 2100,
+            "y": 310.25,
+            "width": 67.71875,
+            "height": 38
+          },
+          "caption-pos-reset": {
+            "x": 1887,
+            "y": 348.25,
+            "width": 127.703125,
+            "height": 30
+          },
+          "caption-pos-status": {
+            "x": 1999,
+            "y": 190.25,
+            "width": 185,
+            "height": 37.5
+          }
+        },
+        "inside": true,
+        "apart": true,
+        "below": true,
+        "wide": true,
+        "level": true
+      }
+    },
+    "K": {
+      "7": {
+        "saved": {
+          "anchor": 7,
+          "x": 0.05,
+          "y": 0.0556
+        },
+        "gaps_px": {
+          "left": 34.64,
+          "top": 21.66,
+          "right": 588.3,
+          "bottom": 348.09
+        },
+        "rel": [
+          0.10046454988273498,
+          0.08122193713919179
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true,
+        "preview_vs_libass_1920x1080": [
+          0.0003,
+          0.0002
+        ],
+        "preview_vs_libass_1280x720": [
+          0.0004,
+          0.0009
+        ]
+      },
+      "8": {
+        "saved": {
+          "anchor": 8,
+          "x": 0.5,
+          "y": 0.0556
+        },
+        "gaps_px": {
+          "left": 311.47,
+          "top": 21.66,
+          "right": 311.47,
+          "bottom": 348.09
+        },
+        "rel": [
+          0.5,
+          0.08122193713919179
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "9": {
+        "saved": {
+          "anchor": 9,
+          "x": 0.95,
+          "y": 0.0556
+        },
+        "gaps_px": {
+          "left": 588.28,
+          "top": 21.66,
+          "right": 34.66,
+          "bottom": 348.09
+        },
+        "rel": [
+          0.8995128991520837,
+          0.08122193713919179
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "4": {
+        "saved": {
+          "anchor": 4,
+          "x": 0.05,
+          "y": 0.5
+        },
+        "gaps_px": {
+          "left": 34.64,
+          "top": 184.38,
+          "right": 588.3,
+          "bottom": 185.38
+        },
+        "rel": [
+          0.10046454988273498,
+          0.49871712636305326
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "5": {
+        "saved": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "gaps_px": {
+          "left": 311.47,
+          "top": 184.38,
+          "right": 311.47,
+          "bottom": 185.38
+        },
+        "rel": [
+          0.5,
+          0.49871712636305326
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "6": {
+        "saved": {
+          "anchor": 6,
+          "x": 0.95,
+          "y": 0.5
+        },
+        "gaps_px": {
+          "left": 588.28,
+          "top": 184.38,
+          "right": 34.66,
+          "bottom": 185.38
+        },
+        "rel": [
+          0.8995128991520837,
+          0.49871712636305326
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true,
+        "preview_vs_libass_1920x1080": [
+          0.0008,
+          0.0013
+        ],
+        "preview_vs_libass_1280x720": [
+          0.0008,
+          0.0006
+        ]
+      },
+      "1": {
+        "saved": {
+          "anchor": 1,
+          "x": 0.05,
+          "y": 0.9444
+        },
+        "gaps_px": {
+          "left": 34.64,
+          "top": 347.08,
+          "right": 588.3,
+          "bottom": 22.67
+        },
+        "rel": [
+          0.10046454988273498,
+          0.9161722257857601
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "2": {
+        "saved": {
+          "anchor": 2,
+          "x": 0.5,
+          "y": 0.9444
+        },
+        "gaps_px": {
+          "left": 311.47,
+          "top": 347.08,
+          "right": 311.47,
+          "bottom": 22.67
+        },
+        "rel": [
+          0.5,
+          0.9161722257857601
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true
+      },
+      "3": {
+        "saved": {
+          "anchor": 3,
+          "x": 0.95,
+          "y": 0.9444
+        },
+        "gaps_px": {
+          "left": 588.28,
+          "top": 347.08,
+          "right": 34.66,
+          "bottom": 22.67
+        },
+        "rel": [
+          0.8995128991520837,
+          0.9161722257857601
+        ],
+        "at_x": true,
+        "at_y": true,
+        "inside": true,
+        "one_revision": true,
+        "shown": true,
+        "preview_vs_libass_1920x1080": [
+          0.0008,
+          0.0053
+        ],
+        "preview_vs_libass_1280x720": [
+          0.0008,
+          0.0046
+        ]
+      },
+      "long_7_1920x1080": {
+        "ink": [
+          70,
+          157,
+          97,
+          962
+        ],
+        "ok": true
+      },
+      "long_7_1280x720": {
+        "ink": [
+          46,
+          104,
+          65,
+          641
+        ],
+        "ok": true
+      },
+      "long_9_1920x1080": {
+        "ink": [
+          70,
+          157,
+          956,
+          1821
+        ],
+        "ok": true
+      },
+      "long_9_1280x720": {
+        "ink": [
+          46,
+          104,
+          638,
+          1214
+        ],
+        "ok": true
+      },
+      "long_1_1920x1080": {
+        "ink": [
+          922,
+          1009,
+          97,
+          962
+        ],
+        "ok": true
+      },
+      "long_1_1280x720": {
+        "ink": [
+          614,
+          672,
+          65,
+          641
+        ],
+        "ok": true
+      },
+      "long_3_1920x1080": {
+        "ink": [
+          922,
+          1009,
+          956,
+          1821
+        ],
+        "ok": true
+      },
+      "long_3_1280x720": {
+        "ink": [
+          614,
+          672,
+          638,
+          1214
+        ],
+        "ok": true
+      },
+      "fine": {
+        "slid": [
+          {
+            "x": 0.52,
+            "y": 0.5
+          },
+          [
+            0.5199801551506404,
+            0.49871712636305326
+          ],
+          "52",
+          [
+            5
+          ],
+          "All captions: centre, adjusted (52% across, 50% down)."
+        ],
+        "undone": [
+          {
+            "x": 0.5,
+            "y": 0.5
+          },
+          [
+            0.5,
+            0.49871712636305326
+          ]
+        ],
+        "after_y": [
+          {
+            "x": 0.52,
+            "y": 0.3
+          },
+          [
+            0.5199801551506404,
+            0.29870910840282233
+          ],
+          1
+        ]
+      }
+    },
+    "L": {
+      "selected": [
+        "rgb(11, 13, 18)",
+        "rgb(146, 124, 255)",
+        "1",
+        "true"
+      ],
+      "normal": [
+        "rgb(238, 240, 246)",
+        "rgb(26, 31, 43)",
+        "2",
+        "false"
+      ],
+      "hover": [
+        "rgb(238, 240, 246)",
+        "rgb(32, 38, 54)",
+        "2",
+        "false"
+      ],
+      "focus": [
+        "rgb(11, 13, 18)",
+        "rgb(146, 124, 255)",
+        "2",
+        "true",
+        "solid"
+      ],
+      "pressed": [
+        "rgb(11, 13, 18)",
+        "rgb(146, 124, 255)",
+        "2",
+        "true"
+      ],
+      "selected_hover": [
+        "rgb(11, 13, 18)",
+        "rgb(146, 124, 255)",
+        "2",
+        "true"
+      ],
+      "ratios": {
+        "selected": [
+          6.06,
+          1.0,
+          1.0
+        ],
+        "normal": [
+          14.46,
+          1.0,
+          1.0
+        ],
+        "hover": [
+          13.24,
+          1.0,
+          1.0
+        ],
+        "focus": [
+          6.06,
+          1.0,
+          1.0
+        ],
+        "pressed": [
+          6.06,
+          1.0,
+          1.0
+        ],
+        "selected_hover": [
+          6.06,
+          1.0,
+          1.0
+        ]
+      },
+      "numbers": [
+        "1",
+        "2",
+        "3"
+      ]
     }
   }
 }

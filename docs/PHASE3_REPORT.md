@@ -3769,6 +3769,198 @@ Run on 2026-12-09 at `d23a3f6` (Windows, same machine).
 
 **Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 awaits independent review; this adjustment awaits independent review.** S4 is not accepted; M6 is not complete. **S5 (closeout) has not started**, and it is not marked complete until this adjustment is reviewed. M7 and M8 have not started.
 
+### Caption position for all captions, and readable caption numbers (owner amendment A3, additions)
+
+After the single-caption drag above, the owner asked for more before independent review:
+
+1. A position setting that moves all captions together. Dragging a single caption must keep working.
+2. A separate **Caption position** section directly below **Caption style**, because styling and positioning are different tasks.
+3. A refinement of that section:
+   - a 3 × 3 grid of placement presets that keep text inside the frame;
+   - fine adjustment with sliders and number fields;
+   - a **Reset position** control;
+   - a clear difference between moving all captions and moving one;
+   - Caption style and Caption position first in the Captions tab.
+4. A bug fix: the caption numbers in the caption list were grey on grey and hard to read.
+
+This section describes the result. S5 has not started. It does not start until the individual and the global positioning have been reviewed and accepted.
+
+What is unchanged:
+- S2 and S3, the S4 transcription algorithm and its timing;
+- caption synchronisation (still an open issue);
+- caption text, times, durations and track assignment;
+- every Caption style option and how it works;
+- dragging a single caption (the section above);
+- caption list layout, numbering and selection;
+- every project without a set position: its captions sit where Position (Bottom, Middle or Top) and Vertical margin place them, and its ASS file is byte-for-byte the same.
+
+There is no database schema change and no new dependency. `Testing123.mp4` was not processed.
+
+| Commit | Content |
+|---|---|
+| `e0b32f8` | First step: a position stored on each caption track's style (`style.pos`), used by the ASS writer and the overlay; X / Y fields inside Style |
+| `2bf1229` | First UI refinement: the fields leave Style for a separate Caption position section, which places the captions of every caption track in the sequence |
+| `5509ac0` | Bug fix: caption numbers readable (CSS only) |
+| `0430940` | Final Caption position: nine presets with an anchor, sliders and number fields, Reset position, the scope wording, and Caption style and Caption position first in the tab. Unit, pytest and browser tests (including the caption-number checks) |
+| (this commit) | This section, the A3 text and status in the plan, screenshots 101–105 and the browser results (docs only) |
+
+#### What was inspected first
+
+- **Caption style** (`CaptionStyle.tsx`) edits the style of **one caption track**: the track chosen at the top of the Captions tab. Every field is stored in that track's `style` and is one undoable command (`setCaptionStyle`).
+- **A caption's own position** is the cue's optional `pos` (the section above).
+- **The overlay and the ASS writer** each resolve a caption's place in exactly one spot: `visibleCaptions` (`overlayGeometry.ts`) and the Dialogue line in `captions.write_ass`.
+- **The caption number** in each list row is a `<button>` with only a text colour (`--ink-3`, grey). It had no background of its own, so it showed the browser's grey button face behind grey text.
+
+#### Design
+
+- **Stored on each caption track's style, not in every caption.** The shared position is `style.pos: {x, y, anchor?}`.
+  - `x` and `y` are a point in fractions of the video frame (0 … 1).
+  - `anchor` says which point of the caption block sits there. It is numbered 1–9 like libass's `\an` codes and a phone keypad: 7 8 9 are top left, top centre and top right; 4 5 6 the middle row; 1 2 3 the bottom row. Without it, the block is centred (5), as in `e0b32f8`.
+  - The validator accepts `x` and `y` as finite numbers in 0 … 1 and `anchor` as a whole number 1–9. A caption's own `pos` stays `{x, y}` (centred), and an anchor on it is refused.
+  - The sequence has no style of its own and its settings were not extended (no schema change), so Caption position writes the same value to every caption track's style in one edit.
+- **Precedence**, the same in the preview and in the ASS file:
+  1. the caption's own `pos` (dragged in the preview), centred;
+  2. otherwise its track's `style.pos` (Caption position), with its anchor;
+  3. otherwise Position (Bottom, Middle or Top) and Vertical margin in Caption style, as before.
+
+  The writer writes `{\anN\pos(X,Y)}` at the sequence size. The overlay offsets the block by 0, −50 % or −100 % of its size on each axis and aligns the lines left, centre or right, as libass does. In box mode the box's side padding lies outside the anchored text in both.
+- **Presets keep text inside the frame.** Each preset puts the block's corner, edge or centre at the safe margins: 5 % of the width at the sides (the ASS style's side margin) and the style's vertical margin at the top and bottom. Text grows away from the edge, so a caption of any length or number of lines stays inside, as long as it is narrower than the area between the margins.
+- **The Captions tab** now shows, in order:
+  1. the caption track picker (Caption style and Caption position apply to the track it shows);
+  2. **Caption style**: appearance only. Its Position and Vertical margin are disabled while a Caption position is set, with the tooltip "Not used: Caption position (below) places the captions".
+  3. **Caption position**;
+  4. then speech-to-text, Import, Export and the caption list, in their previous order.
+
+  The caption track picker stays first because the S4 owner follow-up asked for it, and the two sections below depend on its choice.
+- **The Caption position section** (`CaptionPosition.tsx`):
+  - **Scope, first line:** "**All captions in this sequence.** To move one caption only, select it and drag it in the preview. Choosing a position here again moves it back with the others."
+  - **Presets:** a 3 × 3 grid shaped like the frame. The current one is filled in the accent colour, with `aria-pressed`. Each has a name (Top left … Bottom right) as its label and tooltip. Clicking one is one edit.
+  - **Status, beside the grid:**
+    - "Default: bottom centre, where Caption style puts captions.", or "All captions: top left (5% across, 5.6% down)." (with ", adjusted" after fine adjustment);
+    - how many captions were moved on their own;
+    - how many locked caption tracks are not changed.
+  - **Fine adjustment:** Horizontal (X) and Vertical (Y), each a slider (0.5 % steps) with a number field (0.1 %) and a % sign.
+    - They move the point that the current preset's corner, edge or centre sits on; the anchor is kept.
+    - A slider drag, or a run of arrow-key steps, is **one Undo step** (the existing undo grouping, as for colours). A typed value is one edit.
+    - They always show the values in effect: 50 % and 94.4 % for the default bottom centre with margin 60 at 1080.
+  - **Reset position:** removes the position and every caption's own place on all unlocked caption tracks in one edit, so captions return to Caption style's place. Undo brings them back.
+  - Every change places every caption of every unlocked caption track and removes their own places, so no caption stays at an old place. It is one Undo step and is autosaved.
+- **Dragging one caption afterwards** sets that caption's own `pos` (precedence 1), so only that caption moves. Its "Default position" button in the caption list returns it to the shared position. Any later change in Caption position moves it back with the others.
+- **Locked caption tracks** are not changed. If every caption track is locked, the controls are disabled.
+- **Caption numbers (bug fix):** the number button now has its own colours in every state:
+
+  | State | Text on background | Contrast |
+  |---|---|---|
+  | Normal | `--ink` on `--card` | 14.5 : 1 |
+  | Hover | `--ink` on `--card-hover` | 13.2 : 1 |
+  | Selected, pressed, focused, or selected and hovered | `--bg` on `--primary` | 6.1 : 1 |
+
+  Keyboard focus adds an outline in the accent colour. The size, numbering and click behaviour are unchanged. The application has only a dark theme (`tokens.css`, `color-scheme: dark`), so there is no light theme to check.
+
+#### Tests
+
+- **vitest (`captionPosition.test.ts`, 15 new since `d23a3f6`, 30 in the file):**
+  - `setTrackPosition`: one edit, nothing else changed, earlier drags cleared, a later drag overrides it for one caption, `null` returns the document from before, no-op, clamping and refusals, other style edits keep it.
+  - `setSequencePosition` and `sequencePosition`:
+    - two caption tracks placed in one edit;
+    - a locked track left unchanged;
+    - all locked refused;
+    - tracks placed differently reported as mixed.
+  - Presets: the nine anchors in grid order at the 5 % side margin and the vertical margin. The default equals the style place (Bottom = bottom centre, Middle = centre, Top = top centre).
+  - Anchor storage: anchor 5 is not stored, a bad anchor is refused, and the same preset twice is no edit.
+  - The overlay's offset and line alignment for each anchor, and the box padding outside the text.
+  - A preset applied to two tracks.
+- **pytest (`tests/test_caption_position.py`, 38 new since `d23a3f6`, 63 in the file):**
+  - **Validator:** `style.pos` with and without an anchor; all nine anchors; five bad positions and five bad anchors refused; a caption's own `pos` with an anchor refused.
+  - **Writer:** the track's tag for captions without their own place and their own tag otherwise; `{\an7\pos(96,60)}` and `{\an3\pos(1216,680)}` for the top-left and bottom-right presets.
+  - **libass:**
+    - two captions at the shared position at 1920×1080 and 1280×720;
+    - a long two-line caption at six presets and both sizes. Its ink starts or ends at the 5 % side margin (within 12 px inside, 3 px outside), stays inside the vertical margin, and never leaves the frame.
+- **Browser (`tests/e2e/phase3_m6_caption_position.py`, sections I–L, 19 new checks; the suite is now 37/37 passed, 0 console errors):**
+  - **I. Default and apply:**
+    - Before anything is set, the fields show 50 / 94.4, Bottom centre is the current preset, and the status starts with "Default".
+    - The Centre preset and then Vertical 20 are each one revision. Every caption (q_1 had been dragged before) is then centred at (0.5, 0.2), within 0.003 of the frame, and no caption keeps its own place.
+    - Text, times, clips, tracks and the other style fields are unchanged.
+  - **I. Drag, then change the position again:**
+    - Dragging q_2 afterwards moves only q_2.
+    - Undo and Redo work for the drag and for the position.
+    - A new value (80 from the top) brings q_2 back with the others.
+    - Reload keeps 50 / 80.
+  - **I. Preview and ASS burn-in:** the preview in windows 1600×1000 and 2200×1400, compared with libass at 1920×1080 and 1280×720. Largest difference, as fractions of the frame:
+
+    | Caption | Output | Horizontal | Vertical |
+    |---|---|---|---|
+    | q_1 | 1920×1080 | 0.0010 | 0.0019 |
+    | q_1 | 1280×720 | 0.0007 | 0.0012 |
+    | q_3 | 1920×1080 | 0.0003 | 0.0021 |
+    | q_3 | 1280×720 | 0.0004 | 0.0011 |
+
+  - **I. Reset position:** one revision. The captions return to the style place, and the fields show 50 / 94.4 again. Undo brings the position back.
+  - **J. Structure:** the sections are the caption track, Caption style, Caption position, Import, Export and the caption list, in that order. Caption style contains no position controls.
+  - **J. Layout** at windows 1400×900, 1600×1000 and 2200×1400:
+    - the preset grid, both sliders, both number fields, the status line and Reset position lie inside the section;
+    - each slider is level with its number field, and the X row is above the Y row;
+    - the grid is at least 90 px wide and the sliders at least 60 px;
+    - Caption position begins directly below Caption style.
+  - **K. Presets:** each of the nine presets, with q_1 shown:
+    - one revision, no caption keeping its own place;
+    - only that preset pressed, and the overlay reporting that anchor;
+    - the caption's text box at the expected margins (side gaps 34.6 px = 5 % of a 693 px frame; top and bottom gaps 21.7–22.7 px = 60 / 1080 of the frame height), inside the frame.
+
+    For presets 7, 6 and 3, the preview matches libass at 1920×1080 and 1280×720:
+
+    | Preset | 1920×1080 (horizontal, vertical) | 1280×720 (horizontal, vertical) |
+    |---|---|---|
+    | 7 Top left | 0.0003, 0.0002 | 0.0004, 0.0009 |
+    | 6 Middle right | 0.0008, 0.0013 | 0.0008, 0.0006 |
+    | 3 Bottom right | 0.0008, 0.0053 | 0.0008, 0.0046 |
+
+    A long two-line caption at the four corners stays inside the margins at both sizes (libass).
+  - **K. Fine adjustment and reset:**
+    - Four arrow-key steps on the X slider move every caption from 50 % to 52 %. The field shows 52, and the status says "centre, adjusted". **One Undo** returns to 50 %, and Redo repeats it.
+    - Typing 30 in the Y field is one revision, and the preview follows.
+    - Reset position returns to the default (Bottom centre pressed, 50 / 94.4, the style place).
+  - **L. Caption numbers:** contrast measured from the computed colours, all at least 4.5 : 1 with opaque colours:
+    - normal 14.46, hover 13.24;
+    - selected, keyboard-focused, pressed, and selected and hovered: 6.06 each.
+
+    The numbers read 1, 2 and 3. Clicking a number still selects that caption, and only one is selected.
+  - Sections A–H (the single-caption drag) still pass. In section A, a project without a set position is still bottom-centred.
+  - The test sequence has one caption track. Two tracks are covered by the unit tests.
+  - Screenshots:
+    - `101-m6-caption-style-and-position.png`: Caption style and Caption position as stacked in the panel;
+    - `102-m6-caption-position-small-window.png`: the 1400×900 window;
+    - `103-m6-caption-position-all-captions.png`: all captions at 50 / 20;
+    - `104-m6-caption-preset-top-left.png`: the Top left preset;
+    - `105-m6-caption-numbers-readable.png`: the caption list numbers (2 selected, 1 and 3 normal).
+  - Test note: on a partly visible row in the caption list, the first click on the caption's number can select it without moving the playhead. This is existing behaviour that this change did not alter: mouse-down focuses the row, which selects it and scrolls the list before mouse-up. The test clicks again when that happens; it did so for q_3.
+
+Run on 2026-12-09 at `0430940` (Windows, same machine).
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 419 passed (19 files) |
+| `npx tsc -b --noEmit`, `npx oxlint src` | clean |
+| `npm run build` (production) | built |
+| `pytest` (main suite) | 1304 passed, 37 skipped (includes the 63 in `tests/test_caption_position.py`) |
+| `pytest` (transcription and sessions) | 52 passed |
+| 22 browser suites | all passed, 0 console errors. `phase3_m6_caption_position` 37/37, `phase3_m6_timeline_scroll` 10/10, `phase3_m6_clip_move` 31/31, `phase3_m6_s4_ui` 28/28, caption nav 21/21, M6 flow 61/61, M5 UX 37/37, keyboard / a11y 29/29 (axe: no serious or critical issue), low zoom 15/15, duration 11/11, audio 25/25, audio review 24/24, M3 closeout 22/22, M4 14/14, M5 22/22, and M1, M2, M3, image, upload, delete and screens. Two suites failed once in the full run and passed when run alone: `phase3_m6_s4_ui` (its Tab walk stopped after 40 presses, before the last help icon, because Caption style and Caption position now come first; the limit is now 90, in `0430940`) and `phase3_m3_flow` `zoom_stops_at_limit` (2 px drift against 1.5 px, a known timing-sensitive check; it passed twice alone with 1 px) |
+
+#### Limitations
+
+- **Fine adjustment can move text past an edge.** The presets keep text inside the frame. The sliders move the anchored point anywhere in 0 … 100 %; for example, a top-left anchor moved to 90 % across puts a long caption past the right edge. The preview shows it immediately, and choosing a preset brings it back inside.
+- **A caption wider than the space between the margins** cannot fit in any case: lines break only where the caption has a line break.
+- **A caption track added later does not follow.** A new caption track starts with the default style. Choosing a preset or Reset position makes all tracks agree.
+- **Several caption tracks share one place.** With more than one language track, they are drawn at the same point and may overlap.
+- **A caption dragged on its own is centred on its point**, not anchored like the presets. The drag keeps it inside the frame.
+- The limitations of the section above still apply:
+  - no exported video until M7;
+  - SRT and VTT carry no position;
+  - captions cannot be dragged with the keyboard, though the Caption position presets, sliders and fields all work by keyboard;
+  - Edge only.
+
+**Running app server:** restarted from this checkout after this commit. **The caption position adjustment (the single-caption drag and Caption position) and the caption-number fix await independent review.** S4 awaits independent review. S4 is not accepted; M6 is not complete. **S5 (closeout) has not started.** It does not start until these are reviewed and accepted. M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.
