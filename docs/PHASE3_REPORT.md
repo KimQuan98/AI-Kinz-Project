@@ -3650,6 +3650,125 @@ Run on 2026-12-08 at `9b9bd82` (Windows, same machine).
 
 **Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 with these corrections awaits independent review.** S4 is not accepted; M6 is not complete. S5, M7 and M8 have not started.
 
+### Caption position in the video frame (owner request before S5, owner amendment A3)
+
+Before S5 starts, the owner asked that a caption can be placed anywhere in the video frame, in both the preview and the rendered video. This section describes that adjustment. S5 has not started and is not complete. S4 still awaits independent review.
+
+What is unchanged:
+- S2 and S3, the S4 transcription algorithm and its timing;
+- caption synchronisation (still an open issue);
+- caption text, times, durations and track assignment;
+- every caption that has not been moved: it stays where its track style places it, and its ASS line is byte-for-byte the same.
+
+There is no database schema change and no new dependency. The timeline document (schema 1) accepts one new optional field on a caption, described below. `Testing123.mp4` was not processed.
+
+| Commit | Content |
+|---|---|
+| `d23a3f6` | Caption position in the frame: the timeline field, the ASS writer's position tag, the draggable caption in Quick Preview, "Default position", and the unit, pytest and browser tests |
+| (this commit) | This section, owner amendment A3 in the plan, screenshots 98–100 and the browser results (docs only) |
+
+#### What was inspected first
+
+- **Data model.** A caption was `{id, start_us, end_us, text}` on a caption track. Its place came only from the track style: `position` (top, middle or bottom) and `margin_v`. The validator (`timeline.py`) is a closed schema.
+- **Preview.** `CaptionOverlay.tsx` and `overlayGeometry.ts` draw the visible caption of each track over Quick Preview. They follow the ASS geometry, scaled by frame height / sequence height.
+- **Rendering and export.**
+  - There is no video render or export yet: burn-in, the rendered preview and exported files are **M7** (`PHASE3_M6_PLAN.md`, the table of what belongs to M7), which has not started.
+  - The path M7 will use is `captions.write_ass()`, the ASS file M7 gives to libass. It is tested here by burning it in with the bundled FFmpeg's libass (`tools/libass_render.py`), as S2 did for font sizes.
+  - SRT and VTT export are text files and carry no position.
+
+#### Design
+
+- **Stored value.** A caption may carry `pos: {x, y}`: the **centre of its text block as fractions of the video frame**.
+  - 0 is the left or top edge; 1 is the right or bottom edge.
+  - It is independent of screen pixels, preview size and output resolution.
+  - Without `pos`, the track style places the caption as before.
+- **Validator (`timeline.py`).**
+  - `pos` is optional and closed (`x` and `y` only).
+  - Both are numbers in 0 … 1; `NaN`, `inf`, booleans and strings are refused.
+  - `null` means no position.
+  - Nothing else about a caption changed.
+- **ASS writer (`captions.py`).**
+  - A moved caption's Dialogue line starts with `{\an5\pos(X,Y)}`, where X and Y are whole pixels of the script's size (`round(x × width)`, `round(y × height)`). libass centres the text block on that point.
+  - The tag is made only from the validated numbers.
+  - User text is still escaped, so it cannot add or change tags.
+  - A caption that was not moved gets no tag.
+- **Preview (`overlayGeometry.ts`, `CaptionOverlay.tsx`).** A moved caption's block is drawn at `left: x%`, `top: y%`, `translate(-50%, -50%)`. This centres it on the same point, with the same font, size and colours.
+- **Editing.**
+  - When a caption is **selected** (in the list, on the timeline or by its number) and shown in Quick Preview, it gets a dashed outline and a move cursor. It can then be dragged with the mouse.
+  - The drag:
+    - is shown live;
+    - is kept so that the **whole text block stays inside the frame**; a block wider than the frame is centred;
+    - is committed **once, on release**, through the normal edit path (`setCuePosition`), so it is one Undo step and is autosaved;
+    - is cancelled with Escape.
+  - Only the selected caption moves. A caption that is not selected ignores the pointer, so the drag cannot move a clip or the timeline. Read-only views (the Auto Edit "Show result" preview) and locked caption tracks cannot be dragged.
+  - A moved caption has a **Default position** button (icon) in its row in the caption list. It removes `pos`, and Undo brings the position back.
+  - Other edits keep the position: text editing, a split (both parts keep it), a merge (the first caption's place), and importing captions at an offset (existing captions keep theirs; `addCuesAtOffset` rebuilt them and would have lost it).
+  - Captions newly generated from a transcript or imported have no position.
+
+#### Tests
+
+- **pytest (`tests/test_caption_position.py`, 25):**
+  - The validator keeps `pos`, validates its own output again to the same document, and leaves a caption without `pos` (or with `null`) unchanged.
+  - The corners and edges of the frame are accepted. Nine malformed values are refused, with the path ending in `.pos`.
+  - The writer emits `{\an5\pos(480,324)}` for (0.25, 0.3) at 1920×1080 and `(320,216)` at 1280×720.
+  - Without positions the file is unchanged. Hostile text in a moved caption stays literal, and the style alignment still applies to the others.
+  - **libass** (bundled FFmpeg):
+    - a moved caption's ink is centred on its point at 1920×1080 and 1280×720 (four points, including near the corners);
+    - a two-line caption is centred as a block;
+    - a caption that was not moved stays bottom-centred above `margin_v`.
+- **vitest (`captionPosition.test.ts`, 15):**
+  - `setCuePosition` stores fractions, keeps them in 0 … 1 and rounds them to 1/10,000, and changes nothing else. Setting the same place again is no edit. `null` restores the document from before the move. It is refused on a locked track.
+  - Text edits, split, merge and import at an offset keep the place.
+  - The overlay styles without a position are exactly the old ones; with a position, the block is centred on it.
+  - `visibleCaptions` returns the place.
+  - The edge clamp keeps the block in the frame.
+- **Browser (`tests/e2e/phase3_m6_caption_position.py`, port 5079, Edge, real mouse, real server and autosave): 18/18 passed, 0 console errors.**
+  - **Setup:** a sequence with a black clip 0–8 s and captions "Move me" 0–2 s, "Second caption" 2–4 s and "Third one" 4–6 s.
+  - **A. Default placement:** a caption that was never moved is bottom-centred, 60 px (scaled) above the frame's bottom edge. A drag on an unselected caption changes nothing: no revision, still the style place.
+  - **B. Drag:** the selected caption follows the pointer. Nothing is saved during the drag. On release there is exactly one revision, and `pos` equals the drop point within 0.004. The preview is centred on the stored point within 0.003. Text, times, ids, the other captions, the clip, the track list and the playhead are unchanged.
+  - **C. Edges:** dragged far past the top-left and then the bottom-right corner, the text box stops at the frame edge: its gaps to the two nearest edges are under 1.5 px, and it goes at most 0.48 px past an edge (sub-pixel rounding of the reported text box; the test allows 0.75 px). The stored value is the clamped one, and each drag is one revision.
+  - **D. Switching captions:** "Second caption" shows at its default place. Back on "Move me", it is exactly where it was moved.
+  - **E. Undo and Redo:** Undo restores the previous position in the preview and after autosave; Redo repeats the move. "Default position" puts the caption back at the style place and removes `pos`, and Undo brings the position back.
+  - **F. Reload:** the position is kept.
+  - **G. Other preview sizes:** windows of 1400×900, 1600×1000 and 2200×1400 give frames 443, 693 and 1342 px wide. The drawn text is at the same frame-relative place within 0.004.
+  - **H. Export path:** the saved timeline's ASS file (written at the sequence size) is rendered with libass onto 1920×1080 and 1280×720 frames. The rendered text lands where the preview draws it, as fractions of the frame:
+
+    | Caption | Output | Horizontal difference | Vertical difference |
+    |---|---|---|---|
+    | Moved | 1920×1080 | 0.0002 | 0.0000 |
+    | Moved | 1280×720 | 0.0004 | 0.0007 |
+    | Default | 1920×1080 | 0.0012 | 0.0047 |
+    | Default | 1280×720 | 0.0011 | 0.0043 |
+
+  - Screenshots:
+    - `98-m6-caption-moved-in-frame.png`: the caption moved, selected, with the Default position button.
+    - `99-m6-caption-at-frame-edge.png`: the caption dragged past the top-left corner, stopped at the edge.
+    - `100-m6-caption-position-preview-vs-libass.png`: the preview (left) and the libass render at 1920×1080 (right).
+
+Run on 2026-12-09 at `d23a3f6` (Windows, same machine).
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 404 passed (19 files) |
+| `npx tsc -b --noEmit`, `npx oxlint src` | clean |
+| `npm run build` (production) | built |
+| `pytest` (main suite) | 1266 passed, 37 skipped (includes the 25 in `tests/test_caption_position.py`) |
+| `pytest` (transcription and sessions) | 52 passed |
+| `pytest tests/test_serving.py` (Windows) | 15 passed |
+| `pytest tests/test_security.py tests/test_v2_api.py` | 55 passed |
+| 22 browser suites | all passed, 0 console errors. `phase3_m6_caption_position` 18/18 (new), `phase3_m6_timeline_scroll` 10/10, `phase3_m6_clip_move` 31/31, `phase3_m6_s4_ui` 28/28, caption nav 21/21, M6 flow 61/61, M5 UX 37/37, keyboard / a11y 29/29, low zoom 15/15, duration 11/11, audio 25/25, audio review 24/24, M3 closeout 22/22, M4 14/14, M5 22/22, and M1, M2, M3, image, upload, delete and screens |
+
+#### Limitations
+
+- **No exported video yet.** Rendering and export are M7. The rendered position is checked by burning in the ASS file that M7 will use, with the bundled libass. M7 must write that file at the sequence size (as the overlay already assumes) and burn it with the bundled fonts.
+- **SRT and VTT exports carry no position.** SRT has no standard position field. VTT cue settings were not added in this change.
+- **No keyboard dragging.** Captions are moved with a pointer (mouse, pen or touch). A keyboard user can restore the default place with the Default position button but cannot move a caption. The overlay stays hidden from screen readers, as before.
+- **Later text edits are not re-checked.** The drag keeps the block inside the frame for the text at the time of the drag. If the text is later made much longer, a caption placed near an edge can extend past it, in the preview and in the render alike.
+- **Small previews.** In a 443 px wide frame, the text box the browser reports is centred about 1.5 px (0.006 of the frame) below the stored point; the drawn text is within 0.004. Smaller previews were not measured. The stored position and the render are not affected.
+- Edge only.
+
+**Running app server:** restarted from this checkout after this commit (one listener on port 5000; its process id and start-up line are in the hand-off). **S4 awaits independent review; this adjustment awaits independent review.** S4 is not accepted; M6 is not complete. **S5 (closeout) has not started**, and it is not marked complete until this adjustment is reviewed. M7 and M8 have not started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.

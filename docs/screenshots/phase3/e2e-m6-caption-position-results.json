@@ -1,0 +1,271 @@
+{
+  "console_errors": [],
+  "checks": {
+    "A_default_place_bottom_centre": true,
+    "A_unselected_caption_cannot_be_dragged": true,
+    "B_movable_when_selected": true,
+    "B_follows_the_pointer_live_saved_on_release": true,
+    "B_stored_as_frame_fractions_one_revision": true,
+    "B_preview_centred_on_the_stored_point": true,
+    "B_only_the_position_changed": true,
+    "C_top_left_stops_at_the_frame_edge": true,
+    "C_bottom_right_stops_at_the_frame_edge": true,
+    "D_other_caption_at_default_place": true,
+    "D_back_on_the_moved_caption_it_is_where_it_was": true,
+    "E_undo_restores_the_previous_position": true,
+    "E_redo_repeats_the_move": true,
+    "E_default_position_button_then_undo": true,
+    "F_position_kept_after_reload": true,
+    "G_same_place_at_other_preview_sizes": true,
+    "H_rendered_caption_matches_the_preview_position": true,
+    "no_console_errors": true
+  },
+  "notes": {
+    "A": {
+      "frame": {
+        "x": 534.5625,
+        "y": 150.25,
+        "width": 692.875,
+        "height": 389.75
+      },
+      "q1_box": {
+        "x": 846.03125,
+        "y": 497.34375,
+        "width": 69.9375,
+        "height": 20
+      },
+      "q1_rel": [
+        0.5,
+        0.9162123155869147
+      ],
+      "data_pos": "style"
+    },
+    "B": {
+      "start_rel": [
+        0.5,
+        0.9162123155869147
+      ],
+      "want": [
+        0.25,
+        0.4662123155869147
+      ],
+      "stored": {
+        "x": 0.25,
+        "y": 0.4662
+      },
+      "preview_rel": [
+        0.25,
+        0.4648813341885824
+      ],
+      "trail": [
+        "0.4792,0.8787",
+        "0.4583,0.8412",
+        "0.4375,0.8037",
+        "0.4167,0.7662",
+        "0.3958,0.7287",
+        "0.3750,0.6912",
+        "0.3542,0.6537",
+        "0.3333,0.6162",
+        "0.3125,0.5787",
+        "0.2917,0.5412",
+        "0.2708,0.5037",
+        "0.2500,0.4662"
+      ],
+      "revision": [
+        2,
+        2,
+        3
+      ]
+    },
+    "C": {
+      "top_left": {
+        "gaps_px": {
+          "left": 0.02,
+          "top": -0.48,
+          "right": 622.92,
+          "bottom": 370.23
+        },
+        "stored": {
+          "x": 0.0505,
+          "y": 0.0257
+        },
+        "preview_rel": [
+          0.05049161104095255,
+          0.02441468890314304
+        ],
+        "revisions": [
+          3,
+          4
+        ]
+      },
+      "bottom_right": {
+        "gaps_px": {
+          "left": 622.91,
+          "top": 369.22,
+          "right": 0.03,
+          "bottom": 0.53
+        },
+        "stored": {
+          "x": 0.9495,
+          "y": 0.9743
+        },
+        "preview_rel": [
+          0.9494858379938661,
+          0.9729794740218088
+        ],
+        "revisions": [
+          4,
+          5
+        ]
+      }
+    },
+    "placed": {
+      "x": 0.3,
+      "y": 0.35
+    },
+    "D": {
+      "q2_rel": [
+        0.5,
+        0.9162123155869147
+      ],
+      "q2_data_pos": "style",
+      "q1_back_rel": [
+        0.2999954898069637,
+        0.3487010904425914
+      ]
+    },
+    "E": {
+      "undo_rel": [
+        0.9494858379938661,
+        0.9729794740218088
+      ],
+      "undo_saved": {
+        "x": 0.9495,
+        "y": 0.9743
+      },
+      "redo_rel": [
+        0.2999954898069637,
+        0.3487010904425914
+      ],
+      "redo_saved": {
+        "x": 0.3,
+        "y": 0.35
+      },
+      "default_rel": [
+        0.5,
+        0.9162123155869147
+      ],
+      "default_attr": "style"
+    },
+    "F": {
+      "rel": [
+        0.2999954898069637,
+        0.3487010904425914
+      ]
+    },
+    "G": {
+      "1600x1000": {
+        "frame": {
+          "x": 534.5625,
+          "y": 150.25,
+          "width": 692.875,
+          "height": 389.75
+        },
+        "box_rel": [
+          0.2999954898069637,
+          0.3487010904425914
+        ],
+        "ink_rel": [
+          0.3004322766570605,
+          0.35
+        ]
+      },
+      "1400x900": {
+        "frame": {
+          "x": 559.4375,
+          "y": 172,
+          "width": 443.109375,
+          "height": 249.25
+        },
+        "box_rel": [
+          0.299975316478014,
+          0.35600551654964896
+        ],
+        "ink_rel": [
+          0.29954954954954954,
+          0.354
+        ]
+      },
+      "2200x1400": {
+        "frame": {
+          "x": 510,
+          "y": 150.25,
+          "width": 1342,
+          "height": 789.75
+        },
+        "box_rel": [
+          0.29999534277198214,
+          0.3490424184868629
+        ],
+        "ink_rel": [
+          0.30029806259314457,
+          0.3487341772151899
+        ]
+      }
+    },
+    "H": {
+      "q_1": {
+        "preview_ink_rel": [
+          0.3004322766570605,
+          0.35
+        ],
+        "preview_px": [
+          390,
+          694
+        ],
+        "libass_1920x1080_rel": [
+          0.30026041666666664,
+          0.35
+        ],
+        "diff_1920x1080": [
+          0.0002,
+          0.0
+        ],
+        "libass_1280x720_rel": [
+          0.3,
+          0.34930555555555554
+        ],
+        "diff_1280x720": [
+          0.0004,
+          0.0007
+        ]
+      },
+      "q_2": {
+        "preview_ink_rel": [
+          0.49855907780979825,
+          0.9179487179487179
+        ],
+        "preview_px": [
+          390,
+          694
+        ],
+        "libass_1920x1080_rel": [
+          0.49973958333333335,
+          0.9226851851851852
+        ],
+        "diff_1920x1080": [
+          0.0012,
+          0.0047
+        ],
+        "libass_1280x720_rel": [
+          0.499609375,
+          0.9222222222222223
+        ],
+        "diff_1280x720": [
+          0.0011,
+          0.0043
+        ]
+      }
+    }
+  }
+}
