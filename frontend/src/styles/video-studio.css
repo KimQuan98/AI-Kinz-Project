@@ -369,11 +369,16 @@
 .cue-list { overflow-y: auto; position: relative; border: 1px solid var(--line); border-radius: 8px; }
 .cue-row { box-sizing: border-box; margin: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; grid-template-rows: auto 1fr auto auto; overflow: hidden; background: var(--panel); }
 .cue-row.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.cue-row-head { display: flex; gap: 6px; align-items: center; }
+/* The number and the tick box line up with the time fields (not with their labels above them). */
+.cue-row-head { display: flex; gap: 6px; align-items: flex-end; }
+.cue-row-head .cue-time .input { height: 38px; box-sizing: border-box; }
+.cue-row-head .cue-num { margin-bottom: 4px; }
+.cue-row-head .cue-check { margin-bottom: 11px; }
 /* The caption number is a button: give it its own colours so it never falls back to the browser's grey
    button face (grey text on grey was unreadable). Contrast ≥ 4.5 : 1 in every state. */
-.cue-num { font: inherit; font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2ch;
-  padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
+.cue-num { font: inherit; font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 30px; min-width: 30px;
+  padding: 0 6px; line-height: 1; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; }
 .cue-num:hover { background: var(--card-hover); border-color: var(--primary); color: var(--ink); }
 .cue-num:active { background: var(--line-strong); color: var(--ink); }
 .cue-num:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -386,7 +391,22 @@
 .cue-text { width: 100%; box-sizing: border-box; resize: none; min-height: 44px; font: inherit; }
 .cue-meta { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cue-warn { color: var(--warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Caption actions never squeeze below their content (that hid the icons and pushed the text past the
+   borders). As the row gets narrower: "Merge with next" shows as "Merge" (its name for screen readers
+   stays the same), then the buttons get tighter padding, then (only with the extra Default position
+   button) the three labelled buttons drop their icons. Widths: the row's content box; "4" = with the
+   Default position button. */
+.cue-row { container: cue-row / inline-size; }
 .cue-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.cue-actions .btn { flex: none; }
+.cue-actions .btn svg { flex: none; }
+@container cue-row (max-width: 336px) { .cue-actions:has(> .btn.icon) .cue-merge-more { display: none; } }
+@container cue-row (max-width: 300px) { .cue-merge-more { display: none; } }
+@container cue-row (max-width: 280px) {
+  .cue-actions:has(> .btn.icon) .btn.sm { padding: 0 6px; gap: 4px; }
+  .cue-actions:has(> .btn.icon) .btn.icon { width: 28px; padding: 0; } }
+@container cue-row (max-width: 244px) { .cue-actions .btn.sm { padding: 0 6px; gap: 4px; } }
+@container cue-row (max-width: 248px) { .cue-actions:has(> .btn.icon) .btn.sm:not(.icon) svg { display: none; } }
 
 /* Caption resize handles (S2 UX follow-up). The wrapper holds the cue's exact position and width;
    the body (.tl-cue) fills it and moves the cue; the handles trim it. On a cue narrower than 21 px

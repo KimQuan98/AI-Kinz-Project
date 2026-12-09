@@ -127,8 +127,9 @@ function CueRow({ doc, cue, index, track, fps, selected, checked, coverage, play
         <Button size="sm" disabled={track.locked} title="Split at the playhead (or the middle); the text splits at the cursor or the nearest word"
           onClick={() => onCommit(splitCue(doc, cue.id, playheadUs, draft == null ? caret.current : null))}>
           <Scissors size={12} /> Split</Button>
-        <Button size="sm" disabled={track.locked || index === track.cues.length - 1} onClick={() => onCommit(mergeWithNext(doc, cue.id))}>
-          <Merge size={12} /> Merge with next</Button>
+        <Button size="sm" disabled={track.locked || index === track.cues.length - 1} aria-label="Merge with next"
+          title="Merge with the next caption" onClick={() => onCommit(mergeWithNext(doc, cue.id))}>
+          <Merge size={12} /> Merge<span className="cue-merge-more"> with next</span></Button>
         <Button size="sm" variant="danger" disabled={track.locked} onClick={() => onCommit(deleteCues(doc, [cue.id]))}>
           <Trash2 size={12} /> Delete</Button>
         {cue.pos && (
