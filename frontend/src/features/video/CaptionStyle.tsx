@@ -1,11 +1,14 @@
 // Caption style panel (PHASE3_M6_PLAN.md §3.3, §4): font (the 12 bundled
 // families, grouped; a sample line in the chosen face, loaded on demand), size, bold, text colour, outline colour and width, box with
-// colour and opacity, position, vertical margin and characters per line.
+// colour and opacity, position, vertical margin and characters per line, and the track's position in the
+// frame (X / Y, owner amendment A3), which places every caption of the track.
 // Ranges are the schema's; side margins are fixed at 5% of the width. Each
 // change is one undoable command.
 import { useState } from 'react'
 import type { CaptionTrack, Timeline } from '../../types/video'
-import { type CaptionStyle, FONT_CHOICES, FONT_GROUPS, STYLE_RANGES, setCaptionStyle, styleOf } from './captionCommands'
+import { LocateFixed } from 'lucide-react'
+import { Button } from '../../components/ui'
+import { type CaptionStyle, FONT_CHOICES, FONT_GROUPS, STYLE_RANGES, setCaptionStyle, setTrackPosition, styleOf, stylePlaceCentre } from './captionCommands'
 import { type CaptionFontState, captionFontFamily, useCaptionFaces } from './captionFonts'
 import type { EditResult } from './commands'
 
@@ -40,6 +43,32 @@ function ColorInput({ label, value, disabled, onCommit }: { label: string; value
   )
 }
 
+/** One axis of the track's position, in % of the frame (0 … 100). Empty = no position (the style's
+ *  place); the placeholder is where that puts a one-line caption. */
+function PosInput({ label, value, placeholder, disabled, onCommit, testid }: {
+  label: string; value: number | null; placeholder: number; disabled: boolean; onCommit: (v: number) => void; testid: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = value == null ? '' : String(Math.round(value * 1000) / 10)
+  const commit = () => {
+    if (draft == null) return
+    const raw = draft.trim()
+    setDraft(null)
+    if (raw === '') return
+    const v = Number(raw)
+    if (Number.isFinite(v) && v !== Number(shown)) onCommit(Math.min(100, Math.max(0, v)) / 100)
+  }
+  return (
+    <label className="ci-field cs-field">
+      <span title="Centre of the caption, in % of the video frame (0 = left / top, 100 = right / bottom)">{label}<span className="muted"> (%)</span></span>
+      <input className="input sm" type="number" min={0} max={100} step={0.1} disabled={disabled} data-testid={testid}
+        placeholder={String(Math.round(placeholder * 1000) / 10)}
+        value={draft ?? shown} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft(null) }} />
+    </label>
+  )
+}
+
 export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
   doc: Timeline; track: CaptionTrack; fonts: CaptionFontState; onCommit: (r: EditResult, opts?: { group?: string }) => boolean
 }) {
@@ -47,6 +76,10 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
   const off = track.locked
   const face = useCaptionFaces(fonts, [{ family: st.font, bold: st.bold }])
   const set = (patch: Partial<CaptionStyle>, group?: string) => onCommit(setCaptionStyle(doc, track.id, patch), group ? { group } : undefined)
+  const pos = st.pos ?? null
+  const place = stylePlaceCentre(st, doc.settings.height)
+  const own = track.cues.filter((c) => c.pos).length
+  const setPos = (axis: 'x' | 'y', v: number) => onCommit(setTrackPosition(doc, track.id, { ...(pos ?? place), [axis]: v }))
   return (
     <details className="cap-section cap-style" open>
       <summary className="meta-title">Style</summary>
@@ -80,11 +113,21 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
           onCommit={(v) => set({ box_opacity: Math.round(v) / 100 })} suffix="%" />
         <label className="ci-field cs-field">
           <span>Position</span>
-          <select className="select sm" value={st.position} disabled={off} onChange={(e) => set({ position: e.target.value as CaptionStyle['position'] })}>
+          <select className="select sm" value={st.position} disabled={off || !!pos} title={pos ? 'Not used: X and Y below place the captions' : undefined} onChange={(e) => set({ position: e.target.value as CaptionStyle['position'] })}>
             <option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option>
           </select>
         </label>
-        <NumberInput label="Vertical margin" value={st.margin_v} range={STYLE_RANGES.margin_v} disabled={off || st.position === 'middle'} onCommit={(v) => set({ margin_v: v })} suffix="px" />
+        <NumberInput label="Vertical margin" value={st.margin_v} range={STYLE_RANGES.margin_v} disabled={off || st.position === 'middle' || !!pos} onCommit={(v) => set({ margin_v: v })} suffix="px" />
+        <PosInput label="Horizontal (X)" value={pos?.x ?? null} placeholder={place.x} disabled={off} testid="track-pos-x" onCommit={(v) => setPos('x', v)} />
+        <PosInput label="Vertical (Y)" value={pos?.y ?? null} placeholder={place.y} disabled={off} testid="track-pos-y" onCommit={(v) => setPos('y', v)} />
+        <div className="cs-wide cs-pos-row">
+          <span className="small muted" data-testid="track-pos-note">
+            {pos ? 'Every caption of this track is centred at X / Y.' : 'Empty: captions use Position and Vertical margin.'}
+            {own > 0 ? ` ${own} caption${own === 1 ? ' has its' : 's have their'} own place (dragged in the preview); changing X or Y moves ${own === 1 ? 'it' : 'them'} too.` : ' Drag a selected caption in the preview to place it alone.'}</span>
+          <Button size="sm" disabled={off || (!pos && own === 0)} data-testid="track-default-position"
+            title="Put every caption of this track back at Position and Vertical margin (removes X / Y and the dragged places)"
+            onClick={() => onCommit(setTrackPosition(doc, track.id, null))}><LocateFixed size={12} /> Default position</Button>
+        </div>
         <NumberInput label="Characters per line" value={st.max_chars_per_line} range={STYLE_RANGES.max_chars_per_line} disabled={off}
           onCommit={(v) => set({ max_chars_per_line: v })} suffix="reading rule" />
       </div>

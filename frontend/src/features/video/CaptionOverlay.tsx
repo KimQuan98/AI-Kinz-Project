@@ -69,7 +69,7 @@ export function CaptionOverlay({ doc, playheadUs, frameH, fonts, selection = [],
 
   return (
     <div className="qp-captions" ref={layer} data-testid="caption-overlay" aria-hidden="true" data-fonts={shown.length ? faces.status : 'idle'}>
-      {shown.map(({ track, text, id, pos }) => {
+      {shown.map(({ track, text, id, pos, own }) => {
         const st = styleOf(track)
         const g = overlayGeometry(st, frameH, doc.settings.width, doc.settings.height)
         const at = live?.id === id ? live.pos : pos
@@ -79,6 +79,7 @@ export function CaptionOverlay({ doc, playheadUs, frameH, fonts, selection = [],
           <div key={track.id} className={`qp-caption${movable ? ' qp-caption-movable' : ''}${live?.id === id ? ' dragging' : ''}`}
             style={movable ? { ...block, pointerEvents: 'auto' } : block} data-cue-overlay={id} data-font={st.font}
             data-pos={at ? `${at.x.toFixed(4)},${at.y.toFixed(4)}` : 'style'}
+            data-pos-source={live?.id === id || own ? 'cue' : pos ? 'track' : 'style'}
             title={movable ? 'Drag to move this caption in the frame' : undefined}
             onPointerDown={movable ? (e) => down(e, id) : undefined} onPointerMove={movable ? move : undefined}
             onPointerUp={movable ? (e) => up(e) : undefined} onPointerCancel={movable ? (e) => up(e, true) : undefined}>

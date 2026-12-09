@@ -1,13 +1,14 @@
 // A caption moved in the video frame (owner request before M6 S5): the cue's `pos` is the centre of its
 // text block as fractions of the frame. Moving changes only the position; a cue without `pos` keeps the
-// place its track style gives it, exactly as before.
+// place its track style gives it, exactly as before. The track position (owner amendment A3, style.pos)
+// centres every caption of the track without a pos of its own; setting it clears the cues' own places.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { Timeline } from '../../types/video'
 import { sameTimeline, type EditResult } from './commands'
-import { addCuesAtOffset, captionTracks, mergeWithNext, setCuePosition, setCueText, splitCue, styleOf } from './captionCommands'
+import { addCaptionTrack, addCuesAtOffset, captionTracks, mergeWithNext, resolvedPos, setCaptionStyle, setCuePosition, setCueText, setTrackPosition, splitCue, styleOf, stylePlaceCentre } from './captionCommands'
 import { clampCaptionPos, overlayGeometry, overlayStyles, visibleCaptions } from './overlayGeometry'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -123,5 +124,76 @@ describe('clampCaptionPos: the whole caption stays in the frame', () => {
   })
   it('a caption wider than the frame is centred across', () => {
     expect(clampCaptionPos({ x: 0.1, y: 0.5 }, 1000, 50, 960, 540).x).toBe(0.5)
+  })
+})
+
+describe('setTrackPosition: the track position in Style (owner amendment A3)', () => {
+  const strip = (d: Timeline) => JSON.stringify(cap(d).cues.map(({ pos: _p, ...c }) => c))
+  it('one edit centres every caption of the track at X / Y and changes nothing else', () => {
+    const d0 = withCues()
+    const d1 = ok(setTrackPosition(d0, cap(d0).id, { x: 0.5, y: 0.2 }))
+    expect(styleOf(cap(d1)).pos).toEqual({ x: 0.5, y: 0.2 })
+    expect(cap(d1).cues.map((c) => resolvedPos(cap(d1), c))).toEqual([{ x: 0.5, y: 0.2 }, { x: 0.5, y: 0.2 }, { x: 0.5, y: 0.2 }])
+    expect(cap(d1).cues.every((c) => !('pos' in c))).toBe(true)              // stored once, on the style
+    expect(strip(d1)).toBe(strip(d0))                                       // text, times, ids, order unchanged
+    const { pos: _p, ...rest } = styleOf(cap(d1))
+    expect(rest).toEqual(styleOf(cap(d0)))                                  // the rest of the style unchanged
+    expect(JSON.stringify(d1.tracks.filter((t) => t.kind !== 'caption'))).toBe(JSON.stringify(d0.tracks.filter((t) => t.kind !== 'caption')))
+    expect(styleOf(cap(d0)).pos).toBeUndefined()                            // the original document is untouched
+  })
+  it('captions dragged before adopt it: their own places are cleared in the same edit', () => {
+    let d = ok(setCuePosition(withCues(), 'q_1', { x: 0.1, y: 0.1 }))
+    d = ok(setCuePosition(d, 'q_3', { x: 0.9, y: 0.9 }))
+    const d1 = ok(setTrackPosition(d, cap(d).id, { x: 0.4, y: 0.7 }))
+    expect(cap(d1).cues.map((c) => c.pos)).toEqual([undefined, undefined, undefined])
+    expect(visibleCaptions(d1, 1 * S)[0]!.pos).toEqual({ x: 0.4, y: 0.7 })
+    expect(visibleCaptions(d1, 5 * S)[0]!.pos).toEqual({ x: 0.4, y: 0.7 })
+    // the same X / Y again still clears places dragged since
+    const d2 = ok(setCuePosition(d1, 'q_2', { x: 0.2, y: 0.2 }))
+    expect(cue(ok(setTrackPosition(d2, cap(d2).id, { x: 0.4, y: 0.7 })), 'q_2').pos).toBeUndefined()
+  })
+  it('a caption dragged afterwards overrides it for that caption only', () => {
+    const d1 = ok(setTrackPosition(withCues(), cap(withCues()).id, { x: 0.5, y: 0.2 }))
+    const d2 = ok(setCuePosition(d1, 'q_2', { x: 0.8, y: 0.6 }))
+    expect(visibleCaptions(d2, 3 * S).map((v) => [v.pos, v.own])).toEqual([[{ x: 0.8, y: 0.6 }, true]])
+    expect(visibleCaptions(d2, 1 * S).map((v) => [v.pos, v.own])).toEqual([[{ x: 0.5, y: 0.2 }, false]])
+    expect(styleOf(cap(d2)).pos).toEqual({ x: 0.5, y: 0.2 })
+    // the caption's own Default returns it to the track position
+    expect(visibleCaptions(ok(setCuePosition(d2, 'q_2', null)), 3 * S)[0]!.pos).toEqual({ x: 0.5, y: 0.2 })
+  })
+  it('null restores the style place for every caption: the document equals the one before', () => {
+    const d0 = withCues()
+    let d = ok(setTrackPosition(d0, cap(d0).id, { x: 0.3, y: 0.3 }))
+    d = ok(setCuePosition(d, 'q_1', { x: 0.9, y: 0.1 }))
+    const d2 = ok(setTrackPosition(d, cap(d).id, null))
+    expect('pos' in cap(d2).style).toBe(false)
+    expect(sameTimeline(d2, d0)).toBe(true)
+    expect(visibleCaptions(d2, 1 * S)[0]!.pos).toBeNull()
+  })
+  it('nothing to change is no edit; values are kept in the frame; locked or unknown tracks are refused', () => {
+    const d0 = withCues()
+    const id = cap(d0).id
+    expect(ok(setTrackPosition(d0, id, null))).toBe(d0)
+    const d1 = ok(setTrackPosition(d0, id, { x: 0.5, y: 0.5 }))
+    expect(ok(setTrackPosition(d1, id, { x: 0.5, y: 0.5 }))).toBe(d1)
+    expect(styleOf(cap(ok(setTrackPosition(d0, id, { x: -1, y: 1.23456 })))).pos).toEqual({ x: 0, y: 1 })
+    expect(styleOf(cap(ok(setTrackPosition(d0, id, { x: 0.123456, y: 0.5 })))).pos).toEqual({ x: 0.1235, y: 0.5 })
+    expect(setTrackPosition(d0, id, { x: Number.POSITIVE_INFINITY, y: 0.5 }).ok).toBe(false)
+    expect(setTrackPosition(d0, 'nope', { x: 0.5, y: 0.5 }).ok).toBe(false)
+    const dl = withCues(); cap(dl).locked = true
+    expect(setTrackPosition(dl, cap(dl).id, { x: 0.5, y: 0.5 }).ok).toBe(false)
+  })
+  it('other style edits keep the track position; other caption tracks are not changed', () => {
+    const d0 = ok(addCaptionTrack(withCues()))
+    const [a, b] = captionTracks(d0)
+    const d1 = ok(setTrackPosition(d0, a!.id, { x: 0.5, y: 0.2 }))
+    expect(styleOf(captionTracks(ok(setCaptionStyle(d1, a!.id, { size: 70 })))[0]!).pos).toEqual({ x: 0.5, y: 0.2 })
+    expect(JSON.stringify(captionTracks(d1)[1])).toBe(JSON.stringify(b))
+  })
+  it('stylePlaceCentre: the start value for a field typed alone', () => {
+    const st = styleOf(cap(withCues()))                                     // bottom, margin 60, size 54
+    expect(stylePlaceCentre(st, 1080)).toEqual({ x: 0.5, y: Math.round((1080 - 60 - 27) / 1080 * 10_000) / 10_000 })
+    expect(stylePlaceCentre({ ...st, position: 'top' }, 1080).y).toBe(Math.round(87 / 1080 * 10_000) / 10_000)
+    expect(stylePlaceCentre({ ...st, position: 'middle' }, 1080).y).toBe(0.5)
   })
 })

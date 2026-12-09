@@ -20,8 +20,14 @@ q_3 "Third one" 4–6 s (track style: bottom, margin 60, Inter 54).
   H. Export path: the saved timeline's ASS file (captions.write_ass at the sequence size, the file M7 burns
      in) rendered with libass onto 1920×1080 and 1280×720 frames puts the caption's ink at the same
      frame-relative place as the preview (moved q_1 and default q_2).
+  I. Track position (owner amendment A3), in the Style panel: empty X / Y at first; typing X and then Y
+     moves every caption of the track (one revision each, autosaved), and q_1's own dragged place is cleared
+     so it moves too; text, times, clips unchanged. Dragging q_2 afterwards moves only q_2. Undo / Redo for
+     the drag and for the track position. Changing X / Y again brings q_2 back with the others. Reload keeps
+     it. Preview at two window sizes and libass at 1920×1080 and 1280×720 agree. "Default position" in Style
+     puts every caption back at the style place in one revision, and Undo brings the track position back.
 
-Writes screenshots 98–100 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
+Writes screenshots 98–101 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_caption_position.py
 """
 import io
@@ -156,7 +162,16 @@ def main() -> int:
                 page.wait_for_timeout(400)
 
             def select_cue(cid):
-                page.locator(f"[data-cue-row={cid}] .cue-num").click()
+                num = page.locator(f"[data-cue-row={cid}] .cue-num")
+                num.click()
+                try:
+                    page.wait_for_selector(f"[data-cue-overlay={cid}] .qp-caption-text", timeout=2000)
+                except Exception:
+                    # Existing list behaviour (not part of this change): on a partly visible row, mouse-down
+                    # focuses the row, which selects it and scrolls the list before mouse-up, so the click
+                    # (and its seek) is lost. The row is now in place; the second click seeks.
+                    notes.setdefault("second_click_needed", []).append(cid)
+                    num.click()
                 page.wait_for_selector(f"[data-testid=caption-overlay][data-fonts=ready] [data-cue-overlay={cid}] .qp-caption-text", timeout=20000)
                 page.wait_for_function("() => document.fonts.status === 'loaded'")
                 page.wait_for_timeout(300)
@@ -373,6 +388,160 @@ def main() -> int:
             canvas = Image.new("RGB", (1940, 560), (40, 40, 48))
             canvas.paste(pv, (10, 10)); canvas.paste(lb, (970, 10))
             canvas.save(OUT / "100-m6-caption-position-preview-vs-libass.png")
+            # ── I. Track position in the Style panel (owner amendment A3) ────────────────────
+            px, py = page.locator("[data-testid=track-pos-x]"), page.locator("[data-testid=track-pos-y]")
+
+            def src(cid):
+                return page.locator(f"[data-cue-overlay={cid}]").get_attribute("data-pos-source")
+
+            def track_of(d):
+                return next(t for t in d["timeline"]["tracks"] if t["kind"] == "caption")
+
+            def at_each(want):
+                """Select every caption in turn: (data-pos-source, preview centre) and whether it is on `want`."""
+                out = {}
+                for cid in ("q_1", "q_2", "q_3"):
+                    select_cue(cid)
+                    out[cid] = (src(cid), rel(cid))
+                return out, all(sv == "track" and close(r_, want, 0.003) for sv, r_ in out.values())
+
+            def type_into(loc, value):
+                loc.fill(value); loc.press("Enter"); page.wait_for_timeout(300)
+
+            I = {}
+            d0 = saved()
+            chk["I_fields_empty_while_unset"] = (px.input_value() == "" and py.input_value() == "" and "pos" not in track_of(d0)["style"]
+                                                 and px.get_attribute("placeholder") == "50")
+            I["placeholder_y"] = py.get_attribute("placeholder")
+            r0 = d0["sequence"]["revision"]
+            had_own = cues_of(d0)["q_1"].get("pos")
+            type_into(px, "50")
+            d1 = wait_saved(lambda d: "pos" in track_of(d)["style"])
+            page.wait_for_timeout(1200)
+            d1 = saved()
+            I["after_x"] = {"style_pos": track_of(d1)["style"].get("pos"), "revision": d1["sequence"]["revision"]}
+            type_into(py, "20")
+            d2 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.2})
+            page.wait_for_timeout(1200)
+            d2 = saved()
+            want = (0.5, 0.2)
+            each, all_on = at_each(want)
+            I["after_xy"] = {"style_pos": track_of(d2)["style"].get("pos"), "revision": d2["sequence"]["revision"], "each": each}
+            strip = lambda d: {k: {x: y for x, y in v.items() if x != "pos"} for k, v in cues_of(d).items()}
+            chk["I_global_xy_moves_every_caption_one_revision_each"] = (
+                all_on and track_of(d1)["style"]["pos"] == {"x": 0.5, "y": round(993 / 1080, 4)} and I["placeholder_y"] == "91.9"
+                and d1["sequence"]["revision"] == r0 + 1 and d2["sequence"]["revision"] == r0 + 2)
+            chk["I_individually_moved_caption_adopts_the_global_position"] = (
+                had_own is not None and all("pos" not in c for c in cues_of(d1).values()) and each["q_1"][0] == "track")
+            chk["I_only_positions_changed"] = (strip(d2) == strip(d0) and clips_of(d2) == clips_of(d0)
+                                               and [t["id"] for t in d2["timeline"]["tracks"]] == [t["id"] for t in d0["timeline"]["tracks"]]
+                                               and {k: v for k, v in track_of(d2)["style"].items() if k != "pos"} == track_of(d0)["style"])
+            page.locator("[data-testid=track-default-position]").scroll_into_view_if_needed(); page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT / "101-m6-caption-track-position.png"))
+
+            # drag one caption afterwards: only it moves
+            select_cue("q_2")
+            rq = saved()["sequence"]["revision"]
+            drag_caption("q_2", 0.2 * frame()["width"], 0.4 * frame()["height"])
+            d3 = wait_saved(lambda d: "pos" in cues_of(d)["q_2"])
+            page.wait_for_timeout(1200)
+            d3 = saved()
+            q2_own = cues_of(d3)["q_2"].get("pos")
+            q2_rel = rel("q_2"); q2_src = src("q_2")
+            others = {}
+            for cid in ("q_1", "q_3"):
+                select_cue(cid); others[cid] = (src(cid), rel(cid))
+            I["drag_q2"] = {"own": q2_own, "rel": q2_rel, "others": others, "revision": d3["sequence"]["revision"]}
+            chk["I_drag_after_global_moves_only_that_caption"] = (
+                q2_own is not None and q2_src == "cue" and close(q2_rel, (q2_own["x"], q2_own["y"]), 0.003)
+                and close((q2_own["x"], q2_own["y"]), (0.7, 0.6), 0.01)
+                and all(sv == "track" and close(r_, want, 0.003) for sv, r_ in others.values())
+                and track_of(d3)["style"]["pos"] == {"x": 0.5, "y": 0.2} and d3["sequence"]["revision"] == rq + 1
+                and sum(1 for c in cues_of(d3).values() if "pos" in c) == 1)
+
+            # Undo / Redo: the drag, then the track position (Y), then forward again
+            undo.click(); page.wait_for_timeout(300)
+            u1 = wait_saved(lambda d: "pos" not in cues_of(d)["q_2"])
+            select_cue("q_2"); u1_view = (src("q_2"), rel("q_2"))
+            undo.click(); page.wait_for_timeout(300)
+            u2 = wait_saved(lambda d: track_of(d)["style"].get("pos") == track_of(d1)["style"]["pos"])
+            u2_view = (src("q_2"), rel("q_2")); y_field_u2 = py.input_value()
+            redo.click(); page.wait_for_timeout(300)
+            r1 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.2})
+            r1_view = (src("q_2"), rel("q_2"))
+            redo.click(); page.wait_for_timeout(300)
+            r2 = wait_saved(lambda d: cues_of(d)["q_2"].get("pos") == q2_own)
+            r2_view = (src("q_2"), rel("q_2"))
+            y_only = track_of(d1)["style"]["pos"]
+            I["undo_redo"] = {"u1": u1_view, "u2": u2_view, "r1": r1_view, "r2": r2_view, "y_field_after_undo": y_field_u2, "saved": [track_of(u2)["style"].get("pos"), track_of(r1)["style"].get("pos"), cues_of(r2)["q_2"].get("pos")]}
+            chk["I_undo_redo_drag_and_global"] = (
+                "pos" not in cues_of(u1)["q_2"] and u1_view[0] == "track" and close(u1_view[1], want, 0.003)
+                and track_of(u2)["style"]["pos"] == y_only and close(u2_view[1], (y_only["x"], y_only["y"]), 0.003)
+                and y_field_u2 == str(round(y_only["y"] * 1000) / 10)
+                and track_of(r1)["style"]["pos"] == {"x": 0.5, "y": 0.2} and close(r1_view[1], want, 0.003) and r1_view[0] == "track"
+                and cues_of(r2)["q_2"].get("pos") == q2_own and r2_view[0] == "cue" and close(r2_view[1], (q2_own["x"], q2_own["y"]), 0.003))
+            page.wait_for_timeout(1500)
+
+            # applying X / Y again brings the dragged caption back with the others
+            ra = saved()["sequence"]["revision"]
+            type_into(py, "80")
+            d4 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.8})
+            page.wait_for_timeout(1200)
+            d4 = saved()
+            want = (0.5, 0.8)
+            each4, all_on4 = at_each(want)
+            I["reapply"] = {"each": each4, "revision": d4["sequence"]["revision"]}
+            chk["I_reapplying_clears_later_drags"] = (all_on4 and all("pos" not in c for c in cues_of(d4).values())
+                                                      and d4["sequence"]["revision"] == ra + 1)
+
+            # reload
+            open_seq()
+            each5, all_on5 = at_each(want)
+            I["reload"] = each5
+            chk["I_kept_after_reload"] = (all_on5 and px.input_value() == "50" and py.input_value() == "80")
+
+            # preview at two window sizes and libass at two output sizes
+            trk = track_of(saved())
+            cmp_ = {}
+            for cid, at_us in (("q_1", 1 * S), ("q_3", 5 * S)):
+                select_cue(cid)
+                views = {}
+                for vw, vh in ((1600, 1000), (2200, 1400)):
+                    page.set_viewport_size({"width": vw, "height": vh}); page.wait_for_timeout(800)
+                    views[f"{vw}x{vh}"] = ink_rel()
+                page.set_viewport_size({"width": 1600, "height": 1000}); page.wait_for_timeout(800)
+                cmp_[cid] = {"preview_ink_rel": views}
+                for w, h in ((1920, 1080), (1280, 720)):
+                    img, _ = LR.render(write_ass(trk, 1920, 1080), w, h, at_us / S, fontsdir)
+                    t_, b_, l_, r_ = LR.ink_box(img)
+                    lib = ((l_ + r_) / 2 / w, (t_ + b_) / 2 / h)
+                    cmp_[cid][f"libass_{w}x{h}_rel"] = lib
+                    cmp_[cid][f"max_diff_{w}x{h}"] = (round(max(abs(lib[0] - v[0]) for v in views.values()), 4),
+                                                       round(max(abs(lib[1] - v[1]) for v in views.values()), 4))
+            I["export"] = cmp_
+            chk["I_preview_and_libass_match_at_several_sizes"] = all(
+                cmp_[c][f"max_diff_{w}x{h}"][0] <= 0.006 and cmp_[c][f"max_diff_{w}x{h}"][1] <= 0.008
+                for c in ("q_1", "q_3") for (w, h) in ((1920, 1080), (1280, 720)))
+
+            # Default position in Style: every caption back at the style place, one revision; Undo restores
+            rb = saved()["sequence"]["revision"]
+            page.locator("[data-testid=track-default-position]").click(); page.wait_for_timeout(300)
+            d6 = wait_saved(lambda d: "pos" not in track_of(d)["style"])
+            page.wait_for_timeout(1200)
+            d6 = saved()
+            back = {}
+            for cid in ("q_1", "q_2"):
+                select_cue(cid); back[cid] = (src(cid), rel(cid))
+            fields_empty = px.input_value() == "" and py.input_value() == ""
+            undo.click(); page.wait_for_timeout(300)
+            d7 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.8})
+            I["default"] = {"back": back, "revision": d6["sequence"]["revision"]}
+            chk["I_default_position_restores_the_style_place_then_undo"] = (
+                all(sv == "style" and close(r_, default_q1, 0.006) for sv, r_ in back.values()) and fields_empty
+                and all("pos" not in c for c in cues_of(d6).values()) and d6["sequence"]["revision"] == rb + 1
+                and src("q_2") == "track" and close(rel("q_2"), want, 0.003) and track_of(d7)["style"]["pos"] == {"x": 0.5, "y": 0.8})
+            notes["I"] = I
+            page.wait_for_timeout(2500)
             chk["no_console_errors"] = not results["console_errors"]
             browser.close()
     finally:

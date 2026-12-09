@@ -59,7 +59,7 @@ export interface AudioTrack {
 }
 export interface CaptionTrack {
   id: string; kind: 'caption'; name: string; language: string; hidden: boolean; locked: boolean
-  style: Record<string, string | number | boolean>
+  style: Record<string, string | number | boolean | CuePos>
   cues: CaptionCue[]
 }
 export type Track = VideoTrack | AudioTrack | CaptionTrack

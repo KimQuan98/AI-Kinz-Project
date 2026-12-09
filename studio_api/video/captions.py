@@ -14,8 +14,9 @@ ASS writer (§3.6): the file M7 gives to libass. User text can never form an
 override tag: every backslash is followed by U+2060 WORD JOINER, braces become
 libass's literal-brace escapes, and the only tags in a dialogue line are the
 writer's own {\\fnNoto Sans SC}…{\\fn} fallback runs, made from the font cmap,
-and, for a caption moved in the frame, one leading {\\an5\\pos(x,y)} made from
-its validated position in whole pixels of the output size.
+and, for a caption placed in the frame, one leading {\\an5\\pos(x,y)} made from
+its validated position (its own pos, else its track's style.pos) in whole
+pixels of the output size.
 """
 from __future__ import annotations
 
@@ -151,7 +152,7 @@ def write_ass(track: dict, width: int, height: int) -> str:
              "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for c in track["cues"]:
         lines.append(f"Dialogue: 0,{_ts(c['start_us'])},{_ts(c['end_us'])},Default,,0,0,0,,"
-                     + position_tag(c.get("pos"), width, height) + dialogue_text(c["text"], style["font"]))
+                     + position_tag(c.get("pos") or style.get("pos"), width, height) + dialogue_text(c["text"], style["font"]))
     return "\n".join(lines) + "\n"
 
 

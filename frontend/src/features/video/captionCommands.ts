@@ -23,6 +23,8 @@ export interface CaptionStyle {
   font: CaptionFont; size: number; color: string; outline: string; outline_px: number
   bold: boolean; box: boolean; box_color: string; box_opacity: number; position: 'top' | 'middle' | 'bottom'
   margin_v: number; max_chars_per_line: number
+  /** The track's position (owner amendment A3): absent = the style's place. Not in DEFAULT_STYLE. */
+  pos?: CuePos
 }
 export const DEFAULT_STYLE: CaptionStyle = {
   font: 'Inter', size: 54, color: '#FFFFFF', outline: '#000000', outline_px: 3, bold: false, box: false,
@@ -152,6 +154,43 @@ export function setCuePosition(doc0: Timeline, id: string, pos: CuePos | null): 
   const g = cueTrack(doc, id)!
   if (next) g.cue.pos = next
   else delete g.cue.pos
+  return { ok: true, doc }
+}
+
+/** Where a caption is centred, as frame fractions: its own position, else its track's position, else
+ *  null (the style's place: Bottom / Middle / Top and the vertical margin). */
+export const resolvedPos = (t: CaptionTrack, c: CaptionCue): CuePos | null => c.pos ?? styleOf(t).pos ?? null
+
+/** The approximate centre of a one-line caption at the style's place (no position set), as frame
+ *  fractions: the starting value for the X / Y fields when only one of them is typed. */
+export function stylePlaceCentre(style: CaptionStyle, seqH: number): CuePos {
+  const half = style.size / 2
+  const y = style.position === 'middle' ? 0.5
+    : style.position === 'top' ? (style.margin_v + half) / seqH : (seqH - style.margin_v - half) / seqH
+  return { x: 0.5, y: Math.round(Math.min(1, Math.max(0, y)) * 10_000) / 10_000 }
+}
+
+/** The track's position (owner amendment A3), one edit: every caption of the track is centred on `pos`
+ *  (frame fractions), and individual positions on the track are cleared so no caption stays behind. `null`
+ *  restores the style's place for every caption of the track (the track position and all individual
+ *  positions removed). Text, times, durations and tracks are unchanged. Nothing to change = no edit. */
+export function setTrackPosition(doc0: Timeline, trackId: string, pos: CuePos | null): EditResult {
+  const t0 = track(doc0, trackId)
+  if (!t0) return { ok: false, error: 'Caption track not found.' }
+  if (t0.locked) return locked(t0)
+  if (pos && !(Number.isFinite(pos.x) && Number.isFinite(pos.y))) return { ok: false, error: 'That is not a place in the frame.' }
+  const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000
+  const next = pos ? { x: clamp(pos.x), y: clamp(pos.y) } : null
+  const cur = styleOf(t0).pos ?? null
+  const same = next === null ? cur === null : cur !== null && cur.x === next.x && cur.y === next.y
+  if (same && !t0.cues.some((c) => c.pos)) return { ok: true, doc: doc0 }
+  const doc = clone(doc0)
+  const t = track(doc, trackId)!
+  const style = { ...t.style }
+  if (next) style.pos = next
+  else delete style.pos
+  t.style = style
+  for (const c of t.cues) delete c.pos
   return { ok: true, doc }
 }
 

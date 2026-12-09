@@ -5,6 +5,10 @@ keeps it closed and in range; the ASS writer (the file M7 gives to libass) turns
 {\\an5\\pos(x,y)} tag in whole pixels of the output size. A cue without `pos` is written exactly as before.
 The libass renders below are the same burn-in path M7 uses; they show the caption lands on the stored
 point at two output sizes.
+
+Owner amendment A3 adds the track's position: style.pos (same shape) centres every caption of the track that
+has no pos of its own. Precedence: the cue's pos, else the track's style.pos, else the style's place
+(position and margin_v), as before.
 """
 import copy
 import sys
@@ -132,3 +136,54 @@ def test_libass_keeps_the_default_place_for_a_caption_that_was_not_moved():
     img, _ = L.render(captions.write_ass(_track(("HHHH", None)), 1920, 1080), 1920, 1080, 0.5)
     t, b, l, r = L.ink_box(img)
     assert abs((l + r) / 2 - 960) < 6 and 1080 - 60 - 30 < b <= 1080 - 60    # bottom-centred above margin_v 60
+
+
+# ── the track position (owner amendment A3) ─────────────────────────────────
+
+def _with_track_pos(pos, cue_pos=None):
+    raw = copy.deepcopy(_base())
+    raw["tracks"][2].setdefault("style", {})["pos"] = pos
+    if cue_pos is not None:
+        raw["tracks"][2]["cues"][0]["pos"] = cue_pos
+    return raw
+
+
+def test_the_track_position_is_kept_and_validates_again_to_the_same_document():
+    doc, _, _ = validate_timeline(_with_track_pos({"x": 0.5, "y": 0.2}), LOOKUP)
+    assert doc["tracks"][2]["style"]["pos"] == {"x": 0.5, "y": 0.2}
+    assert all("pos" not in c for c in doc["tracks"][2]["cues"])                       # stored once, on the style
+    again, _, _ = validate_timeline(doc, LOOKUP)
+    assert canonical_json(again) == canonical_json(doc)
+
+
+def test_a_style_without_a_position_is_unchanged():
+    doc, _, _ = validate_timeline(_base(), LOOKUP)
+    assert "pos" not in doc["tracks"][2]["style"]
+    doc2, _, _ = validate_timeline(_with_track_pos(None), LOOKUP)
+    assert canonical_json(doc2) == canonical_json(doc)
+
+
+@pytest.mark.parametrize("pos,expected", [
+    ({"x": 1.5, "y": 0.5}, "between"), ({"x": 0.5, "y": float("inf")}, "number"), ({"y": 0.5}, "required"),
+    ({"x": 0.5, "y": 0.5, "z": 0}, "unknown field"), ("bottom", "object"),
+])
+def test_a_bad_track_position_is_refused(pos, expected):
+    with pytest.raises(TimelineError) as ei:
+        validate_timeline(_with_track_pos(pos), LOOKUP)
+    assert expected in ei.value.message and ".style.pos" in ei.value.path, (ei.value.message, ei.value.path)
+
+
+def test_the_writer_places_every_caption_at_the_track_position_unless_it_has_its_own():
+    tr = _track(("One", None), ("Own", {"x": 0.25, "y": 0.3}), ("Three", None), pos={"x": 0.5, "y": 0.2})
+    assert dialogue(captions.write_ass(tr, 1920, 1080)) == [
+        "{\\an5\\pos(960,216)}One", "{\\an5\\pos(480,324)}Own", "{\\an5\\pos(960,216)}Three"]
+    assert dialogue(captions.write_ass(tr, 1280, 720))[0] == "{\\an5\\pos(640,144)}One"
+
+
+@pytest.mark.parametrize("w,h", [(1920, 1080), (1280, 720)])
+def test_libass_draws_captions_without_their_own_place_at_the_track_position(w, h):
+    tr = _track(("HHHH", None), ("HH", None), pos={"x": 0.3, "y": 0.25})
+    for at in (0.5, 2.5):                                                               # each caption in turn
+        img, _ = L.render(captions.write_ass(tr, 1920, 1080), w, h, at)                 # written at the sequence size
+        cx, cy, box = _centre(img)
+        assert abs(cx - 0.3) < 0.006 and abs(cy - 0.25) < 0.02, (w, h, at, cx, cy, box)

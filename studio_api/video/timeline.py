@@ -332,8 +332,8 @@ def _duck(v, path):
 
 def _caption_style(v, path):
     v = _obj(v, path, ("font", "size", "color", "outline", "outline_px", "bold", "box", "box_color",
-                       "box_opacity", "position", "margin_v", "max_chars_per_line"))
-    return {"font": _choice(v.get("font", "Inter"), f"{path}.font", FONTS),
+                       "box_opacity", "position", "margin_v", "max_chars_per_line", "pos"))
+    out = {"font": _choice(v.get("font", "Inter"), f"{path}.font", FONTS),
             "size": _int(v.get("size", 54), f"{path}.size", 12, 200),
             "color": _color(v.get("color", "#FFFFFF"), f"{path}.color"),
             "outline": _color(v.get("outline", "#000000"), f"{path}.outline"),
@@ -345,12 +345,18 @@ def _caption_style(v, path):
             "position": _choice(v.get("position", "bottom"), f"{path}.position", POSITIONS),
             "margin_v": _int(v.get("margin_v", 60), f"{path}.margin_v", 0, 1000),
             "max_chars_per_line": _int(v.get("max_chars_per_line", 42), f"{path}.max_chars_per_line", 16, 80)}
+    # The track's position (owner amendment A3): every caption of the track without its own pos is centred
+    # here. Absent (or null) = the style's place (position and margin_v), as before.
+    if v.get("pos") is not None:
+        out["pos"] = _cue_pos(v["pos"], f"{path}.pos")
+    return out
 
 
 def _cue_pos(v, path):
     """Where one caption is drawn: the centre of its text block as fractions of the frame (0 = left / top,
     1 = right / bottom), so it is the same at every preview size and output resolution. Without it the
-    caption is placed by its track's style (position and margin_v), as before."""
+    caption is placed by its track's position (style.pos) if it has one, else by the style's place
+    (position and margin_v), as before."""
     v = _obj(v, path, ("x", "y"), ("x", "y"))
     return {"x": _num(v["x"], f"{path}.x", 0, 1), "y": _num(v["y"], f"{path}.y", 0, 1)}
 

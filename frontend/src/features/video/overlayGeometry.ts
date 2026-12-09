@@ -7,7 +7,7 @@
 // margins 5% of the width; the outline is a stroke of outline_px, or a box.
 import type { CSSProperties } from 'react'
 import type { CaptionTrack, CuePos, Timeline } from '../../types/video'
-import { captionTracks, cueAt, type CaptionStyle } from './captionCommands'
+import { captionTracks, cueAt, resolvedPos, type CaptionStyle } from './captionCommands'
 import { captionFontFamily } from './captionFonts'
 import { type FontCoverage, fontRuns } from './captionRules'
 
@@ -74,12 +74,14 @@ export function overlayRuns(text: string, style: CaptionStyle, cov: FontCoverage
 }
 
 /** The visible cue of every shown caption track at the playhead. */
-export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string; pos: CuePos | null }[] {
-  const out: { track: CaptionTrack; text: string; id: string; pos: CuePos | null }[] = []
+/** The caption shown on each visible caption track at `atUs`, with where it is centred: `pos` is its own
+ *  position, else its track's (owner amendment A3), else null (the style's place); `own` says which. */
+export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string; pos: CuePos | null; own: boolean }[] {
+  const out: { track: CaptionTrack; text: string; id: string; pos: CuePos | null; own: boolean }[] = []
   for (const t of captionTracks(doc)) {
     if (t.hidden) continue
     const c = cueAt(t, atUs)
-    if (c) out.push({ track: t, text: c.text, id: c.id, pos: c.pos ?? null })
+    if (c) out.push({ track: t, text: c.text, id: c.id, pos: resolvedPos(t, c), own: !!c.pos })
   }
   return out
 }
