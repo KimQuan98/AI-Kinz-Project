@@ -76,7 +76,7 @@ CHILD = textwrap.dedent(r"""
 
     from studio_api import capabilities
     caps = {c["id"]: c["status"] for c in capabilities.report(force=True)["capabilities"]}
-    out["captions_cap"], out["whisper_cap"] = caps.get("captions"), caps.get("whisper")
+    out["captions_cap"], out["transcription_cap"] = caps.get("captions"), caps.get("transcription")
     import studio_api.models as models
     out["models_empty"] = not any(models.models_dir().iterdir())
     out["asr_modules_loaded"] = sorted(m for m in sys.modules if m.split(".")[0] in BLOCKED)
@@ -102,7 +102,7 @@ def check(out: dict) -> None:
     assert out["round_trip"] is True
     assert out["ass_golden"] is True
     assert out["captions_cap"] == "available"
-    assert out["whisper_cap"] == "missing"
+    assert out["transcription_cap"] == "missing"     # no verified model in this data folder
     assert out["models_empty"] is True
     assert out["asr_modules_loaded"] == []
 

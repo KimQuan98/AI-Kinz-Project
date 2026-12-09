@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). S5 not started. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"): one §10.7 row, T1 (word-timing p95), fails since the S4 region decoding and needs the owner's decision. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -55,7 +55,7 @@ A living report: each milestone adds its section with the results that were actu
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
-| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. |
+| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -4132,6 +4132,269 @@ The independent review of round 2 (`1163327`, `3d0f668`) accepted owner amendmen
 - **This housekeeping commit is documentation only.** It also corrects the round 2 wording: `3:59:59:29` (30 fps) and `3:59:59:239` (240 fps) are end timecodes at the start of the last frame before four hours, because cue ends are exclusive.
 - **Still open:** caption/audio synchronisation is deferred and unresolved.
 - **Not started:** S5 (closeout), M7, M8, Reels & Shorts and the AI Generator. S5 starts only on the owner's separate instruction, and M6 is accepted only after S5.
+
+### S5: Closeout (end-to-end, accessibility, full regression, §10.7)
+
+Authorised by the owner on 2026-12-09, starting from HEAD `78b37a0` (plan §10.5–§10.7 and the S5 row of §14). **S5 is implemented in one commit (this one) and awaits independent review.** It is not accepted, and M6 is not accepted until it is. M7 has not started.
+
+- **Not changed:** the approved architecture, the schema, the packages and dependencies. No new feature and no M7 work.
+- **Preserved:** the accepted A3 behaviour (individual and global caption position, Default placement, responsive caption rows, the 30/240 fps timecode fixes) and A1 (no per-caption maximum).
+- **Still open:** caption/audio synchronisation stays deferred and unresolved. S5 does not touch it.
+- **Not used:** `Testing123.mp4`. Only the approved generated fixtures and test assets were used.
+- **One failure is reported, not fixed:** the word-timing gate T1 (below).
+
+#### Capability corrections (`studio_api/capabilities.py`)
+
+The capability report on the Home page and in the Model Center now matches what is built and tested:
+
+| Entry | Before S5 | After S5 |
+|---|---|---|
+| Transcription | `whisper`: checked for `openai-whisper`, a package the Studio does not use | `transcription`, built from `video/asr.report()` (package versions read with `importlib.metadata`, the engine never imported). It is **available** with the tested versions and an installed model, **untested** (new status, badge "Untested combination") for other versions, and **missing** otherwise. Two new tests show it follows the ASR report and gives the same answer as the transcription endpoint. |
+| Burned-in captions (`subtitles`) | **available** whenever FFmpeg's libass filter was present, although nothing exports a video yet | **not_implemented**, phase 3: "Exporting a video, with or without burned-in captions, arrives in M7." |
+| Video analysis | **not_implemented**, "Arrives in Phase 3.", although M4 built it | **available** (M4): scenes, silence, loudness, noise and shake, with Silero speech detection when installed |
+| Ken Burns | **available** whenever FFmpeg was present, "Works in the original app today" (that app was removed) | **not_implemented**, phase 4 |
+| DALL·E 3, Kling | Detail mentioned the removed "original app" and "desktop" | "Disabled until API keys can be stored securely (Phase 4)." |
+
+- The Home page's Video card shows the statuses of FFmpeg, video analysis, captions and transcription. Its text no longer offers what M7 will add: "Exporting a video arrives in M7."
+- `video/jobs.py` lists `video.stabilize` as an M7 job, as in plan §11 (it said "M6/M7").
+- `tests/test_v2_api.py::test_capabilities_are_honest` asserts every correction above. `tests/test_captions_core_only.py` checks that `transcription` is `missing` in the core-only install.
+
+#### Accessibility (axe-core 4.14.1)
+
+The gate: zero serious and zero critical findings in every scanned state; every moderate or minor finding gets a decision.
+
+New scans in S5 (25 states in all, up from 14):
+
+- `phase3_m6_keyboard_a11y`:
+  - caption position set (Default placement not in use);
+  - caption position reset (Default placement in use);
+  - the delete-sequence confirm;
+  - the delete-file dialog;
+  - the conflict dialog.
+- `phase3_m6_flow`, the speech-to-text states:
+  - the Captions tab with speech-to-text unavailable;
+  - the transcription panel with a transcript;
+  - the generate-captions dialog;
+  - the spoken-language mismatch warning;
+  - the clear-transcript confirm during a run.
+- `phase3_m5_flow`: the Apply Auto Edit confirm.
+
+**The new scans found two serious problems, fixed in S5 before the final run:**
+
+1. **`label-content-name-mismatch` (serious), caption cues on the timeline.**
+   - The accessible name cut the caption text at 60 characters ("Caption “…60 characters…” on Captions, …"), while the cue shows the whole text. WCAG 2.5.3 needs the visible text inside the name. Speech-to-text captions are often longer than 60 characters, which is why only the transcription states found it.
+   - The cause was confirmed with a stand-alone page: a long English name fails; short and long Chinese names without truncation pass.
+   - **Fix:** `cueName` (`frontend/src/features/video/a11y.ts`) keeps the full text, with whitespace collapsed. A vitest case covers a caption over 60 characters.
+2. **`color-contrast` (serious), the Auto Edit plan.**
+   - An operation that is switched off was drawn at 70 % opacity, which put its grey evidence text at 3.27:1 (4.5:1 needed).
+   - **Fix:** no opacity. A switched-off operation keeps its unchecked box and now has a dashed grey left edge (`frontend/src/styles/video-studio.css`). Screenshot `33-auto-edit-confirm.png` is updated and shows it.
+
+**Final result:** 25 states; **0 critical, 0 serious**; 1 moderate.
+
+| Finding | Where | Decision |
+|---|---|---|
+| `heading-order` (moderate), 1 node: `section[aria-label="Import captions"] > h4` | Only while the clear-transcript confirm is open | **Accepted for M6, recorded for the M8 accessibility gate.** The confirm is rendered inside the Captions panel, so its `h2` comes before the panel's `h4` headings in the DOM. While it is open it is modal (focus is trapped and Escape returns focus). The fix is to render dialogs at the document root, a structural change to every dialog that S5 does not make. No other state has the finding. |
+
+There were no minor findings. The per-state results are in `e2e-m6-keyboard-results.json`, `e2e-m6-results.json` and `e2e-m5-results.json` (key `axe`).
+
+#### End-to-end additions
+
+- **Caption two-tab conflict (plan §10.5 step 10), new in `phase3_m6_flow`.**
+  - A caption on its own track is put through the API, and the track is chosen in both tabs.
+  - Tab A edits and saves. Tab B is told the sequence changed elsewhere, edits anyway, and its save gets 409; the dialog opens (`109-m6-caption-conflict-dialog.png`). "Keep mine" saves tab B's text as a new revision.
+  - Checks: `caption_conflict_other_tab_notified`, `caption_conflict_409_opens_dialog`, `caption_conflict_keep_mine_saves_b`.
+- **The 409 in the console.** The deliberate 409 makes Edge log one "Failed to load resource" error. `phase3_m6_flow` and `phase3_m6_keyboard_a11y` record it under `expected_console` and still fail on any other console error.
+- **The no-engine check** (`s1_no_engine_shows_unavailable`) also asserts that the capability report says `missing`.
+
+#### Failure found: the word-timing gate (T1)
+
+- **Test:** `tests/test_asr_real.py::test_word_timestamps_and_gates_on_ten_minutes`, with `AIKINZ_TEST_ASR=whisper_base` (10-minute SAPI fixture).
+- **Result:** WER passes and the word-start median is 85 ms (gate 150 ms), but **the word-start p95 is 535 ms against a 400 ms gate. It fails.**
+- **Deterministic:** the same numbers in the full run and alone.
+- **Where it came from:** the test was run alone in temporary worktrees. It **passes at `9205a5c~1` and fails at `9205a5c`** ("M6 S4 owner sync report A: decode speech regions in place (transcriber version 3)"). The S4 test record after that commit reran `test_asr_multilingual.py` but not `test_asr_real.py`, so the regression was not seen then.
+- **Not fixed in S5, and the gate is not relaxed.** The region decoding is part of the caption/audio synchronisation work, which is deferred and outside S5. Changing it would change transcription behaviour and the synchronisation that the owner measured on real speech (the region padding table in the S4 owner follow-up).
+- **The owner decides:** either change the region decoding so the synthetic gate passes again, or accept a different gate for region decoding. Until then, **§10.7 row T1 is not met.**
+
+#### §10.7 acceptance checklist: one row each, with its test and its S5 result
+
+"py" = pytest file in `tests/`, "e2e" = browser suite in `tests/e2e/`, "vt" = vitest file in `frontend/src/features/video/`. Results are from the S5 full run below; a row whose test needs Silero, YuNet or a Whisper model counts only the run with them.
+
+| # | Row | Test (what it asserts) | Result |
+|---|---|---|---|
+| **Transcription** | | | |
+| T1 | Word and segment timestamps (`word_timestamps=True`) within the gates | py `test_asr_real.py::test_word_timestamps_and_gates_on_ten_minutes` (10-min SAPI fixture: WER ≤ 10 %, word start median ≤ 150 ms, p95 ≤ 400 ms) | **FAIL.** WER passes; word-start median 85 ms passes (≤ 150); **p95 535 ms > 400 ms**. Deterministic (same numbers alone). Passes at `9205a5c~1`, fails from `9205a5c` (S4 "decode speech regions in place"). See "Failure found" below |
+| T2 | Automatic and chosen language | py `test_asr_real.py::test_automatic_language_is_english`, `::test_a_chosen_language_is_used_as_given`; `test_asr_multilingual.py` (Chinese, English, Malay; wrong choice used as given and flagged); `test_language_check.py` (19 collected) | pass (ASR run: `test_asr_real.py` 8 of 9 pass, the one failure is T1; `test_asr_multilingual.py` 11/11; `test_language_check.py` 19/19) |
+| T3 | Cancel, failure and child kill | py `test_transcribe_job.py::test_cancel_during_transcription_kills_the_child_and_spares_others`, `::test_cancel_during_decoding_never_starts_the_child`, `::test_time_limit_kills_the_child`, `::test_bad_child_output_fails_the_job_and_stores_nothing`; e2e `phase3_m6_flow` `s4_cancel_stops_child`, `s4_cancel_saves_nothing` | pass (`test_transcribe_job.py` 45/45 with ASR; browser checks PASS) |
+| T4 | Overlapping blocks: no loss or duplication, every discarded word accounted for (anchor late starts, midpoint pairs), every emitted word `end > start`, uncertain boundaries flagged | py `test_transcript_merge.py` (41 collected, incl. `test_anchor_with_positive_drift_reclassifies_the_late_start`, `test_midpoint_classifies_a_split_matched_pair`, `test_merge_error_on_a_bad_kept_interval`, `test_midpoint_with_zero_risk_is_still_unreliable`); `test_transcribe_job.py::test_block_offsets_and_merge_with_small_blocks`, `::test_uncertain_boundary_is_reported_through_the_api`; `test_asr_real.py::test_continuous_speech_across_block_boundaries` | pass (41/41; the two job tests pass; `test_continuous_speech_across_block_boundaries` passes with ASR) |
+| T5 | Flat memory | `tests/perf_transcribe.py` (reported, not gated): the child's own peak working set at 10 min and 60 min | **Measured, not gated; not strictly flat.** The child's peak working set: tiny 733 MB at 11 min → **1202 MB at 4 h 26 min** (27 blocks); base 766 MB at 11 min → 869 MB at 66 min. That is bounded growth of about 18 MB per block, not a flat line. It is the same pattern as the figures reported at S4 acceptance (tiny 690 → 1176 MB, base 725 → 847 MB). The reviewer decides whether this meets "flat memory" |
+| T6 | CPU benchmark reported | `tests/perf_transcribe.py`, run in S5 (table below) | reported (table below) |
+| T7 | Missing engine or model → Unavailable | py `test_transcribe_job.py::test_no_package_is_unavailable`, `::test_package_but_no_model`; `test_v2_api.py::test_transcription_capability_follows_the_asr_report` (S5); e2e `phase3_m6_flow` `s1_no_engine_shows_unavailable` (now also checks the capability report says `missing`) | pass (pytest and browser; the browser check now also sees `missing` in the capability report) |
+| T8 | Untested versions → refused or labelled | py `test_transcribe_job.py::test_other_versions_refused_unless_allowed_then_labelled`, `::test_engine_versions_are_part_of_the_key`, `::test_engine_changed_after_queueing_fails_the_job`; `test_v2_api.py` (capability `untested`, S5) | pass |
+| T9 | No PyAV decoding | py `test_asr_real.py::test_no_pyav_decoding`, `::test_the_worker_blocks_pyav_itself` | pass (ASR run) |
+| T10 | Hash-locked install with `pip check` clean | py `test_asr_lock.py` (5 collected: every line a hash pin, the resolver closure, tested combination = lock); `pip check` in S5 | pass (5/5; `pip check`: "No broken requirements found.") |
+| T11 | Bundle digest in the key and the result | py `test_transcribe_job.py::test_a_changed_bundle_digest_is_a_new_key`, `::test_same_request_same_job_then_stored_transcript`; `test_model_bundles.py::test_digest_formula_and_the_three_whisper_bundles` | pass |
+| T12 | Clear-versus-commit race | py `test_transcribe_job.py::test_clear_first_then_commit_stores_nothing`, `::test_commit_first_then_clear_deletes_the_row`; e2e `phase3_m6_flow` `s4_clear_during_run_leaves_nothing` | pass (pytest and browser) |
+| **Captions** | | | |
+| C1 | The four rules in graphemes | py `test_captions_text.py` (grapheme corpus, reading-warning fixture), `test_cues_from_transcript.py` (line, characters, duration, cps rules); vt `m6s2.test.ts`; e2e `phase3_m6_flow` `s1_graphemes_python_equals_browser`, `s4_line_counts_match_python` | pass (vitest 419/419; browser checks PASS) |
+| C2 | Editing commands | vt `m6s2.test.ts`, `m6s2ux.test.ts`, `captionPosition.test.ts`, `cueChecks.test.ts`; e2e `phase3_m6_flow` `s3_*` (lane drag, trim, time fields, split, merge, delete, add), `phase3_m6_caption_duration`, `phase3_m6_caption_position` | pass (vitest; `s3_*` 3/3 PASS; `phase3_m6_caption_duration` 11/11, `phase3_m6_caption_position` 41/41) |
+| C3 | Import and export with round trip | py `test_captions_api.py::test_export_round_trip_equals_the_track`, `test_subtitles.py` (70 collected); e2e `phase3_m6_flow` `s2_vtt_import_with_report`, `s5_export_srt_vtt_round_trip` | pass |
+| C4 | Hostile files | py `test_subtitles.py` (NUL bytes, invalid UTF-8, 2 MB single line, timing-line flood, > 10,000 cues, ASS given as SRT, nested tags, bidi overrides) | pass (70/70) |
+| C5 | Multilingual coverage, Simplified Chinese, the regional-forms warning | py `test_caption_fonts.py::test_regional_forms_languages`, `::test_fallback_runs_follow_the_chain`; `test_language_check.py::test_chinese_is_written_in_simplified_characters`; `test_asr_multilingual.py`; e2e `phase3_m6_flow` `s4_mixed_latin_and_chinese_cue`, `s4_style_panel_and_regional_warning` | pass (pytest; `test_asr_multilingual.py` 11/11 with ASR; browser checks PASS) |
+| C6 | ASS injection inert | py `test_ass_writer.py::test_user_override_tags_stay_literal`, `::test_libass_renders_hostile_text_literally_on_one_line_at_the_style_size`, `::test_negative_control_unsanitised_text_is_large`; `test_caption_position.py::test_user_text_still_cannot_add_tags_to_a_moved_caption` | pass |
+| C7 | Frame-grid timing | py `test_subtitles.py::test_frame_grid_snapping_30fps`, `test_cues_from_transcript.py::test_cues_snap_to_frames_and_stay_valid`; e2e `phase3_m6_flow` `ux_frame_grid_and_neighbour_clamp` | pass |
+| C8 | Clip-bounded cues | py `test_cues_from_transcript.py::test_no_cue_starts_before_or_ends_after_its_clip`, `::test_a_clip_boundary_always_ends_a_cue`, `::test_no_merge_across_clips`; e2e `phase3_m6_flow` `s4_generated_captions_inside_clip_within_rules` | pass |
+| C9 | Ownership | py `test_captions_api.py::test_parse_refuses_another_users_file_and_sequence`, `::test_export_unknown_track_format_or_user_is_404`; `test_transcribe_job.py::test_owner_csrf_origin_and_closed_bodies`; e2e `phase3_m6_flow` `other_user_gets_404` | pass (also PASS in `phase3_m4_flow` and `phase3_m5_flow`) |
+| C10 | Works with no engine: core-only interpreter test and clean-venv check, `regex` the only new core package | py `test_captions_core_only.py`, `test_captions_text.py::test_regex_is_the_only_new_core_pin_and_versions_agree`; `tools/check_core_install.py` (fresh venv from `requirements.txt`) | pass (`check_core_install.py` exit 0) |
+| **Fonts** | | | |
+| F1 | The same files for the browser and libass | py `test_ass_writer.py::test_fontselect_names_the_bundled_inter_and_noto_sans_sc`, `::test_bold_uses_the_bundled_bold_files`; `test_caption_fonts.py::test_font_files_are_served_by_manifest_name_without_login` | pass |
+| F2 | Manifest, hashes and OFL notices | py `test_caption_fonts.py::test_manifest_lists_the_24_files_with_matching_hashes`, `::test_ofl_notices_are_present_and_unchanged`, `::test_a_changed_file_makes_captions_unavailable` | pass |
+| F3 | Visible fallbacks | py `test_caption_fonts.py::test_coverage_warnings`, `::test_uncovered_text_in_a_new_font_still_warns`; e2e `phase3_m6_flow` `s4_mixed_latin_and_chinese_cue` | pass |
+| F4 | No external font | py `test_caption_fonts.py::test_only_manifest_fonts_are_served`; e2e `phase3_m6_flow` `ux_fonts_only_needed_faces_are_fetched` (only same-origin faces) | pass |
+| F5 | Overlay ±3 % per family | e2e `phase3_m6_flow` `s4_overlay_cap_height_within_3pct_per_family`, `ux_overlay_within_3pct_all_12_families_regular_and_bold` | pass |
+| **Audio** | | | |
+| A1 | Clip and track controls | py `test_audiograph.py::test_clip_gain_track_gain_mute_and_solo`, `::test_fades_follow_the_linear_gain`; e2e `phase3_m6_audio_flow` (meters, master ±1 dB), `phase3_m6_audio_review` `B_*` (fader −6 dB ±1, solo, reload) | pass (`phase3_m6_audio_flow` 25/25, `phase3_m6_audio_review` 24/24) |
+| A2 | Analysis-based ducking ±0.5 dB (graph), ±1.5 dB (browser); `needs_analysis` only for relevant dialogue; no partial envelope | py `test_audiograph.py::test_ducking_follows_the_dialogue`, `test_m6s3_duck.py` (54 collected, incl. `test_needs_analysis_has_no_envelope_at_all`, `test_irrelevant_unanalysed_dialogue_never_blocks`, `test_unheard_dialogue_never_ducks`); e2e `phase3_m6_audio_flow` `ducking_12db_within_1_5`, `ts_envelope_equals_server`, `needs_analysis_*` | pass (54/54; `ducking_12db_within_1_5`, `ts_envelope_equals_server`, `needs_analysis_*` 2/2 PASS) |
+| A3 | Bit-exact loop with φ ≠ 0 across boundaries | py `test_audiograph.py::test_loop_bit_exact_with_nonzero_phase`, `::test_loop_after_split_trim_and_ripple_is_bit_exact`; `test_m6s3_loops.py`; e2e `phase3_m6_audio_review` `A_*` (seams measured) | pass (26/26; `A_*` checks all PASS) |
+| A4 | Loop lifecycle and memory budget | py `test_m6s3_loops.py` (26 collected, incl. `test_memory_budget_message_names_the_total`), `test_audiograph.py::test_loop_memory_513_mib_is_refused`; vt `m6s3.test.ts` | pass |
+| A5 | Loudness and limiter (graph) | py `test_audiograph.py::test_loudness_two_pass_and_true_peak`, `::test_limiter_holds_true_peak` | pass |
+| A6 | Denoise | py `test_audiograph.py::test_denoise_lowers_noise_and_keeps_the_tone` | pass |
+| A7 | Extract audio, original unchanged | py `test_m6s3_api.py` (16 collected, incl. `test_original_changed_during_the_job_stores_nothing`); e2e `phase3_m6_audio_flow` `extract_*` | pass (16/16; `extract_*` 3/3 PASS) |
+| A8 | Quick Preview's scope stated | e2e `phase3_m6_audio_flow` `m7_labels_for_denoise_loudness_limiter`; the preview note in `QuickPreview.tsx` | pass |
+| **Timeline** | | | |
+| L1 | Nudges | vt `m6s1.test.ts` "nudge"; e2e `phase3_m6_keyboard_a11y` `kb_nudge_frames_and_second_one_undo_step` | pass |
+| L2 | Box selection | vt `m6s1.test.ts` "box selection and Ctrl+A"; e2e `phase3_m6_flow` `box_selects_3_clips_on_2_tracks`, `box_add_with_ctrl_shift_and_escape_cancels`, `plain_drag_still_moves_the_playhead` | pass |
+| L3 | J/K/L | e2e `phase3_m6_keyboard_a11y` `kb_jkl_shuttle`, `kb_k_held_l_and_j_step_exactly_one_frame` | pass |
+| L4 | Arrows | e2e `phase3_m6_keyboard_a11y` `kb_playhead_keys` | pass |
+| L5 | +/− | e2e `phase3_m6_keyboard_a11y` `kb_zoom_keys` | pass |
+| L6 | Track rename and reorder | vt `m6s1.test.ts` "track management"; e2e `phase3_m6_flow` `tracks_rename_and_reorder`, `reload_restores_tracks`; `phase3_m6_keyboard_a11y` `kb_track_rename_move_locked_refused` | pass |
+| L7 | Links | vt `commands.test.ts` "link, clip controls, tracks, snapping"; py `test_video_timeline.py` (link rules) | pass |
+| L8 | Locks | vt `commands.test.ts` "locked tracks"; e2e `phase3_m6_flow` `locked_reorder_refused`, `ux_locked_track_not_editable` | pass |
+| L9 | Undo, redo, autosave and 409 | vt `checkpointQueue.test.ts`; e2e `phase3_m6_flow` `s2_import_undo_redo`, `caption_conflict_*` (S5: two tabs, caption edit, 409, Keep mine), `phase3_m1_flow` `conflict_resolved_keep_mine` | pass (`caption_conflict_*` 3/3 PASS; `conflict_resolved_keep_mine` true) |
+| L10 | Keyboard-only | e2e `phase3_m6_keyboard_a11y` `kb_saved_document_matches_fixture` (the whole keyboard-only edit against `tests/fixtures/e2e/m6_keyboard_expected.json`) | pass |
+| **Accessibility** | | | |
+| X1 | The axe gate (0 serious, 0 critical; the rest listed with a decision) | e2e `phase3_m6_keyboard_a11y` `axe_no_serious_or_critical` (19 states), `phase3_m6_flow` `axe_m6_flow_states_no_serious_or_critical` (5 states), `phase3_m5_flow` `axe_apply_confirm_no_serious_or_critical` (1 state) | **pass**: 25 states, 0 serious, 0 critical, 1 moderate with a decision (below). Two serious findings were found in S5 and fixed first (below) |
+| X2 | The keyboard-only flow | as L10, plus `kb_captions_add_type_nudge_style_import`, `kb_caption_handles_and_language_other` | pass |
+| X3 | Focus | e2e `phase3_m6_keyboard_a11y` `focus_ring_on_every_tab_stop_unclipped`, `help_dialog_traps_tab_escape_returns_focus` | pass |
+| X4 | Names and announcements | e2e `phase3_m6_keyboard_a11y` `announce_after_nudge`, `announce_after_save`, `announce_analysis_progress`; vt `m6s1.test.ts` "roving focus and accessible names"; e2e `phase3_m6_caption_rows_responsive` (Merge keeps "Merge with next") | pass |
+| **Model Center** | | | |
+| M1 | Bundle safeguards; single-file models unchanged | py `test_model_bundles.py` (41 collected, incl. `test_a_bad_file_installs_nothing`, `test_redirect_to_a_bad_host_is_refused`, `test_over_2_gib_or_low_disk_refused_before_downloading`, `test_single_file_models_are_unchanged`) | pass (41/41) |
+| **Regression** | | | |
+| R1 | All suites, with the M3 timing note | the full run below | pass except T1 (see the run table) |
+| **Labels** | | | |
+| B1 | Every M7 item is still labelled | e2e `phase3_m6_audio_flow` `m7_labels_for_denoise_loudness_limiter`; `phase3_m1_flow` `rendered_preview_honest` ("Rendered preview is not built yet"); py `test_v2_api.py::test_capabilities_are_honest` (burn-in `not_implemented`, "M7"); `video/jobs.py` lists preview, render and stabilise as M7 (S5 corrected stabilise from "M6/M7") | pass |
+
+#### Transcription benchmark (rows T5, T6)
+
+`tests/perf_transcribe.py` runs the real job handler (FFmpeg decode → child → merge). It is reported, not gated.
+
+- **Command:** `.venv\Scripts\python tests/perf_transcribe.py --models whisper_tiny whisper_base whisper_small`, then `--models whisper_tiny --hours4`.
+- **Environment:**
+  - Windows-11-10.0.26300, AMD64 Family 25 Model 97, 16 logical CPUs, heavy lane 12 threads;
+  - Python 3.12.10, faster-whisper 1.2.1, CTranslate2 4.9.0, int8 on the CPU;
+  - CTranslate2 sees 1 CUDA device, which is not used.
+- **Load:** run after the browser suites on an otherwise idle machine.
+
+| Model | Quality | Audio | Wall | RTF | Peak RSS | Temp disk | Words | Blocks | Uncertain |
+|---|---|---|---|---|---|---|---|---|---|
+| tiny | Standard | 11:05 | 16.8 s | 0.025 | 731 MB | 20 MB | 1225 | 2 | 1 |
+| tiny | Fast | 11:05 | 9.7 s | 0.015 | 730 MB | 20 MB | 1225 | 2 | 1 |
+| base | Standard | 11:05 | 27.7 s | 0.042 | 766 MB | 20 MB | 1225 | 2 | 0 |
+| base | Fast | 11:05 | 16.8 s | 0.025 | 771 MB | 20 MB | 1225 | 2 | 0 |
+| small | Standard | 11:05 | 72.1 s | 0.108 | 939 MB | 20 MB | 1225 | 2 | 0 |
+| small | Fast | 11:05 | 44.7 s | 0.067 | 936 MB | 20 MB | 1231 | 2 | 0 |
+| base | Standard | 66:29 (6×) | 150.8 s | 0.038 | 869 MB | 122 MB | 7350 (6 × 1225) | 7 | 1 |
+| tiny | Standard | 4:25:57 (24×) | 335.3 s | 0.021 | 1202 MB | 487 MB | 29400 (24 × 1225) | 27 | 18 |
+
+- **Speed:** within the figures reported in S4. Every real-time factor is at or below the `MEASURED_RTF` values (tiny 0.027, base 0.045, small 0.11).
+- **Temporary disk:** 110 MB per hour of audio, removed after each job.
+- **The 4-hour run:** every word was kept (29400 = 24 × 1225), with 18 uncertain boundaries (S4: 12; the repeated fixture puts a sentence join every 11 minutes).
+- **Memory:** grows by about 18 MB per block (T5 above).
+- The 10-minute tiny runs were repeated in the 4-hour invocation: 733 and 732 MB, 16.0 s and 9.7 s.
+
+#### Tests run (2026-12-09, at `78b37a0` plus the S5 changes)
+
+The frontend was built once, before any browser run, and was not rebuilt during the browser runs. Each browser suite starts its own server on its own port, so each run serves the fresh build.
+
+| Command | Result |
+|---|---|
+| `cd frontend && npx vitest run` | **419 passed** |
+| `npx tsc -b` | exit 0, no output |
+| `npx oxlint src` | exit 0, no warnings |
+| `npm run build` | built |
+| `.venv\Scripts\python -m pytest -q -rs` without `AIKINZ_TEST_SILERO`, `AIKINZ_TEST_YUNET` or `AIKINZ_TEST_ASR` | **1360 passed, 37 skipped** |
+| the same with Silero, YuNet and `AIKINZ_TEST_ASR=whisper_base`, without the two files below | **1340 passed, 1 failed** (T1 above) |
+| `pytest tests/test_transcribe_job.py`, same settings, in its own process | **45 passed** |
+| `pytest tests/test_asr_multilingual.py`, same settings, in its own process | **11 passed** |
+| `pip check` | "No broken requirements found." |
+| `.venv\Scripts\python tools/check_core_install.py` (fresh venv from `requirements.txt`) | exit 0 |
+| every browser suite in `tests/e2e/` (Edge, `AIKINZ_TEST_ASR=whisper_base`) | **24 of 24 pass, 0 failed checks, 0 unexpected console errors** (table below) |
+
+- **Skips without the optional engines (37):**
+  - `test_asr_real.py` 9 and `test_asr_multilingual.py` 11 (need `AIKINZ_TEST_ASR`);
+  - `test_video_analysis.py` 11 and `test_auto_edit_api.py` 1 (need Silero);
+  - `test_auto_edit_api.py` 5 (need YuNet).
+- **With the engines:** every one of those 37 ran, with no skips (1341 + 45 + 11 = 1397 = 1360 + 37).
+- **The two separate processes:** `test_transcribe_job.py` and `test_asr_multilingual.py` run in their own processes when `AIKINZ_TEST_ASR` is set. A fixture in the multilingual tests points the model folder at the real models for the rest of the process (known since S4).
+
+| Browser suite | Checks |
+|---|---|
+| `phase3_m6_flow` | **65/65** (S5: + 3 conflict checks and the axe check), 1 expected 409 |
+| `phase3_m6_keyboard_a11y` | **30/30** (S5: + `axe_s5_states_reached`), 1 expected 409 |
+| `phase3_m6_caption_position` | 41/41 |
+| `phase3_m6_clip_move` | 31/31 |
+| `phase3_m6_s4_ui` | 28/28 |
+| `phase3_m6_audio_flow` | 25/25 |
+| `phase3_m6_audio_review` | 24/24 |
+| `phase3_m6_caption_nav` | 21/21 |
+| `phase3_m6_caption_rows_responsive` | 17/17 |
+| `phase3_m6_caption_lowzoom` | 15/15 |
+| `phase3_m6_caption_duration` | 11/11 |
+| `phase3_m6_timeline_scroll` | 10/10 |
+| `phase3_m6_caption_drag_live` | 9/9 |
+| `phase3_m5_ux_flow` | 37/37 |
+| `phase3_m5_flow` | **23/23** (S5: + the axe check) |
+| `phase3_m4_flow` | 14/14 |
+| `phase3_m3_closeout` | 22/22 |
+| `phase3_m1_flow`, `phase3_m2_flow`, `phase3_m3_flow`, `phase2_image_flow`, `upload_progress_check`, `delete_flow_check`, `capture_screens` | every check true |
+
+- **This run:** the known flaky checks (`zoom_stops_at_limit`, `kb_select_all`, `T_audio_clock_matches_heard_audio`) all passed the first time.
+- **Not in the regression:** `tests/e2e/m5_timeline_perf.py` is a measurement script with no pass/fail checks (the M5 scroll and zoom frame-time table), not a test.
+- **Environment:** Windows 11 and Edge only. The speech fixtures are Windows SAPI voices generated at test time (never committed).
+- **Screenshots and results:**
+  - new: `109-m6-caption-conflict-dialog.png`;
+  - updated: `33-auto-edit-confirm.png` (contrast fix), `e2e-m6-results.json`, `e2e-m6-keyboard-results.json`, `e2e-m5-results.json`;
+  - the other suites' screenshots only re-render and were not committed.
+
+#### Changed files
+
+- **Source:**
+  - `studio_api/capabilities.py`, `studio_api/video/jobs.py` (a docstring label);
+  - `frontend/src/types/api.ts`, `frontend/src/components/ui.tsx` (`untested` status);
+  - `frontend/src/pages/Home/HomePage.tsx` (the capability ids and card text);
+  - `frontend/src/features/video/a11y.ts` (the full caption name);
+  - `frontend/src/styles/video-studio.css` (the switched-off Auto Edit operation).
+- **Tests:**
+  - `tests/test_v2_api.py`, `tests/test_captions_core_only.py`;
+  - `frontend/src/features/video/m6s1.test.ts`;
+  - `tests/e2e/phase3_m6_flow.py`, `tests/e2e/phase3_m6_keyboard_a11y.py`, `tests/e2e/phase3_m5_flow.py`.
+- **Docs:**
+  - this report;
+  - `docs/ARCHITECTURE.md`: S3, S4 and A3 sections, the module tree, the job types, the data model;
+  - `docs/SECURITY.md`: audio, transcription, caption position, one server per port;
+  - `docs/PHASE3_M6_PLAN.md`: the status line only.
+- **Plan status line:** the first-round A3 corrections are described as submitted for review, no longer as awaiting it. Round two stays accepted, and S5 is described as implemented and awaiting review.
+
+#### Remaining limitations
+
+- **T1** (above): the word-timing p95 gate fails since region decoding. It needs the owner's decision.
+- **T5:** the transcription child's memory grows by about 18 MB per 10-minute block (1202 MB after 4 h 26 min with tiny). This is bounded and was reported the same way at S4, but it is not strictly flat.
+- **Caption/audio synchronisation** on the owner's film is deferred and unresolved.
+- **M7 is not built:**
+  - no video export, burned-in captions or rendered preview;
+  - noise reduction, the loudness target and the limiter are heard only in the rendered result;
+  - every control says so.
+- **One moderate axe finding** (`heading-order` while an in-panel confirm is open) is accepted for M6 and recorded for M8.
+- **Tested on Windows 11 with Edge only.**
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

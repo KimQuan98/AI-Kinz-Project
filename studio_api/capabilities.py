@@ -61,6 +61,27 @@ def _captions_cap() -> dict:
                 (st["reason"] or "The regex package is missing (requirements.txt)."))
 
 
+def _transcription_cap() -> dict:
+    """Speech-to-text (M6 S4, PHASE3_M6_PLAN.md §2.7): the same report as GET
+    /video/transcription, which reads package versions without importing the
+    engine. Available only for the tested faster-whisper combination with a
+    verified model installed; a different combination is labelled untested."""
+    from .video import asr
+    r = asr.report()
+    fw = r["engines"][0]
+    versions = ", ".join(f"{d} {v}" for d, v in fw["versions"].items() if v)
+    installed = [m["name"] for m in r["models"] if m["installed"]]
+    models_txt = ("Models installed: " + ", ".join(installed) + ".") if installed else ""
+    if r["status"] == "available":
+        return _cap("transcription", "Speech-to-text (transcription into captions)", "video", "available",
+                    f"faster-whisper, tested versions ({versions}). {models_txt} Runs on this computer.")
+    if r["status"] == "untested":
+        return _cap("transcription", "Speech-to-text (transcription into captions)", "video", "untested",
+                    f"{r['reason']}. {models_txt}".strip())
+    return _cap("transcription", "Speech-to-text (transcription into captions)", "video", "missing",
+                r["reason"] or "Unavailable.")
+
+
 def _compute() -> dict:
     ok_ffmpeg, ok_probe, has_ass = _ffmpeg_info()
     has_torch = _has("torch")
@@ -96,10 +117,11 @@ def _compute() -> dict:
              "available" if ok_probe else "missing",
              "Available." if ok_probe else
              "Not installed. Not required: media details are read with FFmpeg instead."),
-        _cap("subtitles", "Subtitle burn-in (libass)", "video",
-             "available" if has_ass else "missing",
-             "FFmpeg subtitles filter is present." if has_ass else "FFmpeg lacks libass."),
+        _cap("subtitles", "Caption burn-in into an exported video (libass)", "video", "not_implemented",
+             ("FFmpeg's libass subtitles filter is present. " if has_ass else "FFmpeg lacks libass. ")
+             + "Exporting a video, with or without burned-in captions, arrives in M7.", phase=3),
         _captions_cap(),
+        _transcription_cap(),
         _cap("bg_removal", "Background removal and replacement (rembg / U2Net)", "image",
              "available" if bg_ok else "missing", bg_detail),
         _cap("face_detection", "Face detection (YuNet DNN)", "image",
@@ -114,23 +136,18 @@ def _compute() -> dict:
              "available" if (has_torch and _has("spandrel") and esrgan) else "missing",
              "Ready." if (has_torch and _has("spandrel") and esrgan) else
              "Needs PyTorch, spandrel and ~/.cache/aikinz/RealESRGAN_x4plus.pth."),
-        _cap("whisper", "Whisper captions (local)", "video",
-             "available" if _has("whisper") else "missing",
-             "Ready." if _has("whisper") else "Install openai-whisper (requirements-ai.txt)."),
         _cap("sd", "Stable Diffusion text-to-image (local)", "generation",
              "available" if sd_ok else "missing", str(sd), phase=4),
         _cap("cogvideox", "CogVideoX image-to-video (local)", "generation",
              "available" if (has_torch and cuda and _has("diffusers")) else "missing",
              "Requires a CUDA GPU, PyTorch and diffusers.", phase=4),
-        _cap("ken_burns", "Ken Burns / slideshow image-to-video", "generation",
-             "available" if ok_ffmpeg else "missing",
-             "Works in the original app today; Studio integration arrives in Phase 4.", phase=4),
+        _cap("ken_burns", "Ken Burns / slideshow image-to-video", "generation", "not_implemented",
+             ("FFmpeg, which it needs, is installed. " if ok_ffmpeg else "Needs FFmpeg. ")
+             + "Generating in the Studio arrives in Phase 4.", phase=4),
         _cap("dalle3", "DALL·E 3 text-to-image (cloud)", "generation", "disabled",
-             "Disabled in the Studio until API keys are stored securely (Phase 4). "
-             "Currently desktop-app only.", phase=4),
+             "Disabled until API keys can be stored securely (Phase 4).", phase=4),
         _cap("kling", "Kling image-to-video (cloud)", "generation", "disabled",
-             "Disabled in the Studio until API keys are stored securely (Phase 4). "
-             "Still usable in the original app.", phase=4),
+             "Disabled until API keys can be stored securely (Phase 4).", phase=4),
         _cap("text_to_video", "Text-to-video", "generation", "not_implemented",
              "No provider is implemented yet."),
         _cap("image_to_image", "Image-to-image", "generation", "not_implemented",
@@ -139,8 +156,9 @@ def _compute() -> dict:
              "analysis", "available",
              "Measured with OpenCV/NumPy: CIELAB tone statistics, gray-edge colour-cast estimate, "
              "Laplacian sharpness and Immerkær noise estimate."),
-        _cap("video_analysis", "Video analysis (scenes, silence, loudness)", "analysis",
-             "not_implemented", "Arrives in Phase 3.", phase=3),
+        _cap("video_analysis", "Video analysis (scenes, silence, loudness, noise, shake)", "analysis",
+             "available", "Measured with FFmpeg, NumPy and OpenCV in the Video Studio's Analyze tab (M4). Speech "
+             "detection uses the optional Silero VAD model when installed, otherwise audio energy."),
         _cap("text_detection", "Text detection (OCR)", "analysis", "not_implemented",
              "Not built. Planned engine: a text-detection ONNX model run with onnxruntime "
              "(see docs/ADVANCED_EDITING.md)."),

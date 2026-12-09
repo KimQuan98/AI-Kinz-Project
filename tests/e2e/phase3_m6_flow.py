@@ -40,10 +40,14 @@ The plan's steps are filled in stage by stage; this file holds the ones whose co
      transcribes again as English (a new request key, status match).
   9. Tracks: rename and reorder (video and audio) in the TrackInspector; reordering a locked track is
      refused with a message and changes nothing; a reload restores names, order and the lock.
+ 10. Revisions (S5): two tabs on the same sequence. Tab A edits a caption's text and saves; tab B is told
+     the sequence changed, then edits the same caption differently. B's save is refused (409) and the conflict
+     dialog opens; "Keep mine" saves B's text as a new revision with the reason keep_mine. The one expected 409
+     console line is recorded separately, not hidden.
  11. Another user cannot read the sequence (404); 0 console errors; screenshots.
-Added later: 7 and 10 (S3–S5).
+Step 7 (audio) is in phase3_m6_audio_flow.py and phase3_m6_audio_review.py.
 
-Writes screenshots 53–55, 57–61, 63–66 and (step 6) 67–69 + e2e-m6-results.json to docs/screenshots/phase3/.
+Writes screenshots 53–55, 57–61, 63–66, (step 6) 67–69 and (step 10) 109 + e2e-m6-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_flow.py
 """
 import json
@@ -107,6 +111,7 @@ def make_seq(page, hdr, pid, name, tracks):
 
 def main() -> int:
     import videolib
+    from phase3_m6_keyboard_a11y import axe     # the same axe-core 4.14.1 scan and gate (S5)
     from playwright.sync_api import sync_playwright
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_m6_"))
@@ -119,15 +124,26 @@ def main() -> int:
     env.pop("AIKINZ_AUTO_PREPARE", None)
     server = subprocess.Popen([sys.executable, str(ROOT / "web_server.py")], cwd=str(ROOT), env=env,
                               stdout=open(tmp / "server.log", "w"), stderr=subprocess.STDOUT)
-    results = {"console_errors": [], "checks": {}, "notes": {}}
+    results = {"console_errors": [], "checks": {}, "notes": {}, "axe": {}}
     chk = results["checks"]
+    ax_block = []
     try:
         wait_up(BASE)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
             page = ctx.new_page()
-            page.on("console", lambda m: m.type == "error" and results["console_errors"].append(m.text))
+            conflict = {"on": False}
+
+            def on_console(m):
+                if m.type != "error":
+                    return
+                # Step 10 provokes exactly one 409 on purpose (browsers log every 4xx): recorded, not hidden.
+                if conflict["on"] and "409" in m.text:
+                    results.setdefault("expected_console", []).append(m.text)
+                else:
+                    results["console_errors"].append(m.text)
+            page.on("console", on_console)
             hdr = register(page, "mara")
             pid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr,
                                     data={"name": "M6 flow", "kind": "video"}).json()["project"]["id"]
@@ -164,9 +180,11 @@ def main() -> int:
             same, gnotes = grapheme_crosscheck()
             results["notes"]["graphemes"] = gnotes
             chk["s1_no_engine_shows_unavailable"] = ("Speech-to-text: Unavailable" in page.locator("[data-testid=asr-status]").text_content()
-                                                    and capmap.get("captions", {}).get("status") == "available")
+                                                    and capmap.get("captions", {}).get("status") == "available"
+                                                    and capmap.get("transcription", {}).get("status") == "missing")   # S5 capability report
             chk["s1_graphemes_python_equals_browser"] = same
             page.screenshot(path=str(OUT / "57-m6-captions-no-engine.png"))
+            ax_block += axe(page, "Captions tab, speech-to-text unavailable", results["axe"])
 
             # ── 2. VTT import with report; undo/redo; checkpoint ──
             vtt = tmp / "lines.vtt"
@@ -843,6 +861,7 @@ def main() -> int:
                 pcts = sorted({int(m.group(1)) for x in tp for m in [re.search(r"(\d+)%", x)] if m})
                 words = page.locator("[data-testid=transcript] .tw").count()
                 page.screenshot(path=str(OUT / "67-m6-transcript.png"))
+                ax_block += axe(page, "transcription panel with a transcript", results["axe"])
                 chk["s4_real_progress_then_transcript"] = any(0 < p < 100 for p in pcts) and words > 20
                 # S4 review §4: the underlined (low-confidence) words are exactly those with p < 0.5, in order
                 api_words = [w for s in page.request.get(f"{BASE}/api/v2/media/{ids['speech_short.wav']}/transcript").json()
@@ -866,6 +885,7 @@ def main() -> int:
                         "Generated captions are placed at their current timeline positions. If you move or trim the source clips "
                         "afterwards, the captions will not automatically follow them. Arrange your clips before generating captions."))
                 page.screenshot(path=str(OUT / "68-m6-captions-from-transcript.png"))
+                ax_block += axe(page, "generate-captions dialog", results["axe"])
                 page.get_by_role("button", name="Add captions", exact=True).click()
                 page.wait_for_function("() => document.querySelectorAll('.tl-cue').length > 0", timeout=15000)
                 n_cues_ui = page.locator(".tl-cue").count()
@@ -899,6 +919,7 @@ def main() -> int:
                 mm = page.locator("[data-testid=language-mismatch]").text_content()
                 zh_t = page.request.get(f"{BASE}/api/v2/media/{short_id}/transcript").json()["transcript"]
                 page.screenshot(path=str(OUT / "69-m6-language-mismatch.png"))
+                ax_block += axe(page, "spoken-language mismatch warning", results["axe"])
                 chk["s4r_spoken_language_label_and_hint"] = label_ok
                 chk["s4r_wrong_language_is_warned"] = (
                     mm.startswith("You selected Chinese, but the speech appears to be English (en, ")
@@ -948,6 +969,8 @@ def main() -> int:
                 # Clear transcript during a run: nothing appears afterwards
                 running2 = run_until(15)
                 page.locator("[data-testid=transcript-clear]").click()
+                page.wait_for_selector("[role=alertdialog], [aria-modal=true]")
+                ax_block += axe(page, "clear-transcript confirm during a run", results["axe"])
                 page.locator(".modal, [role=dialog]").get_by_role("button", name="Clear transcript", exact=True).click()
                 page.wait_for_function("() => !document.querySelector('[data-testid=transcribe-progress]')", timeout=30000)
                 stopped = gone(running2)
@@ -1071,6 +1094,69 @@ def main() -> int:
             chk["locked_reorder_refused"] = "is locked" in refused and after_refused == before_refused
             chk["reload_restores_tracks"] = heads_reload == heads and heads_reload[1].startswith("Overlay, video track, locked")
             page.screenshot(path=str(OUT / "55-m6-tracks-after-reload.png"))
+
+            # ── 10. Revisions: two tabs, the same caption edited in both → 409 → Keep mine ──
+            def cur_rev():
+                return page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["sequence"]["revision"]
+            # A known caption on the first caption track (earlier steps may leave the chosen track empty).
+            page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+            tl = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["timeline"]
+            ctrack = next(t for t in tl["tracks"] if t["kind"] == "caption" and not t.get("locked"))
+            last_end = max([c["end_us"] for t in tl["tracks"] if t["kind"] == "caption" for c in t["cues"]] + [0])
+            cue_id = "q_conflict"
+            ctrack["cues"].append({"id": cue_id, "start_us": last_end + S, "end_us": last_end + 3 * S, "text": "Before the conflict"})
+            r = page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                                 data={"base_revision": cur_rev(), "timeline": tl, "reason": "manual"})
+            assert r.ok, r.text()[:300]
+
+            def open_conflict_cue(pg):
+                pg.goto(f"{BASE}/studio/video?project={pid}&seq={sid}")
+                pg.wait_for_selector(".tl-clip[data-clip=c_v1]", timeout=20000)
+                pg.get_by_role("tab", name="Captions").click()
+                pg.locator("[data-testid=caption-track-select]").select_option(ctrack["id"])
+                pg.wait_for_selector(f"[data-cue-row={cue_id}] textarea", timeout=15000)
+                pg.evaluate("(id) => document.querySelector(`[data-cue-row=${id}]`).scrollIntoView({ block: 'center' })", cue_id)
+            open_conflict_cue(page)
+            page_b = ctx.new_page()
+            page_b.on("console", on_console)
+            open_conflict_cue(page_b)
+            rev0 = cur_rev()
+            ta = page.locator(f"[data-cue-row={cue_id}] textarea")
+            ta.fill("Edited in tab A"); page.locator(f"[data-cue-row={cue_id}] .cue-num").focus()
+            page.wait_for_function(f"() => document.querySelector('.save-state')?.textContent.includes('rev {rev0 + 1}')", timeout=15000)
+            b_notified = True
+            try:
+                page_b.wait_for_selector("text=This sequence was changed in another tab", timeout=10000)
+            except Exception:
+                b_notified = False
+            conflict["on"] = True
+            tb = page_b.locator(f"[data-cue-row={cue_id}] textarea")
+            b_before = tb.input_value()
+            tb.fill("Edited in tab B"); page_b.locator(f"[data-cue-row={cue_id}] .cue-num").focus()
+            page_b.wait_for_selector("role=alertdialog", timeout=15000)
+            page_b.wait_for_timeout(400)
+            dialog_text = page_b.locator("[role=alertdialog]").inner_text()
+            rev_at_409 = cur_rev()
+            page_b.screenshot(path=str(OUT / "109-m6-caption-conflict-dialog.png"))
+            page_b.get_by_role("button", name="Keep mine").click()
+            page_b.wait_for_function(f"() => document.querySelector('.save-state')?.textContent.includes('rev {rev0 + 2}')", timeout=15000)
+            conflict["on"] = False
+            revs = page.request.get(f"{BASE}/api/v2/sequences/{sid}/revisions").json()
+            tl = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["timeline"]
+            saved = next(c["text"] for t in tl["tracks"] if t["kind"] == "caption" for c in t["cues"] if c["id"] == cue_id)
+            results["notes"]["caption_conflict"] = {"cue": cue_id, "rev_before": rev0, "rev_at_409": rev_at_409,
+                                                    "b_text_before_edit": b_before, "dialog": dialog_text,
+                                                    "revisions": [(r["revision"], r["reason"]) for r in revs["revisions"][:3]],
+                                                    "saved_text": saved, "expected_console": results.get("expected_console", [])}
+            chk["caption_conflict_other_tab_notified"] = b_notified
+            chk["caption_conflict_409_opens_dialog"] = (rev_at_409 == rev0 + 1 and "another tab" in dialog_text.lower()
+                                                        and len(results.get("expected_console", [])) == 1)
+            chk["caption_conflict_keep_mine_saves_b"] = (revs["current"] == rev0 + 2 and revs["revisions"][0]["reason"] == "keep_mine"
+                                                        and saved == "Edited in tab B")
+            page_b.close()
+
+            chk["axe_m6_flow_states_no_serious_or_critical"] = not ax_block
+            results["axe_blocking"] = ax_block
 
             # ── 11. Another user ──
             other = browser.new_context().new_page()

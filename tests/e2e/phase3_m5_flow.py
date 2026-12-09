@@ -93,6 +93,7 @@ def plan(page, goal_title, timeout=180000):
 
 def main() -> int:
     import videolib
+    from phase3_m6_keyboard_a11y import axe     # M6 S5: the editor's Apply Auto Edit confirm is scanned too
     from playwright.sync_api import sync_playwright
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_m5_"))
@@ -105,7 +106,7 @@ def main() -> int:
     env.pop("AIKINZ_AUTO_PREPARE", None)
     server = subprocess.Popen([sys.executable, str(ROOT / "web_server.py")], cwd=str(ROOT), env=env,
                               stdout=open(tmp / "server.log", "w"), stderr=subprocess.STDOUT)
-    results = {"console_errors": [], "checks": {}}
+    results = {"console_errors": [], "checks": {}, "axe": {}}
     chk = results["checks"]
     try:
         wait_up(BASE)
@@ -192,6 +193,7 @@ def main() -> int:
             dialog = page.get_by_role("alertdialog", name="Apply Auto Edit")
             chk["apply_needs_confirmation"] = dialog.is_visible() and "not affected" in dialog.inner_text()
             page.screenshot(path=str(OUT / "33-auto-edit-confirm.png"))
+            chk["axe_apply_confirm_no_serious_or_critical"] = not axe(page, "Apply Auto Edit confirm", results["axe"])
             dialog.get_by_role("button", name="Apply").click()
             page.wait_for_selector(".ae-applied", timeout=30000)
             revs = page.request.get(f"{BASE}/api/v2/sequences/{talk}/revisions").json()["revisions"]

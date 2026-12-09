@@ -268,6 +268,8 @@ describe('roving focus and accessible names', () => {
       .toBe('Clip interview.mp4 on Video 1, 0:00:12:03 to 0:00:19:10, linked, selected')
     expect(cueName({ text: 'Hello\nthere', track: caps(d), start: 0, end: 1_000_000, fps }))
       .toBe('Caption “Hello there” on Captions, 0:00:00:00 to 0:00:01:00')
+    const long = 'A caption sentence that runs well past sixty characters, as speech-to-text often makes'
+    expect(cueName({ text: long, track: caps(d), start: 0, end: 1_000_000, fps })).toContain(`“${long}”`)
     expect(selectionText(d, [items(d, 't_v1')[0]!.id, 'q_1', 'q_2'])).toBe('1 clip and 2 captions selected')
     expect(selectionText(d, [])).toBe('Nothing selected')
   })

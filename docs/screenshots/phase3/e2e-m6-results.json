@@ -61,6 +61,10 @@
     "tracks_rename_and_reorder": true,
     "locked_reorder_refused": true,
     "reload_restores_tracks": true,
+    "caption_conflict_other_tab_notified": true,
+    "caption_conflict_409_opens_dialog": true,
+    "caption_conflict_keep_mine_saves_b": true,
+    "axe_m6_flow_states_no_serious_or_critical": true,
     "other_user_gets_404": true
   },
   "notes": {
@@ -174,25 +178,25 @@
       "after_drag": [
         {
           "end_us": 2000000,
-          "id": "q_q3twv264",
+          "id": "q_o8nmnoe9",
           "start_us": 500000,
           "text": "Hello there & welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_byk7673r",
+          "id": "q_sel6lpw6",
           "start_us": 2000000,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_15wkqqiq",
+          "id": "q_z8lsdsdf",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_mbcwrs4p",
+          "id": "q_utvk72yz",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -200,25 +204,25 @@
       "after_fields": [
         {
           "end_us": 2000000,
-          "id": "q_q3twv264",
+          "id": "q_o8nmnoe9",
           "start_us": 500000,
           "text": "Hello there and welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_byk7673r",
+          "id": "q_sel6lpw6",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 6000000,
-          "id": "q_15wkqqiq",
+          "id": "q_z8lsdsdf",
           "start_us": 4500000,
           "text": "\u4e2d\u6587 caption"
         },
         {
           "end_us": 9500000,
-          "id": "q_mbcwrs4p",
+          "id": "q_utvk72yz",
           "start_us": 7500000,
           "text": "The last one"
         }
@@ -229,25 +233,25 @@
       "final": [
         {
           "end_us": 2000000,
-          "id": "q_q3twv264",
+          "id": "q_o8nmnoe9",
           "start_us": 500000,
           "text": "Hello there\nand welcome"
         },
         {
           "end_us": 4000000,
-          "id": "q_byk7673r",
+          "id": "q_sel6lpw6",
           "start_us": 2533334,
           "text": "Second line\nand more"
         },
         {
           "end_us": 5500000,
-          "id": "q_ekzuy2tw",
+          "id": "q_rbn3lvt6",
           "start_us": 4500000,
           "text": "New caption"
         },
         {
           "end_us": 6000000,
-          "id": "q_15wkqqiq",
+          "id": "q_z8lsdsdf",
           "start_us": 5500000,
           "text": "\u4e2d\u6587 caption"
         }
@@ -1344,7 +1348,7 @@
     },
     "low_confidence": {
       "words": 128,
-      "underlined": 5
+      "underlined": 1
     },
     "transcribe_progress": {
       "percent_seen": [
@@ -1354,14 +1358,14 @@
         21,
         30,
         36,
-        40,
+        41,
         47,
         54,
         59,
-        66,
+        67,
         73,
         77,
-        83,
+        84,
         90,
         97,
         99
@@ -1369,25 +1373,25 @@
       "words": 128
     },
     "generate": {
-      "summary": "11 captions from 74 of 128 words in 1 clip \u00b7 up to 2 lines of 42 characters, 1\u20137 s, 17 characters/s.",
-      "cues": 11,
+      "summary": "10 captions from 74 of 128 words in 1 clip \u00b7 up to 2 lines of 42 characters, 1\u20137 s, 17 characters/s.",
+      "cues": 10,
       "first": [
         {
           "end_us": 4366667,
-          "id": "q_08cj6o9u",
+          "id": "q_h0u4lo7b",
           "start_us": 2000000,
           "text": "A quiet garden explained a warm blanket,"
         },
         {
           "end_us": 5866667,
-          "id": "q_1bl2e1tc",
+          "id": "q_cwcd2ruv",
           "start_us": 4733334,
           "text": "for the first time."
         },
         {
           "end_us": 9366667,
-          "id": "q_xzn66q0f",
-          "start_us": 6600000,
+          "id": "q_vpi3vknv",
+          "start_us": 6533334,
           "text": "A friendly teacher admired the tall tower,"
         }
       ]
@@ -1415,21 +1419,25 @@
     },
     "transcribe_cancel": {
       "children": [
-        13292,
-        31148,
-        34460
+        3324,
+        37552,
+        40436
       ],
       "clear_children": [
-        8468,
-        24488,
-        30832
+        18032,
+        28304,
+        37264
       ],
       "after_clear_job": {
         "cancel_requested": true,
         "error": null,
-        "id": "f602713f7f0a42909234cf81ca6d1f71",
+        "id": "1c2f7ec2dc9f48568b04cc580084e5cc",
         "model": "whisper_base",
-        "progress": 17.073149088174468,
+        "progress": 15.838962210941906,
+        "session": {
+          "caption_track_id": "t_c1",
+          "sequence_id": "b7b22ee8e77d4425a1275667e22db7d6"
+        },
         "status": "cancelled",
         "step": "Transcribing"
       }
@@ -1507,8 +1515,57 @@
           false
         ]
       ]
+    },
+    "caption_conflict": {
+      "cue": "q_conflict",
+      "rev_before": 5,
+      "rev_at_409": 6,
+      "b_text_before_edit": "Before the conflict",
+      "dialog": "Changed in another tab\n\n\u201cBoxes\u201d was saved somewhere else (revision 6) after this tab loaded it. Nothing has been merged. Choose which version to keep; the other one stays in the history either way.\n\nLoad the other version\nSave mine as a copy\nKeep mine",
+      "revisions": [
+        [
+          7,
+          "keep_mine"
+        ],
+        [
+          6,
+          "autosave"
+        ],
+        [
+          5,
+          "manual"
+        ]
+      ],
+      "saved_text": "Edited in tab B",
+      "expected_console": [
+        "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+      ]
     }
   },
-  "passed": 61,
-  "total": 61
+  "axe": {
+    "Captions tab, speech-to-text unavailable": [],
+    "transcription panel with a transcript": [],
+    "generate-captions dialog": [],
+    "spoken-language mismatch warning": [],
+    "clear-transcript confirm during a run": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          "section[aria-label=\"Import captions\"] > h4"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ]
+  },
+  "expected_console": [
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+  ],
+  "axe_blocking": [],
+  "passed": 65,
+  "total": 65
 }

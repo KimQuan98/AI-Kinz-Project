@@ -55,6 +55,7 @@ export function JobBadge({ status }: { status: JobStatus }) {
 
 const CAP_BADGE: Record<CapabilityStatus, [string, string]> = {
   available: ['Available', 'ok'],
+  untested: ['Untested combination', 'warn'],
   missing: ['Not installed', 'warn'],
   disabled: ['Disabled', ''],
   not_implemented: ['Not implemented', 'err'],

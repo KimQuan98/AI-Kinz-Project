@@ -70,10 +70,11 @@ export function clipName(opts: { filename: string | null | undefined; track: Tra
   return parts.join(', ')
 }
 
+/** The full caption text is kept in the name: the cue shows all of it, and WCAG 2.5.3 (axe
+ *  label-content-name-mismatch, found in S5) needs the visible text inside the accessible name. */
 export function cueName(opts: { text: string; track: Track; start: number; end: number; fps: Fps; selected?: boolean }): string {
   const text = opts.text.replace(/\s+/g, ' ').trim()
-  const short = [...text].length > 60 ? `${[...text].slice(0, 60).join('')}…` : text
-  return [`Caption “${short}” on ${opts.track.name}`, `${timecode(opts.start, opts.fps)} to ${timecode(opts.end, opts.fps)}`,
+  return [`Caption “${text}” on ${opts.track.name}`, `${timecode(opts.start, opts.fps)} to ${timecode(opts.end, opts.fps)}`,
     ...(opts.selected ? ['selected'] : [])].join(', ')
 }
 

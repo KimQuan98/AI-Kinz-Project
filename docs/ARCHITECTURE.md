@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (Phase 3 in progress: M1–M5 built, M6 in progress)
+# AI Kinz: Architecture (Phase 3 in progress: M1–M6 built; M6 S5 closeout awaiting review; M7 not started)
 
 ```
  Browser
@@ -15,14 +15,17 @@
   │    ├─ sockets.py         Socket.IO login check, per-user rooms, studio:* events
   │    ├─ storage.py         media/<owner>/<project>/…, tmp/<job>/, logs/
   │    ├─ media_validation.py content checks (Pillow / FFmpeg)
-  │    ├─ capabilities.py    honest installed-feature and hardware report
+  │    ├─ capabilities.py    honest installed-feature and hardware report (transcription from video/asr.report)
   │    ├─ models.py          allow-listed, hash-verified model downloads (Model Center)
   │    ├─ image_api.py       Image Studio routes (analyse, plan, preview, edits, versions, export)
   │    ├─ image/             analysis → planner → plan (validator) → engine/pipeline → jobs
   │    ├─ video_api.py       Video Studio routes (sequences, saves, revisions, restore)
   │    ├─ video/             timebase (frame maths) · timeline (schema v1 validator) · sequences (persistence)
-  │    │                     graphemes · fonts (manifest, cmap) · subtitles (SRT/VTT) · captions (rules, ASS writer)  [M6]
+  │    │                     graphemes · fonts (manifest, cmap) · subtitles (SRT/VTT) · captions (rules, ASS writer)  [M6 S2]
+  │    │                     loops · duck · audiograph · extract_audio                                         [M6 S3]
+  │    │                     asr (engines, models) · asr_worker (child) · transcribe (job) · transcript_merge   [M6 S4]
   │    └─ jobs/              repository (state machine, fair claiming, recovery), runner (2 lanes), procs (FFmpeg)
+  ├─ studio_api/serving.py   one server per port (SO_EXCLUSIVEADDRUSE on Windows), start-up line with pid and version
   └─ processors.py / generator.py   processing engine
 
  The original v1 web app and the PyQt6 desktop app were removed on 2026-12-03 (still in git history).
@@ -61,7 +64,17 @@ queued → validating → scheduled → processing → completed
 | `image.edit` | `studio_api/image/jobs.py` | A new version (`role=version`, `versions/`) **plus** a `versions` row in the same transaction. Recovery writes it too. |
 | `image.export` | `studio_api/image/jobs.py` | An export file (`role=export`, `exports/`) in JPG, PNG, WEBP or TIFF |
 
-Video job types are added in the milestone that implements each one (`studio_api/video/jobs.py` lists them). None is registered in M1, so no job type exists that cannot really run.
+Video job types are added in the milestone that implements each one (`studio_api/video/jobs.py` lists them), so no job type exists that cannot really run. Registered after M6:
+
+| Type | Lane | Output | Milestone |
+|---|---|---|---|
+| `video.prepare` | light | derivatives (preview copy, filmstrip, waveform) | M2 |
+| `video.analyze` | light | data (`video_analyses`) | M4 |
+| `video.plan` | light | data (`cut_plans`) | M5 |
+| `video.extract_audio` | heavy | media (a new audio file in the same project) | M6 S3 |
+| `video.transcribe` | heavy | data (`transcripts`) | M6 S4 |
+
+`video.preview`, `video.render` and `video.stabilize` are M7 and not registered.
 
 ## Job worker: one queue, two lanes (Phase 3, M1)
 
@@ -87,7 +100,8 @@ sequence_media       media used by the current revision (composite FKs to sequen
 media_derivatives    proxies / filmstrips / waveforms — caches, not user media   (video.prepare, M2)
 video_analyses       analysis result per media item and analyser version (cache)  (video.analyze, M4)
 cut_plans            Auto Edit plans: CutPlan JSON, report, status proposed/applied/discarded/stale (video.plan, M5)
-transcripts, renders                                                              (filled from M6/M7)
+transcripts          transcript per media item and request key (migration 0006)  (video.transcribe, M6)
+renders                                                                           (filled from M7)
 ```
 
 **Saving:** `PUT /api/v2/sequences/<sid>/timeline` with `base_revision` works in four steps:
@@ -135,3 +149,23 @@ Frame maths (`video/timebase.py` and `features/video/time.ts`) is integer-only a
 - **Editing:** `captionCommands.ts` holds pure commands (add, delete, text, times, lane drag, grapheme-safe split, merge, replace, styles, language), mirrored by the server validator. `CaptionEditor` (Captions tab) has the virtualised cue list, import/export and `CaptionStylePanel`; `TimelinePanel` drags and trims cues on the caption lane: the body moves a cue, and its start and end handles (named sliders; ←/→ one frame, Shift one second) trim it. On a cue narrower than 21 px the handles sit just outside its edges, so the cue keeps its true width.
 - **Preview geometry:** `overlayGeometry.ts` follows the ASS file the writer makes: PlayRes is the sequence size, so lengths scale by frame height ÷ sequence height; each font run is sized by its own family's measured ASS→CSS ratio (libass sizes a font so that winAscent + winDescent equals the font size); no automatic wrapping. The e2e measures the overlay's cap height against a libass render of the same ASS (within ±3%).
 - **ASS writer:** `captions.write_ass` (used by renders from M7) writes one style per track and `{\fn…}` runs for the fallback font; see SECURITY.md for the escaping order.
+
+**Audio (M6 S3, `PHASE3_M6_PLAN.md` §5.3, §6):**
+- **Looped items** (`video/loops.py`, `features/video/loops.ts`, checked against the same fixtures): an audio item may carry `loop: {length_us, phase_us}` (schema version still 1). All loop maths is in integer samples; every edit reduces to one `loop_piece(item, a, b)`, also used by the Auto Edit applier. The looped bodies share one 512 MiB budget, checked by the validator, the editor and the graph builder.
+- **Mixer** (`AudioMixer.tsx`): a strip per audio track (role, fader, Mute, Solo, meter), master gain and meter, the selected clip's volume, mute, noise reduction and loop, and Extract audio. Every change is one undoable command. Loudness target, limiter and noise reduction are saved and labelled as heard in M7.
+- **Analysis-based ducking** (`video/duck.py`, `features/video/duck.ts`): an envelope computed from stored M4 analyses of audible, overlapping dialogue (Silero speech when every relevant clip has it, otherwise energy-based sound ranges). If any relevant clip lacks a current analysis the status is `needs_analysis` and there is no envelope at all. `GET /sequences/<sid>/duck-envelope` returns the server's envelope for a saved revision; the browser's equals it (tested).
+- **Quick preview** (`audioEngine.ts`): clip gain → track bus (ducking steps, meter) → master gain → master meter; looped clips alternate two audio elements at each seam, and seam timing is measured.
+- **Extract audio** (`video.extract_audio`): stream copy for AAC, MP3, Opus and FLAC, otherwise FLAC; the original's SHA-256 is checked before and after.
+- **Render graph** (`video/audiograph.py`): pure and route-less; M7's render job will run it. In M6 it runs only in tests, through FFmpeg on generated signals.
+
+**Transcription (M6 S4, `PHASE3_M6_PLAN.md` §2):**
+- **Engine status** (`video/asr.py`): reads package versions with `importlib.metadata`, never imports the engine, so the web process stays light and captions keep working without it. faster-whisper runs only at the exact versions of `requirements-asr.lock.txt`; anything else is unavailable, or "untested combination" with `AIKINZ_ASR_ALLOW_UNTESTED=1`. The same report feeds `GET /video/transcription`, the Captions tab and the capability report (`transcription`).
+- **Models** (`models.py`): Whisper bundles (tiny, base (default), small, optional large-v3-turbo) are allow-listed file sets with sizes and SHA-256s; a bundle installs to `models/<name>@<digest16>` only when every file checks out.
+- **Job** (`video/transcribe.py`, `video.transcribe`, heavy lane): FFmpeg decodes to 16 kHz PCM in the job's folder; Silero speech regions (padded 1 s, merged within 3 s) are decoded in place; files longer than one block run in 600 s blocks with 30 s overlap, joined by `transcript_merge.py` (uncertain joins are flagged, never reported as reliable). The transcript is stored with its request key (media, engine versions, model digest, language, options, speech regions, transcriber version 3, and the caption-track session) in the same transaction that completes the job.
+- **Child process** (`video/asr_worker.py`): faster-whisper runs in a separate process with PyAV blocked and the Hugging Face hub offline, reading the memory-mapped PCM; it writes JSON lines that the parent validates strictly. Cancel and the time limit kill the process tree.
+- **Captions from a transcript** (`captions.py`, `POST /sequences/<sid>/captions/from-transcript`): cues are proposed for a saved revision inside each clip's bounds and within the reading rules; the browser adds them as one undoable edit with a pinned checkpoint. Generated captions do not follow clips moved later (the dialog says so).
+
+**Caption position (M6 owner amendment A3):**
+- A cue may carry `pos: {x, y}` (centre of its text block, frame fractions); a caption track's style may carry `pos: {x, y, anchor}` (anchor 1–9 as in ASS `\an`). Precedence: the cue's `pos`, then its track's `style.pos`, then the style's Position and Vertical margin. The ASS writer (`captions.position_tag`) and the preview overlay follow the same rule.
+- Commands (`captionCommands.ts`): `setCuePosition` (dragging the selected caption in Quick preview, Default position) and `setSequencePosition` (Caption position: nine presets, X/Y, Reset position; every unlocked caption track). The Captions tab shows Caption style (appearance only), then Caption position, whose Default placement group edits the track style's Position and Vertical margin and is marked "Not in use" while a position is set.
+- The caption list (`CaptionEditor.tsx`) is virtualised with a fixed row pitch; the row's buttons and fields fit from a 1100 px window up (`tests/e2e/phase3_m6_caption_rows_responsive.py`, including 240 fps timecodes).

@@ -29,6 +29,7 @@
     "announce_analysis_progress": true,
     "kb_captions_add_type_nudge_style_import": true,
     "kb_caption_handles_and_language_other": true,
+    "axe_s5_states_reached": true,
     "axe_no_serious_or_critical": true
   },
   "axe": {
@@ -45,7 +46,12 @@
     "caption import dialog": [],
     "Captions tab with cues": [],
     "caption resize handles": [],
-    "caption language Other": []
+    "caption language Other": [],
+    "caption position set (Default placement not in use)": [],
+    "caption position reset (Default placement in use)": [],
+    "delete-sequence confirm": [],
+    "delete-file dialog": [],
+    "conflict dialog": []
   },
   "focus": {
     "stops": 79,
@@ -58,6 +64,10 @@
     ],
     [
       "polite",
+      "Playhead 0:00:00:00"
+    ],
+    [
+      "polite",
       "Nothing selected"
     ],
     [
@@ -82,7 +92,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:01:12"
+      "Playhead 0:00:01:11"
     ],
     [
       "polite",
@@ -167,18 +177,18 @@
     ],
     "jkl": {
       "badge": "2\u00d7",
-      "paused_at": "0:00:02:18",
-      "k_plus_l": "0:00:02:19",
-      "k_plus_j": "0:00:02:18",
-      "after_j": "0:00:02:01"
+      "paused_at": "0:00:02:17",
+      "k_plus_l": "0:00:02:18",
+      "k_plus_j": "0:00:02:17",
+      "after_j": "0:00:02:00"
     },
     "roving": {
       "seen": [
-        "c_vcl04bbf",
-        "c_xrtjdxfu",
-        "c_wtni77rv",
-        "c_xrtjdxfu",
-        "c_vcl04bbf"
+        "c_udwpx3fp",
+        "c_dgceffug",
+        "c_571yr7bb",
+        "c_dgceffug",
+        "c_udwpx3fp"
       ],
       "tab_stops": 2
     },
@@ -371,35 +381,33 @@
         "7%",
         "9%",
         "12%",
-        "14%",
         "16%",
-        "20%",
+        "18%",
         "22%",
         "25%",
         "27%",
         "31%",
         "33%",
-        "34%",
-        "38%",
+        "36%",
         "40%",
-        "44%",
+        "42%",
         "45%",
         "49%",
         "51%",
-        "53%",
-        "55%",
-        "58%",
-        "62%",
-        "66%",
-        "69%",
-        "73%",
-        "77%",
-        "81%",
-        "84%",
+        "54%",
+        "56%",
+        "60%",
+        "64%",
+        "68%",
+        "71%",
+        "76%",
+        "80%",
+        "83%",
         "87%",
+        "89%",
         "0%"
       ],
-      "seconds": 5.2
+      "seconds": 4.8
     },
     "progress": [
       "Analysing long.mp4: 10%",
@@ -447,12 +455,20 @@
         "ring": true
       },
       "other_focus": true
+    },
+    "s5_axe_states": {
+      "default_placement_not_in_use": true,
+      "default_placement_in_use": true,
+      "delete_sequence_dialog": "Delete sequence?\n\u201cKeys\u201d will be removed from this project. Your media files are not affected.\nCancel\nDelete",
+      "delete_file_dialog": "Delete \u201ctone_wav.wav\u201d?\nRemove from project\nHidden from this project. The file stays on this computer and you can restore",
+      "saved_elsewhere": true,
+      "conflict_dialog": "Changed in another tab\n\n\u201cKeys\u201d was saved somewhere else (revision 10) after this tab loaded it. Nothing has been merged."
     }
   },
   "announcements_before_reload": [
     [
       "polite",
-      "Playhead 0:00:00:00"
+      "Nothing selected"
     ],
     [
       "polite",
@@ -476,7 +492,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:18"
+      "Playhead 0:00:02:17"
     ],
     [
       "polite",
@@ -496,7 +512,7 @@
     ],
     [
       "polite",
-      "Playhead 0:00:02:01"
+      "Playhead 0:00:02:00"
     ],
     [
       "polite",
@@ -531,7 +547,10 @@
       "Playhead 0:00:00:00"
     ]
   ],
+  "expected_console": [
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+  ],
   "axe_blocking": [],
-  "passed": 29,
-  "total": 29
+  "passed": 30,
+  "total": 30
 }

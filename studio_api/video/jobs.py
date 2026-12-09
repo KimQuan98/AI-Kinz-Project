@@ -12,7 +12,7 @@ job type exists that cannot really run:
   video.preview        light  data (cache)  M7
   video.transcribe     heavy  data          M6
   video.extract_audio  heavy  media         M6
-  video.stabilize      heavy  media         M6/M7
+  video.stabilize      heavy  media         M7
   video.render         heavy  media         M7
 """
 from __future__ import annotations

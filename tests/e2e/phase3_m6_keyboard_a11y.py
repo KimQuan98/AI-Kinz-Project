@@ -29,7 +29,9 @@ ancestor cuts off (inset rings are inside the element).
  10. S2 UX follow-up: Tab from a selected caption reaches its start handle (a named slider with a focus ring);
      the Language menu's "Other…" code field is reached with Tab.
 axe-core 4.14.1 on each editor state (S2 adds the caption import dialog and the Captions tab with cues; the S2 UX
-follow-up adds the caption resize handles and the Language menu with "Other…" open). Gate: 0 serious and 0 critical; the rest is listed.
+follow-up adds the caption resize handles and the Language menu with "Other…" open; S5 adds, in section 11, Caption
+position with Default placement not in use and in use, the delete-sequence confirm, the delete-file dialog and the
+conflict dialog). Gate: 0 serious and 0 critical; the rest is listed.
 Announcements: the live-region text after a nudge, a save and analysis progress.
 
 Writes screenshots 48–52, 56 and 62 + e2e-m6-keyboard-results.json to docs/screenshots/phase3/.
@@ -225,7 +227,17 @@ def main() -> int:
             ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
             page = ctx.new_page()
             page.on("filechooser", lambda _fc: None)   # keep file-chooser interception on from the start: expect_file_chooser turns it on without waiting, so a key press right after can race it
-            page.on("console", lambda m: m.type == "error" and results["console_errors"].append(m.text))
+            conflict = {"on": False}
+
+            def on_console(m):
+                if m.type != "error":
+                    return
+                # Section 11 provokes exactly one 409 on purpose to open the conflict dialog: recorded, not hidden.
+                if conflict["on"] and "409" in m.text:
+                    results.setdefault("expected_console", []).append(m.text)
+                else:
+                    results["console_errors"].append(m.text)
+            page.on("console", on_console)
             hdr = register(page, "kira")
             pid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr,
                                     data={"name": "Keyboard only", "kind": "video"}).json()["project"]["id"]
@@ -692,6 +704,47 @@ def main() -> int:
             chk["kb_caption_handles_and_language_other"] = (
                 handle["role"] == "slider" and handle["edge"] == "start" and (handle["label"] or "").startswith("Start of caption “")
                 and handle["ring"] and other_focus)
+            # 11. S5 closeout: axe on the remaining editor states and every confirm dialog of the editor that this
+            #     suite can reach (pointer calls are used to open them: these are scans, not the keyboard-only flow).
+            #     The transcription dialogs are scanned in phase3_m6_flow step 6, the Auto Edit confirm in phase3_m5_flow.
+            s5 = {}
+            page.get_by_role("tab", name="Captions").click(); page.wait_for_timeout(300)
+            page.locator("[data-testid=caption-preset-3]").click(); page.wait_for_timeout(400)
+            s5["default_placement_not_in_use"] = page.locator("[data-testid=caption-default-placement]").get_attribute("data-active") == "false"
+            blocking += axe(page, "caption position set (Default placement not in use)", results["axe"])
+            page.get_by_role("button", name="Reset position").click(); page.wait_for_timeout(400)
+            s5["default_placement_in_use"] = page.locator("[data-testid=caption-default-placement]").get_attribute("data-active") == "true"
+            blocking += axe(page, "caption position reset (Default placement in use)", results["axe"])
+            page.get_by_role("button", name="Delete Keys").click()
+            page.wait_for_selector("[role=alertdialog], [aria-modal=true]")
+            blocking += axe(page, "delete-sequence confirm", results["axe"])
+            s5["delete_sequence_dialog"] = page.locator("[aria-modal=true]").inner_text()[:120]
+            page.get_by_role("button", name="Cancel").click(); page.wait_for_timeout(300)
+            page.get_by_role("button", name="Select tone_wav.wav").click()
+            page.get_by_role("button", name="Delete selected…").click()
+            page.wait_for_selector("[role=alertdialog], [aria-modal=true]")
+            blocking += axe(page, "delete-file dialog", results["axe"])
+            s5["delete_file_dialog"] = page.locator("[aria-modal=true]").inner_text()[:120]
+            page.get_by_role("button", name="Cancel").click(); page.wait_for_timeout(300)
+            # the conflict dialog: a new revision saved elsewhere (API), then an edit in this tab is refused (409)
+            page.wait_for_function("() => document.querySelector('.save-state')?.textContent.includes('Saved')", timeout=15000)
+            cur = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()
+            r = page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                                 data={"base_revision": cur["sequence"]["revision"], "timeline": cur["timeline"], "reason": "manual"})
+            s5["saved_elsewhere"] = r.ok
+            page.wait_for_selector("text=This sequence was changed in another tab", timeout=10000)
+            conflict["on"] = True
+            page.locator(".tl-track-head button[aria-label^='Hide ']").first.click()
+            page.wait_for_selector("[role=alertdialog]", timeout=15000); page.wait_for_timeout(300)
+            blocking += axe(page, "conflict dialog", results["axe"])
+            s5["conflict_dialog"] = page.locator("[role=alertdialog]").inner_text()[:120]
+            page.get_by_role("button", name="Load the other version").click(); page.wait_for_timeout(800)
+            conflict["on"] = False
+            results["notes"]["s5_axe_states"] = s5
+            chk["axe_s5_states_reached"] = (s5["default_placement_not_in_use"] and s5["default_placement_in_use"] and s5["saved_elsewhere"]
+                                            and "Delete sequence?" in s5["delete_sequence_dialog"] and "tone_wav.wav" in s5["delete_file_dialog"]
+                                            and "Changed in another tab" in s5["conflict_dialog"]
+                                            and len(results.get("expected_console", [])) == 1)
             chk["axe_no_serious_or_critical"] = not blocking
             results["axe_blocking"] = blocking
             page.screenshot(path=str(OUT / "52-m6-keyboard-end.png"))

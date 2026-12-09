@@ -66,14 +66,14 @@ export default function HomePage() {
         <Link to="/image" className="entry image">
           <span className="entry-icon"><ImageIcon size={20} /></span>
           <h3>Image Studio</h3>
-          <p>Upload and review images. AI analysis and one-click enhancement arrive in Phase 2.</p>
+          <p>Analyse and enhance images, compare versions and export.</p>
           <div className="entry-foot"><span className="small muted">{statusFor(capList, ['bg_removal', 'upscale', 'torch'])}</span><ArrowRight size={16} /></div>
         </Link>
         <Link to="/video" className="entry video">
           <span className="entry-icon"><Clapperboard size={20} /></span>
           <h3>Video Studio</h3>
-          <p>Upload and play clips. Auto-cut, captions and the new timeline arrive in Phase 3.</p>
-          <div className="entry-foot"><span className="small muted">{statusFor(capList, ['ffmpeg', 'subtitles', 'whisper'])}</span><ArrowRight size={16} /></div>
+          <p>Edit on a multi-track timeline with analysis, Auto Edit, captions, speech-to-text and audio. Exporting a video arrives in M7.</p>
+          <div className="entry-foot"><span className="small muted">{statusFor(capList, ['ffmpeg', 'video_analysis', 'captions', 'transcription'])}</span><ArrowRight size={16} /></div>
         </Link>
         <Link to="/generate" className="entry gen">
           <span className="entry-icon"><Sparkles size={20} /></span>
@@ -121,7 +121,7 @@ export default function HomePage() {
               : (
                 <>
                   <p className="small muted" style={{ marginBottom: 8 }}>{ready.length} of {capList?.length} capabilities available</p>
-                  {capList?.filter((c) => ['ffmpeg', 'bg_removal', 'torch', 'whisper', 'sd'].includes(c.id)).map((c) => (
+                  {capList?.filter((c) => ['ffmpeg', 'bg_removal', 'torch', 'transcription', 'sd'].includes(c.id)).map((c) => (
                     <div key={c.id} className="cap-row"><span>{c.name}</span><CapabilityBadge status={c.status} /></div>
                   ))}
                 </>

@@ -75,7 +75,7 @@ export interface Job {
   retry_safe: boolean
 }
 
-export type CapabilityStatus = 'available' | 'missing' | 'disabled' | 'not_implemented'
+export type CapabilityStatus = 'available' | 'untested' | 'missing' | 'disabled' | 'not_implemented'
 
 export interface Capability {
   id: string

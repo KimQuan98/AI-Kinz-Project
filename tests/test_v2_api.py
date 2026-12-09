@@ -113,8 +113,43 @@ def test_capabilities_are_honest(make_user):
     assert caps["text_to_video"]["status"] == "not_implemented"
     assert caps["image_to_image"]["status"] == "not_implemented"
     assert caps["dalle3"]["status"] == "disabled" and caps["kling"]["status"] == "disabled"
-    assert {c["status"] for c in caps.values()} <= {"available", "missing", "disabled", "not_implemented"}
+    assert {c["status"] for c in caps.values()} <= {"available", "untested", "missing", "disabled", "not_implemented"}
     assert "cpu_threads" in body["hardware"]
+    # M6 S5 capability corrections (PHASE3_M6_PLAN.md §2.7): M4 analysis is built; burn-in and Ken Burns are not
+    # built in the Studio; the old openai-whisper entry is replaced by the transcription report.
+    assert caps["video_analysis"]["status"] == "available"
+    assert caps["subtitles"]["status"] == "not_implemented" and "M7" in caps["subtitles"]["detail"]
+    assert caps["ken_burns"]["status"] == "not_implemented" and caps["ken_burns"]["phase"] == 4
+    assert "whisper" not in caps and "transcription" in caps
+    assert not any("original app" in c["detail"] or "desktop" in c["detail"] for c in caps.values())
+
+
+@pytest.mark.parametrize("asr_status,expected", [("available", "available"), ("untested", "untested"),
+                                                 ("unavailable", "missing")])
+def test_transcription_capability_follows_the_asr_report(monkeypatch, asr_status, expected):
+    from studio_api import capabilities
+    from studio_api.video import asr
+    report = {"status": asr_status, "reason": "Untested combination: ctranslate2 9 ≠ 4" if asr_status == "untested"
+              else ("Unavailable: faster-whisper is not installed." if asr_status == "unavailable" else None),
+              "engines": [{"versions": {"faster-whisper": "1.2.1", "ctranslate2": "4.6.0"}}],
+              "models": [{"name": "whisper_base", "installed": asr_status != "unavailable"},
+                         {"name": "whisper_small", "installed": False}]}
+    monkeypatch.setattr(asr, "report", lambda: report)
+    cap = capabilities._transcription_cap()
+    assert cap["id"] == "transcription" and cap["status"] == expected
+    if expected == "available":
+        assert "faster-whisper 1.2.1" in cap["detail"] and "whisper_base" in cap["detail"]
+    elif expected == "untested":
+        assert cap["detail"].startswith("Untested combination")
+    else:
+        assert "not installed" in cap["detail"]
+
+
+def test_transcription_capability_matches_the_transcription_endpoint(make_user):
+    u = make_user()
+    caps = {c["id"]: c for c in u.get("/api/v2/capabilities?refresh=1", base_url=BASE).get_json()["capabilities"]}
+    tr = u.get("/api/v2/video/transcription", base_url=BASE).get_json()
+    assert caps["transcription"]["status"] == {"available": "available", "untested": "untested"}.get(tr["status"], "missing")
 
 
 def test_path_containment(make_user):

@@ -13,6 +13,7 @@
     "picture_elements_muted": true,
     "audio_not_restarted_during_swaps": true,
     "apply_needs_confirmation": true,
+    "axe_apply_confirm_no_serious_or_critical": true,
     "applied_as_pinned_plan_revision": true,
     "music_unchanged_duration_kept": true,
     "undo_restores_the_original": true,
@@ -24,6 +25,9 @@
     "short_form_is_vertical_cover": true,
     "other_user_gets_404": true
   },
+  "axe": {
+    "Apply Auto Edit confirm": []
+  },
   "silence_panel": "Suggestions come from measurements (silence, picture and loudness) and stated rules, not from understanding what is said or shown. Nothing changes until you apply it, and every change can be undone.\n\nGoal\nRemove silences\nCut pauses that are quiet on every dialogue and effects track.\nTrim dead air at the start and end\nBlack or frozen picture with silence at the very start or end.\nMark scene changes\nMarkers at the scene cuts measured in the picture.\nSuggest short clips\n15\u201360 s parts ranked by speech, loudness and scene changes, as new sequences.\nFind\nSilence (level below a threshold)\nPauses between speech (Silero VAD) \u2014 not installed\nSilence threshold\ndB\nMinimum pause\ns (before padding)\nKeep each side\ns\nAlso cut music\n(off: music keeps playing under the shorter edit)\nPlan\nRemove silences\nProposed\n\n 1 shorter pause kept (below the minimum).\n\n 1 pause kept: \u201cDialogue 2\u201d has sound there.\n\n Measured with silencedetect at -30 dB.\n\nCuts on: Video 1, Dialogue, Dialogue 2, Captions. \u201cMusic\u201d is not affected.\n\nAll\nNone\n14 of 14 chosen \u00b7 removes 0:18.8\n0:01.7\u20130:02.4\n\n0.90 s silence on every dialogue and effects track (silencedetect -30 dB); 0.1 s kept each side\n\nEvidence: long_silence.mp4 1.67\u20132.37 s \u00b7 silencedetect -30 dB\n\n0:07.7\u20130:11.4\n\n3.96 s silence on every dialogue and effects track (silencedetect -30 dB); 0.1 s kept each side\n\nEvidence: long_silence.mp4 7.67\u201311.40 s \u00b7 silencedetect -30 dB\n\n0:12.1\u20130:12.9\n\n0.97 s silence on every dialogue and effects track (silencedetect -30 dB); 0.1",
   "preview_text": "Result (not applied): 1:00.0 \u2192 1:00.0.\n\nPicture and dialogue end at 0:41.9; the sequence stays 1:00.0 because the music runs on: 0:18.1 of music after the picture ends.",
   "swaps": {
@@ -33,6 +37,6 @@
     "totalMs": 0,
     "maxMs": 0
   },
-  "passed": 22,
-  "total": 22
+  "passed": 23,
+  "total": 23
 }

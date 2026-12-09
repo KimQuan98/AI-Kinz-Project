@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phases 1–3)
+# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M6)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -117,13 +117,32 @@ Cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in 
 - **Caption track language** (`timeline.valid_language`): a BCP 47 tag of at most 35 characters (language, optional Script, optional REGION, at most two variants), or a value the S2 rule accepted, so older projects still load. Anything else is refused with 422. It is metadata only: it picks no code path beyond the regional-forms warning.
 - **New core dependency:** `regex==2026.11.15`, installed hash-checked (`tools/regex.hash.txt`, `--require-hashes --only-binary=:all:`); a test keeps it equal to the ASR lock's pin. No speech-to-text package or model is installed in S2.
 
+**Audio (M6 S3):**
+
+- **Looped items** are validated like every other timeline field: audio only, speed 1, no link or transition, body 1 s – 10 min, phase below the body, and one 512 MiB budget for all looped bodies (validator, editor and graph builder), so a document cannot ask for unbounded memory.
+- **`GET /sequences/<sid>/duck-envelope`** is owner-checked (404 otherwise) and reads stored analyses only; it never starts an analysis.
+- **`POST /media/<mid>/extract-audio`** takes an empty JSON body only (anything else 400), is owner-checked (another user's file, or one that is not video or audio, is 404), needs CSRF and same Origin, and allows one active job per source. The original's SHA-256 is checked before and after the copy; if it changed, the job fails and stores nothing. The new file is a normal media row of the same owner and project.
+- **The render graph** (`audiograph.py`) has no route in M6. Filter names come from an allow-list and labels are positional; no user text (names, ids, file names) enters the graph or its command files. It refuses `needs_analysis` and loop bodies over budget.
+
+**Transcription (M6 S4):**
+
+- **Packages:** the speech-to-text engine is optional and installed only from `requirements-asr.lock.txt` (every line an exact version with a SHA-256; `--require-hashes --only-binary=:all: --no-deps`, then `pip check`). `asr.py` accepts only the locked versions; another combination is refused unless `AIKINZ_ASR_ALLOW_UNTESTED=1`, and then labelled "Untested combination" in the Captions tab and the capability report. The web process never imports the engine.
+- **Models:** Whisper bundles are on the Model Center allow-list as file sets with exact sizes and SHA-256s, downloaded only by a user click, over HTTPS from the listed hosts with every redirect re-checked, at most 2 GiB and only with enough free disk. Files are staged and the bundle is moved into place only when every file checks out; a folder in use is never replaced. openai-whisper is never downloaded; it is used only with an already-present checkpoint whose hash matches its official URL, and is labelled untested.
+- **The child process** (`asr_worker.py`) runs with the Hugging Face hub offline and no token, loads only the verified bundle folder, and has PyAV blocked (FFmpeg decodes in the parent's job folder). Its JSON-lines output is validated strictly (types, ranges, monotonic times, words inside segments); anything else fails the job and stores nothing. Cancel, the time limit and a crash kill the whole process tree; the temporary PCM is always removed.
+- **Routes** (`/video/transcription`, `/media/<mid>/transcribe`, `/media/<mid>/transcript`, `/sequences/<sid>/captions/from-transcript`): login, owner checks (another user's file or sequence is 404), closed bodies (unknown keys 400), CSRF and same Origin on every change. A transcription session must name the caller's sequence in the file's project. `from-transcript` reads a stored revision and never writes the sequence.
+- **Clear versus commit:** clearing a transcript cancels the file's active jobs and deletes its rows in one write transaction; the job re-checks its cancel flag under the same lock before storing, so a cleared transcript is never written back. Purging a file or deleting a project removes its transcripts.
+- **Transcript text** becomes caption text only through an ordinary validated timeline save (control and bidi characters stripped, length limits), and reaches libass only through the escaping ASS writer.
+
+**Caption position (M6 amendment A3):** a cue's `pos` and a caption track's `style.pos` are closed objects of finite numbers in 0 … 1, with an optional integer anchor 1–9; anything else is 422. Only the ASS writer turns them into `{\anN\pos(X,Y)}`, at the sequence size, so no position tag can come from caption text.
+
+**One server per port (M6 S4 owner testing):** on Windows the server binds its socket with `SO_EXCLUSIVEADDRUSE`, so a second server cannot share the port (or be reached instead of the current one), and it refuses to start on a taken port. The configured `AIKINZ_HOST` address is added to the Host and Origin allow-lists (wildcards never).
+
 **Still to come**, as each milestone lands (plan §9):
 
-- FFmpeg graphs built only from allow-listed nodes
+- FFmpeg video graphs built only from allow-listed nodes (the audio graph builder already is, M6 S3)
 - user text reaching FFmpeg only as sanitised ASS captions in a file (the writer exists since M6 S2; FFmpeg uses it from M7)
 - a per-owner preview cache
 - render limits
-- the faster-whisper model download through the Model Center allow-list (Silero VAD: done in M4)
 
 ## Known remaining risks
 
