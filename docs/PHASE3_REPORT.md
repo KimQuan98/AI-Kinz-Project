@@ -55,7 +55,7 @@ A living report: each milestone adds its section with the results that were actu
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
-| Speech-to-text (ASR transcription into captions) | **Implemented, awaiting review** (M6 S4). faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. Only English speech was measured, and no warning is shown when the chosen language differs from the speech. |
+| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -4025,11 +4025,11 @@ The owner approved the independent review's findings on A3 and asked for four fo
   - Merge keeps the accessible name "Merge with next" while it shows "Merge";
   - the number and tick box are centred on the time fields;
   - the line counts and the warning line are 16 px tall and not covered;
-  - no time text is clipped, neither the shown time nor the widest time a 4-hour timeline can have;
+  - no time text is clipped (the shown time; boundary timecodes at 30 and 240 fps are covered in round 2 below);
   - every part stays inside the row.
 - **No jump while editing.** At 1100 and 1280, the test types into a caption until warnings appear, then commits. Every part of the row stays at the same place relative to the row.
 
-| Window | Row content | Plain row | Default position row | Two-line row with warnings | Time field spare: shown / widest 4 h time |
+| Window | Row content | Plain row | Default position row | Two-line row with warnings | Time field spare: shown / digit-width probe (as first measured, 5 px padding) |
 |---|---|---|---|---|---|
 | 1100×800 | 229 px | Split · Merge · Delete, with icons | Split · Merge · Delete without icons, Default position 28 px | warnings shown, all checks pass | 8.8 px / 7.7 px |
 | 1280×800 | 269 px | Split · Merge · Delete, with icons | all with icons | all checks pass | 28.8 px / 27.7 px |
@@ -4044,7 +4044,7 @@ The panel width stops growing above a 1200 px window, so 1280 to 2200 lay out th
 
 **3. Documentation.**
 
-- **Timeline length.** The handoff message for the row fixes said the time fields fit up to "10 hours". That was wrong. The timeline's maximum is 4 hours, so a time field holds at most H:MM:SS:FF with hours 0 to 4. The responsive test now also measures the widest such time in the field's own font (`4:44:44:44`, the widest digit in every place): 7.7 px to spare below a 1200 px window, 27.7 px above. The statement was only in that message, never in the docs.
+- **Timeline length.** The handoff message for the row fixes said the time fields fit up to "10 hours". That was wrong. The timeline's maximum is 4 hours. *Corrected in round 2 below:* this paragraph first described `4:44:44:44` as the widest four-hour timecode. It is not a valid timecode, only a conservative digit-width probe, and it covered only two frame digits (30 fps). The statement was only in that message, never in the docs.
 - **S4 status.** The M6 plan and the feature table now record S4 as accepted, on the owner's statement of 2026-12-09 that the independent S4 review was accepted. That acceptance had not been written into the plan before, and no accepted HEAD was given. The earlier "S4 awaits review" lines in this report are kept as history: each records the status on its date, and a note after the last one points here.
 - **A3 status.** The plan lists A3's commits, the approved review findings, these corrections awaiting review, and S5 not started.
 
@@ -4067,6 +4067,54 @@ The panel width stops growing above a 1200 px window, so 1280 to 2200 lay out th
 - The limitations listed above still apply.
 
 **Status.** These corrections await independent review. A3 is not accepted. **S5 (closeout) has not started**, and M7, M8, Reels and the AI Generator have not started.
+
+*Status note:* the independent review of `a51b0a0` did not accept these yet. It accepted the Default placement move in principle and asked for the two corrections in round 2 below.
+
+#### A3 review corrections, round 2 (review of `a51b0a0`, 2026-12-09)
+
+`4faffa5` and `be0a157` are not amended. Their commit messages are unchanged.
+
+**1. Timecodes at 30 and 240 fps.**
+
+- **What was wrong.** The responsive test ran only at the default 30 fps, and its `4:44:44:44` value was a synthetic digit-width probe, not a valid timecode within four hours. The timeline accepts up to 240 fps, and `time.ts` shows three frame digits above 99 fps.
+- **The test now** (`tests/e2e/phase3_m6_caption_rows_responsive.py`, 17 checks, up from 15) sets the sequence to **30 fps and then 240 fps**. In each it adds a caption at the end of the timeline in three variants, and at **all five windows (1100×800, 1280×800, 1400×900, 1600×1000, 2200×1400)** checks that both time fields show exactly the expected timecode and fit it, measured in the field's own font:
+  - **last frame before 4 h:** the caption ends on that frame; its start is the latest frame that keeps it at least 0.2 s long;
+  - **exactly 4 h:** a caption may end at 4 h exactly;
+  - **widest valid timecode:** the timecode below 4 h that is widest in the field's font, worked out from the font's measured digit widths over every valid hour (0–3), minute and second (00–59) and frame (0 to n−1).
+- **The synthetic probe** is kept as a note only. It is renamed `digit_probe_text` / `digit_probe_spare` (it was `widest_4h_time` / `time_spare_widest_4h`) and is no longer a check.
+- **Defect found and fixed.** At 240 fps in the narrow panel (1100 px window), the widest valid timecode `0:44:44:044` did not fit: it overflowed its field by a fraction of a pixel. The time fields' inner padding is now 4 px, down from 5 px (`video-studio.css`, one rule). Nothing else changed: not the timecode format, the time code itself, or any other caption behaviour.
+
+Results after the fix, in px of room left in each field (start / end). 1400, 1600 and 2200 measure the same as 1280.
+
+| Frame rate | Case | Start / end shown | 1100×800 | 1280×800 to 2200×1400 |
+|---|---|---|---|---|
+| 30 fps | last frame before 4 h | `3:59:59:22` / `3:59:59:29` | 14.9 / 14.8 | 34.9 / 34.8 |
+| 30 fps | exactly 4 h | `3:59:59:23` / `4:00:00:00` | 14.8 / 12.8 | 34.8 / 32.8 |
+| 30 fps | widest valid | `0:44:43:27` / `0:44:44:04` | 13.7 / 12.1 | 33.7 / 32.1 |
+| 240 fps | last frame before 4 h | `3:59:59:190` / `3:59:59:239` | 9.4 / 7.0 | 29.4 / 27.0 |
+| 240 fps | exactly 4 h | `3:59:59:191` / `4:00:00:000` | 12.2 / 4.9 | 32.2 / 24.9 |
+| 240 fps | widest valid | `0:44:43:235` / `0:44:44:044` | 5.6 / **4.0** | 25.6 / 24.0 |
+| (probe, not valid) | 30 / 240 fps | `4:44:44:44` / `4:44:44:444` | 11.7 / 3.6 | 31.7 / 23.6 |
+
+- **Before the fix**, with 5 px padding, the 240 fps widest valid end time had −0.0 px at 1100 (check failed), `4:00:00:000` had 0.9 px, and the 240 fps probe had −0.4 px.
+- **The other checks** (buttons, icons, Merge name, alignment, line counts, warnings, no jump while editing) are unchanged and still pass at all five widths. The plain row at 30 fps now has 13.0 px to spare at 1100, up from 9.0 px.
+
+**2. Feature table.** The Speech-to-text row now says **Accepted** (M6 S4, owner statement 2026-12-09). The accepted HEAD is left unspecified, because no authoritative acceptance record names one. The old "Implemented, awaiting review" is kept in the row as earlier status, and the row's stale description now points to the S4 sections. The historical "awaiting review" entries in the S4 sections are unchanged. Section 3 of the first round no longer calls `4:44:44:44` the widest four-hour timecode.
+
+**Tests (after these changes)**
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 419 passed |
+| `npx tsc -b`, `npx oxlint src` | clean |
+| `npm run build` | built |
+| `phase3_m6_caption_rows_responsive` | 17/17, 0 console errors |
+| `phase3_m6_caption_position` 41/41, `phase3_m6_flow` 61/61, `phase3_m6_keyboard_a11y` 29/29, `phase3_m6_s4_ui` 28/28, `phase3_m6_caption_duration` 11/11, `phase3_m6_caption_lowzoom` 15/15, `phase3_m6_caption_drag_live` 9/9 | all passed, 0 console errors |
+| `phase3_m6_caption_nav` | 21/21 when run alone. In the batch run, one audio timing check (`T_audio_clock_matches_heard_audio`) failed with p95 87 ms against an 80 ms limit; alone it measured p95 25 ms. This check does not involve the caption row layout. |
+
+The backend was not changed, so pytest was not rerun (last full run: 1304 passed, 26 skipped, plus 52).
+
+**Status.** Round 2 awaits independent review. A3 is not accepted. **S5 (closeout) has not started**, and M7, M8, Reels and the AI Generator have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
