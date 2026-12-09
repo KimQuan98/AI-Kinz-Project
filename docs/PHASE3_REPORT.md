@@ -3959,6 +3959,21 @@ Run on 2026-12-09 at `0430940` (Windows, same machine).
   - captions cannot be dragged with the keyboard, though the Caption position presets, sliders and fields all work by keyboard;
   - Edge only.
 
+#### Follow-up: caption row buttons fit (owner report, 2026-12-09)
+
+The owner reported overlapping text in the caption list buttons and off-centre labels and numbers. Measured in Edge at windows 1100×800 to 2200×1400:
+
+- **Cause.** In the narrow side panel (caption row content 229 px wide below a 1200 px window, 269 px above), Split, Merge with next, Delete and Default position were allowed to shrink below their content. Their icons collapsed to 0 px, the labels ran past the borders, and Default position shrank from 32 px to 20 px. The number and the tick box were centred on the time field *and its label*, 9.4 px above the field's centre.
+- **Fix (CSS, plus one span).** The buttons no longer shrink. As the row narrows, "Merge with next" shows as "Merge" (its accessible name and tooltip stay "Merge with next"), then the buttons get tighter padding, then, only when Default position is also shown, the three labelled buttons drop their icons. The number is a 30 px box with its digits centred, and the number and tick box are centred on the time field.
+- **Measured after the fix**, at 1100, 1280, 1400, 1600 and 2200 px wide, with and without Default position:
+  - no button overlaps another or leaves the row, and no content spills past a button;
+  - the number and tick box are 0 px off the time field's centre.
+  - The row's heights are unchanged.
+- **Checks:** vitest 419; tsc and oxlint clean; build OK; `phase3_m6_caption_position` 37/37, `phase3_m6_caption_duration` 11/11 and `phase3_m6_flow` 61/61 (both find the button by the name "Merge with next").
+- **Existing, not changed here:**
+  - The fixed row height leaves no room for a caption's line counts and warning line; both are 0 px tall in the list rows.
+  - Below a 1200 px window the time fields are slightly narrower than their text.
+
 **Running app server:** restarted from this checkout after this commit. **The caption position adjustment (the single-caption drag and Caption position) and the caption-number fix await independent review.** S4 awaits independent review. S4 is not accepted; M6 is not complete. **S5 (closeout) has not started.** It does not start until these are reviewed and accepted. M7 and M8 have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
