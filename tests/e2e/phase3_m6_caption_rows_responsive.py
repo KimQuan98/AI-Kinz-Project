@@ -21,6 +21,12 @@ above), for q_1, q_2 and q_3, from the elements' real bounds:
     first text pixel (not covered);
   - neither time field clips its timecode (the text, measured in the field's font, fits its content box);
   - every child of the row lies inside the row.
+Boundary timecodes (owner review of a51b0a0): the sequence is set to 30 fps (default) and then 240 fps (the
+highest rate the timeline accepts; three frame digits above 99 fps), and a caption q_5 at the end of the
+timeline ends on (a) the last frame before 4 h, (b) exactly 4 h, (c) the valid timecode below 4 h that is
+widest in the field's font (from its measured digit widths). At all five widths both of q_5's time fields
+must show exactly the expected timecode and fit it. A synthetic digit-width probe (e.g. 4:44:44:444; not a
+valid timecode) is recorded as a note only.
 And, at 1280 and 1100: typing in q_1 a text that brings up warnings and a second line (not yet committed),
 then committing it, moves none of the row's parts within the row (head, text box, line counts, warnings,
 buttons: ±0.5 px; measured from the row's own top-left, since selecting the row may scroll the list).
@@ -66,13 +72,16 @@ MEASURE = r"""(rowId) => {
   const times = [...row.querySelectorAll('.cue-time')].map((lab) => {
     const i = lab.querySelector('input'), c = getComputedStyle(i), cx = document.createElement('canvas').getContext('2d')
     cx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`
-    // Widest time the field can hold: the timeline is at most 4 h, so H:MM:SS:FF with the
-    // widest digit allowed in each place (hours 0-4, tens of minutes/seconds 0-5, frames 00-99).
+    // Conservative digit-width probe (NOT a valid timecode): H:MM:SS:FF with the widest digit the font has
+    // in each place (hours 0-4, tens of minutes/seconds 0-5, frames 0-9), with as many frame digits as the
+    // field shows (3 when the nominal rate is over 99 fps). The real boundary timecodes are tested separately.
     const widest = (hi) => [...'0123456789'.slice(0, hi + 1)].reduce((a, d) => cx.measureText(d).width > cx.measureText(a).width ? d : a, '0')
-    const maxText = `${widest(4)}:${widest(5)}${widest(9)}:${widest(5)}${widest(9)}:${widest(9)}${widest(9)}`
+    const fd = (i.value.split(':')[3] || '00').length
+    const probeText = `${widest(4)}:${widest(5)}${widest(9)}:${widest(5)}${widest(9)}:${widest(9).repeat(fd)}`
     const room = i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)
-    return { value: i.value, box: R(i), label: R(lab.querySelector('span')), maxText,
-             spare: room - cx.measureText(i.value).width, spareMax: room - cx.measureText(maxText).width }
+    const digitW = Object.fromEntries([...'0123456789:'].map((d) => [d, cx.measureText(d).width]))
+    return { value: i.value, box: R(i), label: R(lab.querySelector('span')), probeText, digitW,
+             spare: room - cx.measureText(i.value).width, spareProbe: room - cx.measureText(probeText).width }
   })
   const line = (sel) => {
     const e = row.querySelector(sel), b = R(e), tb = textBox(e)
@@ -140,7 +149,7 @@ def judge(m, cid, w):
     v["line_counts_visible"] = ok_line(m["meta"]) and m["meta"]["text"].startswith("Line 1:")
     v["warning_line_visible"] = (m["warn"]["box"]["h"] >= 14 and m["warn"]["box"]["b"] <= acts["t"] + E
                                  and (ok_line(m["warn"]) and "line 1:" in m["warn"]["text"] if cid == "q_3" else True))
-    v["timecodes_not_clipped"] = all(t["spare"] >= 0 and t["spareMax"] >= 0 for t in m["times"])
+    v["timecodes_not_clipped"] = all(t["spare"] >= 0 for t in m["times"])
     v["parts_inside_row"] = all(p["t"] >= inner["t"] - E and p["b"] <= inner["b"] + E and p["l"] >= inner["l"] - E and p["r"] <= inner["r"] + E
                                 for p in m["parts"].values())
     return v
@@ -219,7 +228,8 @@ def main() -> int:
                     per[key][cid] = {"verdicts": judge(m, cid, w), "contentW": round(m["contentW"], 1),
                                      "buttons": [(b["name"], b["text"], round(b["box"]["w"], 1), b["icon"]) for b in m["btns"]],
                                      "time_spare": [round(t["spare"], 1) for t in m["times"]],
-                                     "time_spare_widest_4h": [round(t["spareMax"], 1) for t in m["times"]], "widest_4h_time": m["times"][0]["maxText"],
+                                     "digit_probe_spare": [round(t["spareProbe"], 1) for t in m["times"]], "digit_probe_text": m["times"][0]["probeText"],
+                                     "digit_w": m["times"][0]["digitW"],
                                      "meta": [round(m["meta"]["box"]["h"], 1), m["meta"]["text"]], "warn": [round(m["warn"]["box"]["h"], 1), m["warn"]["text"]]}
                     shots[key].append(Image.open(io.BytesIO(page.locator(f"[data-cue-row={cid}]").screenshot())).convert("RGB"))
                 if (w, h) in ((1100, 800), (1280, 800)):
@@ -249,6 +259,53 @@ def main() -> int:
                     page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
                                      data={"base_revision": page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["sequence"]["revision"],
                                            "timeline": {**tl, "tracks": tl["tracks"]}, "reason": "manual"})
+            # Real timecodes at the four-hour boundary, at the default 30 fps and at 240 fps (the highest rate the
+            # timeline accepts; time.ts shows three frame digits above 99 fps). A caption q_5 is added at the end of
+            # the timeline, in two variants (a cue's end may be exactly 4 h; its start is at least 0.2 s earlier):
+            #   last_frame: ends on the last frame before 4 h, e.g. 3:59:59:29 / 3:59:59:239
+            #   four_hours: ends at 4 h exactly, 4:00:00:00 / 4:00:00:000
+            #   widest_valid: ends on the valid timecode below 4 h that is widest in the field's font, found from
+            #     the font's measured digit widths (hours 0-3, minutes and seconds 00-59, every frame 0..n-1)
+            # Its start is the latest frame that keeps the cue at least 0.2 s long (a high frame number).
+            # At every width, both time fields of q_5 must show exactly the expected text and fit it.
+            def tc(frame, n):
+                secs, ff = divmod(frame, n)
+                return f"{secs // 3600}:{secs % 3600 // 60:02d}:{secs % 60:02d}:{ff:0{3 if n > 99 else 2}d}"
+            four_h = 4 * 3600
+            bound = {}
+            for n in (30, 240):
+                dw = per["1100x800"]["q_1"]["digit_w"]
+                W = lambda txt: sum(dw[ch] for ch in txt)
+                h_best = max("0123", key=W)
+                mm_best = max((f"{x:02d}" for x in range(60)), key=W)
+                ff_best = max(range(n), key=lambda f: W(f"{f:0{3 if n > 99 else 2}d}"))
+                widest_f = (int(h_best) * 3600 + int(mm_best) * 60 + int(mm_best)) * n + ff_best
+                for variant in ("last_frame", "four_hours", "widest_valid"):
+                    end_f = widest_f if variant == "widest_valid" else four_h * n - (1 if variant == "last_frame" else 0)
+                    start_f = end_f - (-(-n // 5)) - 1          # ceil(0.2 s in frames) + 1 frame
+                    us = lambda f: round(f * S / n)            # frameOf rounds to the nearest frame
+                    doc = json.loads(json.dumps(tl))
+                    doc["settings"]["fps"] = {"num": n, "den": 1}
+                    for t in doc["tracks"]:
+                        if t["kind"] == "caption":
+                            t["cues"].append({"id": "q_5", "start_us": us(start_f), "end_us": min(us(end_f), four_h * S),
+                                              "text": "At the end"})
+                    rev = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()["sequence"]["revision"]
+                    r = page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                                         data={"base_revision": rev, "timeline": doc, "reason": "manual"})
+                    assert r.ok, r.text()[:400]
+                    want = [tc(start_f, n), tc(end_f, n)]
+                    for w, h in WIDTHS:
+                        open_at(w, h)
+                        show("q_5")
+                        m = page.evaluate(MEASURE, "q_5")
+                        bound[f"{n}fps {variant} {w}x{h}"] = {
+                            "expected": want, "shown": [t["value"] for t in m["times"]],
+                            "spare": [round(t["spare"], 1) for t in m["times"]],
+                            "digit_probe_text": m["times"][0]["probeText"], "digit_probe_spare": [round(t["spareProbe"], 1) for t in m["times"]],
+                            "ok": [t["value"] for t in m["times"]] == want and all(t["spare"] >= 0 for t in m["times"]),
+                            "probe_ok": all(t["spareProbe"] >= 0 for t in m["times"])}
+            notes["boundary_timecodes"] = bound
             notes["per_width"] = per
             names = sorted({k for wv in per.values() for c, r in wv.items() if c != "edit" for k in r["verdicts"]})
             for n in names:
@@ -264,6 +321,9 @@ def main() -> int:
             chk["row_does_not_jump_while_editing"] = all(
                 e["no_jump_typing"] and e["no_jump_commit"] and e["warn_while_typing"] and "Line 2:" in e["meta_while_typing"]
                 and e["committed_text"].endswith("second") for e in ed)
+            chk["boundary_timecodes_shown_and_fit_30fps"] = all(v["ok"] for k, v in bound.items() if k.startswith("30fps"))
+            chk["boundary_timecodes_shown_and_fit_240fps_three_frame_digits"] = all(
+                v["ok"] and len(v["shown"][1].split(":")[3]) == 3 for k, v in bound.items() if k.startswith("240fps"))
             chk["no_console_errors"] = not results["console_errors"]
             browser.close()
         # Contact sheet: one column per width, the three rows stacked.
