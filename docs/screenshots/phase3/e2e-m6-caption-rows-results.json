@@ -1,0 +1,860 @@
+{
+  "console_errors": [],
+  "checks": {
+    "buttons_do_not_overlap_at_5_widths_3_rows": true,
+    "buttons_inside_row_at_5_widths_3_rows": true,
+    "buttons_not_below_content_at_5_widths_3_rows": true,
+    "icons_as_intended_at_5_widths_3_rows": true,
+    "line_counts_visible_at_5_widths_3_rows": true,
+    "merge_named_merge_with_next_at_5_widths_3_rows": true,
+    "number_and_tick_aligned_at_5_widths_3_rows": true,
+    "parts_inside_row_at_5_widths_3_rows": true,
+    "timecodes_not_clipped_at_5_widths_3_rows": true,
+    "warning_line_visible_at_5_widths_3_rows": true,
+    "icons_dropped_only_at_narrow_breakpoint_with_default_position": true,
+    "merge_visible_text_short_in_narrow_rows": true,
+    "warnings_shown_for_two_line_caption": true,
+    "row_does_not_jump_while_editing": true,
+    "no_console_errors": true
+  },
+  "notes": {
+    "per_width": {
+      "1100x800": {
+        "q_1": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 229,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            9.0,
+            9.3
+          ],
+          "time_spare_widest_4h": [
+            7.7,
+            7.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 11/426 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_2": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 229,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              40.9,
+              false
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              52.8,
+              false
+            ],
+            [
+              "Delete",
+              "Delete",
+              52.8,
+              false
+            ],
+            [
+              "Default position",
+              "",
+              28,
+              true
+            ]
+          ],
+          "time_spare": [
+            9.3,
+            8.8
+          ],
+          "time_spare_widest_4h": [
+            7.7,
+            7.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 16/428 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_3": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 229,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            8.8,
+            9.5
+          ],
+          "time_spare_widest_4h": [
+            7.7,
+            7.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 61/42Line 2: 17/4278 characters/s"
+          ],
+          "warn": [
+            16,
+            "line 1: 61 characters (at most 42) (+1 more)"
+          ]
+        },
+        "edit": {
+          "warn_while_typing": "line 1: 68 characters (at most 42) (+1 more)",
+          "meta_while_typing": "Line 1: 68/42Line 2: 6/4237 characters/s",
+          "no_jump_typing": true,
+          "no_jump_commit": true,
+          "row_moved_by_scroll": 0.8,
+          "committed_text": "Hello there and much more text so that this line goes past the limit\nsecond"
+        }
+      },
+      "1280x800": {
+        "q_1": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.0,
+            29.3
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 11/426 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_2": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ],
+            [
+              "Default position",
+              "",
+              28,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.3,
+            28.8
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 16/428 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_3": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            28.8,
+            29.5
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 61/42Line 2: 17/4278 characters/s"
+          ],
+          "warn": [
+            16,
+            "line 1: 61 characters (at most 42) (+1 more)"
+          ]
+        },
+        "edit": {
+          "warn_while_typing": "line 1: 68 characters (at most 42) (+1 more)",
+          "meta_while_typing": "Line 1: 68/42Line 2: 6/4237 characters/s",
+          "no_jump_typing": true,
+          "no_jump_commit": true,
+          "row_moved_by_scroll": -0.2,
+          "committed_text": "Hello there and much more text so that this line goes past the limit\nsecond"
+        }
+      },
+      "1400x900": {
+        "q_1": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.0,
+            29.3
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 11/426 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_2": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ],
+            [
+              "Default position",
+              "",
+              28,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.3,
+            28.8
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 16/428 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_3": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            28.8,
+            29.5
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 61/42Line 2: 17/4278 characters/s"
+          ],
+          "warn": [
+            16,
+            "line 1: 61 characters (at most 42) (+1 more)"
+          ]
+        }
+      },
+      "1600x1000": {
+        "q_1": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.0,
+            29.3
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 11/426 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_2": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ],
+            [
+              "Default position",
+              "",
+              28,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.3,
+            28.8
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 16/428 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_3": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            28.8,
+            29.5
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 61/42Line 2: 17/4278 characters/s"
+          ],
+          "warn": [
+            16,
+            "line 1: 61 characters (at most 42) (+1 more)"
+          ]
+        }
+      },
+      "2200x1400": {
+        "q_1": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.0,
+            29.3
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 11/426 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_2": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              56.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              68.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              68.8,
+              true
+            ],
+            [
+              "Default position",
+              "",
+              28,
+              true
+            ]
+          ],
+          "time_spare": [
+            29.3,
+            28.8
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 16/428 characters/s"
+          ],
+          "warn": [
+            16,
+            ""
+          ]
+        },
+        "q_3": {
+          "verdicts": {
+            "buttons_do_not_overlap": true,
+            "buttons_inside_row": true,
+            "buttons_not_below_content": true,
+            "icons_as_intended": true,
+            "merge_named_merge_with_next": true,
+            "number_and_tick_aligned": true,
+            "line_counts_visible": true,
+            "warning_line_visible": true,
+            "timecodes_not_clipped": true,
+            "parts_inside_row": true
+          },
+          "contentW": 269,
+          "buttons": [
+            [
+              "Split",
+              "Split",
+              68.9,
+              true
+            ],
+            [
+              "Merge with next",
+              "Merge",
+              80.8,
+              true
+            ],
+            [
+              "Delete",
+              "Delete",
+              80.8,
+              true
+            ]
+          ],
+          "time_spare": [
+            28.8,
+            29.5
+          ],
+          "time_spare_widest_4h": [
+            27.7,
+            27.7
+          ],
+          "widest_4h_time": "4:44:44:44",
+          "meta": [
+            16,
+            "Line 1: 61/42Line 2: 17/4278 characters/s"
+          ],
+          "warn": [
+            16,
+            "line 1: 61 characters (at most 42) (+1 more)"
+          ]
+        }
+      }
+    }
+  }
+}

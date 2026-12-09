@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription) authorised by the owner (2026-12-08) and implemented in one commit; awaiting independent review** (section "S4: Transcription" below). S5 not started. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) review findings approved 2026-12-09; corrections await independent review (section "A3 review corrections"). S5 not started. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -3987,6 +3987,86 @@ The owner reported overlapping text in the caption list buttons and off-centre l
   - the buttons still fit.
 
 **Running app server:** restarted from this checkout after this commit. **The caption position adjustment (the single-caption drag and Caption position) and the caption-number fix await independent review.** S4 awaits independent review. S4 is not accepted; M6 is not complete. **S5 (closeout) has not started.** It does not start until these are reviewed and accepted. M7 and M8 have not started.
+
+*Status note, added 2026-12-09:* the paragraph above records the status when it was written. S4 has since been accepted (owner statement, see "A3 review corrections" below). A3 is still not accepted.
+
+#### A3 review corrections (owner-approved review findings, 2026-12-09)
+
+The owner approved the independent review's findings on A3 and asked for four focused corrections. The caption-number contrast, the positioning behaviour, the transcription engine and caption/audio sync are unchanged.
+
+**1. Default placement moved to Caption position.**
+
+- **Caption style is now appearance only:** font, size, bold, text colour, outline, box, characters per line.
+- **Caption position now runs in this order:**
+  1. **Default placement:** Position (Top / Middle / Bottom) and Vertical margin;
+  2. the nine presets;
+  3. Horizontal (X) and Vertical (Y);
+  4. Reset position.
+- **Same fields, same state.** Default placement shows the selected caption track's style `position` and `margin_v` and edits them with the same `setCaptionStyle` command as before (one revision per change, Undo / Redo). Nothing is stored twice, and precedence is unchanged: a caption moved on its own, then a position chosen here, then the default placement.
+- **Not in use.** While a position from the presets or sliders is set, Default placement is greyed out with its fields disabled, and a warning-coloured note says "**Not in use:** a position below places the captions. Reset position to use the default placement again."
+- **Reset position** clears the chosen position and every single-caption move, so the captions go back to the default placement. The fields are enabled again and the note changes back.
+- **Tests.**
+  - `phase3_m6_caption_position` now runs 41 checks, up from 37.
+  - Its structure check fails if any position field is back in Caption style, and checks that Default placement comes before the presets.
+  - New section M checks the following:
+    - Top then margin 100 moves the preview text to 60/1080, then 100/1080, from the top, with one revision each. Middle disables the margin.
+    - Choosing preset 3 shows Not in use. Undo and Redo switch it back and forth.
+    - Reset takes one revision, keeps Top / 100, and puts the text back at 100/1080.
+- **Screenshots.** Caption style above Caption position: `docs/screenshots/phase3/101-m6-caption-style-and-position.png`. Default placement in use: `106-m6-caption-default-placement-in-use.png`. Not in use: `107-m6-caption-default-placement-not-in-use.png`.
+
+**2. Responsive caption list browser test** (`tests/e2e/phase3_m6_caption_rows_responsive.py`, new, 15 checks).
+
+- **What it tests.** Windows 1100×800, 1280×800, 1400×900, 1600×1000 and 2200×1400. In each, three rows: a plain caption, a caption moved on its own (so Default position shows), and a two-line caption over the line limit with two warnings. Every check measures real element bounds with `getBoundingClientRect`, plus `elementFromPoint` for covered text and a canvas text measurement for the time fields.
+- **Checks in every row and window:**
+  - no button overlaps another;
+  - every button stays inside the row;
+  - no button is narrower than its content;
+  - icons are shown, except at the one intended breakpoint;
+  - Merge keeps the accessible name "Merge with next" while it shows "Merge";
+  - the number and tick box are centred on the time fields;
+  - the line counts and the warning line are 16 px tall and not covered;
+  - no time text is clipped, neither the shown time nor the widest time a 4-hour timeline can have;
+  - every part stays inside the row.
+- **No jump while editing.** At 1100 and 1280, the test types into a caption until warnings appear, then commits. Every part of the row stays at the same place relative to the row.
+
+| Window | Row content | Plain row | Default position row | Two-line row with warnings | Time field spare: shown / widest 4 h time |
+|---|---|---|---|---|---|
+| 1100×800 | 229 px | Split · Merge · Delete, with icons | Split · Merge · Delete without icons, Default position 28 px | warnings shown, all checks pass | 8.8 px / 7.7 px |
+| 1280×800 | 269 px | Split · Merge · Delete, with icons | all with icons | all checks pass | 28.8 px / 27.7 px |
+| 1400×900 | 269 px | as above | as above | as above | 28.8 px / 27.7 px |
+| 1600×1000 | 269 px | as above | as above | as above | 28.8 px / 27.7 px |
+| 2200×1400 | 269 px | as above | as above | as above | 28.8 px / 27.7 px |
+
+The panel width stops growing above a 1200 px window, so 1280 to 2200 lay out the same.
+
+- **Negative control.** Run against the caption list before `bd5cbe5` / `0e01e3a`, the suite fails 8 of its 15 checks (overlap, shrinking, icons, alignment, hidden counts and warnings, clipped times), so it catches the regressions it was written for.
+- **Results:** `docs/screenshots/phase3/e2e-m6-caption-rows-results.json`, with per-row bounds. Screenshot: `108-m6-caption-rows-responsive.png`.
+
+**3. Documentation.**
+
+- **Timeline length.** The handoff message for the row fixes said the time fields fit up to "10 hours". That was wrong. The timeline's maximum is 4 hours, so a time field holds at most H:MM:SS:FF with hours 0 to 4. The responsive test now also measures the widest such time in the field's own font (`4:44:44:44`, the widest digit in every place): 7.7 px to spare below a 1200 px window, 27.7 px above. The statement was only in that message, never in the docs.
+- **S4 status.** The M6 plan and the feature table now record S4 as accepted, on the owner's statement of 2026-12-09 that the independent S4 review was accepted. That acceptance had not been written into the plan before, and no accepted HEAD was given. The earlier "S4 awaits review" lines in this report are kept as history: each records the status on its date, and a note after the last one points here.
+- **A3 status.** The plan lists A3's commits, the approved review findings, these corrections awaiting review, and S5 not started.
+
+**Tests (full run after these changes)**
+
+| Command | Result |
+|---|---|
+| `npx vitest run` | 419 passed |
+| `npx tsc -b`, `npx oxlint src` | clean |
+| `npm run build` | built |
+| `pytest` (main suite) | 1304 passed, 26 skipped |
+| `pytest` (transcription and sessions) | 52 passed |
+| 24 browser suites | all passed, 0 console errors, none rerun. Among them: `phase3_m6_caption_position` 41/41, `phase3_m6_caption_rows_responsive` 15/15, `phase3_m6_flow` 61/61, `phase3_m6_s4_ui` 28/28, `phase3_m6_keyboard_a11y` 29/29, `phase3_m6_caption_nav` 21/21, `phase3_m6_caption_lowzoom` 15/15, `phase3_m6_caption_duration` 11/11, `phase3_m6_caption_drag_live` 9/9, `phase3_m6_clip_move` 31/31, `phase3_m6_timeline_scroll` 10/10, audio 25/25 and 24/24, M5 UX 37/37, M5 22/22, M4 14/14, M3 closeout 22/22, and M1, M2, M3, image, upload, delete and screens. `phase3_m5_timeline_perf` was not run (unchanged area). |
+
+**Limitations**
+
+- **Default placement belongs to the selected caption track.** As before the move, it edits the style of the caption track being edited, not every track. Positions chosen with the presets and sliders apply to all unlocked caption tracks.
+- **Widths not tested:** nothing narrower than 1100 px, and not the single-column layout.
+- Warning messages start in lower case ("line 1: 61 characters (at most 42)"), as before.
+- The limitations listed above still apply.
+
+**Status.** These corrections await independent review. A3 is not accepted. **S5 (closeout) has not started**, and M7, M8, Reels and the AI Generator have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

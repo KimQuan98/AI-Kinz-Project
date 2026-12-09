@@ -37,6 +37,10 @@
     "K_reset_position_returns_to_the_default": true,
     "L_caption_numbers_readable_in_every_state": true,
     "L_numbering_and_selection_unchanged": true,
+    "M_default_placement_only_in_caption_position_and_in_use": true,
+    "M_default_placement_places_captions": true,
+    "M_position_set_shows_default_placement_not_in_use": true,
+    "M_reset_position_restores_default_placement": true,
     "no_console_errors": true
   },
   "notes": {
@@ -286,13 +290,6 @@
         ]
       }
     },
-    "second_click_needed": [
-      "q_3",
-      "q_3",
-      "q_3",
-      "q_3",
-      "q_3"
-    ],
     "I": {
       "default_view": {
         "x": "50",
@@ -300,7 +297,7 @@
         "pressed": [
           2
         ],
-        "status": "Default: bottom centre, where Caption style puts captions. 1 caption was moved on its own; any change here moves it too."
+        "status": "Default placement: bottom centre. 1 caption was moved on its own; any change here moves it too."
       },
       "after_preset": {
         "style_pos": {
@@ -550,62 +547,75 @@
           "Caption list"
         ],
         "pos_fields_in_style": 0,
+        "default_first": true,
         "style_heading": "Caption style",
         "position_heading": "Caption position"
       },
       "1400x900": {
         "style": {
           "x": 1087,
-          "y": -624.25,
+          "y": -693.25,
           "width": 297,
-          "height": 687
+          "height": 599.5
         },
         "section": {
           "x": 1087,
-          "y": 72.75,
+          "y": -83.75,
           "width": 297,
-          "height": 305.5
+          "height": 462.25
         },
         "parts": {
+          "caption-default-position": {
+            "x": 1096,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
+          "caption-default-margin": {
+            "x": 1239.5,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
           "caption-presets": {
             "x": 1087,
-            "y": 190.25,
+            "y": 190.5,
             "width": 100,
             "height": 76
           },
           "caption-pos-x-slider": {
             "x": 1181,
-            "y": 277.25,
+            "y": 277.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-x": {
             "x": 1300,
-            "y": 266.25,
+            "y": 266.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-y-slider": {
             "x": 1181,
-            "y": 321.25,
+            "y": 321.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-y": {
             "x": 1300,
-            "y": 310.25,
+            "y": 310.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-reset": {
             "x": 1087,
-            "y": 348.25,
+            "y": 348.5,
             "width": 127.703125,
             "height": 30
           },
           "caption-pos-status": {
             "x": 1199,
-            "y": 190.25,
+            "y": 190.5,
             "width": 185,
             "height": 37.5
           }
@@ -619,56 +629,68 @@
       "1600x1000": {
         "style": {
           "x": 1287,
-          "y": -624.25,
+          "y": -693.25,
           "width": 297,
-          "height": 687
+          "height": 599.5
         },
         "section": {
           "x": 1287,
-          "y": 72.75,
+          "y": -83.75,
           "width": 297,
-          "height": 305.5
+          "height": 462.25
         },
         "parts": {
+          "caption-default-position": {
+            "x": 1296,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
+          "caption-default-margin": {
+            "x": 1439.5,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
           "caption-presets": {
             "x": 1287,
-            "y": 190.25,
+            "y": 190.5,
             "width": 100,
             "height": 76
           },
           "caption-pos-x-slider": {
             "x": 1381,
-            "y": 277.25,
+            "y": 277.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-x": {
             "x": 1500,
-            "y": 266.25,
+            "y": 266.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-y-slider": {
             "x": 1381,
-            "y": 321.25,
+            "y": 321.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-y": {
             "x": 1500,
-            "y": 310.25,
+            "y": 310.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-reset": {
             "x": 1287,
-            "y": 348.25,
+            "y": 348.5,
             "width": 127.703125,
             "height": 30
           },
           "caption-pos-status": {
             "x": 1399,
-            "y": 190.25,
+            "y": 190.5,
             "width": 185,
             "height": 37.5
           }
@@ -682,56 +704,68 @@
       "2200x1400": {
         "style": {
           "x": 1887,
-          "y": -624.25,
+          "y": -693.25,
           "width": 297,
-          "height": 687
+          "height": 599.5
         },
         "section": {
           "x": 1887,
-          "y": 72.75,
+          "y": -83.75,
           "width": 297,
-          "height": 305.5
+          "height": 462.25
         },
         "parts": {
+          "caption-default-position": {
+            "x": 1896,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
+          "caption-default-margin": {
+            "x": 2039.5,
+            "y": 81.25,
+            "width": 135.5,
+            "height": 38
+          },
           "caption-presets": {
             "x": 1887,
-            "y": 190.25,
+            "y": 190.5,
             "width": 100,
             "height": 76
           },
           "caption-pos-x-slider": {
             "x": 1981,
-            "y": 277.25,
+            "y": 277.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-x": {
             "x": 2100,
-            "y": 266.25,
+            "y": 266.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-y-slider": {
             "x": 1981,
-            "y": 321.25,
+            "y": 321.5,
             "width": 113,
             "height": 16
           },
           "caption-pos-y": {
             "x": 2100,
-            "y": 310.25,
+            "y": 310.5,
             "width": 67.71875,
             "height": 38
           },
           "caption-pos-reset": {
             "x": 1887,
-            "y": 348.25,
+            "y": 348.5,
             "width": 127.703125,
             "height": 30
           },
           "caption-pos-status": {
             "x": 1999,
-            "y": 190.25,
+            "y": 190.5,
             "width": 185,
             "height": 37.5
           }
@@ -1151,6 +1185,73 @@
         "2",
         "3"
       ]
+    },
+    "M": {
+      "start": {
+        "active": "true",
+        "sel_off": false,
+        "mar_off": false,
+        "note": "Places the captions while no position is set below. Side margins are 5% of the width."
+      },
+      "top": {
+        "style": {
+          "position": "top",
+          "margin_v": 60,
+          "pos": null
+        },
+        "revs": 1,
+        "top_frac": 0.05556446440025657,
+        "want": 0.05555555555555555,
+        "pressed": [
+          8
+        ],
+        "src": "style"
+      },
+      "margin": {
+        "revs": 1,
+        "top_frac": 0.09264753046824888,
+        "want": 0.09259259259259259
+      },
+      "middle": {
+        "mar_off": true,
+        "pressed": [
+          5
+        ]
+      },
+      "preset": {
+        "active": "false",
+        "sel_off": true,
+        "mar_off": true,
+        "note": "Not in use: a position below places the captions. Reset position to use the default placement again."
+      },
+      "undo": {
+        "active": "true",
+        "sel_off": false,
+        "mar_off": false,
+        "note": "Places the captions while no position is set below. Side margins are 5% of the width."
+      },
+      "redo": {
+        "active": "false",
+        "sel_off": true,
+        "mar_off": true,
+        "note": "Not in use: a position below places the captions. Reset position to use the default placement again."
+      },
+      "reset": {
+        "active": "true",
+        "sel_off": false,
+        "mar_off": false,
+        "note": "Places the captions while no position is set below. Side margins are 5% of the width.",
+        "revs": 1,
+        "style": {
+          "position": "top",
+          "margin_v": 100
+        },
+        "top_frac": 0.09264753046824888,
+        "src": "style",
+        "pressed": [
+          8
+        ]
+      }
     }
   }
 }
