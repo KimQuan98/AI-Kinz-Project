@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) review findings approved 2026-12-09; corrections await independent review (section "A3 review corrections"). S5 not started. M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). S5 not started. M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -4078,7 +4078,7 @@ The panel width stops growing above a 1200 px window, so 1280 to 2200 lay out th
 
 - **What was wrong.** The responsive test ran only at the default 30 fps, and its `4:44:44:44` value was a synthetic digit-width probe, not a valid timecode within four hours. The timeline accepts up to 240 fps, and `time.ts` shows three frame digits above 99 fps.
 - **The test now** (`tests/e2e/phase3_m6_caption_rows_responsive.py`, 17 checks, up from 15) sets the sequence to **30 fps and then 240 fps**. In each it adds a caption at the end of the timeline in three variants, and at **all five windows (1100×800, 1280×800, 1400×900, 1600×1000, 2200×1400)** checks that both time fields show exactly the expected timecode and fit it, measured in the field's own font:
-  - **last frame before 4 h:** the caption ends on that frame; its start is the latest frame that keeps it at least 0.2 s long;
+  - **last frame before 4 h:** the caption's end timecode is the start of the last frame before four hours (`3:59:59:29` at 30 fps, `3:59:59:239` at 240 fps). A cue's end is exclusive, so the caption ends where that frame begins and does not include it. Its start is the latest frame that keeps it at least 0.2 s long;
   - **exactly 4 h:** a caption may end at 4 h exactly;
   - **widest valid timecode:** the timecode below 4 h that is widest in the field's font, worked out from the font's measured digit widths over every valid hour (0–3), minute and second (00–59) and frame (0 to n−1).
 - **The synthetic probe** is kept as a note only. It is renamed `digit_probe_text` / `digit_probe_spare` (it was `widest_4h_time` / `time_spare_widest_4h`) and is no longer a check.
@@ -4088,10 +4088,10 @@ Results after the fix, in px of room left in each field (start / end). 1400, 160
 
 | Frame rate | Case | Start / end shown | 1100×800 | 1280×800 to 2200×1400 |
 |---|---|---|---|---|
-| 30 fps | last frame before 4 h | `3:59:59:22` / `3:59:59:29` | 14.9 / 14.8 | 34.9 / 34.8 |
+| 30 fps | end at the start of the last frame before 4 h | `3:59:59:22` / `3:59:59:29` | 14.9 / 14.8 | 34.9 / 34.8 |
 | 30 fps | exactly 4 h | `3:59:59:23` / `4:00:00:00` | 14.8 / 12.8 | 34.8 / 32.8 |
 | 30 fps | widest valid | `0:44:43:27` / `0:44:44:04` | 13.7 / 12.1 | 33.7 / 32.1 |
-| 240 fps | last frame before 4 h | `3:59:59:190` / `3:59:59:239` | 9.4 / 7.0 | 29.4 / 27.0 |
+| 240 fps | end at the start of the last frame before 4 h | `3:59:59:190` / `3:59:59:239` | 9.4 / 7.0 | 29.4 / 27.0 |
 | 240 fps | exactly 4 h | `3:59:59:191` / `4:00:00:000` | 12.2 / 4.9 | 32.2 / 24.9 |
 | 240 fps | widest valid | `0:44:43:235` / `0:44:44:044` | 5.6 / **4.0** | 25.6 / 24.0 |
 | (probe, not valid) | 30 / 240 fps | `4:44:44:44` / `4:44:44:444` | 11.7 / 3.6 | 31.7 / 23.6 |
@@ -4115,6 +4115,23 @@ Results after the fix, in px of room left in each field (start / end). 1400, 160
 The backend was not changed, so pytest was not rerun (last full run: 1304 passed, 26 skipped, plus 52).
 
 **Status.** Round 2 awaits independent review. A3 is not accepted. **S5 (closeout) has not started**, and M7, M8, Reels and the AI Generator have not started.
+
+*Status note:* this records the status when round 2 was submitted. See "A3 accepted" below.
+
+#### A3 accepted (independent review, 2026-12-09)
+
+The independent review of round 2 (`1163327`, `3d0f668`) accepted owner amendment A3 on 2026-12-09. No accepted HEAD SHA was given, so none is recorded here.
+
+- **What A3 covers:**
+  - the single-caption drag (`d23a3f6`);
+  - the position for all captions and the Caption position section (`e0b32f8`, `2bf1229`, `0430940`);
+  - readable caption numbers (`5509ac0`);
+  - the caption list row fixes (`bd5cbe5`, `0e01e3a`);
+  - review corrections round 1 (`4faffa5`, `be0a157`, `a51b0a0`) and round 2 (`1163327`, `3d0f668`).
+- **History is kept:** the "awaits review" and "not accepted" lines above are left as they were written.
+- **This housekeeping commit is documentation only.** It also corrects the round 2 wording: `3:59:59:29` (30 fps) and `3:59:59:239` (240 fps) are end timecodes at the start of the last frame before four hours, because cue ends are exclusive.
+- **Still open:** caption/audio synchronisation is deferred and unresolved.
+- **Not started:** S5 (closeout), M7, M8, Reels & Shorts and the AI Generator. S5 starts only on the owner's separate instruction, and M6 is accepted only after S5.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
