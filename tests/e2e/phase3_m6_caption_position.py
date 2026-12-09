@@ -20,18 +20,28 @@ q_3 "Third one" 4–6 s (track style: bottom, margin 60, Inter 54).
   H. Export path: the saved timeline's ASS file (captions.write_ass at the sequence size, the file M7 burns
      in) rendered with libass onto 1920×1080 and 1280×720 frames puts the caption's ink at the same
      frame-relative place as the preview (moved q_1 and default q_2).
-  I. Caption position section (owner amendment A3), directly below Style: empty fields at first; typing
-     Horizontal and then Vertical moves every caption (one revision each, autosaved), and q_1's own dragged
-     place is replaced so it moves too; text, times, clips unchanged. Dragging q_2 afterwards moves only q_2.
-     Undo / Redo for the drag and for the position. A new value brings q_2 back with the others. Reload keeps
-     it. Preview at two window sizes and libass at 1920×1080 and 1280×720 agree. "Reset to default" puts
-     every caption back at the style place in one revision, and Undo brings the position back.
-  J. Layout: Style has no position fields; Caption position is a separate section directly below it; at
-     windows 1400×900, 1600×1000 and 2200×1400 its fields and button fit inside it without overlapping.
+  I. Caption position section (owner amendment A3), directly below Caption style: before anything is set it
+     shows the default (bottom centre, 50 % / 94.4 %). The Centre preset and then Vertical 20 move every
+     caption (one revision each, autosaved), and q_1's own dragged place is replaced so it moves too; text,
+     times, clips unchanged. Dragging q_2 afterwards moves only q_2. Undo / Redo for the drag and for the
+     position. A new value brings q_2 back with the others. Reload keeps it. Preview at two window sizes and
+     libass at 1920×1080 and 1280×720 agree. "Reset position" puts every caption back at the style place in
+     one revision, and Undo brings the position back.
+  J. Layout: the editor's sections are the caption track, Caption style, Caption position, then the rest;
+     Caption style has no position controls; at windows 1400×900, 1600×1000 and 2200×1400 the presets,
+     sliders, number fields, status and button fit inside the section, each slider level with its field.
+  K. Presets and fine adjustment: each of the nine presets is one revision, is shown as the current one, and
+     puts the caption's text box at the expected margins inside the frame; libass agrees with the preview
+     (presets 7, 6 and 3) and keeps a long two-line caption inside the margins for the four corners at two
+     output sizes. Four arrow-key steps on the X slider are one Undo step; the Y number field is one edit.
+     Reset position returns to the default.
+  L. Caption numbers in the caption list: text / background contrast at least 4.5 : 1 when normal, hovered,
+     focused, pressed and selected (also selected and hovered); numbering and selection unchanged.
 
-Writes screenshots 98–102 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
+Writes screenshots 98–105 and e2e-m6-caption-position-results.json to docs/screenshots/phase3/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m6_caption_position.py
 """
+import copy
 import io
 import json
 import os
@@ -412,16 +422,22 @@ def main() -> int:
 
             I = {}
             d0 = saved()
-            chk["I_fields_empty_while_unset"] = (px.input_value() == "" and py.input_value() == "" and "pos" not in track_of(d0)["style"]
-                                                 and px.get_attribute("placeholder") == "50")
-            I["placeholder_y"] = py.get_attribute("placeholder")
+            def pressed():
+                return [a for a in range(1, 10) if page.locator(f"[data-testid=caption-preset-{a}]").get_attribute("aria-pressed") == "true"]
+
+            def status():
+                return page.locator("[data-testid=caption-pos-status]").inner_text()
+
+            I["default_view"] = {"x": px.input_value(), "y": py.input_value(), "pressed": pressed(), "status": status()}
+            chk["I_default_shown_while_unset"] = (px.input_value() == "50" and py.input_value() == "94.4" and pressed() == [2]
+                                                  and status().startswith("Default") and "pos" not in track_of(d0)["style"])
             r0 = d0["sequence"]["revision"]
             had_own = cues_of(d0)["q_1"].get("pos")
-            type_into(px, "50")
+            page.locator("[data-testid=caption-preset-5]").click(); page.wait_for_timeout(300)
             d1 = wait_saved(lambda d: "pos" in track_of(d)["style"])
             page.wait_for_timeout(1200)
             d1 = saved()
-            I["after_x"] = {"style_pos": track_of(d1)["style"].get("pos"), "revision": d1["sequence"]["revision"]}
+            I["after_preset"] = {"style_pos": track_of(d1)["style"].get("pos"), "revision": d1["sequence"]["revision"]}
             type_into(py, "20")
             d2 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.2})
             page.wait_for_timeout(1200)
@@ -430,8 +446,8 @@ def main() -> int:
             each, all_on = at_each(want)
             I["after_xy"] = {"style_pos": track_of(d2)["style"].get("pos"), "revision": d2["sequence"]["revision"], "each": each}
             strip = lambda d: {k: {x: y for x, y in v.items() if x != "pos"} for k, v in cues_of(d).items()}
-            chk["I_global_xy_moves_every_caption_one_revision_each"] = (
-                all_on and track_of(d1)["style"]["pos"] == {"x": 0.5, "y": round(993 / 1080, 4)} and I["placeholder_y"] == "91.9"
+            chk["I_preset_then_y_moves_every_caption_one_revision_each"] = (
+                all_on and track_of(d1)["style"]["pos"] == {"x": 0.5, "y": 0.5}
                 and d1["sequence"]["revision"] == r0 + 1 and d2["sequence"]["revision"] == r0 + 2)
             chk["I_individually_moved_caption_adopts_the_global_position"] = (
                 had_own is not None and all("pos" not in c for c in cues_of(d1).values()) and each["q_1"][0] == "track")
@@ -439,7 +455,7 @@ def main() -> int:
                                                and [t["id"] for t in d2["timeline"]["tracks"]] == [t["id"] for t in d0["timeline"]["tracks"]]
                                                and {k: v for k, v in track_of(d2)["style"].items() if k != "pos"} == track_of(d0)["style"])
             page.evaluate("() => document.querySelector('[data-testid=caption-position]').scrollIntoView({ block: 'center' })"); page.wait_for_timeout(300)
-            page.screenshot(path=str(OUT / "101-m6-caption-position-section.png"))
+            page.screenshot(path=str(OUT / "103-m6-caption-position-all-captions.png"))
 
             # drag one caption afterwards: only it moves
             select_cue("q_2")
@@ -479,7 +495,7 @@ def main() -> int:
             chk["I_undo_redo_drag_and_global"] = (
                 "pos" not in cues_of(u1)["q_2"] and u1_view[0] == "track" and close(u1_view[1], want, 0.003)
                 and track_of(u2)["style"]["pos"] == y_only and close(u2_view[1], (y_only["x"], y_only["y"]), 0.003)
-                and y_field_u2 == str(round(y_only["y"] * 1000) / 10)
+                and y_field_u2 == "50"
                 and track_of(r1)["style"]["pos"] == {"x": 0.5, "y": 0.2} and close(r1_view[1], want, 0.003) and r1_view[0] == "track"
                 and cues_of(r2)["q_2"].get("pos") == q2_own and r2_view[0] == "cue" and close(r2_view[1], (q2_own["x"], q2_own["y"]), 0.003))
             page.wait_for_timeout(1500)
@@ -534,12 +550,12 @@ def main() -> int:
             back = {}
             for cid in ("q_1", "q_2"):
                 select_cue(cid); back[cid] = (src(cid), rel(cid))
-            fields_empty = px.input_value() == "" and py.input_value() == ""
+            fields_default = px.input_value() == "50" and py.input_value() == "94.4" and pressed() == [2]
             undo.click(); page.wait_for_timeout(300)
             d7 = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.8})
             I["default"] = {"back": back, "revision": d6["sequence"]["revision"]}
-            chk["I_default_position_restores_the_style_place_then_undo"] = (
-                all(sv == "style" and close(r_, default_q1, 0.006) for sv, r_ in back.values()) and fields_empty
+            chk["I_reset_position_restores_the_style_place_then_undo"] = (
+                all(sv == "style" and close(r_, default_q1, 0.006) for sv, r_ in back.values()) and fields_default
                 and all("pos" not in c for c in cues_of(d6).values()) and d6["sequence"]["revision"] == rb + 1
                 and src("q_2") == "track" and close(rel("q_2"), want, 0.003) and track_of(d7)["style"]["pos"] == {"x": 0.5, "y": 0.8})
             notes["I"] = I
@@ -548,7 +564,9 @@ def main() -> int:
             J = {}
             J["structure"] = page.evaluate("""() => {
                 const st = document.querySelector('.cap-style'), cp = document.querySelector('[data-testid=caption-position]')
-                return { next_is_position: !!st && st.nextElementSibling === cp,
+                const secs = [...document.querySelector('.cap-editor').children].filter((e) => e.classList.contains('cap-section'))
+                const name = (e) => e.dataset.testid || e.getAttribute('aria-label') || [...e.classList].join('.')
+                return { next_is_position: !!st && st.nextElementSibling === cp, order: secs.map(name),
                          pos_fields_in_style: st ? st.querySelectorAll('[data-testid^=caption-pos], [data-testid^=track-pos]').length : -1,
                          style_heading: st && st.querySelector('summary').textContent, position_heading: cp && cp.querySelector('summary').textContent }
             }""")
@@ -558,24 +576,177 @@ def main() -> int:
                 page.locator("[data-testid=caption-pos-reset]").scroll_into_view_if_needed(); page.wait_for_timeout(200)
                 sec = page.locator("[data-testid=caption-position]").bounding_box()
                 sty = page.locator(".cap-style").bounding_box()
-                parts = {k: page.locator(f"[data-testid={k}]").bounding_box() for k in ("caption-pos-x", "caption-pos-y", "caption-pos-reset", "caption-pos-status")}
+                parts = {k: page.locator(f"[data-testid={k}]").bounding_box() for k in (
+                    "caption-presets", "caption-pos-x-slider", "caption-pos-x", "caption-pos-y-slider", "caption-pos-y", "caption-pos-reset", "caption-pos-status")}
                 inside = all(b_["x"] >= sec["x"] - 0.5 and b_["x"] + b_["width"] <= sec["x"] + sec["width"] + 0.5 and b_["y"] >= sec["y"] - 0.5
                              and b_["y"] + b_["height"] <= sec["y"] + sec["height"] + 0.5 for b_ in parts.values())
                 xs, ys = parts["caption-pos-x"], parts["caption-pos-y"]
-                level = abs(xs["y"] - ys["y"]) < 1
-                apart = xs["x"] + xs["width"] <= ys["x"] or xs["y"] + xs["height"] <= ys["y"]
+                mid = lambda b_: b_["y"] + b_["height"] / 2
+                xsl, ysl = parts["caption-pos-x-slider"], parts["caption-pos-y-slider"]
+                level = abs(mid(xsl) - mid(xs)) < 3 and abs(mid(ysl) - mid(ys)) < 3 and xsl["x"] + xsl["width"] <= xs["x"]
+                apart = xs["y"] + xs["height"] <= ys["y"] and parts["caption-presets"]["y"] + parts["caption-presets"]["height"] <= xsl["y"]
                 below = sec["y"] >= sty["y"] + sty["height"] - 0.5 and sec["y"] - (sty["y"] + sty["height"]) < 40
-                wide = xs["width"] >= 60 and ys["width"] >= 60
+                wide = xsl["width"] >= 60 and ysl["width"] >= 60 and xs["width"] >= 45 and parts["caption-presets"]["width"] >= 90
                 J[f"{vw}x{vh}"] = {"style": sty, "section": sec, "parts": parts, "inside": inside, "apart": apart, "below": below, "wide": wide, "level": level}
                 layout_ok = layout_ok and inside and apart and below and wide and level
                 if (vw, vh) == (1400, 900):
                     page.screenshot(path=str(OUT / "102-m6-caption-position-small-window.png"))
+            # Caption style and Caption position side by side as they are stacked in the panel (tall window)
+            page.set_viewport_size({"width": 1600, "height": 2000}); page.wait_for_timeout(600)
+            page.evaluate("() => document.querySelector('.cap-style').scrollIntoView({ block: 'start' })"); page.wait_for_timeout(300)
+            both = [Image.open(io.BytesIO(page.locator(sel).screenshot())).convert("RGB") for sel in (".cap-style", "[data-testid=caption-position]")]
+            sheet = Image.new("RGB", (max(im.width for im in both) + 20, sum(im.height for im in both) + 30), (11, 13, 18))
+            y_ = 10
+            for im in both:
+                sheet.paste(im, (10, y_)); y_ += im.height + 10
+            sheet.save(OUT / "101-m6-caption-style-and-position.png")
             page.set_viewport_size({"width": 1600, "height": 1000}); page.wait_for_timeout(600)
             notes["J"] = J
+            order = J["structure"]["order"]
             chk["J_style_has_no_position_fields_position_section_directly_below"] = (
                 J["structure"]["next_is_position"] and J["structure"]["pos_fields_in_style"] == 0
-                and J["structure"]["position_heading"] == "Caption position")
+                and J["structure"]["style_heading"] == "Caption style" and J["structure"]["position_heading"] == "Caption position"
+                and order[:3] == ["caption-track-head", "cap-section.cap-style", "caption-position"]
+                and order[-1] == "Caption list" and len(order) > 4)
             chk["J_section_fits_at_three_window_sizes"] = layout_ok
+            # ── K. Presets and fine adjustment ───────────────────────────────────────────────
+            K = {}
+            mv = round(60 / 1080, 4)
+            expect = {7: (0.05, mv), 8: (0.5, mv), 9: (0.95, mv), 4: (0.05, 0.5), 5: (0.5, 0.5), 6: (0.95, 0.5),
+                      1: (0.05, round(1 - 60 / 1080, 4)), 2: (0.5, round(1 - 60 / 1080, 4)), 3: (0.95, round(1 - 60 / 1080, 4))}
+            select_cue("q_1")
+            presets_ok, match_ok = True, True
+            fontsdir = ROOT / "assets" / "fonts"
+            for a, (ex, ey) in expect.items():
+                r_ = saved()["sequence"]["revision"]
+                page.locator(f"[data-testid=caption-preset-{a}]").click(); page.wait_for_timeout(300)
+                want_pos = {"x": ex, "y": ey, **({"anchor": a} if a != 5 else {})}
+                d = wait_saved(lambda d: track_of(d)["style"].get("pos") == want_pos)
+                page.wait_for_timeout(900)
+                d = saved()
+                f, b_ = frame(), text_box("q_1")
+                gaps = {"left": b_["x"] - f["x"], "top": b_["y"] - f["y"],
+                        "right": f["x"] + f["width"] - (b_["x"] + b_["width"]), "bottom": f["y"] + f["height"] - (b_["y"] + b_["height"])}
+                col, row = (a - 1) % 3, (0 if a >= 7 else 1 if a >= 4 else 2)
+                cx, cy = rel("q_1")
+                at_x = (abs(gaps["left"] - 0.05 * f["width"]) <= 2 if col == 0 else abs(gaps["right"] - 0.05 * f["width"]) <= 2 if col == 2
+                        else abs(cx - 0.5) <= 0.003)
+                at_y = (abs(gaps["top"] - mv * f["height"]) <= 3 if row == 0 else abs(gaps["bottom"] - mv * f["height"]) <= 3 if row == 2
+                        else abs(cy - 0.5) <= 0.003)
+                inside = all(v >= -0.75 for v in gaps.values())
+                one = d["sequence"]["revision"] == r_ + 1 and all("pos" not in c for c in cues_of(d).values())
+                shown_ok = pressed() == [a] and page.locator("[data-cue-overlay=q_1]").get_attribute("data-anchor") == str(a)
+                K[str(a)] = {"saved": track_of(d)["style"].get("pos"), "gaps_px": {k: round(v, 2) for k, v in gaps.items()}, "rel": (cx, cy),
+                             "at_x": at_x, "at_y": at_y, "inside": inside, "one_revision": one, "shown": shown_ok}
+                presets_ok = presets_ok and at_x and at_y and inside and one and shown_ok
+                if a == 7:
+                    page.evaluate("() => document.querySelector('[data-testid=caption-position]').scrollIntoView({ block: 'center' })")
+                    page.wait_for_timeout(200)
+                    page.mouse.move(5, 5); page.wait_for_timeout(150)
+                    page.screenshot(path=str(OUT / "104-m6-caption-preset-top-left.png"))
+                if a in (7, 6, 3):
+                    box, shape = ink_rgb(page.locator(".qp-frame").screenshot())
+                    prev = ((box[2] + box[3]) / 2 / shape[1], (box[0] + box[1]) / 2 / shape[0])
+                    trk = track_of(d)
+                    for w, h in ((1920, 1080), (1280, 720)):
+                        img, _ = LR.render(write_ass(trk, 1920, 1080), w, h, 1.0, fontsdir)
+                        t_, bb, l_, r2 = LR.ink_box(img)
+                        lib = ((l_ + r2) / 2 / w, (t_ + bb) / 2 / h)
+                        dif = (round(abs(lib[0] - prev[0]), 4), round(abs(lib[1] - prev[1]), 4))
+                        K[str(a)][f"preview_vs_libass_{w}x{h}"] = dif
+                        match_ok = match_ok and dif[0] <= 0.006 and dif[1] <= 0.008
+            chk["K_nine_presets_each_one_edit_shown_and_inside_the_frame"] = presets_ok
+            chk["K_presets_preview_matches_libass"] = match_ok
+            # a long two-line caption at the four corners stays inside the margins (libass, two output sizes)
+            long_ok = True
+            trk = copy.deepcopy(track_of(saved()))
+            trk["cues"] = [{"id": "q_l", "start_us": 0, "end_us": 2 * S, "text": "A much longer caption line near the edge\nand a second line"}]
+            for a in (7, 9, 1, 3):
+                trk["style"]["pos"] = {"x": expect[a][0], "y": expect[a][1], "anchor": a}
+                for w, h in ((1920, 1080), (1280, 720)):
+                    img, _ = LR.render(write_ass(trk, 1920, 1080), w, h, 1.0, fontsdir)
+                    t_, bb, l_, r2 = LR.ink_box(img)
+                    col, row = (a - 1) % 3, (0 if a >= 7 else 2)
+                    ok_x = (l_ >= 0.05 * w - 3 and l_ <= 0.05 * w + 12) if col == 0 else (r2 <= 0.95 * w + 3 and r2 >= 0.95 * w - 12)
+                    ok_y = (t_ >= mv * h - 3) if row == 0 else (bb <= (1 - mv) * h + 3)
+                    K[f"long_{a}_{w}x{h}"] = {"ink": [t_, bb, l_, r2], "ok": ok_x and ok_y and l_ >= 0 and r2 < w and t_ >= 0 and bb < h}
+                    long_ok = long_ok and K[f"long_{a}_{w}x{h}"]["ok"]
+            chk["K_long_caption_stays_inside_at_the_corners"] = long_ok
+            # fine adjustment: four arrow-key steps on the X slider = one Undo step; the Y field = one edit
+            page.locator("[data-testid=caption-preset-5]").click(); page.wait_for_timeout(300)
+            wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.5}); page.wait_for_timeout(900)
+            sl = page.locator("[data-testid=caption-pos-x-slider]")
+            sl.focus()
+            for _ in range(4):
+                page.keyboard.press("ArrowRight"); page.wait_for_timeout(120)
+            d = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.52, "y": 0.5}); page.wait_for_timeout(900)
+            slid = (track_of(saved())["style"].get("pos"), rel("q_1"), px.input_value(), pressed(), status())
+            undo.click(); page.wait_for_timeout(300)
+            du = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.5, "y": 0.5})
+            undone = (track_of(du)["style"].get("pos"), rel("q_1"))
+            redo.click(); page.wait_for_timeout(300)
+            wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.52, "y": 0.5}); page.wait_for_timeout(900)
+            rf = saved()["sequence"]["revision"]
+            type_into(py, "30")
+            dy = wait_saved(lambda d: track_of(d)["style"].get("pos") == {"x": 0.52, "y": 0.3}); page.wait_for_timeout(900)
+            dy = saved()
+            K["fine"] = {"slid": slid, "undone": undone, "after_y": (track_of(dy)["style"].get("pos"), rel("q_1"), dy["sequence"]["revision"] - rf)}
+            chk["K_fine_adjustment_slider_one_undo_step_and_number_field"] = (
+                slid[0] == {"x": 0.52, "y": 0.5} and close(slid[1], (0.52, 0.5), 0.003) and slid[2] == "52" and slid[3] == [5] and "adjusted" in slid[4]
+                and undone[0] == {"x": 0.5, "y": 0.5} and close(undone[1], (0.5, 0.5), 0.003)
+                and track_of(dy)["style"]["pos"] == {"x": 0.52, "y": 0.3} and close(rel("q_1"), (0.52, 0.3), 0.003) and dy["sequence"]["revision"] == rf + 1)
+            page.locator("[data-testid=caption-pos-reset]").click(); page.wait_for_timeout(300)
+            dr = wait_saved(lambda d: "pos" not in track_of(d)["style"]); page.wait_for_timeout(900)
+            chk["K_reset_position_returns_to_the_default"] = ("pos" not in track_of(dr)["style"] and pressed() == [2]
+                                                              and px.input_value() == "50" and py.input_value() == "94.4"
+                                                              and src("q_1") == "style" and close(rel("q_1"), default_q1, 0.006))
+            notes["K"] = K
+
+            # ── L. Caption numbers readable in every state ───────────────────────────────────
+            def rgb(c):
+                v = [float(t) for t in c[c.index("(") + 1:c.index(")")].split(",")]
+                return v[:3], (v[3] if len(v) > 3 else 1.0)
+
+            def lum(c):
+                ch = [x / 255 for x in c]
+                ch = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in ch]
+                return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+            def contrast(fg, bg):
+                (f_, fa), (b2, ba) = rgb(fg), rgb(bg)
+                la, lb = lum(f_), lum(b2)
+                return round((max(la, lb) + 0.05) / (min(la, lb) + 0.05), 2), fa, ba
+
+            def num_colors(cid):
+                return page.evaluate("""(id) => { const e = document.querySelector(`[data-cue-row=${id}] .cue-num`); const s = getComputedStyle(e)
+                    return [s.color, s.backgroundColor, e.textContent, e.getAttribute('aria-pressed')] }""", cid)
+
+            select_cue("q_1")
+            page.mouse.move(5, 5)
+            L = {}
+            L["selected"] = num_colors("q_1")
+            L["normal"] = num_colors("q_2")
+            n2 = page.locator("[data-cue-row=q_2] .cue-num")
+            n2.hover(); page.wait_for_timeout(200)
+            L["hover"] = num_colors("q_2")
+            page.mouse.move(5, 5); page.wait_for_timeout(100)
+            page.keyboard.press("Tab"); page.keyboard.press("Shift+Tab")
+            n2.focus(); page.wait_for_timeout(100)
+            L["focus"] = num_colors("q_2") + [page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")]
+            bx = n2.bounding_box()
+            page.mouse.move(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2); page.mouse.down(); page.wait_for_timeout(150)
+            L["pressed"] = num_colors("q_2")
+            page.mouse.up(); page.wait_for_timeout(400)
+            L["selected_hover"] = num_colors("q_2")
+            ratios = {k: contrast(v[0], v[1]) for k, v in L.items()}
+            L["ratios"] = ratios
+            L["numbers"] = [page.locator(f"[data-cue-row={c}] .cue-num").inner_text() for c in ("q_1", "q_2", "q_3")]
+            notes["L"] = L
+            chk["L_caption_numbers_readable_in_every_state"] = (all(r[0] >= 4.5 and r[1] == 1.0 and r[2] == 1.0 for r in ratios.values())
+                                                                and L["selected"][3] == "true" and L["normal"][3] == "false")
+            chk["L_numbering_and_selection_unchanged"] = (L["numbers"] == ["1", "2", "3"] and L["selected_hover"][3] == "true"
+                                                         and page.locator("[data-cue-row=q_1] .cue-num").get_attribute("aria-pressed") == "false")
+            page.locator(".cue-list").screenshot(path=str(OUT / "105-m6-caption-numbers-readable.png"))
             chk["no_console_errors"] = not results["console_errors"]
             browser.close()
     finally:

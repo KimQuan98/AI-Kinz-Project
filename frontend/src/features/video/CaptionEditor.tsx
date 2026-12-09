@@ -386,6 +386,10 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
       </section>
       {fonts.status === 'unavailable' && <div className="notice err" role="alert">{fonts.reason} Editing and export still work.</div>}
 
+      {/* Appearance, then where all captions sit (owner amendment A3); the other caption tools follow. */}
+      <CaptionStylePanel doc={doc} track={track} fonts={fonts} onCommit={onCommit} />
+      <CaptionPositionPanel doc={doc} track={track} onCommit={onCommit} />
+
       <TranscribePanel doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} projectMedia={projectMedia}
         track={track} onSeek={onSeek} onCommit={onCommit} onCheckpoint={onCheckpoint} />
 
@@ -414,9 +418,6 @@ export function CaptionEditor({ doc, sequenceId, revision, saved, projectId, pro
         <p className="small muted">Exports the saved revision {revision}{saved ? '' : ' (save first to include your latest changes)'}.
           {literalTags > 0 && ` ${literalTags} caption${literalTags === 1 ? ' contains' : 's contain'} text like <…>: SRT has no escaping, so some players may treat it as formatting.`}</p>
       </section>
-
-      <CaptionStylePanel doc={doc} track={track} fonts={fonts} onCommit={onCommit} />
-      <CaptionPositionPanel doc={doc} track={track} onCommit={onCommit} />
 
       <section className="cap-section" aria-label="Caption list">
         <div className="cap-list-head">

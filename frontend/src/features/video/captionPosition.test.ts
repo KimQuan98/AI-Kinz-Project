@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { Timeline } from '../../types/video'
 import { sameTimeline, type EditResult } from './commands'
-import { addCaptionTrack, addCuesAtOffset, captionTracks, mergeWithNext, resolvedPos, sequencePosition, setCaptionStyle, setCuePosition, setCueText, setSequencePosition, setTrackPosition, splitCue, styleOf, stylePlaceCentre } from './captionCommands'
+import { addCaptionTrack, addCuesAtOffset, captionTracks, mergeWithNext, defaultPos, PRESETS, presetPos, resolvedPos, sequencePosition, setCaptionStyle, setCuePosition, setCueText, setSequencePosition, setTrackPosition, splitCue, styleOf } from './captionCommands'
 import { clampCaptionPos, overlayGeometry, overlayStyles, visibleCaptions } from './overlayGeometry'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -190,12 +190,6 @@ describe('setTrackPosition: the track position in Style (owner amendment A3)', (
     expect(styleOf(captionTracks(ok(setCaptionStyle(d1, a!.id, { size: 70 })))[0]!).pos).toEqual({ x: 0.5, y: 0.2 })
     expect(JSON.stringify(captionTracks(d1)[1])).toBe(JSON.stringify(b))
   })
-  it('stylePlaceCentre: the start value for a field typed alone', () => {
-    const st = styleOf(cap(withCues()))                                     // bottom, margin 60, size 54
-    expect(stylePlaceCentre(st, 1080)).toEqual({ x: 0.5, y: Math.round((1080 - 60 - 27) / 1080 * 10_000) / 10_000 })
-    expect(stylePlaceCentre({ ...st, position: 'top' }, 1080).y).toBe(Math.round(87 / 1080 * 10_000) / 10_000)
-    expect(stylePlaceCentre({ ...st, position: 'middle' }, 1080).y).toBe(0.5)
-  })
 })
 
 describe('setSequencePosition: the Caption position section moves every caption in the sequence', () => {
@@ -244,5 +238,50 @@ describe('setSequencePosition: the Caption position section moves every caption 
     const [a] = captionTracks(d)
     expect(sequencePosition(d)).toMatchObject({ pos: null, mixed: false, own: 1 })
     expect(sequencePosition(ok(setTrackPosition(d, a!.id, { x: 0.5, y: 0.5 })))).toMatchObject({ pos: null, mixed: true })
+  })
+})
+
+describe('presets: each caption block corner, edge or centre at the safe margins', () => {
+  const st = styleOf(cap(withCues()))                                       // bottom, margin 60, size 54
+  it('nine presets in grid order, each at the side margin (5%) and the vertical margin', () => {
+    expect(PRESETS.map((p) => p.anchor)).toEqual([7, 8, 9, 4, 5, 6, 1, 2, 3])
+    const mv = Math.round(60 / 1080 * 10_000) / 10_000
+    expect(presetPos(7, st, 1080)).toEqual({ x: 0.05, y: mv, anchor: 7 })
+    expect(presetPos(9, st, 1080)).toEqual({ x: 0.95, y: mv, anchor: 9 })
+    expect(presetPos(5, st, 1080)).toEqual({ x: 0.5, y: 0.5 })                 // centre: no anchor stored
+    expect(presetPos(1, st, 1080)).toEqual({ x: 0.05, y: Math.round((1 - 60 / 1080) * 10_000) / 10_000, anchor: 1 })
+    expect(presetPos(3, st, 1080).x).toBe(0.95)
+  })
+  it('the default is the style place as a preset: Bottom = bottom centre, Middle = centre, Top = top centre', () => {
+    expect(defaultPos(st, 1080)).toEqual(presetPos(2, st, 1080))
+    expect(defaultPos({ ...st, position: 'middle' }, 1080)).toEqual({ x: 0.5, y: 0.5 })
+    expect(defaultPos({ ...st, position: 'top' }, 1080)).toEqual(presetPos(8, st, 1080))
+  })
+  it('the track position keeps the anchor; anchor 5 is not stored; a bad anchor is refused', () => {
+    const d0 = withCues(); const id = cap(d0).id
+    expect(styleOf(cap(ok(setTrackPosition(d0, id, presetPos(7, st, 1080))))).pos).toEqual(presetPos(7, st, 1080))
+    expect(styleOf(cap(ok(setTrackPosition(d0, id, { x: 0.5, y: 0.5, anchor: 5 })))).pos).toEqual({ x: 0.5, y: 0.5 })
+    expect(setTrackPosition(d0, id, { x: 0.5, y: 0.5, anchor: 10 as never }).ok).toBe(false)
+    const d1 = ok(setTrackPosition(d0, id, presetPos(7, st, 1080)))
+    expect(ok(setTrackPosition(d1, id, presetPos(7, st, 1080)))).toBe(d1)           // the same preset again: no edit
+    expect(ok(setTrackPosition(d1, id, { ...presetPos(7, st, 1080), anchor: 8 }))).not.toBe(d1)   // another anchor: an edit
+    expect(resolvedPos(cap(d1), cue(d1, 'q_1'))).toEqual(presetPos(7, st, 1080))
+  })
+  it('the overlay anchors the block on its corner, edge or centre and aligns the lines to that side', () => {
+    const g = overlayGeometry(st, 540, 1920, 1080)
+    expect(overlayStyles(st, g, { x: 0.05, y: 0.05, anchor: 7 }).block).toMatchObject({ left: '5%', top: '5%', transform: 'translate(0%, 0%)', textAlign: 'left' })
+    expect(overlayStyles(st, g, { x: 0.95, y: 0.95, anchor: 3 }).block).toMatchObject({ transform: 'translate(-100%, -100%)', textAlign: 'right' })
+    expect(overlayStyles(st, g, { x: 0.95, y: 0.5, anchor: 6 }).block).toMatchObject({ transform: 'translate(-100%, -50%)', textAlign: 'right' })
+    expect(overlayStyles(st, g, { x: 0.5, y: 0.5 }).block).toMatchObject({ transform: 'translate(-50%, -50%)', textAlign: 'center' })
+    const box = { ...st, box: true, outline_px: 8 }
+    const gb = overlayGeometry(box, 540, 1920, 1080)
+    expect(overlayStyles(box, gb, { x: 0.05, y: 0.05, anchor: 7 }).block.marginLeft).toBe(-gb.padPx)   // the box pads outside
+    expect(overlayStyles(box, gb, { x: 0.95, y: 0.05, anchor: 9 }).block.marginLeft).toBe(gb.padPx)
+  })
+  it('a preset for the whole sequence places every caption of every track with that anchor', () => {
+    const d = ok(setSequencePosition(ok(addCaptionTrack(withCues())), presetPos(9, st, 1080)))
+    expect(captionTracks(d).map((t) => styleOf(t).pos)).toEqual([presetPos(9, st, 1080), presetPos(9, st, 1080)])
+    expect(sequencePosition(d).pos).toEqual(presetPos(9, st, 1080))
+    expect(sequencePosition(ok(setTrackPosition(d, captionTracks(d)[1]!.id, presetPos(7, st, 1080)))).mixed).toBe(true)
   })
 })

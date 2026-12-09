@@ -9,7 +9,7 @@
 // Times land on the sequence frame grid. A locked track refuses every edit.
 // Text is only ever split between grapheme clusters.
 import { canonicalLanguage, validLanguage } from './captionLanguages'
-import type { CaptionCue, CaptionTrack, CuePos, Timeline } from '../../types/video'
+import type { Anchor, CaptionCue, CaptionTrack, CuePos, Timeline, TrackPos } from '../../types/video'
 import { allIds, type EditResult, MAX_DURATION_US, newId, toFrame } from './commands'
 import { clusters, nearestSplit } from './captionRules'
 import { frameOf, timeOf } from './time'
@@ -24,7 +24,7 @@ export interface CaptionStyle {
   bold: boolean; box: boolean; box_color: string; box_opacity: number; position: 'top' | 'middle' | 'bottom'
   margin_v: number; max_chars_per_line: number
   /** The track's position (owner amendment A3): absent = the style's place. Not in DEFAULT_STYLE. */
-  pos?: CuePos
+  pos?: TrackPos
 }
 export const DEFAULT_STYLE: CaptionStyle = {
   font: 'Inter', size: 54, color: '#FFFFFF', outline: '#000000', outline_px: 3, bold: false, box: false,
@@ -157,33 +157,58 @@ export function setCuePosition(doc0: Timeline, id: string, pos: CuePos | null): 
   return { ok: true, doc }
 }
 
-/** Where a caption is centred, as frame fractions: its own position, else its track's position, else
- *  null (the style's place: Bottom / Middle / Top and the vertical margin). */
-export const resolvedPos = (t: CaptionTrack, c: CaptionCue): CuePos | null => c.pos ?? styleOf(t).pos ?? null
+/** Where a caption is placed: its own position (centred on it), else its track's Caption position (with
+ *  its anchor), else null (the style's place: Bottom / Middle / Top and the vertical margin). */
+export const resolvedPos = (t: CaptionTrack, c: CaptionCue): TrackPos | null => c.pos ?? styleOf(t).pos ?? null
 
-/** The approximate centre of a one-line caption at the style's place (no position set), as frame
- *  fractions: the starting value for the X / Y fields when only one of them is typed. */
-export function stylePlaceCentre(style: CaptionStyle, seqH: number): CuePos {
-  const half = style.size / 2
-  const y = style.position === 'middle' ? 0.5
-    : style.position === 'top' ? (style.margin_v + half) / seqH : (seqH - style.margin_v - half) / seqH
-  return { x: 0.5, y: Math.round(Math.min(1, Math.max(0, y)) * 10_000) / 10_000 }
+/** Side margin of the presets, as in the ASS style (captions.SIDE_MARGIN): 5% of the width. */
+export const SIDE_MARGIN = 0.05
+/** The nine Caption position presets, in grid order (top row first). */
+export const PRESETS: { anchor: Anchor; label: string }[] = [
+  { anchor: 7, label: 'Top left' }, { anchor: 8, label: 'Top centre' }, { anchor: 9, label: 'Top right' },
+  { anchor: 4, label: 'Middle left' }, { anchor: 5, label: 'Centre' }, { anchor: 6, label: 'Middle right' },
+  { anchor: 1, label: 'Bottom left' }, { anchor: 2, label: 'Bottom centre' }, { anchor: 3, label: 'Bottom right' },
+]
+const r4 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000
+export const anchorOf = (p: TrackPos | null | undefined): Anchor => p?.anchor ?? 5
+
+/** A preset's position: the caption block's corner, edge or centre (`anchor`) at the side margin (5% of
+ *  the width) and the style's vertical margin, so a caption narrower than the safe area stays inside the
+ *  frame whatever its length or number of lines. */
+export function presetPos(anchor: Anchor, style: CaptionStyle, seqH: number): TrackPos {
+  const col = (anchor - 1) % 3, row = anchor >= 7 ? 0 : anchor >= 4 ? 1 : 2
+  const mv = seqH > 0 ? style.margin_v / seqH : 0
+  const p: TrackPos = { x: r4([SIDE_MARGIN, 0.5, 1 - SIDE_MARGIN][col]!), y: r4([mv, 0.5, 1 - mv][row]!) }
+  if (anchor !== 5) p.anchor = anchor
+  return p
 }
 
-/** The track's position (owner amendment A3), one edit: every caption of the track is centred on `pos`
- *  (frame fractions), and individual positions on the track are cleared so no caption stays behind. `null`
- *  restores the style's place for every caption of the track (the track position and all individual
- *  positions removed). Text, times, durations and tracks are unchanged. Nothing to change = no edit. */
-export function setTrackPosition(doc0: Timeline, trackId: string, pos: CuePos | null): EditResult {
+/** Where the style puts captions without a Caption position, as a preset position: Bottom = bottom
+ *  centre, Middle = centre, Top = top centre, at the style's vertical margin (exactly the style place). */
+export function defaultPos(style: CaptionStyle, seqH: number): TrackPos {
+  return presetPos(style.position === 'top' ? 8 : style.position === 'middle' ? 5 : 2, style, seqH)
+}
+
+const samePos = (a: TrackPos | null, b: TrackPos | null) =>
+  a === null || b === null ? a === b : a.x === b.x && a.y === b.y && anchorOf(a) === anchorOf(b)
+
+/** The track's Caption position (owner amendment A3), one edit: every caption of the track is placed at
+ *  `pos` (frame fractions; `anchor` = which point of the caption block sits there, centre if absent), and
+ *  individual positions on the track are cleared so no caption stays behind. `null` restores the style's
+ *  place for every caption of the track (the track position and all individual positions removed). Text,
+ *  times, durations and tracks are unchanged. Nothing to change = no edit. */
+export function setTrackPosition(doc0: Timeline, trackId: string, pos: TrackPos | null): EditResult {
   const t0 = track(doc0, trackId)
   if (!t0) return { ok: false, error: 'Caption track not found.' }
   if (t0.locked) return locked(t0)
   if (pos && !(Number.isFinite(pos.x) && Number.isFinite(pos.y))) return { ok: false, error: 'That is not a place in the frame.' }
-  const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10_000) / 10_000
-  const next = pos ? { x: clamp(pos.x), y: clamp(pos.y) } : null
-  const cur = styleOf(t0).pos ?? null
-  const same = next === null ? cur === null : cur !== null && cur.x === next.x && cur.y === next.y
-  if (same && !t0.cues.some((c) => c.pos)) return { ok: true, doc: doc0 }
+  if (pos?.anchor !== undefined && !(Number.isInteger(pos.anchor) && pos.anchor >= 1 && pos.anchor <= 9)) return { ok: false, error: 'That is not a place in the frame.' }
+  let next: TrackPos | null = null
+  if (pos) {
+    next = { x: r4(pos.x), y: r4(pos.y) }
+    if (pos.anchor !== undefined && pos.anchor !== 5) next.anchor = pos.anchor
+  }
+  if (samePos(styleOf(t0).pos ?? null, next) && !t0.cues.some((c) => c.pos)) return { ok: true, doc: doc0 }
   const doc = clone(doc0)
   const t = track(doc, trackId)!
   const style = { ...t.style }
@@ -196,10 +221,10 @@ export function setTrackPosition(doc0: Timeline, trackId: string, pos: CuePos | 
 
 /** The Caption position section: the position shared by the sequence's unlocked caption tracks. `pos` is
  *  their common track position (null when none is set), `mixed` is true when they differ. */
-export function sequencePosition(doc: Timeline): { pos: CuePos | null; mixed: boolean; locked: number; own: number } {
+export function sequencePosition(doc: Timeline): { pos: TrackPos | null; mixed: boolean; locked: number; own: number } {
   const all = captionTracks(doc)
   const open = all.filter((t) => !t.locked)
-  const key = (t: CaptionTrack) => { const p = styleOf(t).pos; return p ? `${p.x},${p.y}` : '' }
+  const key = (t: CaptionTrack) => { const p = styleOf(t).pos; return p ? `${p.x},${p.y},${anchorOf(p)}` : '' }
   const keys = new Set(open.map(key))
   const first = open[0] ? styleOf(open[0]).pos ?? null : null
   return { pos: keys.size === 1 ? first : null, mixed: keys.size > 1, locked: all.length - open.length,
@@ -209,7 +234,7 @@ export function sequencePosition(doc: Timeline): { pos: CuePos | null; mixed: bo
 /** Caption position for the whole sequence, one edit: every unlocked caption track gets the track position
  *  (setTrackPosition: its captions' own places are cleared too); `null` restores the style place on all of
  *  them. Locked tracks are left as they are. Nothing to change = no edit. */
-export function setSequencePosition(doc0: Timeline, pos: CuePos | null): EditResult {
+export function setSequencePosition(doc0: Timeline, pos: TrackPos | null): EditResult {
   const open = captionTracks(doc0).filter((t) => !t.locked)
   if (!open.length) return { ok: false, error: captionTracks(doc0).length ? 'Every caption track is locked.' : 'There are no caption tracks.' }
   let doc = doc0

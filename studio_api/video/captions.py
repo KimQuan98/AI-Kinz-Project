@@ -129,12 +129,16 @@ def position_tag(pos, width: int, height: int) -> str:
     """The override for a caption moved in the frame (owner request before S5): its text block centred
     (\\an5) on the stored point, the frame fractions turned into whole pixels of the output size, so the
     place is the same at every resolution. "" for a caption without a position: the style places it, as
-    before. Only numbers from the validated document go into the tag."""
+    before. A track's Caption position may give another anchor (owner amendment A3): \\an1 … \\an9, the
+    block's corner, edge or centre on the point. Only numbers from the validated document go into the tag."""
     if not pos:
         return ""
     x = round(min(max(float(pos["x"]), 0.0), 1.0) * int(width))
     y = round(min(max(float(pos["y"]), 0.0), 1.0) * int(height))
-    return "{\\an5\\pos(" + str(x) + "," + str(y) + ")}"
+    an = int(pos.get("anchor") or 5)
+    if not 1 <= an <= 9:
+        an = 5
+    return "{\\an" + str(an) + "\\pos(" + str(x) + "," + str(y) + ")}"
 
 
 def write_ass(track: dict, width: int, height: int) -> str:

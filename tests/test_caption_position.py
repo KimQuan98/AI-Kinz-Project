@@ -187,3 +187,58 @@ def test_libass_draws_captions_without_their_own_place_at_the_track_position(w, 
         img, _ = L.render(captions.write_ass(tr, 1920, 1080), w, h, at)                 # written at the sequence size
         cx, cy, box = _centre(img)
         assert abs(cx - 0.3) < 0.006 and abs(cy - 0.25) < 0.02, (w, h, at, cx, cy, box)
+
+
+# ── presets: the anchor of the caption block (owner amendment A3, Caption position) ─
+
+@pytest.mark.parametrize("anchor", [1, 2, 3, 4, 5, 6, 7, 8, 9])
+def test_a_track_position_may_carry_an_anchor(anchor):
+    doc, _, _ = validate_timeline(_with_track_pos({"x": 0.05, "y": 0.9, "anchor": anchor}), LOOKUP)
+    assert doc["tracks"][2]["style"]["pos"] == {"x": 0.05, "y": 0.9, "anchor": anchor}
+    again, _, _ = validate_timeline(doc, LOOKUP)
+    assert canonical_json(again) == canonical_json(doc)
+
+
+@pytest.mark.parametrize("anchor,expected", [(0, "between"), (10, "between"), ("7", "whole number"), (True, "whole number"), (2.5, "whole number")])
+def test_a_bad_anchor_is_refused(anchor, expected):
+    with pytest.raises(TimelineError) as ei:
+        validate_timeline(_with_track_pos({"x": 0.5, "y": 0.5, "anchor": anchor}), LOOKUP)
+    assert expected in ei.value.message and ei.value.path.endswith(".style.pos.anchor"), (ei.value.message, ei.value.path)
+
+
+def test_a_caption_s_own_position_has_no_anchor():
+    with pytest.raises(TimelineError) as ei:
+        validate_timeline(_with_pos({"x": 0.5, "y": 0.5, "anchor": 7}), LOOKUP)
+    assert "unknown field" in ei.value.message
+
+
+def test_the_writer_uses_the_anchor_in_the_tag():
+    mv = round(60 / 1080, 4)
+    tr = _track(("Top left", None), ("Own", {"x": 0.25, "y": 0.3}), pos={"x": 0.05, "y": mv, "anchor": 7})
+    assert dialogue(captions.write_ass(tr, 1920, 1080)) == ["{\\an7\\pos(96,60)}Top left", "{\\an5\\pos(480,324)}Own"]
+    tr = _track(("Bottom right", None), pos={"x": 0.95, "y": round(1 - 60 / 1080, 4), "anchor": 3})
+    assert dialogue(captions.write_ass(tr, 1280, 720)) == ["{\\an3\\pos(1216,680)}Bottom right"]
+
+
+@pytest.mark.parametrize("anchor", [7, 9, 1, 3, 4, 6])
+@pytest.mark.parametrize("w,h", [(1920, 1080), (1280, 720)])
+def test_libass_keeps_a_long_two_line_caption_inside_the_margins_at_each_preset(anchor, w, h):
+    mv = 60 / 1080
+    x = [0.05, 0.5, 0.95][(anchor - 1) % 3]
+    y = mv if anchor >= 7 else 0.5 if anchor >= 4 else 1 - mv
+    tr = _track(("A much longer caption line near the edge\nand a second line", None),
+                pos={"x": x, "y": round(y, 4), "anchor": anchor})
+    img, _ = L.render(captions.write_ass(tr, 1920, 1080), w, h, 0.5)
+    t, b, l, r = L.ink_box(img)
+    col = (anchor - 1) % 3
+    if col == 0:
+        assert 0.05 * w - 3 <= l <= 0.05 * w + 12, (l, w)                  # the block starts at the left margin
+    else:
+        assert 0.95 * w - 12 <= r <= 0.95 * w + 3, (r, w)                  # and ends at the right margin
+    if anchor >= 7:
+        assert t >= mv * h - 3, (t, h)
+    elif anchor <= 3:
+        assert b <= (1 - mv) * h + 3, (b, h)
+    else:
+        assert abs((t + b) / 2 - h / 2) < 0.02 * h
+    assert l >= 0 and r < w and t >= 0 and b < h

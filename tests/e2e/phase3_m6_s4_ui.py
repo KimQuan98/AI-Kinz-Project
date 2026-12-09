@@ -257,7 +257,7 @@ def main() -> int:
             page.locator("[data-testid=caption-track-select]").focus()
             page.keyboard.press("Shift+Tab"); page.wait_for_timeout(150)
             kb, seen = {}, []
-            for _ in range(40):
+            for _ in range(90):                     # Caption style and Caption position now come before speech-to-text
                 f = page.evaluate("() => { const e = document.activeElement; return { tid: e?.dataset?.testid ?? null, info: !!e?.classList.contains('info-tip') } }")
                 if f["info"] and f["tid"]:
                     tid = f["tid"][:-len("-icon")]

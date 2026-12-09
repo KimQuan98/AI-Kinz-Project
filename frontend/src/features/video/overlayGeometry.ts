@@ -6,7 +6,7 @@
 // automatic wrapping (WrapStyle 2: only the cue's own line breaks); side
 // margins 5% of the width; the outline is a stroke of outline_px, or a box.
 import type { CSSProperties } from 'react'
-import type { CaptionTrack, CuePos, Timeline } from '../../types/video'
+import type { CaptionTrack, CuePos, Timeline, TrackPos } from '../../types/video'
 import { captionTracks, cueAt, resolvedPos, type CaptionStyle } from './captionCommands'
 import { captionFontFamily } from './captionFonts'
 import { type FontCoverage, fontRuns } from './captionRules'
@@ -43,11 +43,18 @@ export function overlayGeometry(style: CaptionStyle, frameH: number, seqW: numbe
 
 /** A caption moved in the frame (`pos`, fractions of the frame) is centred on that point, as the ASS
  *  writer's {\an5\pos(x,y)} centres it for libass; without `pos` the style places it, as before. */
-export function overlayStyles(style: CaptionStyle, g: OverlayGeometry, pos?: CuePos | null): { block: CSSProperties; text: CSSProperties } {
+// A track's Caption position may give another anchor (owner amendment A3): 7 8 9 top, 4 5 6 middle,
+// 1 2 3 bottom (left, centre, right), as the writer's {\anN\pos(x,y)}; the lines align to that side. In
+// box mode the box's side padding lies outside the anchored text, as libass draws it.
+export function overlayStyles(style: CaptionStyle, g: OverlayGeometry, pos?: TrackPos | null): { block: CSSProperties; text: CSSProperties } {
+  const a = pos?.anchor ?? 5
+  const col = (a - 1) % 3, row = a >= 7 ? 0 : a >= 4 ? 1 : 2
   const block: CSSProperties = pos
-    ? { position: 'absolute', left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, transform: 'translate(-50%, -50%)', width: 'max-content',
-        textAlign: 'center', pointerEvents: 'none' }
-    : { position: 'absolute', left: g.sidePx, right: g.sidePx, textAlign: 'center', pointerEvents: 'none',
+    ? { position: 'absolute', left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: 'max-content', pointerEvents: 'none',
+        transform: `translate(${['0%', '-50%', '-100%'][col]}, ${['0%', '-50%', '-100%'][row]})`,
+        textAlign: (['left', 'center', 'right'] as const)[col],
+        ...(col !== 1 && g.padPx > 0 ? { marginLeft: col === 0 ? -g.padPx : g.padPx } : {}) }
+    :{ position: 'absolute', left: g.sidePx, right: g.sidePx, textAlign: 'center', pointerEvents: 'none',
         ...(style.position === 'bottom' ? { bottom: g.marginPx } : style.position === 'top' ? { top: g.marginPx } : { top: '50%', transform: 'translateY(-50%)' }) }
   const text: CSSProperties = {
     fontFamily: captionFontFamily(style.font), fontWeight: style.bold ? 700 : 400, fontSize: `${g.fontPx}px`,
@@ -76,8 +83,8 @@ export function overlayRuns(text: string, style: CaptionStyle, cov: FontCoverage
 /** The visible cue of every shown caption track at the playhead. */
 /** The caption shown on each visible caption track at `atUs`, with where it is centred: `pos` is its own
  *  position, else its track's (owner amendment A3), else null (the style's place); `own` says which. */
-export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string; pos: CuePos | null; own: boolean }[] {
-  const out: { track: CaptionTrack; text: string; id: string; pos: CuePos | null; own: boolean }[] = []
+export function visibleCaptions(doc: Timeline, atUs: number): { track: CaptionTrack; text: string; id: string; pos: TrackPos | null; own: boolean }[] {
+  const out: { track: CaptionTrack; text: string; id: string; pos: TrackPos | null; own: boolean }[] = []
   for (const t of captionTracks(doc)) {
     if (t.hidden) continue
     const c = cueAt(t, atUs)

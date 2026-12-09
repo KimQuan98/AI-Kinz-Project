@@ -8,7 +8,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { styleOf } from './captionCommands'
 import { type CaptionFontState, facesFor, useCaptionFaces } from './captionFonts'
 import { clampCaptionPos, overlayGeometry, overlayRuns, overlayStyles, visibleCaptions } from './overlayGeometry'
-import type { CuePos, Timeline } from '../../types/video'
+import type { CuePos, Timeline, TrackPos } from '../../types/video'
 
 interface CueDrag { id: string; x0: number; y0: number; start: CuePos; w: number; h: number; fw: number; fh: number; moved: boolean }
 
@@ -79,6 +79,7 @@ export function CaptionOverlay({ doc, playheadUs, frameH, fonts, selection = [],
           <div key={track.id} className={`qp-caption${movable ? ' qp-caption-movable' : ''}${live?.id === id ? ' dragging' : ''}`}
             style={movable ? { ...block, pointerEvents: 'auto' } : block} data-cue-overlay={id} data-font={st.font}
             data-pos={at ? `${at.x.toFixed(4)},${at.y.toFixed(4)}` : 'style'}
+            data-anchor={at ? String((at as TrackPos).anchor ?? 5) : 'style'}
             data-pos-source={live?.id === id || own ? 'cue' : pos ? 'track' : 'style'}
             title={movable ? 'Drag to move this caption in the frame' : undefined}
             onPointerDown={movable ? (e) => down(e, id) : undefined} onPointerMove={movable ? move : undefined}

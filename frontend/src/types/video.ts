@@ -48,6 +48,12 @@ export interface AudioItem extends ItemBase {
 /** Where a caption moved in the frame is drawn: the centre of its text block as fractions of the frame
  *  (0 = left / top, 1 = right / bottom). Absent: the track style places it (position, margin_v). */
 export interface CuePos { x: number; y: number }
+/** Which point of the caption block sits on the position, numbered like the ASS n codes and a phone
+ *  keypad: 7 8 9 = top left, centre, right; 4 5 6 = middle; 1 2 3 = bottom. Absent = 5 (centre). */
+export type Anchor = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+/** The Caption position of a caption track (owner amendment A3): a point in frame fractions and the
+ *  anchor of the caption block on it. */
+export interface TrackPos extends CuePos { anchor?: Anchor }
 export interface CaptionCue { id: string; start_us: number; end_us: number; text: string; pos?: CuePos }
 
 export interface VideoTrack { id: string; kind: 'video'; name: string; hidden: boolean; locked: boolean; items: VideoItem[] }

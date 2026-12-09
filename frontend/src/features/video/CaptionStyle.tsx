@@ -50,10 +50,10 @@ export function CaptionStylePanel({ doc, track, fonts, onCommit }: {
   const face = useCaptionFaces(fonts, [{ family: st.font, bold: st.bold }])
   const set = (patch: Partial<CaptionStyle>, group?: string) => onCommit(setCaptionStyle(doc, track.id, patch), group ? { group } : undefined)
   const placed = !!st.pos
-  const placedNote = placed ? 'Not used: Caption position below places the captions' : undefined
+  const placedNote = placed ? 'Not used: Caption position (below) places the captions' : undefined
   return (
     <details className="cap-section cap-style" open>
-      <summary className="meta-title">Style</summary>
+      <summary className="meta-title">Caption style</summary>
       <div className="cs-grid">
         <label className="ci-field cs-field cs-wide">
           <span>Font</span>

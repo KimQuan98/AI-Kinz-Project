@@ -348,7 +348,7 @@ def _caption_style(v, path):
     # The track's position (owner amendment A3): every caption of the track without its own pos is centred
     # here. Absent (or null) = the style's place (position and margin_v), as before.
     if v.get("pos") is not None:
-        out["pos"] = _cue_pos(v["pos"], f"{path}.pos")
+        out["pos"] = _track_pos(v["pos"], f"{path}.pos")
     return out
 
 
@@ -359,6 +359,17 @@ def _cue_pos(v, path):
     (position and margin_v), as before."""
     v = _obj(v, path, ("x", "y"), ("x", "y"))
     return {"x": _num(v["x"], f"{path}.x", 0, 1), "y": _num(v["y"], f"{path}.y", 0, 1)}
+
+
+def _track_pos(v, path):
+    """A caption track's Caption position (owner amendment A3): a point in frame fractions, as a cue's pos,
+    and optionally the anchor of the caption block on it, numbered like ASS \\an (7 8 9 = top left, centre,
+    right; 4 5 6 = middle; 1 2 3 = bottom). Without it the block is centred on the point (5)."""
+    v = _obj(v, path, ("x", "y", "anchor"), ("x", "y"))
+    out = {"x": _num(v["x"], f"{path}.x", 0, 1), "y": _num(v["y"], f"{path}.y", 0, 1)}
+    if v.get("anchor") is not None:
+        out["anchor"] = _int(v["anchor"], f"{path}.anchor", 1, 9)
+    return out
 
 
 def _cues(v, path, ids):
