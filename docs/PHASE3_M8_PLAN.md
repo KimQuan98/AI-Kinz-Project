@@ -1,14 +1,14 @@
 # Phase 3 / M8: Integration and Testing — implementation plan and test strategy
 
-Status: **revision 3, for review. Planning only: M8 implementation is NOT authorised.**
+Status: **revision 4, for review. Planning only: M8 implementation is NOT authorised.**
 
-- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`.
+- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`; revision 3 is `94ffbf6`.
 - **Authority, in this order:**
   1. `PHASE3_PLAN.md` §10, the M8 row and the release gates approved after M3;
   2. **Section 7 of the original implementation brief**, `AI_Kinz_Studio_Claude_Implementation_Brief_v3_Reels_Shorts.pdf`, page 28 ("Testing, release gates and product boundaries"), and Section 8, page 29 (the Phase 3 / Phase 4 boundary). Every applicable Section 7 requirement is traced in §15.2;
-  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H) and the Revision 3 review (items 1–8).
+  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H), the Revision 3 review (items 1–8) and the Revision 4 review (items 1–4).
   Where these differ from the repository (the old UI and the desktop app were removed on 2026-12-03), the plan says so and asks (§16).
-- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 3. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
+- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 4. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
 - **Implementation** starts only after this plan is independently reviewed and formally approved by the owner. Reels & Shorts and Phase 4 stay outside M8.
 
 **What M8 is:**
@@ -42,7 +42,7 @@ Status: **revision 3, for review. Planning only: M8 implementation is NOT author
 8. **No database backup is made before a migration**, although Section 7 names a "backup strategy" as a mitigation (§2.11).
 9. **The accessibility scan stops at M6** (§2.7).
 10. **The `remove_silence` regression test, an approved release gate, does not exist.** The function also has a second possible defect: overlapping pieces when the padding is large (§2.8).
-11. **`pip-audit` finds 30 advisories in `filelock` 4.2.11.** Only **one is fixed in 4.2.12; 29 need 4.3.0** (§2.9). The review of revision 2 reports **two further advisories dated 2026-12-10**, affecting versions up to 4.4.1 and 4.3.2. The target is therefore **at least 4.4.2**, uploaded to PyPI on 2026-12-10, so the 14-day rule holds it back until 2026-12-25 unless the owner approves an exception (§12, Q4). **`tools/lock_asr.py` applies the 14-day rule only to versions that differ from the installed environment**, so installing a version first bypasses it (§2.9).
+11. **`pip-audit` finds 30 advisories in `filelock` 4.2.11.** Only **one is fixed in 4.2.12; 29 need 4.3.0** (§2.9). The upstream `tox-dev/filelock` GitHub Security page lists **two further advisories, published 2026-12-10**: **GHSA-wr33-425q-xc9r** (up to 4.4.1, fixed in 4.4.2) and **GHSA-fc9f-wpf7-548x** (up to 4.3.2, fixed in 4.3.3). These were found by a manual check; **pip-audit did not list them** (§2.9 (b)). The target is therefore **at least 4.4.2**, uploaded to PyPI on 2026-12-10, so the 14-day rule holds it back until 2026-12-25 unless the owner approves an exception (§12, Q4). **`tools/lock_asr.py` applies the 14-day rule only to versions that differ from the installed environment**, so installing a version first bypasses it (§2.9).
 12. **Capability metadata:** `text_to_video` and `image_to_image` are Phase 4 items without `phase=4`, and the `subtitles` row is out of date. All 23 ids are classified in §2.10.
 13. **Brief items D and E no longer have their subject.** The old web UI and the PyQt desktop app were removed in `c99ef68` at the owner's request (§2.2).
 
@@ -234,7 +234,12 @@ It does not decode the whole file, compare the stream durations or check the con
 - **Defect 1 (recorded since M2, `PHASE3_REPORT.md`):**
   - **At the start:** a file that starts with silence gives `silence_start = 0`. The first piece is then `[0, p]`, a padding-only piece.
   - **At the end:** M2 recorded a possible padding-only last piece. With the end-of-stream `silence_end` above, the code adds no tail piece for a trailing silence, so this part is **not expected with FFmpeg 9.0.2**. Case (a) records it.
-  - **All silence:** derived from the code and the probe above, today's function keeps `[0, min(p, D)]` (0.15 s by default). The output is a padding-only file, **not** a copy. With defect 1 fixed (pieces without speech dropped), no piece remains, so the existing path 3 copies the file unchanged. That fix therefore adds no new behaviour for this case: it routes it to the existing rule.
+  - **All silence: the fix changes its observable behaviour.**
+    - **Today:** derived from the code and the probe above, the function keeps `[0, min(p, D)]` (0.15 s by default). It writes a **0.15-second, padding-only output**, re-encoded.
+    - **After the proposed fix:** pieces that contain no speech are dropped, so no piece remains, and the existing path 3 runs. The output becomes a **byte-identical copy of the original file** (`shutil.copy2`; same SHA-256), and the function returns `True`.
+    - **This is a behaviour change**, from a 0.15 s file to a full-length copy, and it is part of what Q3 asks the owner to approve. It uses the existing copy rule rather than a new one.
+  - **Paths 1 and 2 are unchanged:** no audio (or no duration), and no silence detected, still copy as they do today.
+  - **Audio without video:** the fix is **not** broadened to that case (see Streams below).
 - **Possible defect 2 (found while planning, unproven):** when `2p` is larger than a detected silence (for example `p = 0.4` with `min_duration = 0.5`), consecutive pieces overlap. `concat` then plays the overlapping audio twice. The test in §4 S2 measures this rather than assuming it.
 - **Streams:** the trim-and-concat graph reads `[0:v]` and `[0:a]` and always writes one video and one audio stream. An input with audio but **no video** and some silence is outside what the function handles today. Case (g) records what it does, and nothing is changed for it without authorisation (Q3).
 - **No test calls `remove_silence`.** Since `c99ef68` it also has **no caller**: the old UI and the desktop app, its only users, are gone. `detect_silence` was fixed in M2 and is tested.
@@ -250,12 +255,30 @@ It does not decode the whole file, compare the stream durations or check the con
 - **Where `filelock` comes from:** it is pinned by hash in `requirements-asr.lock.txt` (`filelock==4.2.11`), pulled in by `huggingface_hub`, which declares `filelock>=3.10.0`. Every 4.x version satisfies that range. `filelock` has no dependencies, and every version below declares `Requires-Python >=3.11`.
 - **Advisory text (from the run output):** the advisories concern lock files and directories that another local account can reach (shared or group-writable lock directories, permission inheritance, and Windows access to lock files). The fix versions are in the run output.
 
-**Refreshed for revision 3 (2026-12-10, about 13:30 UTC):**
-- **The review reports two further advisories dated 2026-12-10:** one affects versions up to 4.4.1, the other up to 4.3.2. So **4.3.0 is no longer a sufficient target. The minimum current target is 4.4.2.**
-- **Re-run here, read-only:** `pip-audit 2.10.1` from the separate audit venv, with `--no-deps --disable-pip`, one pinned `filelock` version at a time, against both the PyPI and the OSV sources:
-  - **4.2.11:** 30 advisories;
+**(a) Automated audit findings: `pip-audit` (2026-12-10, about 13:30 UTC, read-only).**
+- **How it was run:** `pip-audit 2.10.1`, from the separate audit venv, with `--no-deps --disable-pip`, one pinned `filelock` version at a time, against both the PyPI and the OSV sources.
+- **Results:**
+  - **4.2.11:** 30 advisories (the 30 above);
   - **4.3.0, 4.3.2, 4.3.3, 4.4.0, 4.4.1 and 4.4.2:** none.
-  **Neither source lists the two new advisories yet.** This run therefore neither confirms nor contradicts them. The plan follows the review's 4.4.2, and the fresh audit at S2 (and again at S7) is the one judged.
+- **What pip-audit did not detect:** neither source listed the two GitHub advisories in (b) below, so **pip-audit did not detect them**. Its result for 4.3.0 to 4.4.1 ("none") is therefore incomplete, and is not used as evidence that those versions are safe.
+
+**(b) Manual findings: upstream GitHub Security advisories (checked by hand on 2026-12-10, not by pip-audit).**
+- **Where they appear:** the `tox-dev/filelock` repository's Security page lists two advisories, both published 2026-12-10. They were read through GitHub's repository-advisory API (`/repos/tox-dev/filelock/security-advisories/<id>`).
+- **Where they do not appear:** the global GitHub Advisory Database (`/advisories/<id>`) answered **404** for both at the time of the check. That is consistent with pip-audit's sources not listing them.
+- **The fix versions:** taken from the advisories' patched-version fields and confirmed in the upstream changelog (`docs/changelog.rst`, "Security" sections of 4.4.2 and 4.3.3).
+
+| Advisory | CVE | Severity (as given) | Summary (from the advisory) | Affected | Fixed | Changelog | Source |
+|---|---|---|---|---|---|---|---|
+| **GHSA-wr33-425q-xc9r** | none assigned | low | `SoftReadWriteLock` deletes files in a directory another account renames to its path. On POSIX, where another local account can rename entries in the lock's parent and the parent has no sticky bit, that account can rename one of the locking account's directories to `<lock>.rw`. The next `read_lock()`/`write_lock()` then deletes all but the newest 64 matching files in its `gen` subdirectory and can rewrite `gen/epoch` and `gen/HEAD`, with the locking account's permissions | `>= 4.0.0, <= 4.4.1` | **4.4.2** | 4.4.2 (2026-12-10), Security: `SoftReadWriteLock`/`AsyncSoftReadWriteLock` refuse a directory renamed to `<path>.rw` whose generation records the lock did not write | https://github.com/tox-dev/filelock/security/advisories/GHSA-wr33-425q-xc9r |
+| **GHSA-fc9f-wpf7-548x** | none assigned | low | A denied lock-file create tells another account whether a symlinked path exists. On Unix, when creating the lock file is denied, `UnixFileLock` checks existence with `Path.exists()`, which follows symlinks. Another local account that can rename entries in the lock's directory can swap a symlink in, and learn from how `acquire()` ends whether the target exists for the locking account | `>= 3.20.4, <= 4.3.2` | **4.3.3** | 4.3.3 (2026-12-04), Security: `FileLock` no longer follows a symlink at the lock path to decide whether the file exists | https://github.com/tox-dev/filelock/security/advisories/GHSA-fc9f-wpf7-548x |
+
+- **What this means for the target:**
+  - the locked 4.2.11 is affected by both;
+  - 4.3.0 to 4.3.2 are affected by both;
+  - 4.3.3, 4.4.0 and 4.4.1 are affected by GHSA-wr33-425q-xc9r;
+  - **4.4.2 is the lowest version that clears all 32 (the 30 from (a) plus these 2).**
+- **Exposure here:** both are local, multi-account attacks on POSIX/Unix lock directories. This application runs on Windows, as a single user. That lowers the exposure but does not remove the advisories, which stay open rows until the re-lock (§12).
+- **The proposed minimum stays `filelock==4.4.2`**, unless the fresh audit at S2 (automated and manual) finds a newer required version.
 
 **Upload times (PyPI JSON API, read-only), and the date from which each version passes the 14-day rule:**
 
@@ -446,10 +469,11 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
   - the `remove_silence` gate;
   - an inventory proving each Section 7 unit-layer item.
 - **Likely files:**
-  - `tools/lock_asr.py`, **first, in its own commit with a failing-first test**: the 14-day rule is enforced against the **committed lock**, not the installed environment (§12 step 2);
+  - `tools/lock_asr.py`, **first, in its own commit with a failing-first test**: the 14-day rule is enforced against the **committed lock**, read from `HEAD` with `git show` (tamper-resistant), with a new artifact meaning any change of version, file name or SHA-256, not judged against the installed environment (§12 step 2);
   - `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json`, then regenerated by the corrected tool with `filelock==4.4.2` (or the version Q4 approves) in `ROOTS` and a `RELEASE_CUTOFF` no later than the day it runs. **Nothing is installed into the venv before the lock is written**;
   - the venv's `filelock` installed **from the new lock** afterwards (`--require-hashes --no-deps`);
-  - a separate, version-pinned audit environment (Q5) and new `tools/run_audits.py`, writing `docs/audits/m8-audit.json`;
+  - a separate, version-pinned audit environment (Q5) and new `tools/run_audits.py`, writing `docs/audits/m8-audit.json` with separate `pip_audit` and `manual_github_advisories` sections;
+  - **the manual upstream GitHub Security advisory check** (§12), recorded apart from pip-audit's output;
   - `studio_api/capabilities.py`:
     - `text_to_video` and `image_to_image` get `phase=4`;
     - `subtitles` gets a current status (`available` or `missing` from the real libass check) and M7 wording;
@@ -459,7 +483,7 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
 - **Depends on:** nothing.
 - **Tests:**
   - **The ASR lock:**
-    - the lock tool's new unit tests: no network, with fake upload dates;
+    - the lock tool's new policy tests, `tests/test_lock_asr_policy.py` (§12 step 2(f)): no network; fake upload dates; a throwaway git repository;
     - `test_asr_lock.py` passes against the regenerated report;
     - `pip check` is clean;
     - the 52 transcription tests and the ASR smoke tests pass;
@@ -484,7 +508,9 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
   - **`remove_silence`** (generated clips: a 1 kHz tone at −12 dBFS with frame-numbered video, digital silence between; a 30 fps video track; and, where a case says so, no video or no audio):
     - **Two kinds of case, two kinds of expectation:**
       - **Speech-containing cases (a)–(d):** the output is cut. Its expected duration follows the padded-union formula below.
-      - **Cases without speech to cut, (e) and (f), plus (h):** the function's **existing copy-unchanged behaviour** (§2.8 paths 1–3) is preserved and asserted. **The formula is not applied to them.**
+      - **Cases without speech to cut, (e), (f) and (h):** the output is a byte-identical copy, through the function's **existing copy rules** (§2.8 paths 1–3). **The formula is not applied to them.**
+        - (f) and (h) are copied today and stay unchanged.
+        - (e), all silence, is **not** copied today (0.15 s padding-only output). The fix changes it to a copy (Q3).
     - **The padded-union formula (speech-containing cases only):**
       - Let `D` be the duration, `p` the padding, `S_i = [a_i, b_i]` the non-silent intervals (silences shorter than `min_duration` stay inside them).
       - Each kept piece is `K_i = [max(0, a_i − p), min(D, b_i + p)]`, clamped at both ends.
@@ -496,12 +522,12 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
       - (b) tone from 0.0 (clamped start) and to `D` (clamped end);
       - (c) a 0.3 s gap shorter than `min_duration` (kept);
       - (d) `p = 0.4` with a 0.6 s silence (overlap, merged): `E` is the union, not the sum;
-      - (e) **all silence, with video and audio:**
-        - expected after the fix: **copied unchanged** (no piece with speech remains, so the existing path 3 applies); returns `True`;
-        - **today:** a 0.15 s padding-only output (§2.8), so this case fails first;
-      - (f) **no audio stream** (video only): **copied unchanged** by the existing path 1, today and after the fix; returns `True`;
+      - (e) **all silence, with video and audio. This is the one behaviour change in this test:**
+        - **today:** a 0.15-second padding-only output (§2.8), so this case fails first;
+        - **expected after the fix:** a **byte-identical copy of the original** (SHA-256 equal; full length). After pieces without speech are dropped, none remains, so the existing path 3 applies; returns `True`;
+      - (f) **no audio stream** (video only): **copied unchanged** by the existing path 1, today and after the fix (**no change**); returns `True`;
       - (g) **audio but no video**, with a silence: outside what the function handles today (its graph reads `[0:v]`). The result is **recorded** (return value, output present or not). No expectation is imposed and nothing is changed for it without authorisation (Q3);
-      - (h) **a tone with no silence of `min_duration` or more:** copied unchanged by the existing path 2.
+      - (h) **a tone with no silence of `min_duration` or more:** copied unchanged by the existing path 2, today and after the fix (**no change**).
     - **Checks for the copy cases (e), (f), (h):**
       - the return value is `True`;
       - the output's SHA-256 equals the input's;
@@ -857,7 +883,7 @@ Both are reported; the threshold applies to the second (the longer one).
 | P9 | Memory | CDP `Performance.getMetrics` after load, after the script, and after a 10-minute soak, with GC forced before each reading | heap after load ≤ 300 MB; soak growth ≤ 50 MB and ≤ 20 % |
 | P10 | Virtualisation | DOM nodes under `.tl-grid` at a 60 s view and after scrolling | ≤ 1,000 at a 60 s view |
 | P11 | Stability | 10-minute soak: no crash, console error or failed request; a final edit and save succeed | pass/fail |
-| **P12 (new, for approval)** | Large media (§9.1) | **Memory, the gated value (§9.4.1):** the **sampled working set** of the server process. Also the seek latency on the proxy, when opened in a sequence and scrubbed (the `seeked` event after `currentTime` is set), and the browser heap after opening | the **peak of the sampled working set** (`WorkingSetSize`) of the `web_server.py` process during upload and prepare ≤ 1.5 GB (1,536 MiB); seek p95 ≤ 500 ms; heap within P9; the prepare time is **recorded, not gated** (machine-dependent) |
+| **P12 (new, for approval)** | Large media (§9.1) | **Memory, the gated value (§9.4.1):** the **sampled working set** of the server process. Also the seek latency on the proxy, when opened in a sequence and scrubbed (the `seeked` event after `currentTime` is set), and the browser heap after opening | the **peak of the sampled working set** (`WorkingSetSize`) of the `web_server.py` Python process during upload and prepare ≤ **1.5 GiB (1,536 MiB, 1,610,612,736 bytes)**; FFmpeg child processes recorded separately, not gated; not total application memory; seek p95 ≤ 500 ms; heap within P9; the prepare time is **recorded, not gated** (machine-dependent) |
 
 The P1–P11 thresholds are **unchanged**; only their measurement method is corrected. No threshold is changed without a measured technical reason, approved before the benchmark (§4.0). **P12 is new** and needs approval with this revision (Q16).
 
@@ -867,7 +893,8 @@ Revision 2 named the measurement "working set" in one place and the threshold "R
 - **The process:** the `web_server.py` Python process. It contains the Flask server and the job lanes, which are threads in that process (`studio_api/jobs/runner.py`).
 - **The API:** the Windows process API, called through `ctypes` from the harness, outside the server process: `K32GetProcessMemoryInfo` with `PROCESS_MEMORY_COUNTERS_EX`. `psutil` is not installed and is not added.
 - **The sample:** `WorkingSetSize`, read every 250 ms from the start of the upload to the end of the prepare job.
-- **The gated value:** the **maximum of those samples**, the "peak sampled working set". **Threshold: ≤ 1.5 GB, meaning 1,536 MiB (1,610,612,736 bytes).**
+- **The gated value:** the **maximum of those samples**, the "peak sampled working set". **Threshold: ≤ 1.5 GiB (1,536 MiB, 1,610,612,736 bytes).** Revision 3 wrote "1.5 GB", which is a different quantity (1,500,000,000 bytes); the binary value is the one intended and gated.
+- **Scope of the threshold:** it measures the sampled working set of the `web_server.py` Python process only. It is **not** total application memory: FFmpeg child processes are recorded separately and not gated, and the browser's memory is P9.
 - **Recorded beside it, not gated:**
   - `PeakWorkingSetSize`, the peak the OS keeps for the process's whole lifetime. A 250 ms sample can miss a shorter spike, so this cross-check shows how much the sampling missed. The server is started fresh for P12, so the lifetime peak covers start-up plus this run;
   - `PrivateUsage` (private bytes), the peak of the samples;
@@ -959,8 +986,11 @@ There is no desktop application (§2.2). E is recorded as **Not applicable**, wi
 | Python, installed | `pip-audit --path .venv/Lib/site-packages -f json`, run from the separate, version-pinned audit environment (Q5) |
 | Python, optional AI | `pip-audit -r requirements-ai.txt -f json` (resolution only; nothing installed into the app venv) |
 | Python, the ASR lock | `pip-audit -r requirements-asr.lock.txt --require-hashes --disable-pip -f json` |
+| **Manual: upstream GitHub Security advisories** (S2 and S7) | Outside pip-audit. Read the upstream repository's published security advisories (the Security page, or read-only `GET /repos/<owner>/<repo>/security-advisories`). Record for each: the GHSA id, CVE if any, severity as given, summary, affected range, patched version, the upstream changelog entry and the URL. Then compare against the locked or installed version. **Scope:** (1) `filelock`, always; (2) every package whose version the re-lock moves; (3) the directly pinned packages of `requirements.txt` and the ASR `ROOTS` that have a GitHub repository. Any other package is listed as "not checked manually" |
 
-**Acceptance:** 0 advisories, or **each remaining advisory as its own row** in the report, with:
+**The automated and manual findings are kept apart.** `docs/audits/m8-audit.json` has a `pip_audit` section, holding only what pip-audit printed, and a separate `manual_github_advisories` section, with the date, the URLs and who or what ran the check. The report says which source found each advisory. **An advisory found only by hand is never described as detected by pip-audit.** pip-audit's "no known vulnerabilities" for a package is not reported as clean while a manual finding against that version is open.
+
+**Acceptance:** 0 advisories from **both** sources, or **each remaining advisory as its own row** in the report, with:
 - the id and its aliases;
 - the severity, as given by the advisory ("not rated" where none is given, not guessed);
 - the package, the installed version and the fixed version;
@@ -972,15 +1002,29 @@ No advisory is suppressed with an ignore flag without its row. Audits are re-run
 
 **The `filelock` remediation (proposed; replaces revision 2's procedure):**
 1. **The target is at least `filelock==4.4.2`.**
-   - The 30 known advisories need 4.3.0.
-   - The two advisories the review reports for 2026-12-10 affect versions up to 4.4.1 and up to 4.3.2, so the lowest version that clears all 32 is 4.4.2.
-   - This machine's audit sources do not list those two yet (§2.9). At S2, the target is set from **that day's** fresh audit: 4.4.2, or the lowest later version that clears every advisory then published. A change is shown in the S2 report before the lock is regenerated.
-2. **The 14-day policy is enforced against the committed lock, not the installed environment.** A small change to `tools/lock_asr.py`, in its own commit, with failing-first unit tests (no network; fake upload dates and a fake installed set):
-   - (a) **What counts as new:** a package is "new" when its version differs from the one in the **committed** `tests/fixtures/asr_lock_report.json`, or when it is absent from it. That replaces `pip freeze`. Installing a version first no longer exempts it;
-   - (b) **Roots override the frozen constraint:** the constraints file leaves out the packages named in `ROOTS`. A root pin can then move without anything being installed first; every other package stays held at its installed version, as today;
-   - (c) **The cutoff cannot be in the future:** `RELEASE_CUTOFF` later than the run date (UTC) stops the tool;
-   - (d) **Exceptions are named:** an exception to the 14-day rule exists only as an entry in an explicit `AGE_EXCEPTIONS` table in the tool (package, version, reason, the owner's approval and its date). It is copied into `asr_lock_report.json` and the lock header. With no entry, a young version stops the tool;
-   - (e) **Tests:** a young version stops the tool even when it is already installed; a future cutoff stops the tool; an approved exception is honoured and recorded; the committed lock still passes `--check`.
+   - The 30 advisories pip-audit reports need 4.3.0 (§2.9 (a)).
+   - The two upstream GitHub advisories, found by the manual check and not by pip-audit, need 4.4.2 (GHSA-wr33-425q-xc9r, affected `>= 4.0.0, <= 4.4.1`) and 4.3.3 (GHSA-fc9f-wpf7-548x, affected `>= 3.20.4, <= 4.3.2`) (§2.9 (b)). The lowest version that clears all 32 is **4.4.2**.
+   - At S2, the target is confirmed by **that day's** automated audit and manual GitHub check: 4.4.2, or the lowest later version that clears every advisory then published. A change is shown in the S2 report before the lock is regenerated.
+2. **The 14-day policy is enforced against a tamper-resistant committed baseline, not the installed environment.** This is a small change to `tools/lock_asr.py`, in its own commit, after the failing-first tests in (f):
+   - (a) **The baseline is read from git, not from the working copy.** The tool reads it with `git show HEAD:tests/fixtures/asr_lock_report.json` (run with `git -C <repo root>`) and parses that output.
+     - **It refuses to run** if `git diff --quiet HEAD -- tests/fixtures/asr_lock_report.json requirements-asr.lock.txt` reports a difference. An uncommitted, edited report is never the baseline, and a leftover output from an earlier run must be committed or restored first.
+     - It also refuses if git is unavailable, or if the file does not exist at `HEAD`.
+     - The commit id of the baseline (`git rev-parse HEAD`) is written into the new report as `baseline_commit`, so the review sees which baseline the age check used.
+   - (b) **A new artifact** is any locked package whose **version, selected file name or SHA-256** differs from its entry in the baseline, or which has no entry there. The match is on the name; all three fields are compared. So a newly selected wheel with a different file name or hash is subject to the 14-day rule **even when its version is unchanged**. `pip freeze` plays no part in this decision any more, so installing a package first does not exempt it.
+   - (c) **Roots override the frozen constraint** (kept from revision 3): the constraints file leaves out the packages named in `ROOTS`. A root pin can then move without anything being installed first; every other package stays held at its installed version, as today.
+   - (d) **The cutoff cannot be in the future:** a `RELEASE_CUTOFF` later than the run date (UTC) stops the tool.
+   - (e) **Exceptions are named and exact.** An exception to the 14-day rule exists only as an entry in an explicit `AGE_EXCEPTIONS` table in the tool, with: package, version, file name, SHA-256, reason, the approving owner decision (for example "Q4 (B)") and its date. It applies only to the artifact with all four identifying fields equal.
+     - It is enforced as specified: an exception does not cover another version, file or hash of the same package.
+     - **An entry that matches no new artifact stops the tool** (a stale exception).
+     - Every exception used is written into `asr_lock_report.json` (`age_exceptions`) and into the lock header.
+     - With no matching entry, a young new artifact stops the tool.
+   - (f) **Failing-first tests** (`tests/test_lock_asr_policy.py`; no network). Upload dates, the installed set and today's date are injected. A throwaway git repository is created in `tmp_path`, holding a committed baseline report. Each test is shown failing against today's tool, then passing:
+     1. **a local edit cannot reset the baseline:** the report in the working copy is edited so that a young artifact appears already locked. The tool refuses to run (working copy differs from `HEAD`); and the baseline function, called directly, returns the `HEAD` content, not the edit;
+     2. **same version, new wheel:** the baseline has `pkg==1.0` with file A / hash A; the resolve selects `pkg==1.0` with file B / hash B, uploaded 3 days before the cutoff. The tool stops;
+     3. **installing first does not bypass:** the installed set already contains the young version. The tool still stops;
+     4. **a future cutoff is refused:** a `RELEASE_CUTOFF` one day after the injected "today" stops the tool;
+     5. **a named exception is recorded and enforced:** an exception for exactly (package, version, file, hash) lets that artifact through. It appears in the report's `age_exceptions` and in the lock header. The same package with another hash still stops the tool, and an unused exception stops the tool;
+     6. **regression:** the committed lock still passes `--check`, and an unchanged closure needs no exception.
 3. **Regeneration, in this order:**
    - (i) the tool fix above;
    - (ii) `ROOTS` changes `filelock==4.2.11` to the approved version, and `RELEASE_CUTOFF` is set to a date **no later than the day the tool runs**;
@@ -988,11 +1032,11 @@ No advisory is suppressed with an ignore flag without its row. Audits are re-run
    - (iv) `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json` are committed, with every version that moves listed;
    - (v) the venv is synced **from the lock** (`pip install --require-hashes --only-binary=:all: --no-deps -r requirements-asr.lock.txt`), then `pip check`.
 4. **The timing that follows (Q4):** 4.4.2 was uploaded on 2026-12-10 at 00:55 UTC. With a cutoff no later than the run date, **the earliest compliant re-lock is on 2026-12-25** (cutoff 2026-12-25). Two ways forward, for the owner to choose:
-   - **(A) Delay** (proposed): S2's other work goes ahead; the re-lock commit is made on or after 2026-12-25. Until then, all 32 advisories stay open as documented rows (§12 acceptance), with the exposure stated: the 30 known ones concern lock files reachable by another local account. The two new ones are described from their advisory text at S2;
-   - **(B) An owner-approved exception** for `filelock` 4.4.2 alone, recorded under step 2(d), so the re-lock can happen before 2026-12-25.
+   - **(A) Delay** (proposed): S2's other work goes ahead; the re-lock commit is made on or after 2026-12-25. Until then, all 32 advisories stay open as documented rows (§12 acceptance), with the source of each stated (30 pip-audit, 2 manual GitHub) and the exposure stated: all concern lock files or directories reachable by another local account, and the two GitHub ones are POSIX/Unix-only;
+   - **(B) An owner-approved exception** for the exact `filelock` 4.4.2 artifact (file name and SHA-256), recorded under step 2(e), so the re-lock can happen before 2026-12-25.
    Either way, the policy is not bypassed silently.
 5. **Compatibility:** `huggingface_hub` declares `filelock>=3.10.0`; `filelock` has no dependencies. These must pass: `pip check`, `test_asr_lock.py`, the new lock-tool tests, the ASR smoke tests and the 52 transcription tests.
-6. **Fresh audit:** all four audits are re-run after the re-lock. **The audit is reported clean only if that output shows 0.** Otherwise each remaining advisory gets its row.
+6. **Fresh audit:** all four automated audits and the manual GitHub advisory check are re-run after the re-lock, and again at S7. **The audit is reported clean only if both the automated output and the manual check show 0** against the locked versions. Otherwise each remaining advisory gets its row, naming its source.
 
 ---
 
@@ -1014,7 +1058,7 @@ No advisory is suppressed with an ignore flag without its row. Audits are re-run
   - **uploads:** the M2 tests, `upload_progress_check`;
   - **processors:** `test_processors_regression.py`, `test_processors_m1_fixes.py`, `test_phase1_closeout.py`;
   - **historical projects:** S8.
-- **The audits once more.**
+- **The audits once more:** the automated audits and, separately, the manual upstream GitHub Security advisory check (§12).
 - **`capture_screens.py`.**
 
 Known timing-sensitive checks are re-run before a failure is called a regression:
@@ -1044,7 +1088,7 @@ No test is skipped for a missing feature or a known failure. Proposal (S7): run 
 | X1 | A performance threshold fails, and the fix touches the timeline renderer | S3 runs early; the fix is a separate, approved change; the timeline suites are re-run |
 | X2 | The security sweep finds a real defect | Its own commit with a failing-first test; ownership defects block release |
 | X3 | Re-locking moves other ASR versions | `lock_asr.py` holds installed versions; every move is listed; `pip check`, `test_asr_lock.py` and the 52 transcription tests must pass |
-| X4 | New advisories between stages, or against the chosen `filelock` version (it has already happened once: the two of 2026-12-10) | The target is set from the fresh audit on the day of S2; audits at S2 and S7; the S7 result is judged; each advisory gets its row |
+| X4 | New advisories between stages, or against the chosen `filelock` version (it has already happened once: GHSA-wr33-425q-xc9r and GHSA-fc9f-wpf7-548x on 2026-12-10, which pip-audit's sources did not list) | The target is set from the fresh automated audit **and** the manual GitHub check on the day of S2; both at S2 and S7; the S7 result is judged; each advisory gets its row |
 | X5 | Flaky browser timing | Medians of 3; the flow 3 times; known timing checks re-run |
 | X6 | The matrices slow pytest | 320 × 180, 10 frames; measured; split if over 2 minutes |
 | X7 | Headed runs depend on the display and the load | Recorded environment; same machine; headless also recorded |
@@ -1055,7 +1099,7 @@ No test is skipped for a missing feature or a known failure. Proposal (S7): run 
 | X12 | Instrumentation changes what it measures | Harness-side observers are passive; their overhead is measured with an empty run and reported; app marks only with Q15 |
 | X13 | Kill-and-restart tests leave stray processes or ports | Each test owns its data folder and port; teardown kills the process tree; port checks before and after |
 | X14 | The `filelock` target is younger than 14 days (4.4.2: until 2026-12-25), or fails a compatibility test | The corrected tool stops; the owner chooses a delay or a named exception (Q4, §12 step 4); the advisory rows stay open, documented |
-| X15 | The lock tool's 14-day rule is bypassed (a version installed first; a future cutoff) | §12 step 2: the rule is enforced against the committed lock, a future cutoff stops the tool, and exceptions are named; failing-first tests |
+| X15 | The lock tool's 14-day rule is bypassed (a version installed first; a future cutoff; a locally edited baseline report; a new wheel under the same version) | §12 step 2: the baseline is read from `HEAD` and a dirty working copy is refused; a new artifact is any change of version, file or hash; a future cutoff stops the tool; exceptions are exact and named; failing-first tests |
 
 ### 14.2 Section 7 risks and mitigations (from the brief)
 
@@ -1153,12 +1197,12 @@ Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the ex
 | H13 | R11 fonts: the same files in browser and backend; fallback agrees | `test_caption_fonts.py` + `phase3_m8_parity` | S4 |
 | H14 | R12 narrow (vertical) caption wrapping, with the existing M6 wrapping behaviour (no new wrapping feature) | parity test | S4 |
 | H15 | R13 audio peaks and loudness | render test | S4 |
-| I1 | `remove_silence`: in the speech-containing cases, the padded-union duration (padding, clamping, merge) per stream present, no padding-only piece, no duplicated overlap; the all-silence, no-audio and no-silence cases copied unchanged (the existing rule, preserved); failing first, then fixed | `test_remove_silence_regression.py`; the fix commit | S2 |
+| I1 | `remove_silence`: in the speech-containing cases, the padded-union duration (padding, clamping, merge) per stream present, no padding-only piece, no duplicated overlap; **all silence: a behaviour change, from today's 0.15 s padding-only output to a byte-identical copy of the original** (failing first); the no-audio and no-silence cases copied unchanged, as today (no change); audio without video recorded only, the fix not broadened to it; failing first, then fixed | `test_remove_silence_regression.py`; the fix commit | S2 |
 | I2 | Processor regression unchanged | `test_processors_regression.py`, `test_processors_m1_fixes.py`, `test_phase1_closeout.py` | S7 |
 | J1 | `npm audit` clean, or each advisory its own documented row | `docs/audits/m8-audit.json`, report | S2, S7 |
 | J2 | `pip-audit` of installed packages clean, or each advisory documented | same | S2, S7 |
 | J3 | `pip-audit` of `requirements-ai.txt` recorded, with each advisory documented | same | S2, S7 |
-| J4 | The 14-day policy enforced against the committed lock (§12 step 2); `pip-audit` of the ASR lock after the `filelock` re-lock (at least 4.4.2, Q4): clean, or each advisory documented, including while a delay is in force | the lock-tool tests; `docs/audits/m8-audit.json`; the regenerated lock and report | S2, S7 |
+| J4 | The 14-day policy enforced against the committed `HEAD` baseline (§12 step 2: version, file and hash; dirty baseline refused; future cutoff refused; exact named exceptions); after the `filelock` re-lock (at least 4.4.2, Q4), `pip-audit` of the ASR lock **and** the manual upstream GitHub advisory check, recorded separately: clean, or each advisory documented with its source, including while a delay is in force | `tests/test_lock_asr_policy.py`; `docs/audits/m8-audit.json`; the regenerated lock and report | S2, S7 |
 | K1 | The 7 Phase 4 ids (`sd`, `cogvideox`, `ken_burns`, `dalle3`, `kling`, `text_to_video`, `image_to_image`) carry `phase=4` with the stated statuses; no Studio control generates | `test_scope_labels.py` | S2 |
 | K2 | The §11 items are offered by no control | `test_scope_labels.py` + the browser scan | S2 |
 | K3 | Phase 3 video ids: `subtitles` is current (matches libass; no "arrives in M7"); `captions`, `transcription`, `video_analysis` are `available` or `missing` | `test_scope_labels.py` (§2.10 group B) | S2 |
@@ -1270,8 +1314,8 @@ The "Reviewer's recommendation" column is the independent reviewer's direction f
 |---|---|---|---|
 | Q1 | Desktop app (brief E) | Not applicable: deliberately removed; verify no live entry points remain (E1) | Awaiting owner |
 | Q2 | Old web UI (brief D) | Verify the retirement and the kept functionality (D1, D2) | Awaiting owner |
-| Q3 | `remove_silence` | Fix the recorded defect and test it (I1). Scope of the fix: drop pieces that contain no speech, and merge overlapping pieces if case (d) proves defect 2. **The existing copy-unchanged behaviour is preserved** (no audio, no silence detected, no kept piece; all silence therefore copies). Case (g), audio without video, is recorded only, and changed only if separately authorised | Awaiting owner |
-| Q4 | ASR lock | **Updated in revision 3:** at least `filelock==4.4.2`. The 30 known advisories need 4.3.0, and the two reported for 2026-12-10 affect up to 4.4.1 and 4.3.2. Not yet listed by this machine's audit sources, so the target is confirmed by the fresh S2 audit. **14-day policy:** enforced against the committed lock, with no pre-install, no future cutoff, and exceptions only by name (§12 step 2). 4.4.2 is compliant from 2026-12-25. **Owner to choose: (A) delay the re-lock to 2026-12-25 or later (proposed), or (B) approve a named exception for 4.4.2.** Compatibility tests as in §12 step 5 | Awaiting owner |
+| Q3 | `remove_silence` | Fix the recorded defect and test it (I1). Scope of the fix: drop pieces that contain no speech, and merge overlapping pieces if case (d) proves defect 2. **One behaviour change to approve:** an all-silent file, which today yields a 0.15-second padding-only output, becomes a byte-identical copy of the original (no piece with speech remains, so the existing copy rule applies). **Unchanged:** the no-audio and no-silence copy paths. **Not broadened:** case (g), audio without video, is recorded only, and changed only if separately authorised | Awaiting owner |
+| Q4 | ASR lock | **Updated in revisions 3 and 4:** at least `filelock==4.4.2`. The 30 pip-audit advisories need 4.3.0. The two upstream GitHub advisories, found by the manual check and not by pip-audit, need 4.4.2 (GHSA-wr33-425q-xc9r) and 4.3.3 (GHSA-fc9f-wpf7-548x). The target is confirmed by the fresh S2 automated audit and manual check. **14-day policy:** enforced against the committed baseline read from `HEAD`. A new artifact is any change of version, file or hash. There is no pre-install bypass and no future cutoff, and exceptions are exact and named (§12 step 2). 4.4.2 is compliant from 2026-12-25. **Owner to choose: (A) delay the re-lock to 2026-12-25 or later (proposed), or (B) approve a named exception for the exact 4.4.2 artifact.** Compatibility tests as in §12 step 5 | Awaiting owner |
 | Q5 | `pip-audit` location | A separate, version-pinned audit environment | Awaiting owner |
 | Q6 | Performance shape | M5's 1,000 + 1,000 linked items as the gate; the 8-track variant as a supplemental diagnostic (G13) | Awaiting owner |
 | Q7 | The original brief | Use Section 7 and map all of it. **Done in this revision** (§15.2) | Resolved in the plan, subject to review |
@@ -1288,7 +1332,7 @@ The "Reviewer's recommendation" column is the independent reviewer's direction f
 | Q13 | `Origin: null` on a state-changing request is treated as a missing Origin today (the CSRF token is then the only check). Keep it, or refuse it with 403? | Refuse it: browsers send `null` from sandboxed or opaque contexts, never from this app's own pages. Failing test first, then a one-line change in `security.py`, in its own commit in S1 |
 | Q14 | Section 7 names a "backup strategy" for migrations. None exists. Add one (for example, copy `studio.db` with SQLite's backup API before a pending migration runs), or record the gap? | Record the gap in M8, and propose the backup as a separate, small, approved change. It is a new behaviour, not test work. **This plan includes no backup work.** Unless the owner decides otherwise, the gap is recorded explicitly (see below) |
 | Q15 | Approve three behaviour-neutral `performance.mark()` calls in the frontend (`tl:clips-drawn`, `autosave:serialise:start`/`end`) for P1 and P8? | Yes; without them, P8's serialisation time is reported as not separated |
-| Q16 | Approve the new P12 (large media) thresholds: **the peak of the sampled working set (`WorkingSetSize`, every 250 ms, Windows process API) of the `web_server.py` process during upload and prepare ≤ 1.5 GB (1,536 MiB)**; proxy seek p95 ≤ 500 ms; heap within P9; prepare time recorded only. The OS peak working set, private bytes and FFmpeg's child processes are recorded, not gated (§9.4.1) | Yes, as written, before any run |
+| Q16 | Approve the new P12 (large media) thresholds: **the peak of the sampled working set (`WorkingSetSize`, every 250 ms, Windows process API) of the `web_server.py` Python process during upload and prepare ≤ 1.5 GiB (1,536 MiB, 1,610,612,736 bytes)**. This is the server process only, not total application memory. Also: proxy seek p95 ≤ 500 ms; heap within P9; prepare time recorded only. The OS peak working set, private bytes and FFmpeg's child processes are recorded, not gated (§9.4.1) | Yes, as written, before any run |
 
 **Q14, the backup gap, as it will be recorded** (the report, `SECURITY.md` "Known remaining risks", the §2.12 status table and checklist row M4, unless the owner decides otherwise):
 - **The gap:** no backup of `studio.db` is made before a migration runs.
@@ -1304,13 +1348,13 @@ The "Reviewer's recommendation" column is the independent reviewer's direction f
 | Order | Stage | Commit includes | Can run in parallel with |
 |---|---|---|---|
 | 1 | **S1** Security | `test_security_sweep.py`, `test_socket_origin.py`, `test_logout.py` (failing first); then fix commits: `/logout` POST; the `Origin: null` policy if Q13; the `SECURITY.md` route table | S2, S3, S4 |
-| 2 | **S2** Audits, labels, `remove_silence`, unit inventory | `tools/run_audits.py`, the audit JSON; the lock-tool tests (failing first), then the `tools/lock_asr.py` fix; the ASR re-lock (at least 4.4.2; on or after 2026-12-25 unless Q4 approves an exception); `test_scope_labels.py` (23 ids), then the `capabilities.py` fix; `test_remove_silence_regression.py` (failing first), then the `processors.py` fix; the unit inventory | S1, S3, S4 |
+| 2 | **S2** Audits, labels, `remove_silence`, unit inventory | `tools/run_audits.py`, the audit JSON (automated and manual sections apart); `tests/test_lock_asr_policy.py` (failing first), then the `tools/lock_asr.py` fix; the ASR re-lock (at least 4.4.2; on or after 2026-12-25 unless Q4 approves an exception); `test_scope_labels.py` (23 ids), then the `capabilities.py` fix; `test_remove_silence_regression.py` (failing first), then the `processors.py` fix; the unit inventory | S1, S3, S4 |
 | 3 | **S3** Performance | `m8_perf.py`, the instrumentation, the results; app marks only if Q15 | S1, S2, S4 |
 | 4 | **S4** Render correctness and parity | `test_render_matrix.py`, helpers, `phase3_m8_parity.py`, evidence | S1, S2, S3 |
 | 5 | **S5** Whole flow | `phase3_m8_full_flow.py`, results | after S4 |
 | 6 | **S8** Compatibility and recovery | `make_historical_fixtures.py`, the fixtures, `test_historical_projects.py`, `phase3_m8_recovery.py` | after S5 |
 | 7 | **S6** Keyboard, accessibility, UI | `phase3_m8_keyboard_a11y.py`, results; fixes in separate commits | after S5 (can run alongside S8) |
-| 8 | **S7** Regression and closeout | the Image Studio extension, `test_retired_ui.py`, the full regression, the audits again, the docs, the completed checklist | after all |
+| 8 | **S7** Regression and closeout | the Image Studio extension, `test_retired_ui.py`, the full regression, the automated audits and the manual GitHub advisory check again, the docs, the completed checklist | after all |
 
 Each stage is pushed with its results for independent review. **M8 is accepted once, as a whole, after S7**, when every §15.1 row is proven.
 
@@ -1339,7 +1383,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
   - **H, historical compatibility and recovery:** new stage S8 (§7.2, §7.3); no schema or migration invented; the missing backup recorded (Q14).
   - **Brief Section 7 read from the PDF** (page 28) and Section 8 (page 29) respected (§3, K1, K2, K4).
   - Q1–Q12 carry the reviewer's recommendations, marked as not owner-approved.
-- **Revision 3** (this one): the corrections from the independent review of revision 2 (`8bb3de7`), items 1–8:
+- **Revision 3** (`94ffbf6`): the corrections from the independent review of revision 2 (`8bb3de7`), items 1–8:
   1. **Capabilities:** all 23 ids enumerated and classified in six groups (§2.10). Revision 2's groups totalled 16; the 7 missing ids (`ffmpeg`, `ffprobe`, `bg_removal`, `face_detection`, `torch`, `upscale`, `image_analysis`) are added to the test (S2) and to a new checklist row, K6. The checklist now has 102 rows.
   2. **Historical fixtures:** the fallback to the nearest milestone is removed. Each of M3 (`7f551b1`), M5 (`d035a5b`), M6 (`16fd1ea`) and M7 (`96352a0`) gets its own fixture from its own code, in its own worktree and throwaway venv built from its own `requirements.txt`. A milestone that cannot be produced is recorded as **unproven** (§7.2, X11, M1).
   3. **`remove_silence`:**
@@ -1356,3 +1400,22 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
   7. **P12 memory:** the gated value is the peak of the sampled `WorkingSetSize` of the `web_server.py` process, read through the Windows process API. "RSS" is no longer used. Q16 and the method now name the same quantity (§9.4.1).
   8. **Narrow captions:** R12/H14 use the existing M6 wrapping behaviour; no new renderer-level wrapping feature (§3, §10.1).
   - Q1–Q16 stay visible as owner decisions. Q4 is updated. Q14's backup gap is recorded explicitly, because this plan includes no backup work.
+- **Revision 4** (this one): the final corrections from the independent review of revision 3 (`94ffbf6`):
+  1. **P12 units:** the threshold is **1.5 GiB (1,536 MiB, 1,610,612,736 bytes)**, not "1.5 GB", in §9.4, §9.4.1 and Q16. It is stated as the sampled working set of the `web_server.py` Python process only, not total application memory; FFmpeg child processes are recorded separately and not gated.
+  2. **Lock-tool baseline, tamper-resistant (§12 step 2):**
+     - the baseline is read with `git show HEAD:tests/fixtures/asr_lock_report.json`;
+     - the tool refuses to run when the report or the lock differs from `HEAD`;
+     - `baseline_commit` is recorded in the new report;
+     - a new artifact is any change of version, selected file name or SHA-256;
+     - exceptions match the exact artifact, and an unused exception stops the tool;
+     - six failing-first tests are listed (`tests/test_lock_asr_policy.py`);
+     - the root-constraint correction from revision 3 is kept.
+  3. **The two 2026-12-10 GitHub advisories recorded explicitly (§2.9 (b)):**
+     - **GHSA-wr33-425q-xc9r** (`SoftReadWriteLock`, affected 4.0.0–4.4.1, fixed in 4.4.2);
+     - **GHSA-fc9f-wpf7-548x** (`UnixFileLock` symlink check, affected 3.20.4–4.3.2, fixed in 4.3.3);
+     - both were read from the upstream repository-advisory API, and their fixes confirmed in the upstream changelog;
+     - the automated pip-audit findings are kept apart from these manual findings: pip-audit did not detect them;
+     - a manual upstream GitHub advisory check is added to S2 and S7 (§12), and `m8-audit.json` keeps the two sources in separate sections;
+     - the minimum stays `filelock==4.4.2`.
+  4. **`remove_silence`, all silence:** stated explicitly as a behaviour change, from today's 0.15 s padding-only output to a byte-identical copy of the original, in §2.8, S2 case (e), checklist I1 and Q3. The no-audio and no-silence copy paths are unchanged, and the fix is not broadened to audio without video.
+  - The checklist stays at **102 rows** (no row added or removed; I1 and J4 reworded).
