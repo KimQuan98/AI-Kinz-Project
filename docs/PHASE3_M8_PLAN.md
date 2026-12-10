@@ -1,14 +1,14 @@
 # Phase 3 / M8: Integration and Testing — implementation plan and test strategy
 
-Status: **revision 4, for review. Planning only: M8 implementation is NOT authorised.**
+Status: **revision 5, for review. Planning only: M8 implementation is NOT authorised.**
 
-- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`; revision 3 is `94ffbf6`.
+- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`; revision 3 is `94ffbf6`; revision 4 is `c02c0ac`.
 - **Authority, in this order:**
   1. `PHASE3_PLAN.md` §10, the M8 row and the release gates approved after M3;
   2. **Section 7 of the original implementation brief**, `AI_Kinz_Studio_Claude_Implementation_Brief_v3_Reels_Shorts.pdf`, page 28 ("Testing, release gates and product boundaries"), and Section 8, page 29 (the Phase 3 / Phase 4 boundary). Every applicable Section 7 requirement is traced in §15.2;
-  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H), the Revision 3 review (items 1–8) and the Revision 4 review (items 1–4).
+  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H), the Revision 3 review (items 1–8), the Revision 4 review (items 1–4) and the Revision 5 clarification (`baseline_commit` and `--check`).
   Where these differ from the repository (the old UI and the desktop app were removed on 2026-12-03), the plan says so and asks (§16).
-- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 4. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
+- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 5. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
 - **Implementation** starts only after this plan is independently reviewed and formally approved by the owner. Reels & Shorts and Phase 4 stay outside M8.
 
 **What M8 is:**
@@ -1009,7 +1009,7 @@ No advisory is suppressed with an ignore flag without its row. Audits are re-run
    - (a) **The baseline is read from git, not from the working copy.** The tool reads it with `git show HEAD:tests/fixtures/asr_lock_report.json` (run with `git -C <repo root>`) and parses that output.
      - **It refuses to run** if `git diff --quiet HEAD -- tests/fixtures/asr_lock_report.json requirements-asr.lock.txt` reports a difference. An uncommitted, edited report is never the baseline, and a leftover output from an earlier run must be committed or restored first.
      - It also refuses if git is unavailable, or if the file does not exist at `HEAD`.
-     - The commit id of the baseline (`git rev-parse HEAD`) is written into the new report as `baseline_commit`, so the review sees which baseline the age check used.
+     - The commit id of the baseline (`git rev-parse HEAD`) is written into the new report as `baseline_commit`, so the review sees which baseline the age check used. Its meaning, and how `--check` treats it, are defined in (g).
    - (b) **A new artifact** is any locked package whose **version, selected file name or SHA-256** differs from its entry in the baseline, or which has no entry there. The match is on the name; all three fields are compared. So a newly selected wheel with a different file name or hash is subject to the 14-day rule **even when its version is unchanged**. `pip freeze` plays no part in this decision any more, so installing a package first does not exempt it.
    - (c) **Roots override the frozen constraint** (kept from revision 3): the constraints file leaves out the packages named in `ROOTS`. A root pin can then move without anything being installed first; every other package stays held at its installed version, as today.
    - (d) **The cutoff cannot be in the future:** a `RELEASE_CUTOFF` later than the run date (UTC) stops the tool.
@@ -1024,7 +1024,24 @@ No advisory is suppressed with an ignore flag without its row. Audits are re-run
      3. **installing first does not bypass:** the installed set already contains the young version. The tool still stops;
      4. **a future cutoff is refused:** a `RELEASE_CUTOFF` one day after the injected "today" stops the tool;
      5. **a named exception is recorded and enforced:** an exception for exactly (package, version, file, hash) lets that artifact through. It appears in the report's `age_exceptions` and in the lock header. The same package with another hash still stops the tool, and an unused exception stops the tool;
-     6. **regression:** the committed lock still passes `--check`, and an unchanged closure needs no exception.
+     6. **regression:** the committed lock still passes `--check`, and an unchanged closure needs no exception;
+     7. **provenance survives the commit; a new generation records the new baseline** (see (g)). In one throwaway repository:
+        - commit an initial baseline (lock and report; commit `B1`);
+        - generate a changed lock and report (one artifact moves, old enough under the injected dates). The report records `baseline_commit = B1`;
+        - commit the two generated files (commit `C1`, whose parent is `B1`);
+        - run `--check` at `HEAD = C1`. It passes, writes nothing, and the committed report still says `baseline_commit = B1`, not `C1`;
+        - tampering still fails at `C1`: (i) the committed report's `baseline_commit` rewritten to `C1`, or to a commit that is not a strict ancestor of the report's commit, fails; (ii) a committed lock or report whose version, file name or SHA-256 differs from the fresh resolve fails; (iii) a moved artifact younger than the age rule, with no matching exception, fails even though the report is committed;
+        - make a later artifact update from `HEAD = C1`. The new report records `baseline_commit = C1`; after it is committed (`C2`), `--check` at `C2` passes and keeps `C1`.
+   - (g) **Provenance semantics of `baseline_commit`, and what `--check` verifies.**
+     - **Meaning:** `baseline_commit` is the commit from which the baseline lock and report were read **when this lock was generated**. It is provenance for that generation. It is not "the current `HEAD`", and it does not change when the generated files are committed.
+     - **Generation** (no `--check`): the working copy must match `HEAD` for the lock and the report (step 2(a)). The tool records `B = git rev-parse HEAD`, reads the baseline from `B`, applies the age rule to the artifacts that differ from `B`'s report, and writes `baseline_commit = B` into the new report. After the new lock and report are committed (commit `C`, a descendant of `B`), `HEAD` is `C` and the report keeps `B`.
+     - **`--check` writes nothing and never recomputes `baseline_commit`.** It reads the report committed at `HEAD` with `git show`. The working copy must match `HEAD`, as for generation. It takes `B` from that report and verifies:
+       1. **the artifacts:** a fresh resolve gives exactly the committed lock text, and, for each package, the same name, version, selected file name and SHA-256 as the committed report. `roots`, `release_cutoff`, `platform` and `age_exceptions` equal the tool's constants and its `AGE_EXCEPTIONS` table;
+       2. **the provenance:** `B` exists, and is a **strict ancestor** of the most recent commit that changed the report (`git log -1 --format=%H -- tests/fixtures/asr_lock_report.json`). So `B` cannot name the report's own commit or any later one; naming an older commit only adds new artifacts, which makes the check stricter;
+       3. **the age policy, again:** the committed closure is compared with the report at `B` (`git show B:tests/fixtures/asr_lock_report.json`). Every artifact that differs (version, file name or SHA-256) must meet the 14-day rule against the recorded cutoff, or match an exact exception recorded in `age_exceptions`. The cutoff must not be later than the run date.
+       A failure of any of the three fails `--check`. Preserving `B` therefore bypasses neither artifact validation nor the age policy.
+     - **A later regeneration** runs at the new `HEAD` (`C` or after) and records that commit as its own `baseline_commit`. The new report replaces the old provenance, and the previous generation's provenance stays in git history.
+     - **The existing report** (generated before this fix) has no `baseline_commit`. Generation never writes a report without one. `--check` accepts a report without the field only when the report at `HEAD` is byte-identical to the legacy report, identified by its git blob id, which is written as a constant in the tool (`LEGACY_REPORT_BLOB`). For that report it still verifies the artifacts (point 1). The first re-lock (the `filelock` one) replaces it, and from then on the field is required.
 3. **Regeneration, in this order:**
    - (i) the tool fix above;
    - (ii) `ROOTS` changes `filelock==4.2.11` to the approved version, and `RELEASE_CUTOFF` is set to a date **no later than the day the tool runs**;
@@ -1099,7 +1116,7 @@ No test is skipped for a missing feature or a known failure. Proposal (S7): run 
 | X12 | Instrumentation changes what it measures | Harness-side observers are passive; their overhead is measured with an empty run and reported; app marks only with Q15 |
 | X13 | Kill-and-restart tests leave stray processes or ports | Each test owns its data folder and port; teardown kills the process tree; port checks before and after |
 | X14 | The `filelock` target is younger than 14 days (4.4.2: until 2026-12-25), or fails a compatibility test | The corrected tool stops; the owner chooses a delay or a named exception (Q4, §12 step 4); the advisory rows stay open, documented |
-| X15 | The lock tool's 14-day rule is bypassed (a version installed first; a future cutoff; a locally edited baseline report; a new wheel under the same version) | §12 step 2: the baseline is read from `HEAD` and a dirty working copy is refused; a new artifact is any change of version, file or hash; a future cutoff stops the tool; exceptions are exact and named; failing-first tests |
+| X15 | The lock tool's 14-day rule is bypassed (a version installed first; a future cutoff; a locally edited baseline report; a new wheel under the same version) | §12 step 2: the baseline is read from `HEAD` and a dirty working copy is refused; a new artifact is any change of version, file or hash; a future cutoff stops the tool; exceptions are exact and named; `--check` re-applies the age rule against the recorded `baseline_commit`, which must be a strict ancestor of the report's commit (step 2(g)); failing-first tests |
 
 ### 14.2 Section 7 risks and mitigations (from the brief)
 
@@ -1202,7 +1219,7 @@ Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the ex
 | J1 | `npm audit` clean, or each advisory its own documented row | `docs/audits/m8-audit.json`, report | S2, S7 |
 | J2 | `pip-audit` of installed packages clean, or each advisory documented | same | S2, S7 |
 | J3 | `pip-audit` of `requirements-ai.txt` recorded, with each advisory documented | same | S2, S7 |
-| J4 | The 14-day policy enforced against the committed `HEAD` baseline (§12 step 2: version, file and hash; dirty baseline refused; future cutoff refused; exact named exceptions); after the `filelock` re-lock (at least 4.4.2, Q4), `pip-audit` of the ASR lock **and** the manual upstream GitHub advisory check, recorded separately: clean, or each advisory documented with its source, including while a delay is in force | `tests/test_lock_asr_policy.py`; `docs/audits/m8-audit.json`; the regenerated lock and report | S2, S7 |
+| J4 | The 14-day policy enforced against the committed `HEAD` baseline (§12 step 2: version, file and hash; dirty baseline refused; future cutoff refused; exact named exceptions; `baseline_commit` kept as generation provenance, and `--check` passing at the new `HEAD` while still verifying artifacts and age, step 2(g)); after the `filelock` re-lock (at least 4.4.2, Q4), `pip-audit` of the ASR lock **and** the manual upstream GitHub advisory check, recorded separately: clean, or each advisory documented with its source, including while a delay is in force | `tests/test_lock_asr_policy.py`; `docs/audits/m8-audit.json`; the regenerated lock and report | S2, S7 |
 | K1 | The 7 Phase 4 ids (`sd`, `cogvideox`, `ken_burns`, `dalle3`, `kling`, `text_to_video`, `image_to_image`) carry `phase=4` with the stated statuses; no Studio control generates | `test_scope_labels.py` | S2 |
 | K2 | The §11 items are offered by no control | `test_scope_labels.py` + the browser scan | S2 |
 | K3 | Phase 3 video ids: `subtitles` is current (matches libass; no "arrives in M7"); `captions`, `transcription`, `video_analysis` are `available` or `missing` | `test_scope_labels.py` (§2.10 group B) | S2 |
@@ -1400,7 +1417,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
   7. **P12 memory:** the gated value is the peak of the sampled `WorkingSetSize` of the `web_server.py` process, read through the Windows process API. "RSS" is no longer used. Q16 and the method now name the same quantity (§9.4.1).
   8. **Narrow captions:** R12/H14 use the existing M6 wrapping behaviour; no new renderer-level wrapping feature (§3, §10.1).
   - Q1–Q16 stay visible as owner decisions. Q4 is updated. Q14's backup gap is recorded explicitly, because this plan includes no backup work.
-- **Revision 4** (this one): the final corrections from the independent review of revision 3 (`94ffbf6`):
+- **Revision 4** (`c02c0ac`): the final corrections from the independent review of revision 3 (`94ffbf6`):
   1. **P12 units:** the threshold is **1.5 GiB (1,536 MiB, 1,610,612,736 bytes)**, not "1.5 GB", in §9.4, §9.4.1 and Q16. It is stated as the sampled working set of the `web_server.py` Python process only, not total application memory; FFmpeg child processes are recorded separately and not gated.
   2. **Lock-tool baseline, tamper-resistant (§12 step 2):**
      - the baseline is read with `git show HEAD:tests/fixtures/asr_lock_report.json`;
@@ -1408,7 +1425,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
      - `baseline_commit` is recorded in the new report;
      - a new artifact is any change of version, selected file name or SHA-256;
      - exceptions match the exact artifact, and an unused exception stops the tool;
-     - six failing-first tests are listed (`tests/test_lock_asr_policy.py`);
+     - six failing-first tests are listed (`tests/test_lock_asr_policy.py`); revision 5 adds a seventh;
      - the root-constraint correction from revision 3 is kept.
   3. **The two 2026-12-10 GitHub advisories recorded explicitly (§2.9 (b)):**
      - **GHSA-wr33-425q-xc9r** (`SoftReadWriteLock`, affected 4.0.0–4.4.1, fixed in 4.4.2);
@@ -1419,3 +1436,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
      - the minimum stays `filelock==4.4.2`.
   4. **`remove_silence`, all silence:** stated explicitly as a behaviour change, from today's 0.15 s padding-only output to a byte-identical copy of the original, in §2.8, S2 case (e), checklist I1 and Q3. The no-audio and no-silence copy paths are unchanged, and the fix is not broadened to audio without video.
   - The checklist stays at **102 rows** (no row added or removed; I1 and J4 reworded).
+- **Revision 5** (this one): the clarification asked for after the review of revision 4 (`c02c0ac`):
+  - **`baseline_commit` and `--check`**, §12 step 2(g): `baseline_commit` records the `HEAD` from which the baseline lock and report were read for a generation. It is kept unchanged in the generated report after commit. `--check` writes nothing, never recomputes it, and passes at the new `HEAD`. It still verifies every package's version, file name and SHA-256, checks that `baseline_commit` is a strict ancestor of the report's commit, and re-applies the age policy against the report at `baseline_commit`. A later regeneration records its own new baseline commit. A report without the field is accepted only as the exact legacy report, by its blob id.
+  - **A seventh failing-first test**, §12 step 2(f) 7: a throwaway git repository; baseline commit, generate, commit, `--check` passes at the new `HEAD` and keeps `baseline_commit`; tampering with the provenance, the artifacts or the age fails; a later update records the new baseline commit.
+  - Checklist J4 and risk X15 now name the provenance rule. The checklist stays at **102 rows**.
