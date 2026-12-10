@@ -1,14 +1,14 @@
 # Phase 3 / M8: Integration and Testing — implementation plan and test strategy
 
-Status: **revision 2, for review. Planning only: M8 implementation is NOT authorised.**
+Status: **revision 3, for review. Planning only: M8 implementation is NOT authorised.**
 
-- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`.
+- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`.
 - **Authority, in this order:**
   1. `PHASE3_PLAN.md` §10, the M8 row and the release gates approved after M3;
   2. **Section 7 of the original implementation brief**, `AI_Kinz_Studio_Claude_Implementation_Brief_v3_Reels_Shorts.pdf`, page 28 ("Testing, release gates and product boundaries"), and Section 8, page 29 (the Phase 3 / Phase 4 boundary). Every applicable Section 7 requirement is traced in §15.2;
-  3. the owner's M8 planning brief of 2026-12-10 (items A–K) and the Revision 2 review (items A–H).
+  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H) and the Revision 3 review (items 1–8).
   Where these differ from the repository (the old UI and the desktop app were removed on 2026-12-03), the plan says so and asks (§16).
-- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 2. **No application code, test or dependency is changed. Nothing was installed.**
+- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 3. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
 - **Implementation** starts only after this plan is independently reviewed and formally approved by the owner. Reels & Shorts and Phase 4 stay outside M8.
 
 **What M8 is:**
@@ -34,7 +34,7 @@ Status: **revision 2, for review. Planning only: M8 implementation is NOT author
 **Gaps (found).**
 1. **No single browser run of the whole flow.** Upload → arrange → captions → audio → render → reload → reopen → render again is covered piece by piece, never as one flow (§2.4).
 2. **No route-by-route security check.** The running application has **89 URL rules (91 rule–method pairs)**, plus the Socket.IO endpoint, which is outside the Flask URL map. No test lists them (§2.3).
-3. **`/logout` is a GET request that changes the authentication state.** Any page can sign the user out with a link or an image tag (§2.3).
+3. **`/logout` is a GET request that changes the authentication state.** With `SameSite=Lax` session cookies, a top-level cross-site GET navigation to `/logout` (a link the user follows, or a redirect) signs the user out (§2.3).
 4. **`Origin: null` is treated like a missing Origin**, and a request with neither Origin nor Referer passes the same-origin check; the CSRF token is then the only barrier. That intended behaviour is not documented or tested (§2.3).
 5. **The 4-hour / 2,000-clip gate has not been measured as required** (§2.5).
 6. **Render correctness is measured for 1 of 21 transition types and 1 of 7 looks.** Output checks are not split by format kind (§2.6).
@@ -42,8 +42,8 @@ Status: **revision 2, for review. Planning only: M8 implementation is NOT author
 8. **No database backup is made before a migration**, although Section 7 names a "backup strategy" as a mitigation (§2.11).
 9. **The accessibility scan stops at M6** (§2.7).
 10. **The `remove_silence` regression test, an approved release gate, does not exist.** The function also has a second possible defect: overlapping pieces when the padding is large (§2.8).
-11. **`pip-audit` finds 30 advisories in `filelock` 4.2.11.** Only **one is fixed in 4.2.12; 29 need 4.3.0** (§2.9). Revision 1 said 4.2.12 fixed all of them; that was wrong.
-12. **Capability metadata:** `text_to_video` and `image_to_image` are Phase 4 items without `phase=4`, and the `subtitles` row is out of date (§2.10).
+11. **`pip-audit` finds 30 advisories in `filelock` 4.2.11.** Only **one is fixed in 4.2.12; 29 need 4.3.0** (§2.9). The review of revision 2 reports **two further advisories dated 2026-12-10**, affecting versions up to 4.4.1 and 4.3.2. The target is therefore **at least 4.4.2**, uploaded to PyPI on 2026-12-10, so the 14-day rule holds it back until 2026-12-25 unless the owner approves an exception (§12, Q4). **`tools/lock_asr.py` applies the 14-day rule only to versions that differ from the installed environment**, so installing a version first bypasses it (§2.9).
+12. **Capability metadata:** `text_to_video` and `image_to_image` are Phase 4 items without `phase=4`, and the `subtitles` row is out of date. All 23 ids are classified in §2.10.
 13. **Brief items D and E no longer have their subject.** The old web UI and the PyQt desktop app were removed in `c99ef68` at the owner's request (§2.2).
 
 **Objectives.** Close each gap with a test or a measurement whose threshold is set in advance. Make only the corrections a gate needs. Trace every Section 7 requirement to a row of the acceptance checklist (§15), and name the evidence for every row.
@@ -97,13 +97,28 @@ Method: the files were read and the commands were run on the owner's machine (Wi
 | `studio_image` blueprint | 13 | image analysis, plans, previews, edits, export, versions, models |
 | `studio_video` blueprint | 44 | sequences, timeline, revisions, derivatives, analysis, plans, captions, transcripts, previews, renders, fonts, formats |
 | `auth` blueprint | 4 | `/login` (GET, POST), `/register` (GET, POST), `/logout` (GET), `/forgot-password` (GET) |
-| Application routes | 6 | `/`, `/favicon.ico`, `/studio`, `/studio/<path:subpath>`, `/studio-assets/fonts/<name>`, and Flask's `/static/<path:filename>` |
+| Application routes | 6 | `/` (302 to `/studio`, for every caller), `/favicon.ico` (301 to `/static/favicon.svg`, for every caller), `/studio` and `/studio/<path:subpath>` (signed out: 302 to `/login?next=…`), `/studio-assets/fonts/<name>`, and Flask's `/static/<path:filename>` |
 | **Total** | **89 rules** | **91 rule–method pairs**: GET 48, POST 32, DELETE 6, PATCH 3, PUT 2 |
 | Outside the URL map | — | The Socket.IO endpoint `/socket.io/`, served by Flask-SocketIO's middleware, with one connect handler (`studio_api/sockets.py`): signed-in users only, each in its own room `user:<id>` |
 
 Revision 1 reported "84 routes". That subtotal left out the four auth rules and the static route, and it was not read from `url_map`.
 
-**`/logout` (finding).** In `auth.py`, `@auth_bp.route("/logout")` accepts GET only, is `@login_required`, and calls `logout_user()`. It changes the authentication state on a GET. The frontend reaches it through plain links (`AppShell.tsx` menu item "Sign out", `SettingsPage.tsx` "Sign out" button). Session cookies are `SameSite=Lax`, which still sends them on a top-level cross-site GET navigation. So any website can sign the user out, by sending them a link, or a redirect, to `/logout`. Impact: forced sign-out (nuisance and denial of service), with no data loss. **No test covers `/logout`.**
+**The two redirect routes (found with the Flask test client, Host `127.0.0.1:5000` and `localhost:5000`, signed out):**
+- `GET /` → **302**, `Location: /studio`. The redirect comes before any login check; the anonymous redirect to sign-in happens at the next hop (`GET /studio` → 302, `Location: /login?next=/studio`).
+- `GET /favicon.ico` → **301**, `Location: /static/favicon.svg` (`web_server.py`, `redirect(..., code=301)`); `GET /static/favicon.svg` → 200.
+
+**`/logout` (finding).**
+- **The route.** In `auth.py`, `@auth_bp.route("/logout")` accepts GET only, is `@login_required`, and calls `logout_user()`, so it changes the authentication state on a GET.
+- **Where the frontend uses it.** Plain links: the `AppShell.tsx` menu item "Sign out" and the `SettingsPage.tsx` "Sign out" button.
+- **How it can be abused.** Session cookies are `SameSite=Lax`. A Lax cookie is sent on a **top-level cross-site navigation that uses GET**:
+  - the user follows a link on another site;
+  - another site sets `window.location` or opens a window;
+  - another site submits a GET form;
+  - a redirect occurs during such a navigation.
+  Any of these to `/logout` signs the user out.
+- **What does not carry it.** Lax cookies are **not** sent on cross-site subresource requests: `<img>`, `<script>`, `<iframe>`, `fetch` and XHR. An image tag on another site therefore does not sign the user out. (Revision 2's summary said it could; that was wrong.)
+- **Impact:** forced sign-out (nuisance and denial of service), with no data loss.
+- **No test covers `/logout`.**
 
 **The same-origin check (finding, `studio_api/security.py`, `_host_origin_and_login_guard`).** For an unsafe method (POST, PUT, PATCH, DELETE):
 - an `Origin` that is present, not `"null"` and not allowed → 403;
@@ -207,10 +222,21 @@ It does not decode the whole file, compare the stream durations or check the con
 - `VideoProcessor.remove_silence` (`processors.py:496`) runs `silencedetect` and pairs each `silence_start` with each `silence_end`. With padding `p` (default 0.15 s) it keeps:
   - `[max(0, prev_end − p), min(D, silence_start + p)]` for each silence, if longer than 0.05 s;
   - then `[max(0, last_end − p), D]` if `last_end < D − 0.05`.
+- **The function's three copy-unchanged paths (existing behaviour, `shutil.copy2`, returns `True`):**
+  1. no audio stream, or no duration → copy;
+  2. `silencedetect` reports no silence → copy;
+  3. no kept piece remains → copy.
+  **M8 preserves all three.** A change to them would need separate authorisation.
+- **What FFmpeg reports at the end of a stream (probe, 2026-12-10, FFmpeg 9.0.2, generated files in the scratch folder only, `silencedetect=n=-35dB:d=0.5`):**
+  - a 3 s file of digital silence: `silence_start: 0`, then `silence_end: 3`;
+  - a 4 s file with a tone for 1.5 s, then silence: `silence_start: 1.5`, then `silence_end: 4`.
+  So this FFmpeg reports a `silence_end` at the end of the stream.
 - **Defect 1 (recorded since M2, `PHASE3_REPORT.md`):**
   - **At the start:** a file that starts with silence gives `silence_start = 0`. The first piece is then `[0, p]`, a padding-only piece.
-  - **At the end:** a file that ends in silence can produce a padding-only or silence-only last piece. It depends on whether FFmpeg reports a `silence_end` at the end of the stream: unmatched starts are dropped by `zip`.
+  - **At the end:** M2 recorded a possible padding-only last piece. With the end-of-stream `silence_end` above, the code adds no tail piece for a trailing silence, so this part is **not expected with FFmpeg 9.0.2**. Case (a) records it.
+  - **All silence:** derived from the code and the probe above, today's function keeps `[0, min(p, D)]` (0.15 s by default). The output is a padding-only file, **not** a copy. With defect 1 fixed (pieces without speech dropped), no piece remains, so the existing path 3 copies the file unchanged. That fix therefore adds no new behaviour for this case: it routes it to the existing rule.
 - **Possible defect 2 (found while planning, unproven):** when `2p` is larger than a detected silence (for example `p = 0.4` with `min_duration = 0.5`), consecutive pieces overlap. `concat` then plays the overlapping audio twice. The test in §4 S2 measures this rather than assuming it.
+- **Streams:** the trim-and-concat graph reads `[0:v]` and `[0:a]` and always writes one video and one audio stream. An input with audio but **no video** and some silence is outside what the function handles today. Case (g) records what it does, and nothing is changed for it without authorisation (Q3).
 - **No test calls `remove_silence`.** Since `c99ef68` it also has **no caller**: the old UI and the desktop app, its only users, are gone. `detect_silence` was fixed in M2 and is tested.
 
 ### 2.9 Dependency audits (found, run on 2026-12-10)
@@ -221,25 +247,66 @@ It does not decode the whole file, compare the stream durations or check the con
 | `pip-audit 2.10.1`, run from a separate venv against the project's `.venv` site-packages (91 packages: core, ASR and dev) | **30 advisories, all in `filelock 4.2.11`**: **CVE-2026-144405** (GHSA-386w-3w6q-9c53) is fixed in **4.2.12**; the other **29** (CVE-2026-144333, -144334, -144335, -144336, -144338, -144339, -144340, -144342, -144349, -144350, -144351, -144352, -144353, -144381 … -144389, -144391 … -144395, -144403, -144404) are fixed in **4.3.0**. Each id and its GHSA alias are in the run output |
 | `requirements-ai.txt` (optional, **not installed**) | **Not audited** (an installed-package audit cannot see it) |
 
-- **Where `filelock` comes from:** it is pinned by hash in `requirements-asr.lock.txt` (`filelock==4.2.11`), pulled in by `huggingface_hub`, which declares `filelock>=3.10.0`. 4.3.0 satisfies that declared range. PyPI lists 4.3.0 through 4.4.2 (`pip index versions`, read-only).
-- **How the lock is made:** `tools/lock_asr.py` holds every installed package at its installed version (a `pip freeze` constraints file). It also applies a 14-day rule against `RELEASE_CUTOFF` (2026-12-02). An upgrade is therefore an **explicit regeneration** with a new pin and a new cutoff; it never happens by drift.
+- **Where `filelock` comes from:** it is pinned by hash in `requirements-asr.lock.txt` (`filelock==4.2.11`), pulled in by `huggingface_hub`, which declares `filelock>=3.10.0`. Every 4.x version satisfies that range. `filelock` has no dependencies, and every version below declares `Requires-Python >=3.11`.
 - **Advisory text (from the run output):** the advisories concern lock files and directories that another local account can reach (shared or group-writable lock directories, permission inheritance, and Windows access to lock files). The fix versions are in the run output.
+
+**Refreshed for revision 3 (2026-12-10, about 13:30 UTC):**
+- **The review reports two further advisories dated 2026-12-10:** one affects versions up to 4.4.1, the other up to 4.3.2. So **4.3.0 is no longer a sufficient target. The minimum current target is 4.4.2.**
+- **Re-run here, read-only:** `pip-audit 2.10.1` from the separate audit venv, with `--no-deps --disable-pip`, one pinned `filelock` version at a time, against both the PyPI and the OSV sources:
+  - **4.2.11:** 30 advisories;
+  - **4.3.0, 4.3.2, 4.3.3, 4.4.0, 4.4.1 and 4.4.2:** none.
+  **Neither source lists the two new advisories yet.** This run therefore neither confirms nor contradicts them. The plan follows the review's 4.4.2, and the fresh audit at S2 (and again at S7) is the one judged.
+
+**Upload times (PyPI JSON API, read-only), and the date from which each version passes the 14-day rule:**
+
+| Version | Uploaded (UTC) | Earliest `RELEASE_CUTOFF` that passes (the tool compares at 00:00 UTC) |
+|---|---|---|
+| 4.2.11 (locked now) | 2026-11-17 06:35 | — |
+| 4.3.0 | 2026-11-22 02:15 | 2026-12-07 |
+| 4.3.2 | 2026-11-27 22:58 | 2026-12-12 |
+| 4.3.3 | 2026-12-04 18:20 | 2026-12-19 |
+| 4.4.1 | 2026-12-09 04:12 | 2026-12-24 |
+| **4.4.2** | **2026-12-10 00:55** | **2026-12-25** |
+
+**How the lock is made, and a finding about its 14-day rule (`tools/lock_asr.py`, read):**
+1. `pip freeze` of the venv becomes a constraints file, so every installed package is held at its installed version.
+2. The resolver runs with the `ROOTS` pins (today `filelock==4.2.11`, among others).
+3. **The 14-day rule is applied only to packages whose locked version differs from the installed one** (`check_ages`: `r["new"] = have.get(name) != r["version"]`, where `have` is `pip freeze`). For a package already installed at the locked version, the upload date is recorded but not enforced.
+- **Finding 1, the bypass:** installing a newer version into the venv first makes it "not new", so the rule is skipped. Revision 2's procedure (install `filelock==4.3.0`, then regenerate) would have done exactly that.
+- **Finding 2, the cutoff date:** nothing stops `RELEASE_CUTOFF` from being set after the day the tool runs. A future cutoff makes a young version look old enough.
+- **Revision 2's step was wrong:** an upgrade by "a new pin and a new cutoff" is not enough on its own to keep the policy. §12 replaces that procedure.
 
 ### 2.10 Scope labels and capability metadata (found)
 
-`GET /api/v2/capabilities` on this machine returns 23 records. The phase metadata:
+`capabilities.report()` at the accepted baseline returns **23 records** (read on this machine on 2026-12-10, with the same scratch script; this is what `GET /api/v2/capabilities` serves). Revision 2 listed only 16 of them. **All 23**, in the six groups that `test_scope_labels.py` will check (7 + 4 + 3 + 4 + 5 = 23):
 
-| Id | Status here | `phase` | Finding |
-|---|---|---|---|
-| `sd` | missing (runtime-dependent) | 4 | correct |
-| `cogvideox` | missing (runtime-dependent) | 4 | correct |
-| `ken_burns` | not_implemented | 4 | correct |
-| `dalle3` | disabled | 4 | correct |
-| `kling` | disabled | 4 | correct |
-| `text_to_video` | not_implemented | **None** | **missing `phase=4`** |
-| `image_to_image` | not_implemented | **None** | **missing `phase=4`** |
-| `subtitles` | not_implemented | 3 | **out of date**: "Exporting a video … arrives in M7". M7 shipped caption burn-in |
-| `text_detection`, `text_removal`, `object_removal`, `generative_fill`, `bg_generation` | not_implemented | None | correct: image features not built, not phase-bound |
+| Group | Id | Category | Status here | `phase` | Statuses the test allows | Finding |
+|---|---|---|---|---|---|---|
+| **A. Phase 4 generation** (7) | `sd` | generation | missing | 4 | `available` or `missing` (runtime) | correct |
+| | `cogvideox` | generation | missing | 4 | `available` or `missing` (runtime) | correct |
+| | `ken_burns` | generation | not_implemented | 4 | `not_implemented` | correct |
+| | `dalle3` | generation | disabled | 4 | `disabled` | correct |
+| | `kling` | generation | disabled | 4 | `disabled` | correct |
+| | `text_to_video` | generation | not_implemented | **None** | `not_implemented` | **missing `phase=4`** |
+| | `image_to_image` | generation | not_implemented | **None** | `not_implemented` | **missing `phase=4`** |
+| **B. Phase 3 video** (4) | `subtitles` | video | not_implemented | 3 | `available` or `missing`, matching the libass probe | **out of date**: "Exporting a video, with or without burned-in captions, arrives in M7". M7 shipped burn-in |
+| | `captions` | video | available | None | `available` or `missing` | correct |
+| | `transcription` | video | missing | None | `available` or `missing` (optional install and model) | correct |
+| | `video_analysis` | analysis | available | None | `available` or `missing` | correct |
+| **C. Engines and runtime** (3) | `ffmpeg` | engine | available | None | `available` only: the application cannot run without it | correct |
+| | `ffprobe` | engine | missing | None | `available` or `missing`; the detail says it is not required | correct |
+| | `torch` | runtime | missing | None | `available` or `missing` (optional `requirements-ai.txt`) | correct |
+| **D. Built Image Studio features** (4, Phase 2) | `bg_removal` | image | available | None | `available` or `missing` (model file) | correct |
+| | `face_detection` | image | missing | None | `available` or `missing` (YuNet model) | correct |
+| | `upscale` | image | missing | None | `available` or `missing` (PyTorch, spandrel, model file) | correct |
+| | `image_analysis` | analysis | available | None | `available` or `missing` | correct |
+| **E. Image features not built** (5) | `text_detection` | analysis | not_implemented | None | `not_implemented` | correct |
+| | `text_removal` | image | not_implemented | None | `not_implemented` | correct |
+| | `object_removal` | image | not_implemented | None | `not_implemented` | correct |
+| | `generative_fill` | image | not_implemented | None | `not_implemented` | correct |
+| | `bg_generation` | image | not_implemented | None | `not_implemented` | correct |
+
+"Status here" is this machine's runtime: it depends on what is installed, and the test accepts the listed alternatives. For every id outside group A, the test asserts **`phase` is not 4**. Where `phase` is not None (only `subtitles`, 3), the test asserts the found value. For every id whose status is `missing`, it asserts the detail names what is needed (a non-empty requirement), as all of them do today.
 
 - `sd` and `cogvideox` report `available` when their runtime is installed, although generation in the Studio is Phase 4. The Generator page is disabled ("arrives in Phase 4"), so no control offers them. Their status describes the runtime, not a feature. No test checks that combination.
 - **The `PHASE3_PLAN.md` §11 items** (keyframes, motion tracking, multicam, colour wheels, curves and LUTs, speed ramps, generative video, diarisation, caption translation, GPU encoding, collaborative editing, sync lock, insert/overwrite modes, persistent undo, compositing in Quick preview) are offered by no control. The Transcribe panel says it does not translate. No test checks any of this.
@@ -295,8 +362,8 @@ It does not decode the whole file, compare the stream durations or check the con
 | Keyboard and accessibility | Verified up to M6; **not verified** for the M7 controls, the other pages and announcements | §2.7 |
 | Animation interpolation (keyframes) | **Not applicable in Phase 3** (keyframes are a §11 out-of-scope item); what does interpolate (transition progress, audio fades, the duck envelope) is tested | §15.2 U6 |
 | `remove_silence` regression test | **Not implemented**; the function has a recorded defect | §2.8 |
-| Dependency audits | npm clean; **pip: 30 advisories open** (`filelock`; 4.3.0 needed) | §2.9 |
-| Scope labels | **2 missing phase tags, 1 out-of-date label**, no test | §2.10 |
+| Dependency audits | npm clean; **pip: 30 advisories open** (`filelock` 4.2.11), plus the 2 reported on 2026-12-10; target at least 4.4.2; the lock tool's 14-day rule can be bypassed | §2.9 |
+| Scope labels | 23 ids classified; **2 missing phase tags, 1 out-of-date label**, no test | §2.10 |
 | Old web UI / desktop app | **Not applicable** (removed, `c99ef68`) | §2.2 |
 | Skipped tests (37) | Opt-in real-model tests | §13.3 |
 
@@ -315,7 +382,7 @@ It does not decode the whole file, compare the stream durations or check the con
 - animated captions, title and logo templates, template schemas.
 M8 implements none of them. M8 does test the **existing** Video Studio features that a vertical project already uses, because they are existing behaviour:
 - the vertical preset's output size, in the R8 matrix;
-- caption wrapping in a narrow (9:16) frame (H14).
+- caption wrapping in a narrow (9:16) frame, with the existing M6 wrapping behaviour and no new wrapping feature (H14).
 
 **Phase boundary (brief Section 8):** Phase 3 edits and assembles media; Phase 4 generates new media. M8 checks that no Phase 3 surface pretends to generate media (K1, K2). It adds no provider logic.
 
@@ -379,8 +446,9 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
   - the `remove_silence` gate;
   - an inventory proving each Section 7 unit-layer item.
 - **Likely files:**
-  - `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json`, regenerated by `tools/lock_asr.py` with `filelock==4.3.0` pinned explicitly and a new `RELEASE_CUTOFF` (Q4). The script's 14-day rule must hold for 4.3.0: its upload date is checked by the tool, not assumed;
-  - the venv's `filelock` installed at 4.3.0, the version the lock records;
+  - `tools/lock_asr.py`, **first, in its own commit with a failing-first test**: the 14-day rule is enforced against the **committed lock**, not the installed environment (§12 step 2);
+  - `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json`, then regenerated by the corrected tool with `filelock==4.4.2` (or the version Q4 approves) in `ROOTS` and a `RELEASE_CUTOFF` no later than the day it runs. **Nothing is installed into the venv before the lock is written**;
+  - the venv's `filelock` installed **from the new lock** afterwards (`--require-hashes --no-deps`);
   - a separate, version-pinned audit environment (Q5) and new `tools/run_audits.py`, writing `docs/audits/m8-audit.json`;
   - `studio_api/capabilities.py`:
     - `text_to_video` and `image_to_image` get `phase=4`;
@@ -390,15 +458,34 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
   - the unit inventory table in the report, with new unit tests only where the inventory finds a gap.
 - **Depends on:** nothing.
 - **Tests:**
-  - **The ASR lock:** `test_asr_lock.py` passes against the regenerated report. `pip check` is clean. The 52 transcription tests and the ASR smoke tests pass. Every other package whose version moves is listed.
-  - **`test_scope_labels.py` (exact ids):**
-    - **Phase 4:** `sd`, `cogvideox`, `ken_burns`, `dalle3`, `kling`, `text_to_video`, `image_to_image` must have `phase == 4`. `ken_burns`, `text_to_video` and `image_to_image` must be `not_implemented`; `dalle3` and `kling` must be `disabled`. `sd` and `cogvideox` may be `available` or `missing` (runtime), and a frontend scan proves no enabled Studio control starts generation (the Generator page's prompt and Generate stay disabled).
-    - **Image features not built:** `text_detection`, `text_removal`, `object_removal`, `generative_fill`, `bg_generation` must be `not_implemented`, and no enabled control offers them.
-    - **Phase 3:** `subtitles` must be `available` or `missing`, matching the libass probe, and its detail must not say "arrives in M7". `captions`, `transcription` and `video_analysis` must not be `not_implemented`.
-    - **Completeness:** the set of ids equals the 23 above, so a new capability without a classification fails.
+  - **The ASR lock:**
+    - the lock tool's new unit tests: no network, with fake upload dates;
+    - `test_asr_lock.py` passes against the regenerated report;
+    - `pip check` is clean;
+    - the 52 transcription tests and the ASR smoke tests pass;
+    - every other package whose version moves is listed.
+  - **`test_scope_labels.py`: every one of the 23 ids, in the six groups of §2.10:**
+    - **A. Phase 4 generation:** `sd`, `cogvideox`, `ken_burns`, `dalle3`, `kling`, `text_to_video`, `image_to_image` must have `phase == 4`.
+      - `ken_burns`, `text_to_video` and `image_to_image` must be `not_implemented`.
+      - `dalle3` and `kling` must be `disabled`.
+      - `sd` and `cogvideox` may be `available` or `missing` (runtime). A frontend scan proves no enabled Studio control starts generation: the Generator page's prompt and Generate stay disabled.
+    - **B. Phase 3 video:**
+      - `subtitles` must be `available` or `missing`, matching the libass probe; its `phase` stays 3, and its detail must not say "arrives in M7".
+      - `captions`, `transcription` and `video_analysis` must be `available` or `missing`, never `not_implemented`.
+    - **C. Engines and runtime:**
+      - `ffmpeg` must be `available`;
+      - `ffprobe` may be `available` or `missing`, and its detail says it is not required;
+      - `torch` may be `available` or `missing`.
+    - **D. Built Image Studio features:** `bg_removal`, `face_detection`, `upscale` and `image_analysis` must be `available` or `missing`, never `not_implemented` or `disabled`.
+    - **E. Image features not built:** `text_detection`, `text_removal`, `object_removal`, `generative_fill` and `bg_generation` must be `not_implemented`, and no enabled control offers them.
+    - **For every id in B–E:** `phase` is not 4. Every `missing` id names what it needs in its detail.
+    - **Completeness:** the set of returned ids equals exactly these 23, so a new or removed capability without a classification fails.
     - **§11 items:** no enabled control offers any of them (a Vitest source scan, plus a browser scan of the Video Studio's menus and inspectors).
-  - **`remove_silence`** (generated clips: a 1 kHz tone at −12 dBFS with frame-numbered video, digital silence between; a 30 fps video track):
-    - **Expected output:**
+  - **`remove_silence`** (generated clips: a 1 kHz tone at −12 dBFS with frame-numbered video, digital silence between; a 30 fps video track; and, where a case says so, no video or no audio):
+    - **Two kinds of case, two kinds of expectation:**
+      - **Speech-containing cases (a)–(d):** the output is cut. Its expected duration follows the padded-union formula below.
+      - **Cases without speech to cut, (e) and (f), plus (h):** the function's **existing copy-unchanged behaviour** (§2.8 paths 1–3) is preserved and asserted. **The formula is not applied to them.**
+    - **The padded-union formula (speech-containing cases only):**
       - Let `D` be the duration, `p` the padding, `S_i = [a_i, b_i]` the non-silent intervals (silences shorter than `min_duration` stay inside them).
       - Each kept piece is `K_i = [max(0, a_i − p), min(D, b_i + p)]`, clamped at both ends.
       - Pieces that contain no part of any `S_i` are dropped (the defect fix).
@@ -409,16 +496,23 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
       - (b) tone from 0.0 (clamped start) and to `D` (clamped end);
       - (c) a 0.3 s gap shorter than `min_duration` (kept);
       - (d) `p = 0.4` with a 0.6 s silence (overlap, merged): `E` is the union, not the sum;
-      - (e) all silence;
-      - (f) no audio stream (copied unchanged).
-    - **Checks:**
-      - the output's video and audio durations each equal `E` within `n_pieces` frames, plus one AAC frame (1024 samples);
+      - (e) **all silence, with video and audio:**
+        - expected after the fix: **copied unchanged** (no piece with speech remains, so the existing path 3 applies); returns `True`;
+        - **today:** a 0.15 s padding-only output (§2.8), so this case fails first;
+      - (f) **no audio stream** (video only): **copied unchanged** by the existing path 1, today and after the fix; returns `True`;
+      - (g) **audio but no video**, with a silence: outside what the function handles today (its graph reads `[0:v]`). The result is **recorded** (return value, output present or not). No expectation is imposed and nothing is changed for it without authorisation (Q3);
+      - (h) **a tone with no silence of `min_duration` or more:** copied unchanged by the existing path 2.
+    - **Checks for the copy cases (e), (f), (h):**
+      - the return value is `True`;
+      - the output's SHA-256 equals the input's;
+      - its streams are therefore those of the input, and no duration formula applies.
+    - **Checks for the speech-containing cases (a)–(d):**
+      - **stream durations, conditional on the streams present:** each stream in the output is probed. If the output has a video stream, its duration equals `E` within `n_pieces` frames. If it has an audio stream, its duration equals `E` within `n_pieces` frames plus one AAC frame (1024 samples). A stream that is absent from the input is not asserted. The fixtures for (a)–(d) have both, so both are asserted there, and the test asserts that the output has the same stream kinds as the input;
       - `silencedetect` on the output finds no silence longer than `2p` + 1 frame inside it, and none longer than `p` + 1 frame at its start or end (no padding-only piece);
-      - the frame numbers in the output are increasing, and each kept source frame appears once (no duplicated overlap);
-      - (e) and (f) behave as the function documents.
+      - where there is video, the frame numbers in the output are increasing, and each kept source frame appears once (no duplicated overlap).
     - **Recording:** FFmpeg's exact `silence_start`/`silence_end` lines are recorded for each case, so the end-of-stream behaviour is evidence, not assumption.
   - **Unit inventory (U1–U8):** each Section 7 unit item is mapped to named tests, and a gap gets a new test (§15.2).
-- **Acceptance:** I1, J1–J4, K1–K3, K5, U1–U8 (U8 completed by S6's K12 browser check).
+- **Acceptance:** I1, J1–J4, K1–K3, K5, K6, U1–U8 (U8 completed by S6's K12 browser check).
 - **Regression risk:**
   - the re-lock can move other versions (X3);
   - the capability change shows in the Model Center (screenshot updated);
@@ -475,13 +569,13 @@ M8 implements none of them. M8 does test the **existing** Video Studio features 
   - prove that a project saved by earlier accepted code opens, stays editable, saves, reopens and renders;
   - prove that saves and exports fail safely and recover after a restart (§7.2, §7.3).
 - **Likely files:**
-  - new `tools/make_historical_fixtures.py`: runs the accepted M3, M5, M6 and M7 HEADs in temporary git worktrees, drives their own APIs to save sequences, and copies out each database and media folder;
+  - new `tools/make_historical_fixtures.py`: runs the accepted M3, M5, M6 and M7 HEADs, each in its own temporary git worktree with its own isolated environment (§7.2), drives that version's own API to save sequences, and copies out each database and media folder;
   - `tests/fixtures/historical/` (generated media only, small);
   - new `tests/test_historical_projects.py`;
   - new `tests/e2e/phase3_m8_recovery.py`.
 - **Depends on:** S5 (the flow's helpers).
 - **Acceptance:** M1–M10.
-- **Regression risk:** none for the app. A compatibility failure is a defect (§4.0). **No schema or migration is added to make a test pass.**
+- **Regression risk:** none for the app. A compatibility failure is a defect (§4.0). **No schema or migration is added to make a test pass.** A milestone whose fixture cannot be produced from its own code is reported as **unproven**; no other milestone stands in for it.
 - **Deliverables:** the fixtures and their generator, the tests, the report section.
 
 ### S6 — Keyboard, accessibility and UI (brief F; Section 7 UI/accessibility)
@@ -546,13 +640,13 @@ Any change in the counts must come with a change to the classification table. Th
 
 | Column | Values |
 |---|---|
-| Authentication | `public` (`/login`, `/register`, `/forgot-password`, `/static/*`, `/studio-assets/fonts/*`, `/favicon.ico`), `login-page` (redirect to `/login`: `/`, `/studio`, `/studio/*`), `login-api` (401 JSON: `/api/v2/*`), `login-action` (`/logout`) |
+| Authentication | `public` (`/login`, `/register`, `/forgot-password`, `/static/*`, `/studio-assets/fonts/*`), `public-redirect` (a fixed redirect for every caller, before any login check: `/` → **302** `Location: /studio`; `/favicon.ico` → **301** `Location: /static/favicon.svg`), `login-page` (signed out: 302 to `/login?next=<path>`: `/studio`, `/studio/*`), `login-api` (401 JSON: `/api/v2/*`), `login-action` (`/logout`) |
 | Behaviour | `safe` (GET, no state change) or `state-changing` (every POST/PUT/PATCH/DELETE, and **no GET**; the sweep asserts that a GET leaves the database and files unchanged) |
 | CSRF | required on every state-changing pair, **including** `/login` and `/register` (Flask-WTF on the forms) and the new POST `/logout` |
 | Origin/Referer policy | every state-changing pair: a foreign Origin → 403; with no Origin, a foreign Referer → 403; with neither header → allowed only with a valid CSRF token (the documented intended behaviour); `Origin: null` → Q13 |
 | Owner/resource isolation | the id kinds the rule takes: project, media, sequence, plan, version, job, preview key, track and format, revision, model name, font name; the expected answer for another user's id is 404 |
 | Files and path containment | `none`, `owner-file` (media, derivatives, previews, captions export), `shared-file` (fonts, static, SPA assets) |
-| Anonymous answer | 401 JSON (API), 302 to `/login` (pages), 200 (public) |
+| Anonymous answer | the exact status and `Location` are asserted: 401 JSON (API); 302 with `Location: /login?next=<path>` (`login-page`); `/` → 302 `Location: /studio`, then `/studio` → 302 `Location: /login?next=/studio`; `/favicon.ico` → 301 `Location: /static/favicon.svg`, then 200; 200 (public) |
 | Unauthorised answer (signed in, another user's id) | 404, never 403, so ids are not disclosed; data unchanged |
 
 **A rule or method missing from the table fails the test.**
@@ -647,12 +741,33 @@ Every run records console errors (none allowed), requests to other hosts (none a
 
 ### 7.2 Historical project compatibility (S8)
 
-- **Fixture production:** `tools/make_historical_fixtures.py` checks out the accepted HEAD of M3, M5, M6 and M7 (the commits recorded in `PHASE3_REPORT.md`) into temporary git worktrees and starts each one's own server. Through that version's own API, it:
+- **The accepted HEADs** (from `PHASE3_REPORT.md`, the milestone table):
+
+  | Milestone | Commit used | Why this commit |
+  |---|---|---|
+  | M3 | `7f551b1` | The M3 closeout, accepted in review together with `8dcc178` |
+  | M5 | `d035a5b` | The last of the accepted M5 follow-ups (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`, in that order) |
+  | M6 | `16fd1ea` | The formally accepted M6 baseline |
+  | M7 | `96352a0` | The formally accepted M7 HEAD |
+
+- **One fixture per milestone, from that milestone's own code. No substitution.** Each of M3, M5, M6 and M7 gets its own fixture, produced by its own accepted commit:
+  - if one cannot be produced, its compatibility requirement is recorded as **unproven** in the report and the checklist (M1, M2, M4 and M5 name the milestone);
+  - **no other milestone's fixture stands in for it**;
+  - today's code is never used to write a fixture.
+- **An isolated environment per milestone.** The environments differ. At `7f551b1` and `d035a5b`, `requirements.txt` still pins `PyQt6==6.12.1` and has no `regex` pin; at `16fd1ea` and `96352a0`, `PyQt6` is gone and `regex==2026.11.15` is pinned. The project's `.venv` is therefore **not** used for an older milestone. For each milestone, `tools/make_historical_fixtures.py`:
+  1. adds a temporary git worktree at that commit, outside the repository;
+  2. creates a **separate, throwaway venv** outside the repository, with the same Python (3.12), and installs **that commit's own** `requirements.txt` with exact pins. No ASR packages and no `requirements-ai.txt`: the fixtures need neither;
+  3. builds that commit's frontend only if its server needs the build to start, with `npm ci` from that commit's `package-lock.json`, inside the worktree;
+  4. starts that commit's `web_server.py` on its own port, with its own throwaway `AIKINZ_DATA_DIR`;
+  5. records the environment: `pip freeze`, the Python version, the FFmpeg version, and the commit.
+  The project's `.venv`, `node_modules` and lock files are never changed. The throwaway environments are deleted afterwards, and only the fixtures and the recorded environment are committed. **These installs happen only in S8, after this plan is approved.** None was made for this plan.
+- **If an environment cannot be built** (for example, a pinned version can no longer be downloaded), it is not patched with other versions. That milestone is recorded as **unproven**, with the error.
+- **Through that version's own API, the tool:**
   - creates a project;
   - uploads generated media;
   - saves a sequence that uses the features of that milestone (M3: transitions and links; M5: an applied cut plan; M6: captions, loops, ducking; M7: looks, position, a render);
   - leaves several revisions.
-  It then copies out the database and the media folder. Today's code is never used to write these fixtures. The tool and its output are committed; the fixtures are small, generated media only.
+  It then copies out the database and the media folder. The tool and its output are committed; the fixtures are small, generated media only.
 - **Tests (pytest and browser), for each fixture:**
   1. today's server starts on a copy, and the migrations run up to 0008 with no error and no row lost (row counts per table before and after, and the owner of every row unchanged);
   2. each sequence validates, and every older revision can be read, exported (captions) and restored;
@@ -742,9 +857,22 @@ Both are reported; the threshold applies to the second (the longer one).
 | P9 | Memory | CDP `Performance.getMetrics` after load, after the script, and after a 10-minute soak, with GC forced before each reading | heap after load ≤ 300 MB; soak growth ≤ 50 MB and ≤ 20 % |
 | P10 | Virtualisation | DOM nodes under `.tl-grid` at a 60 s view and after scrolling | ≤ 1,000 at a 60 s view |
 | P11 | Stability | 10-minute soak: no crash, console error or failed request; a final edit and save succeed | pass/fail |
-| **P12 (new, for approval)** | Large media (§9.1) | Upload and prepare: the server's peak working set (sampled every 250 ms from outside the process through the Windows process API via `ctypes`, because `psutil` is not installed and no dependency is added) and the time recorded; open in a sequence and scrub: seek latency (the `seeked` event after `currentTime` is set) on the proxy; the browser heap after opening | server peak RSS ≤ 1.5 GB during prepare; seek p95 ≤ 500 ms; heap within P9; the prepare time is **recorded, not gated** (machine-dependent) |
+| **P12 (new, for approval)** | Large media (§9.1) | **Memory, the gated value (§9.4.1):** the **sampled working set** of the server process. Also the seek latency on the proxy, when opened in a sequence and scrubbed (the `seeked` event after `currentTime` is set), and the browser heap after opening | the **peak of the sampled working set** (`WorkingSetSize`) of the `web_server.py` process during upload and prepare ≤ 1.5 GB (1,536 MiB); seek p95 ≤ 500 ms; heap within P9; the prepare time is **recorded, not gated** (machine-dependent) |
 
 The P1–P11 thresholds are **unchanged**; only their measurement method is corrected. No threshold is changed without a measured technical reason, approved before the benchmark (§4.0). **P12 is new** and needs approval with this revision (Q16).
+
+#### 9.4.1 P12 memory: exactly what is measured and gated
+
+Revision 2 named the measurement "working set" in one place and the threshold "RSS" in another. They are now the same quantity, named once.
+- **The process:** the `web_server.py` Python process. It contains the Flask server and the job lanes, which are threads in that process (`studio_api/jobs/runner.py`).
+- **The API:** the Windows process API, called through `ctypes` from the harness, outside the server process: `K32GetProcessMemoryInfo` with `PROCESS_MEMORY_COUNTERS_EX`. `psutil` is not installed and is not added.
+- **The sample:** `WorkingSetSize`, read every 250 ms from the start of the upload to the end of the prepare job.
+- **The gated value:** the **maximum of those samples**, the "peak sampled working set". **Threshold: ≤ 1.5 GB, meaning 1,536 MiB (1,610,612,736 bytes).**
+- **Recorded beside it, not gated:**
+  - `PeakWorkingSetSize`, the peak the OS keeps for the process's whole lifetime. A 250 ms sample can miss a shorter spike, so this cross-check shows how much the sampling missed. The server is started fresh for P12, so the lifetime peak covers start-up plus this run;
+  - `PrivateUsage` (private bytes), the peak of the samples;
+  - the working sets of FFmpeg child processes. They are found by parent process id at each sample and summed per sample. FFmpeg does the decoding and encoding in its own processes, so its memory is outside the server's working set. This is reported separately and **not gated**.
+- **Not used:** "RSS", which is not a Windows counter. Working set is the closest Windows quantity, but it is not identical to RSS on other systems. The report names the counter and the API.
 
 ### 9.5 Reporting
 
@@ -772,7 +900,7 @@ All fixtures are generated. Measurements use decoded frames and samples.
 | R9 | Preview/export parity | One range containing a caption (bold, positioned), a look, a transform, a transition and two audio clips, rendered as the rendered preview and as an MP4 export | The decoded frames are equal within the encoder tolerance (PSNR ≥ 45 dB per frame; the preview encoder differs); the caption bounding box is within 2 px; the audio samples correlate ≥ 0.999 with the same offset. Quick preview is **not** claimed (Partial by design) |
 | R10 | Caption parity in the browser | `phase3_m6_caption_position` re-run, plus the text-box comparison at three preview sizes | As in M6 |
 | R11 | Fonts | The browser loads the caption fonts from `/studio-assets/fonts/`: the files it receives have the manifest SHA-256 (fetched and hashed in the page); the families in `document.fonts` equal the manifest's; the burn-in uses the same files (`test_caption_fonts.py`); a cue with characters outside the style font is rendered with the fallback chain in both the overlay (a visible glyph, not tofu, by pixel check) and the burn-in | All equal |
-| R12 | Narrow captions | A 1080 × 1920 sequence (the existing vertical preset) with a long cue | The wrapped text stays inside the safe margins in the overlay and the burn-in (measured boxes); the line count is the same in both |
+| R12 | Narrow captions | A 1080 × 1920 sequence (the existing vertical preset) with a long cue. **The test uses the existing M6 line-breaking and wrapping behaviour, as accepted:** the preview overlay's wrapping and libass's wrapping in the burn-in. **It introduces no new renderer-level wrapping feature.** A mismatch it finds is reported as a defect against the existing behaviour (§4.0), not met with a new feature | The wrapped text stays inside the safe margins in the overlay and the burn-in (measured boxes); the line count is the same in both |
 | R13 | Audio levels and clipping | A loud mix (3 clips at +6 dB) through the existing limiter | The true peak ≤ the limiter ceiling (as `test_audiograph.py`), in the WAV and in each lossy format's decode; loudness as set |
 
 ### 10.2 Output integrity by format kind (R8)
@@ -812,7 +940,7 @@ The R3/R4 matrix and the format matrix are rendered at 320 × 180, 10 frames per
 
 | Retired (verify it stays retired) | Must still work |
 |---|---|
-| Every old route answers 404 (the full list from `c99ef68`) | `/` → `/studio` (anonymous → `/login`) |
+| Every old route answers 404 (the full list from `c99ef68`) | `/` → 302 `Location: /studio` (signed out, `/studio` then → 302 `Location: /login?next=/studio`); `/favicon.ico` → 301 `Location: /static/favicon.svg` |
 | No page links to the old app | Sign-in, register, **sign-out (POST after S1)**, forgot password, the language switcher |
 | No old template, script or route is served | `processors.py`: the processor regression (I2) and the `remove_silence` gate (I1) |
 | | `generator.py`: the Model Center capability check |
@@ -842,11 +970,29 @@ There is no desktop application (§2.2). E is recorded as **Not applicable**, wi
 
 No advisory is suppressed with an ignore flag without its row. Audits are re-run at S7, and the S7 result is the one judged.
 
-**The `filelock` remediation (proposed):**
-1. **The target is `filelock==4.3.0`**, the lowest version that the advisory data marks as fixing all 30 (one fixed in 4.2.12, 29 in 4.3.0). Newer versions (4.3.x, 4.4.x) exist; 4.3.0 is proposed as the reviewed minimum. If the fresh audit at S2 reports an advisory against 4.3.0 itself, the lowest version that clears it is proposed instead, with its own row.
-2. **Compatibility:** `huggingface_hub` declares `filelock>=3.10.0`. `pip check` after the change, `test_asr_lock.py`, the ASR smoke tests and the 52 transcription tests must pass.
-3. **Regeneration by the project's own process:** install `filelock==4.3.0` into the venv, add the explicit pin to `tools/lock_asr.py`'s inputs, and set a new `RELEASE_CUTOFF` that satisfies the script's 14-day rule. If 4.3.0 is younger than 14 days at that time, the tool stops and the owner is asked. Then run `tools/lock_asr.py`, and commit `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json`. Every version that moves is listed.
-4. **Fresh audit:** all four audits are re-run after the re-lock. **The audit is reported clean only if that output shows 0.** Otherwise each remaining advisory gets its row.
+**The `filelock` remediation (proposed; replaces revision 2's procedure):**
+1. **The target is at least `filelock==4.4.2`.**
+   - The 30 known advisories need 4.3.0.
+   - The two advisories the review reports for 2026-12-10 affect versions up to 4.4.1 and up to 4.3.2, so the lowest version that clears all 32 is 4.4.2.
+   - This machine's audit sources do not list those two yet (§2.9). At S2, the target is set from **that day's** fresh audit: 4.4.2, or the lowest later version that clears every advisory then published. A change is shown in the S2 report before the lock is regenerated.
+2. **The 14-day policy is enforced against the committed lock, not the installed environment.** A small change to `tools/lock_asr.py`, in its own commit, with failing-first unit tests (no network; fake upload dates and a fake installed set):
+   - (a) **What counts as new:** a package is "new" when its version differs from the one in the **committed** `tests/fixtures/asr_lock_report.json`, or when it is absent from it. That replaces `pip freeze`. Installing a version first no longer exempts it;
+   - (b) **Roots override the frozen constraint:** the constraints file leaves out the packages named in `ROOTS`. A root pin can then move without anything being installed first; every other package stays held at its installed version, as today;
+   - (c) **The cutoff cannot be in the future:** `RELEASE_CUTOFF` later than the run date (UTC) stops the tool;
+   - (d) **Exceptions are named:** an exception to the 14-day rule exists only as an entry in an explicit `AGE_EXCEPTIONS` table in the tool (package, version, reason, the owner's approval and its date). It is copied into `asr_lock_report.json` and the lock header. With no entry, a young version stops the tool;
+   - (e) **Tests:** a young version stops the tool even when it is already installed; a future cutoff stops the tool; an approved exception is honoured and recorded; the committed lock still passes `--check`.
+3. **Regeneration, in this order:**
+   - (i) the tool fix above;
+   - (ii) `ROOTS` changes `filelock==4.2.11` to the approved version, and `RELEASE_CUTOFF` is set to a date **no later than the day the tool runs**;
+   - (iii) `tools/lock_asr.py` runs. **Nothing is installed into the venv before this step**;
+   - (iv) `requirements-asr.lock.txt` and `tests/fixtures/asr_lock_report.json` are committed, with every version that moves listed;
+   - (v) the venv is synced **from the lock** (`pip install --require-hashes --only-binary=:all: --no-deps -r requirements-asr.lock.txt`), then `pip check`.
+4. **The timing that follows (Q4):** 4.4.2 was uploaded on 2026-12-10 at 00:55 UTC. With a cutoff no later than the run date, **the earliest compliant re-lock is on 2026-12-25** (cutoff 2026-12-25). Two ways forward, for the owner to choose:
+   - **(A) Delay** (proposed): S2's other work goes ahead; the re-lock commit is made on or after 2026-12-25. Until then, all 32 advisories stay open as documented rows (§12 acceptance), with the exposure stated: the 30 known ones concern lock files reachable by another local account. The two new ones are described from their advisory text at S2;
+   - **(B) An owner-approved exception** for `filelock` 4.4.2 alone, recorded under step 2(d), so the re-lock can happen before 2026-12-25.
+   Either way, the policy is not bypassed silently.
+5. **Compatibility:** `huggingface_hub` declares `filelock>=3.10.0`; `filelock` has no dependencies. These must pass: `pip check`, `test_asr_lock.py`, the new lock-tool tests, the ASR smoke tests and the 52 transcription tests.
+6. **Fresh audit:** all four audits are re-run after the re-lock. **The audit is reported clean only if that output shows 0.** Otherwise each remaining advisory gets its row.
 
 ---
 
@@ -898,17 +1044,18 @@ No test is skipped for a missing feature or a known failure. Proposal (S7): run 
 | X1 | A performance threshold fails, and the fix touches the timeline renderer | S3 runs early; the fix is a separate, approved change; the timeline suites are re-run |
 | X2 | The security sweep finds a real defect | Its own commit with a failing-first test; ownership defects block release |
 | X3 | Re-locking moves other ASR versions | `lock_asr.py` holds installed versions; every move is listed; `pip check`, `test_asr_lock.py` and the 52 transcription tests must pass |
-| X4 | New advisories between stages, or against 4.3.0 | Audits at S2 and S7; the S7 result is judged; each advisory gets its row |
+| X4 | New advisories between stages, or against the chosen `filelock` version (it has already happened once: the two of 2026-12-10) | The target is set from the fresh audit on the day of S2; audits at S2 and S7; the S7 result is judged; each advisory gets its row |
 | X5 | Flaky browser timing | Medians of 3; the flow 3 times; known timing checks re-run |
 | X6 | The matrices slow pytest | 320 × 180, 10 frames; measured; split if over 2 minutes |
 | X7 | Headed runs depend on the display and the load | Recorded environment; same machine; headless also recorded |
 | X8 | Real footage differs from fixtures | Optional owner clip, local, non-gating (Q8) |
 | X9 | Scope creep | §3 boundaries; each stage lists its files |
 | X10 | The `/logout` change breaks sign-out in a flow | Failing test first; the M1 flow, `capture_screens` and the keyboard suites re-run |
-| X11 | Historical fixtures need old milestones' environments (old dependencies) | Worktrees use the current venv. If an old HEAD cannot run on it, that milestone is reported and the nearest one that runs is used. Fixtures are made once and committed |
+| X11 | Historical fixtures need old milestones' environments (M3 and M5 pin PyQt6 and no `regex`) | Each milestone runs in its own worktree with its own throwaway venv from its own `requirements.txt` (§7.2); the project venv is untouched. **No substitution:** a milestone whose fixture cannot be produced is reported as **unproven**, with the error. Fixtures are made once and committed |
 | X12 | Instrumentation changes what it measures | Harness-side observers are passive; their overhead is measured with an empty run and reported; app marks only with Q15 |
 | X13 | Kill-and-restart tests leave stray processes or ports | Each test owns its data folder and port; teardown kills the process tree; port checks before and after |
-| X14 | `filelock` 4.3.0 fails the 14-day rule or a compatibility test | The tool stops; the owner is asked; the advisory rows stay open, documented |
+| X14 | The `filelock` target is younger than 14 days (4.4.2: until 2026-12-25), or fails a compatibility test | The corrected tool stops; the owner chooses a delay or a named exception (Q4, §12 step 4); the advisory rows stay open, documented |
+| X15 | The lock tool's 14-day rule is bypassed (a version installed first; a future cutoff) | §12 step 2: the rule is enforced against the committed lock, a future cutoff stops the tool, and exceptions are named; failing-first tests |
 
 ### 14.2 Section 7 risks and mitigations (from the brief)
 
@@ -934,7 +1081,7 @@ No test is skipped for a missing feature or a known failure. Proposal (S7): run 
 
 ### 15.1 Acceptance checklist (one requirement per row)
 
-Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the extra 9 were §8's K1–K9). Revision 2 has **101 rows** (counted below). Each row is one requirement, and its evidence must prove all of that row.
+Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the extra 9 were §8's K1–K9). Revision 2 had **101 rows**. Revision 3 has **102 rows** (counted below): K6 is new, for the seven capability ids revision 2 left out. Each row is one requirement, and its evidence must prove all of that row. The K rows here (scope labels) are not the K1–K13 criteria of §8 (keyboard and accessibility).
 
 | # | Requirement | Evidence that will prove it | Stage |
 |---|---|---|---|
@@ -1004,24 +1151,25 @@ Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the ex
 | H11 | R9 rendered preview / export parity | parity test | S4 |
 | H12 | R10 caption overlay / burn-in parity | `phase3_m6_caption_position` + text-box check | S4 |
 | H13 | R11 fonts: the same files in browser and backend; fallback agrees | `test_caption_fonts.py` + `phase3_m8_parity` | S4 |
-| H14 | R12 narrow (vertical) caption wrapping | parity test | S4 |
+| H14 | R12 narrow (vertical) caption wrapping, with the existing M6 wrapping behaviour (no new wrapping feature) | parity test | S4 |
 | H15 | R13 audio peaks and loudness | render test | S4 |
-| I1 | `remove_silence`: the expected duration (padding, clamping, merge), no padding-only piece, no duplicated overlap; failing first, then fixed | `test_remove_silence_regression.py`; the fix commit | S2 |
+| I1 | `remove_silence`: in the speech-containing cases, the padded-union duration (padding, clamping, merge) per stream present, no padding-only piece, no duplicated overlap; the all-silence, no-audio and no-silence cases copied unchanged (the existing rule, preserved); failing first, then fixed | `test_remove_silence_regression.py`; the fix commit | S2 |
 | I2 | Processor regression unchanged | `test_processors_regression.py`, `test_processors_m1_fixes.py`, `test_phase1_closeout.py` | S7 |
 | J1 | `npm audit` clean, or each advisory its own documented row | `docs/audits/m8-audit.json`, report | S2, S7 |
 | J2 | `pip-audit` of installed packages clean, or each advisory documented | same | S2, S7 |
 | J3 | `pip-audit` of `requirements-ai.txt` recorded, with each advisory documented | same | S2, S7 |
-| J4 | `pip-audit` of the ASR lock after the `filelock` 4.3.0 re-lock: clean, or each advisory documented | same; the regenerated lock and report | S2, S7 |
+| J4 | The 14-day policy enforced against the committed lock (§12 step 2); `pip-audit` of the ASR lock after the `filelock` re-lock (at least 4.4.2, Q4): clean, or each advisory documented, including while a delay is in force | the lock-tool tests; `docs/audits/m8-audit.json`; the regenerated lock and report | S2, S7 |
 | K1 | The 7 Phase 4 ids (`sd`, `cogvideox`, `ken_burns`, `dalle3`, `kling`, `text_to_video`, `image_to_image`) carry `phase=4` with the stated statuses; no Studio control generates | `test_scope_labels.py` | S2 |
 | K2 | The §11 items are offered by no control | `test_scope_labels.py` + the browser scan | S2 |
-| K3 | `subtitles` is current (matches libass; no "arrives in M7") | `test_scope_labels.py` | S2 |
+| K3 | Phase 3 video ids: `subtitles` is current (matches libass; no "arrives in M7"); `captions`, `transcription`, `video_analysis` are `available` or `missing` | `test_scope_labels.py` (§2.10 group B) | S2 |
 | K4 | Reels & Shorts and Phase 4 not started | report statement; no code under their names | S7 |
-| K5 | The 5 image ids not built (`text_detection`, `text_removal`, `object_removal`, `generative_fill`, `bg_generation`) stay `not_implemented` and are not offered; the id set is complete (23) | `test_scope_labels.py` | S2 |
+| K5 | The 5 image ids not built (`text_detection`, `text_removal`, `object_removal`, `generative_fill`, `bg_generation`) stay `not_implemented` and are not offered; the returned id set equals exactly the 23 of §2.10 | `test_scope_labels.py` (§2.10 group E, completeness) | S2 |
+| K6 | The engine/runtime ids (`ffmpeg` available; `ffprobe`, `torch` available or missing) and the built Image Studio ids (`bg_removal`, `face_detection`, `upscale`, `image_analysis`: available or missing, never `not_implemented`) are classified; no id outside the Phase 4 group has `phase=4`; every `missing` id names what it needs | `test_scope_labels.py` (§2.10 groups C, D) | S2 |
 | L1 | Full regression green at the closeout | §13.2 results | S7 |
 | L2 | Report, ARCHITECTURE, SECURITY, PLAN and screenshots updated | the closeout commit | S7 |
 | L3 | The caption regression suites pass (named in §13.2) | results | S7 |
 | L4 | The upload regression suites pass | results | S7 |
-| M1 | A project saved by each accepted earlier milestone (M3, M5, M6, M7) opens after migration with no row lost | `test_historical_projects.py` (§7.2 items 1–3) | S8 |
+| M1 | A project saved by each accepted earlier milestone (M3 `7f551b1`, M5 `d035a5b`, M6 `16fd1ea`, M7 `96352a0`), each from its own code in its own environment, opens after migration with no row lost. M1, M2, M4 and M5 are judged **per milestone**: a milestone whose fixture cannot be produced is marked **unproven**, never covered by another | `test_historical_projects.py` (§7.2 items 1–3) | S8 |
 | M2 | It stays editable: edit, save as N+1, reopen equals the expected | §7.2 item 4 (pytest and browser) | S8 |
 | M3 | Save/reopen integrity: canonical document equality and an unbroken revision chain | §7.1 steps 6–7 and §7.2 | S8 |
 | M4 | Migration compatibility: 0001→0008 on each historical database, row counts and owners preserved | §7.2 item 1 | S8 |
@@ -1040,7 +1188,7 @@ Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the ex
 | U7 | Project migrations | `test_migrations.py` (10) | S2 |
 | U8 | Locked tracks refuse edits in the editor, the API and Auto Edit | `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`, plus K12 in the browser | S2, S6 |
 
-Count: A 9 + B 13 + C 2 + D 2 + E 1 + F 13 + G 13 + H 15 + I 2 + J 4 + K 5 + L 4 + M 10 + U 8 = **101**.
+Count: A 9 + B 13 + C 2 + D 2 + E 1 + F 13 + G 13 + H 15 + I 2 + J 4 + K 6 + L 4 + M 10 + U 8 = **102**.
 
 ### 15.2 Traceability to the original brief, Section 7 (page 28)
 
@@ -1116,14 +1264,14 @@ Count: A 9 + B 13 + C 2 + D 2 + E 1 + F 13 + G 13 + H 15 + I 2 + J 4 + K 5 + L 4
 
 ### 16.2 Questions
 
-The "Reviewer's recommendation" column is the independent reviewer's direction from the revision 2 review. **None of these is owner-approved yet.**
+The "Reviewer's recommendation" column is the independent reviewer's direction from the revision 2 and revision 3 reviews. **None of Q1–Q16 is owner-approved yet. All sixteen remain owner decisions.**
 
 | # | Question | Reviewer's recommendation (not owner-approved) | Status |
 |---|---|---|---|
 | Q1 | Desktop app (brief E) | Not applicable: deliberately removed; verify no live entry points remain (E1) | Awaiting owner |
 | Q2 | Old web UI (brief D) | Verify the retirement and the kept functionality (D1, D2) | Awaiting owner |
-| Q3 | `remove_silence` | Fix the recorded defect and test it (I1) | Awaiting owner |
-| Q4 | ASR lock | `filelock==4.3.0`, subject to a fresh audit and the compatibility tests (§12) | Awaiting owner |
+| Q3 | `remove_silence` | Fix the recorded defect and test it (I1). Scope of the fix: drop pieces that contain no speech, and merge overlapping pieces if case (d) proves defect 2. **The existing copy-unchanged behaviour is preserved** (no audio, no silence detected, no kept piece; all silence therefore copies). Case (g), audio without video, is recorded only, and changed only if separately authorised | Awaiting owner |
+| Q4 | ASR lock | **Updated in revision 3:** at least `filelock==4.4.2`. The 30 known advisories need 4.3.0, and the two reported for 2026-12-10 affect up to 4.4.1 and 4.3.2. Not yet listed by this machine's audit sources, so the target is confirmed by the fresh S2 audit. **14-day policy:** enforced against the committed lock, with no pre-install, no future cutoff, and exceptions only by name (§12 step 2). 4.4.2 is compliant from 2026-12-25. **Owner to choose: (A) delay the re-lock to 2026-12-25 or later (proposed), or (B) approve a named exception for 4.4.2.** Compatibility tests as in §12 step 5 | Awaiting owner |
 | Q5 | `pip-audit` location | A separate, version-pinned audit environment | Awaiting owner |
 | Q6 | Performance shape | M5's 1,000 + 1,000 linked items as the gate; the 8-track variant as a supplemental diagnostic (G13) | Awaiting owner |
 | Q7 | The original brief | Use Section 7 and map all of it. **Done in this revision** (§15.2) | Resolved in the plan, subject to review |
@@ -1133,14 +1281,21 @@ The "Reviewer's recommendation" column is the independent reviewer's direction f
 | Q11 | Screen reader | Optional owner NVDA check, recorded separately; keyboard and automated checks remain the gates | Awaiting owner |
 | Q12 | Documentation | Correct the stale M6 history and the desktop references at closeout (L2) | Awaiting owner |
 
-**New questions that need the owner (no reviewer recommendation yet):**
+**Questions added in revision 2 (owner decisions; no reviewer recommendation yet):**
 
 | # | Question | Proposal |
 |---|---|---|
 | Q13 | `Origin: null` on a state-changing request is treated as a missing Origin today (the CSRF token is then the only check). Keep it, or refuse it with 403? | Refuse it: browsers send `null` from sandboxed or opaque contexts, never from this app's own pages. Failing test first, then a one-line change in `security.py`, in its own commit in S1 |
-| Q14 | Section 7 names a "backup strategy" for migrations. None exists. Add one (for example, copy `studio.db` with SQLite's backup API before a pending migration runs), or record the gap? | Record the gap in M8, and propose the backup as a separate, small, approved change. It is a new behaviour, not test work |
+| Q14 | Section 7 names a "backup strategy" for migrations. None exists. Add one (for example, copy `studio.db` with SQLite's backup API before a pending migration runs), or record the gap? | Record the gap in M8, and propose the backup as a separate, small, approved change. It is a new behaviour, not test work. **This plan includes no backup work.** Unless the owner decides otherwise, the gap is recorded explicitly (see below) |
 | Q15 | Approve three behaviour-neutral `performance.mark()` calls in the frontend (`tl:clips-drawn`, `autosave:serialise:start`/`end`) for P1 and P8? | Yes; without them, P8's serialisation time is reported as not separated |
-| Q16 | Approve the new P12 (large media) thresholds: server peak RSS ≤ 1.5 GB during prepare, proxy seek p95 ≤ 500 ms, heap within P9, prepare time recorded only? | Yes, as written, before any run |
+| Q16 | Approve the new P12 (large media) thresholds: **the peak of the sampled working set (`WorkingSetSize`, every 250 ms, Windows process API) of the `web_server.py` process during upload and prepare ≤ 1.5 GB (1,536 MiB)**; proxy seek p95 ≤ 500 ms; heap within P9; prepare time recorded only. The OS peak working set, private bytes and FFmpeg's child processes are recorded, not gated (§9.4.1) | Yes, as written, before any run |
+
+**Q14, the backup gap, as it will be recorded** (the report, `SECURITY.md` "Known remaining risks", the §2.12 status table and checklist row M4, unless the owner decides otherwise):
+- **The gap:** no backup of `studio.db` is made before a migration runs.
+- **What does exist:** each migration runs in a transaction and rolls back on failure (`test_failed_migration_is_rolled_back`).
+- **What is not protected:** a migration that succeeds but writes wrong data.
+- **What M8 adds:** M4 shows that, on the four historical databases, the migrations to 0008 lose no row and change no owner. That is evidence for those databases only; it is not a backup.
+- **What M8 does not add:** any backup behaviour.
 
 ---
 
@@ -1149,7 +1304,7 @@ The "Reviewer's recommendation" column is the independent reviewer's direction f
 | Order | Stage | Commit includes | Can run in parallel with |
 |---|---|---|---|
 | 1 | **S1** Security | `test_security_sweep.py`, `test_socket_origin.py`, `test_logout.py` (failing first); then fix commits: `/logout` POST; the `Origin: null` policy if Q13; the `SECURITY.md` route table | S2, S3, S4 |
-| 2 | **S2** Audits, labels, `remove_silence`, unit inventory | `tools/run_audits.py`, the audit JSON; the ASR re-lock (4.3.0); `test_scope_labels.py`, then the `capabilities.py` fix; `test_remove_silence_regression.py` (failing first), then the `processors.py` fix; the unit inventory | S1, S3, S4 |
+| 2 | **S2** Audits, labels, `remove_silence`, unit inventory | `tools/run_audits.py`, the audit JSON; the lock-tool tests (failing first), then the `tools/lock_asr.py` fix; the ASR re-lock (at least 4.4.2; on or after 2026-12-25 unless Q4 approves an exception); `test_scope_labels.py` (23 ids), then the `capabilities.py` fix; `test_remove_silence_regression.py` (failing first), then the `processors.py` fix; the unit inventory | S1, S3, S4 |
 | 3 | **S3** Performance | `m8_perf.py`, the instrumentation, the results; app marks only if Q15 | S1, S2, S4 |
 | 4 | **S4** Render correctness and parity | `test_render_matrix.py`, helpers, `phase3_m8_parity.py`, evidence | S1, S2, S3 |
 | 5 | **S5** Whole flow | `phase3_m8_full_flow.py`, results | after S4 |
@@ -1164,7 +1319,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
 ## Change log
 
 - **Revision 1** (`6fd7efb`): the first M8 plan, from the accepted M7 HEAD `96352a0`.
-- **Revision 2** (this one): the corrections from the independent review of revision 1:
+- **Revision 2** (`8bb3de7`): the corrections from the independent review of revision 1:
   - **A, security:**
     - the inventory is read from the running `app.url_map`: 89 rules and 91 rule–method pairs, plus Socket.IO (revision 1 said 84);
     - every pair is classified (§6.1);
@@ -1184,3 +1339,20 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
   - **H, historical compatibility and recovery:** new stage S8 (§7.2, §7.3); no schema or migration invented; the missing backup recorded (Q14).
   - **Brief Section 7 read from the PDF** (page 28) and Section 8 (page 29) respected (§3, K1, K2, K4).
   - Q1–Q12 carry the reviewer's recommendations, marked as not owner-approved.
+- **Revision 3** (this one): the corrections from the independent review of revision 2 (`8bb3de7`), items 1–8:
+  1. **Capabilities:** all 23 ids enumerated and classified in six groups (§2.10). Revision 2's groups totalled 16; the 7 missing ids (`ffmpeg`, `ffprobe`, `bg_removal`, `face_detection`, `torch`, `upscale`, `image_analysis`) are added to the test (S2) and to a new checklist row, K6. The checklist now has 102 rows.
+  2. **Historical fixtures:** the fallback to the nearest milestone is removed. Each of M3 (`7f551b1`), M5 (`d035a5b`), M6 (`16fd1ea`) and M7 (`96352a0`) gets its own fixture from its own code, in its own worktree and throwaway venv built from its own `requirements.txt`. A milestone that cannot be produced is recorded as **unproven** (§7.2, X11, M1).
+  3. **`remove_silence`:**
+     - the existing copy-unchanged behaviour is preserved and asserted for the all-silence, no-audio and no-silence cases;
+     - the padded-union formula applies only to speech-containing cases;
+     - stream-duration assertions depend on the streams present;
+     - FFmpeg 9.0.2 reports `silence_end` at the end of a stream (probed). So today an all-silent file gives a 0.15 s padding-only output, and after the fix it copies through the existing rule (§2.8, S2).
+  4. **ASR dependency:**
+     - the target is refreshed to at least `filelock==4.4.2`, for the two advisories of 2026-12-10 reported by the review. This machine's audit sources did not list them yet (§2.9);
+     - finding: `tools/lock_asr.py` applies the 14-day rule only to versions that differ from the installed environment, and accepts a future cutoff;
+     - the procedure now enforces the policy against the committed lock, with no pre-install and with named exceptions only (§12). 4.4.2 is compliant from 2026-12-25; the owner chooses a delay or an exception (Q4).
+  5. **Routes:** `/` (302 `Location: /studio`, before the login redirect) and `/favicon.ico` (301 `Location: /static/favicon.svg`) are classified by their actual answers (§2.3, §6.1, §11.2).
+  6. **`/logout` threat:** described as a SameSite=Lax top-level cross-site GET navigation. The claim that an `<img>` request carries the session cookie is withdrawn (§1, §2.3).
+  7. **P12 memory:** the gated value is the peak of the sampled `WorkingSetSize` of the `web_server.py` process, read through the Windows process API. "RSS" is no longer used. Q16 and the method now name the same quantity (§9.4.1).
+  8. **Narrow captions:** R12/H14 use the existing M6 wrapping behaviour; no new renderer-level wrapping feature (§3, §10.1).
+  - Q1–Q16 stay visible as owner decisions. Q4 is updated. Q14's backup gap is recorded explicitly, because this plan includes no backup work.
