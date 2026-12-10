@@ -12,7 +12,7 @@
 //     and move / trim / split / delete together
 //   * locked tracks are never changed: a command that would touch any clip
 //     on a locked track (including a linked partner) is refused as a whole
-import type { AudioItem, AudioTrack, Fps, Timeline, Track, VideoItem, VideoTrack } from '../../types/video'
+import type { AudioItem, AudioTrack, Effect, Fps, Timeline, Track, VideoItem, VideoTrack } from '../../types/video'
 import { frameOf, timeOf } from './time'
 import * as loops from './loops'
 
@@ -1179,4 +1179,143 @@ export function setMaster(doc0: Timeline, patch: MasterPatch): EditResult {
   if (!['off', '-14', '-16', '-23'].includes(m.loudness_target)) return { ok: false, error: 'Unknown loudness target.' }
   doc.master = m
   return { ok: true, doc }
+}
+
+// ── M7: transitions, picture controls, stabilised versions ──────────────────
+
+/** Video transitions the renderer draws (server: timeline.TRANSITIONS; xfade). */
+export const TRANSITION_TYPES: { id: string; label: string }[] = [
+  { id: 'fade', label: 'Cross dissolve' }, { id: 'dissolve', label: 'Dissolve (grain)' },
+  { id: 'fadeblack', label: 'Dip to black' }, { id: 'fadewhite', label: 'Dip to white' },
+  { id: 'wipeleft', label: 'Wipe left' }, { id: 'wiperight', label: 'Wipe right' }, { id: 'wipeup', label: 'Wipe up' },
+  { id: 'wipedown', label: 'Wipe down' }, { id: 'slideleft', label: 'Slide left' }, { id: 'slideright', label: 'Slide right' },
+  { id: 'slideup', label: 'Slide up' }, { id: 'slidedown', label: 'Slide down' }, { id: 'smoothleft', label: 'Smooth left' },
+  { id: 'smoothright', label: 'Smooth right' }, { id: 'circleopen', label: 'Circle open' },
+  { id: 'circleclose', label: 'Circle close' }, { id: 'radial', label: 'Radial' }, { id: 'pixelize', label: 'Pixelate' },
+  { id: 'zoomin', label: 'Zoom in' }, { id: 'distance', label: 'Distance' }, { id: 'hblur', label: 'Blur' },
+]
+
+/** Looks (server: timeline.LOOKS = processors.COLOR_PRESETS). */
+export const LOOK_TYPES: { id: string; label: string }[] = [
+  { id: 'cinematic', label: 'Cinematic' }, { id: 'vintage', label: 'Vintage' }, { id: 'bw', label: 'Black and white' },
+  { id: 'warm', label: 'Warm' }, { id: 'cool', label: 'Cool' }, { id: 'vivid', label: 'Vivid' }, { id: 'fade', label: 'Faded' },
+]
+
+/** The clip before `id` on its track, when it ends exactly where `id` starts (a cut a transition can sit on). */
+export function clipBefore(doc: Timeline, id: string): Item | null {
+  const f = findItem(doc, id)
+  if (!f) return null
+  const g = grid(f.track, doc)
+  const s = itemFrames(f.item, g)[0]
+  return (f.track.items as Item[]).find((i) => i.id !== id && itemFrames(i, g)[1] === s) ?? null
+}
+
+/** Longest transition (frames) the clips around the cut allow: L ≤ the clip before, R ≤ this clip less the next
+ *  transition's L (server: timeline._check_track). 0 when there is no cut to sit on. */
+export function maxTransitionFrames(doc: Timeline, id: string): number {
+  const f = findItem(doc, id)
+  const prev = clipBefore(doc, id)
+  if (!f || !prev || f.track.kind !== 'video') return 0
+  const g = doc.settings.fps
+  const [ps, pe] = itemFrames(prev, g)
+  const [s, e] = itemFrames(f.item, g)
+  const items = f.track.items as Item[]
+  const next = items.find((i) => i.id !== f.item.id && itemFrames(i, g)[0] === e)
+  const nextL = next?.transition_in ? splitTransition(Math.max(1, frameOf(next.transition_in.duration_us, g)))[0] : 0
+  let best = 0
+  for (let d = 1; d <= 10 * g.num / g.den + 1; d++) {
+    const [L, R] = splitTransition(d)
+    if (L <= pe - ps && R + nextL <= e - s && timeOf(d, g) <= 10_000_000) best = d
+    else if (L > pe - ps || R + nextL > e - s) break
+  }
+  return best
+}
+
+/**
+ * Set (or remove, with null) the transition into a video clip. A linked sound clip that also starts on a cut gets
+ * a crossfade of the same length (or loses it), so picture and sound change together.
+ */
+export function setTransition(doc0: Timeline, id: string, tr: { type: string; frames: number } | null,
+  media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = findItem(doc, id)
+  if (!f || f.track.kind !== 'video') return { ok: false, error: 'Select a video clip.' }
+  if (!clipBefore(doc, id)) return { ok: false, error: 'A transition needs a clip that ends exactly where this one starts.' }
+  if (tr && !TRANSITION_TYPES.some((t) => t.id === tr.type)) return { ok: false, error: 'Unknown transition.' }
+  const group = withLinked(doc, [id])
+  const audio = [...group].map((x) => findItem(doc, x)!).filter((x) => x.track.kind === 'audio' && clipBefore(doc, x.item.id))
+  const refused = refuseLocked(doc, new Set([id, ...audio.map((a) => a.item.id)]), [id])
+  if (refused) return refused
+  const fps = doc.settings.fps
+  if (tr) {
+    const max = maxTransitionFrames(doc, id)
+    if (tr.frames < 1 || tr.frames > max) return { ok: false, error: max ? `A transition here can last 1 to ${max} frames.` : 'The clips around this cut are too short for a transition.' }
+  }
+  const dur = tr ? timeOf(tr.frames, fps) : 0
+  f.item.transition_in = tr ? { type: tr.type, duration_us: dur } : null
+  for (const a of audio) {
+    if ('loop' in a.item && a.item.loop) continue
+    a.item.transition_in = tr ? { type: 'crossfade', duration_us: dur } : null
+  }
+  return finish(doc, media, [id], tr && audio.length ? 'The linked sound crossfades too.' : undefined)
+}
+
+export interface VisualPatch {
+  transform?: Partial<VideoItem['transform']>
+  crop?: Partial<VideoItem['crop']>
+  look?: string | null
+  color?: { brightness: number; contrast: number; saturation: number } | null
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/** Transform, crop, look and colour of one video clip (server: timeline._item limits). */
+export function setVisual(doc0: Timeline, id: string, patch: VisualPatch, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = findItem(doc, id)
+  if (!f || f.track.kind !== 'video') return { ok: false, error: 'Select a video clip.' }
+  const refused = refuseLocked(doc, new Set([id]), [id])
+  if (refused) return refused
+  const it = f.item as VideoItem
+  if (patch.transform) {
+    const t = { ...it.transform, ...patch.transform }
+    it.transform = { scale: clamp(t.scale, 0.1, 10), x: clamp(t.x, -2, 2), y: clamp(t.y, -2, 2),
+      rotate: ([0, 90, 180, 270] as const).includes(t.rotate) ? t.rotate : 0 }
+  }
+  if (patch.crop) {
+    const c = { ...it.crop, ...patch.crop }
+    it.crop = { l: clamp(c.l, 0, 0.45), t: clamp(c.t, 0, 0.45), r: clamp(c.r, 0, 0.45), b: clamp(c.b, 0, 0.45) }   // server: ≤ 0.45 a side
+  }
+  if (patch.look !== undefined || patch.color !== undefined) {
+    const look = patch.look !== undefined ? patch.look : (it.effects.find((e) => e.op === 'look')?.params.preset as string | undefined) ?? null
+    const old = it.effects.find((e) => e.op === 'color')?.params
+    const color = patch.color !== undefined ? patch.color
+      : old ? { brightness: Number(old.brightness), contrast: Number(old.contrast), saturation: Number(old.saturation) } : null
+    if (look && !LOOK_TYPES.some((l) => l.id === look)) return { ok: false, error: 'Unknown look.' }
+    const eff: Effect[] = []
+    if (look) eff.push({ op: 'look', params: { preset: look } })
+    if (color && (color.brightness !== 0 || color.contrast !== 1 || color.saturation !== 1)) {
+      eff.push({ op: 'color', params: { brightness: clamp(color.brightness, -1, 1), contrast: clamp(color.contrast, 0, 3),
+        saturation: clamp(color.saturation, 0, 3) } })
+    }
+    it.effects = eff
+  }
+  return finish(doc, media, [id])
+}
+
+/** Use another file (a stabilised version) for a clip and its linked clips; times stay the same. */
+export function swapMedia(doc0: Timeline, id: string, newMediaId: string, media: Map<string, MediaInfo>): EditResult {
+  const doc = clone(doc0)
+  const f = findItem(doc, id)
+  const m = media.get(newMediaId)
+  if (!f || !m) return { ok: false, error: 'That version is not available.' }
+  const old = f.item.media_id
+  const group = [...withLinked(doc, [id])].map((x) => findItem(doc, x)!).filter((x) => x.item.media_id === old)
+  const refused = refuseLocked(doc, new Set(group.map((g) => g.item.id)), [id])
+  if (refused) return refused
+  for (const g of group) {
+    if (g.track.kind === 'audio' && !m.has_audio) return { ok: false, error: 'The new version has no sound for the linked clip.' }
+    g.item.media_id = newMediaId
+  }
+  return finish(doc, media, [id], group.length > 1 ? 'The linked clip uses the new version too.' : undefined)
 }

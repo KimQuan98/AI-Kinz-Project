@@ -384,3 +384,65 @@ export interface ProposedCues {
   revision: number
   transcript_id: string
 }
+
+// ── M7: rendering and export (studio_api/video/render_job.py, preview_job.py, stabilize.py) ──
+
+export type CaptionMode = 'burn' | 'soft' | 'none'
+
+export interface RenderFormat {
+  id: string
+  label: string
+  kind: 'video' | 'audio' | 'image'
+  captions: CaptionMode[]
+  qualities: string[]
+}
+
+export interface RenderFormats {
+  formats: RenderFormat[]
+  resolutions: ('sequence' | number)[]
+  loudness: string[]
+  gif: { max_s: number; max_px: number; fps: number }
+  max_pixels: number
+}
+
+export interface RenderSettings {
+  format: string
+  quality?: string | null
+  resolution?: 'sequence' | number
+  captions?: CaptionMode
+  loudness?: string
+  range?: { in_us: number; out_us: number }
+}
+
+export interface RenderEntry {
+  job: import('./api').Job & { result?: Record<string, unknown> | null }
+  revision: number
+  settings: RenderSettings & { range_us?: [number, number] | null }
+  render_id: string | null
+  output: { media_id: string; filename: string | null; size_bytes: number | null; removed: boolean; url: string } | null
+  result: { frames?: number; duration_us?: number; width?: number; height?: number; segments?: number; reused?: number;
+    rendered?: number; format?: string } | null
+}
+
+export interface PreviewResult {
+  key: string
+  url: string
+  sequence_id: string
+  revision: number
+  range: [number, number]
+  frames: number
+  duration_us: number
+  width: number | null
+  height: number | null
+  segments: number | null
+  reused: number | null
+  rendered: number | null
+  proxies_used: number
+  audio_reused: boolean | null
+}
+
+export interface StabiliseState {
+  stabilised: { version_id: string; media_id: string; filename: string | null; created_at: string }[]
+  job: { id: string; status: string; progress: number } | null
+  available: boolean
+}

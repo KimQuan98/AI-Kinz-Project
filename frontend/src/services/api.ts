@@ -9,6 +9,7 @@ import type {
 import type {
   AnalysisState, ApplyReport, FontManifest, MediaMetadata, ParsedCaptions, PlanGoal, PlanJob, PlanPreview, PlanRecord, PrepareStatus, RevisionInfo, SaveResult,
   SequenceFull, SequenceSummary, SequenceSettings, Timeline, CueRules, ProposedCues, TranscribeRequest, TranscriptionStatus, TranscriptSession, TranscriptState,
+  RenderEntry, RenderFormats, RenderSettings, StabiliseState,
 } from '../types/video'
 import type { DuckResult } from '../features/video/duck'
 
@@ -321,4 +322,18 @@ export const api = {
   planSequences: (planId: string, suggestions: string[]) =>
     request<{ sequences: { id: string; name: string; duration_us: number; op: string }[] }>('POST',
       `/api/v2/plans/${planId}/sequences`, { suggestions }),
+  // ── M7: rendering ──
+  /** Formats, presets and limits for the Render dialog (the server re-checks everything). */
+  renderFormats: () => request<RenderFormats>('GET', '/api/v2/video/render-formats'),
+  /** Render a saved revision into the project's exports (202 → a heavy-lane job). */
+  startRender: (sequenceId: string, revision: number, settings: RenderSettings) =>
+    request<{ job_id: string; job: Job; settings: RenderSettings }>('POST', `/api/v2/sequences/${sequenceId}/render`, { revision, settings }),
+  renders: (sequenceId: string) => request<{ renders: RenderEntry[] }>('GET', `/api/v2/sequences/${sequenceId}/renders`),
+  /** Rendered preview of a saved revision (202 → a light-lane job whose result names the file). */
+  startPreview: (sequenceId: string, revision: number, range?: { in_us: number; out_us: number }) =>
+    request<{ job_id: string; job: Job }>('POST', `/api/v2/sequences/${sequenceId}/preview`, range ? { revision, range } : { revision }),
+  job: (id: string) => request<{ job: Job & { result?: Record<string, unknown> | null } }>('GET', `/api/v2/jobs/${id}`),
+  /** A stabilised copy of a video, as a new version of it (never changes the original). */
+  stabilize: (mediaId: string) => request<{ job_id: string; job: Job }>('POST', `/api/v2/media/${mediaId}/stabilize`, {}),
+  stabilizeStatus: (mediaId: string) => request<StabiliseState>('GET', `/api/v2/media/${mediaId}/stabilize`),
 }

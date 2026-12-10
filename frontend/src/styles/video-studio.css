@@ -538,3 +538,23 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); pointer-events: auto; }
 .field-radios { display: grid; gap: 2px; }
 .transcribe-start-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* M7: rendered preview, transitions and picture controls, render dialog and history (Export tab). */
+.rendered-preview { width: 100%; height: 100%; grid-template-rows: auto auto auto minmax(0, 1fr); align-content: start; }
+.rp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.rp-progress { display: grid; gap: 6px; width: min(420px, 90%); color: var(--ink-2); }
+.rendered-preview .rp-video { max-width: 100%; max-height: 100%; min-height: 0; background: #000; border-radius: 6px; }
+.rendered-preview .notice { max-width: 560px; }
+.tr-inspector { border-top: 1px solid var(--line); padding-top: 8px; }
+.clip-inspector > .ci-times + .ci-times { border-top: 1px solid var(--line); padding-top: 8px; }
+.render-dialog { width: min(520px, 100%); max-height: 90vh; overflow: auto; }
+.render-dialog h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; margin: 0; }
+.render-form { display: grid; gap: 12px; }
+.render-form .select { width: 100%; }
+.rr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.render-panel { display: grid; gap: 10px; width: 100%; font-size: 12.5px; }
+.render-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.render-row { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); }
+.render-row[data-status='failed'], .render-row[data-status='interrupted'] { border-color: color-mix(in srgb, var(--error) 45%, var(--line)); }
+.rr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.render-row .btn.sm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

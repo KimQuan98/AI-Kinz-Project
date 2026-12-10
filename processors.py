@@ -236,6 +236,18 @@ def _ffprobe_exe() -> str:
 FFMPEG  = _ffmpeg_exe()
 FFPROBE = _ffprobe_exe()
 
+# The colour "looks": one constant, used by VideoProcessor.color_filter and by
+# the Video Studio render compiler (studio_api/video/compiler.py, Phase 3 M7).
+COLOR_PRESETS = {
+    "cinematic": "eq=brightness=-0.03:contrast=1.1:saturation=0.85",
+    "vintage":   "eq=brightness=-0.06:contrast=1.05:saturation=0.7,colorbalance=rs=0.05:bs=-0.03",
+    "bw":        "hue=s=0,eq=contrast=1.1",
+    "warm":      "colorbalance=rs=0.1:gs=0.05:bs=-0.1",
+    "cool":      "colorbalance=rs=-0.1:gs=0:bs=0.1",
+    "vivid":     "eq=contrast=1.1:saturation=1.4",
+    "fade":      "eq=brightness=0.08:contrast=0.85:saturation=0.75",
+}
+
 
 def _ffmpeg_filter_path(path: str) -> str:
     """
@@ -842,16 +854,7 @@ class VideoProcessor:
                      brightness: float = 0.0,
                      contrast: float = 1.0,
                      saturation: float = 1.0) -> bool:
-        _PRESETS = {
-            "cinematic": "eq=brightness=-0.03:contrast=1.1:saturation=0.85",
-            "vintage":   "eq=brightness=-0.06:contrast=1.05:saturation=0.7,colorbalance=rs=0.05:bs=-0.03",
-            "bw":        "hue=s=0,eq=contrast=1.1",
-            "warm":      "colorbalance=rs=0.1:gs=0.05:bs=-0.1",
-            "cool":      "colorbalance=rs=-0.1:gs=0:bs=0.1",
-            "vivid":     "eq=contrast=1.1:saturation=1.4",
-            "fade":      "eq=brightness=0.08:contrast=0.85:saturation=0.75",
-        }
-        vf = _PRESETS.get(preset) if preset != "none" else None
+        vf = COLOR_PRESETS.get(preset) if preset != "none" else None
         if not vf:
             vf = f"eq=brightness={brightness:.2f}:contrast={contrast:.2f}:saturation={saturation:.2f}"
         return _run([FFMPEG, "-y", "-i", input_path, "-vf", vf,
@@ -891,8 +894,10 @@ class VideoProcessor:
 
     @staticmethod
     def export_gif(input_path: str, output_path: str,
-                   fps: int = 10, width: int = 480) -> bool:
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+                   fps: int = 10, width: int = 480, palette_dir: str = None) -> bool:
+        """Two-pass palette GIF. `palette_dir` (Phase 3 M7): where the palette
+        file goes (a job's tmp folder); default: the system temp folder, as before."""
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False, dir=palette_dir) as f:
             palette = f.name
         try:
             r1 = _run([FFMPEG, "-y", "-i", input_path,

@@ -33,6 +33,14 @@ state-changing request, and other users' sequences answer 404.
   GET  /api/v2/media/<mid>/transcript          DELETE (clear: cancels and deletes in one transaction)
        (all three take an optional caption track session: sequence_id + caption_track_id)
   POST /api/v2/sequences/<sid>/captions/from-transcript   (proposed cues + report; no write; 409 stale)
+  GET  /api/v2/video/render-formats            (formats, presets and limits for the Render dialog; M7)
+  POST /api/v2/sequences/<sid>/render          ({revision, settings} → 202 job; 409 needs_analysis /
+                                                media_removed; 422 invalid settings)
+  GET  /api/v2/sequences/<sid>/renders         (render history: jobs, revisions, settings, outputs)
+  POST /api/v2/sequences/<sid>/preview         ({revision, range?} → 202 job: Rendered preview, light lane)
+  GET  /api/v2/previews/<key>                  (the caller's own preview file; Range; no-store)
+  POST /api/v2/media/<mid>/stabilize           (202 job: a stabilised version of the video; 422 unavailable)
+  GET  /api/v2/media/<mid>/stabilize           (the file's stabilised versions, active job, availability)
 
 Every save re-validates the whole document (video/timeline.py) against a
 media lookup limited to the caller's own media in the sequence's project.
@@ -977,3 +985,128 @@ def captions_from_transcript(sid):
     except captions.CueError as exc:
         return jsonify({"error": str(exc), "code": "bad_request"}), 422
     return jsonify({**out, "revision": row["revision"], "transcript_id": t["id"]})
+
+
+# ── rendering (M7, PHASE3_PLAN.md §4) ──────────────────────────────────────
+
+def _refused(exc):
+    return jsonify({"error": str(exc), "code": exc.code, **exc.extra}), exc.status
+
+
+def _json_body(keys_required=(), keys_allowed=()):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return None, err("Expected a JSON object.", 400)
+    extra = set(body) - set(keys_allowed)
+    if extra:
+        return None, err(f"Unknown field '{sorted(extra)[0]}'.", 400)
+    for k in keys_required:
+        if k not in body:
+            return None, err(f"'{k}' is required.", 400)
+    return body, None
+
+
+@bp.get("/video/render-formats")
+def render_formats():
+    from .video import render_job
+    return jsonify(render_job.formats())
+
+
+@bp.post("/sequences/<sid>/render")
+def start_render(sid):
+    """Render a saved revision into the project's exports (video.render, heavy lane)."""
+    from .video import render_job as rj
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body, bad = _json_body(("revision", "settings"), ("revision", "settings"))
+    if bad:
+        return bad
+    try:
+        job_id, settings = rj.queue(db(), owner, sid, body["revision"], body["settings"])
+    except rj.RenderRefused as exc:
+        return _refused(exc)
+    _emit_job(job_id)
+    from .jobs import repository as repo
+    j = db().execute("SELECT * FROM jobs WHERE id=? AND owner_user_id=?", (job_id, owner)).fetchone()
+    return jsonify({"job_id": job_id, "job": repo.job_dict(j), "settings": settings}), 202
+
+
+@bp.get("/sequences/<sid>/renders")
+def list_renders(sid):
+    from .video import render_job as rj
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    return jsonify({"renders": rj.history(db(), current_owner_id(), sid)})
+
+
+@bp.post("/sequences/<sid>/preview")
+def start_preview(sid):
+    """Rendered preview of a saved revision (video.preview, light lane); the result names a cache file."""
+    from .video import preview_job as pj, render_job as rj
+    owner = current_owner_id()
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body, bad = _json_body(("revision",), ("revision", "range"))
+    if bad:
+        return bad
+    try:
+        job_id = pj.queue(db(), owner, sid, body["revision"], body.get("range"))
+    except rj.RenderRefused as exc:
+        return _refused(exc)
+    _emit_job(job_id)
+    from .jobs import repository as repo
+    j = db().execute("SELECT * FROM jobs WHERE id=? AND owner_user_id=?", (job_id, owner)).fetchone()
+    return jsonify({"job_id": job_id, "job": repo.job_dict(j)}), 202
+
+
+@bp.get("/previews/<key>")
+def get_preview(key):
+    """The caller's own preview file (the cache is split by owner); never cached by the browser."""
+    from .video import preview_job as pj
+    path = pj.preview_path(current_owner_id(), key)
+    if path is None:
+        return err("Preview not found.", 404)
+    resp = send_file(path, mimetype="video/mp4", conditional=True, max_age=0)
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@bp.post("/media/<mid>/stabilize")
+def stabilize_media(mid):
+    """A stabilised copy of a video as a new version of it (video.stabilize, heavy lane)."""
+    from .video import stabilize as st
+    owner = current_owner_id()
+    body = request.get_json(silent=True)
+    if body is None and not request.get_data():
+        body = {}
+    if not isinstance(body, dict) or body:
+        return err("Expected an empty JSON object.", 400)
+    m = _media_row(mid, owner)
+    if not m or m["media_type"] != "video":
+        return err("Video not found.", 404)
+    try:
+        job_id = st.queue(db(), owner, m)
+    except st.Unavailable as exc:
+        return jsonify({"error": str(exc), "code": "unavailable"}), 422
+    _emit_job(job_id)
+    from .jobs import repository as repo
+    j = db().execute("SELECT * FROM jobs WHERE id=? AND owner_user_id=?", (job_id, owner)).fetchone()
+    return jsonify({"job_id": job_id, "job": repo.job_dict(j)}), 202
+
+
+@bp.get("/media/<mid>/stabilize")
+def stabilize_status(mid):
+    from .video import stabilize as st
+    owner = current_owner_id()
+    m = _media_row(mid, owner)
+    if not m:
+        return err("Media not found.", 404)
+    job = st.active_job(db(), owner, mid)
+    return jsonify({"stabilised": st.versions_of(db(), owner, mid),
+                    "job": None if not job else {"id": job["id"], "status": job["status"], "progress": job["progress"]},
+                    "available": st.vidstab_available()})

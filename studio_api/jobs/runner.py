@@ -64,6 +64,12 @@ class JobType:
     lane: str = "heavy"                           # heavy | light
     derivatives: bool = False                     # handler returns {kind: path | (path, params)}
     max_runtime_s: Optional[Callable[["JobContext"], int]] = None
+    # Phase 3 M7: a media output whose type depends on the job's settings (a render can be a
+    # video, an audio file or a GIF image): media_type_for(config) → image | video | audio.
+    media_type_for: Optional[Callable[[dict], str]] = None
+
+    def media_type(self, config: dict) -> str:
+        return self.media_type_for(config) if self.media_type_for else self.output_media_type
 
     @property
     def output_kind(self) -> str:
@@ -155,9 +161,10 @@ class JobContext:
     def input_paths(self) -> list:
         return [p for _mid, p in self.input_items()]
 
-    def ffmpeg(self, args, duration_s=None, step=None, stderr_file=None, progress_span=(0.0, 100.0)):
+    def ffmpeg(self, args, duration_s=None, step=None, stderr_file=None, progress_span=(0.0, 100.0), cwd=None):
         """`progress_span`: where FFmpeg's real progress lands in the job's
-        percentage (default: the whole range, as before)."""
+        percentage (default: the whole range, as before). `cwd`: FFmpeg's
+        working folder (default: unchanged)."""
         from processors import FFMPEG
         if step:
             self.progress(self._last_pct if self._last_pct >= 0 else 0, step)
@@ -165,7 +172,8 @@ class JobContext:
         return procs.run_ffmpeg(self.job_id, FFMPEG, list(args), duration_s=duration_s,
                          on_progress=lambda p: self.progress(lo + (hi - lo) * p / 100),
                          is_cancelled=self.cancelled, log=self.log, timeout_s=self.remaining_s(),
-                         stderr_file=str(stderr_file) if stderr_file else None)
+                         stderr_file=str(stderr_file) if stderr_file else None,
+                         cwd=str(cwd) if cwd else None)
 
     def ffmpeg_stream(self, args, *, chunk_bytes, on_chunk, total_bytes=None, step=None,
                       progress_span=(0.0, 100.0), stderr_file=None):
@@ -226,7 +234,10 @@ def _verified_output_media(conn, row) -> Optional[str]:
                                      row["project_id"])
     except (PermissionError, ValueError):
         return None
-    media_type = jt.output_media_type if jt else None
+    try:
+        media_type = jt.media_type(json.loads(row["config_json"] or "{}")) if jt else None
+    except (ValueError, KeyError, TypeError):
+        media_type = None
     if not media_type or not is_valid_output(path, media_type):
         return None
     existing = conn.execute("SELECT id FROM media_assets WHERE storage_relpath=?",
@@ -407,7 +418,7 @@ class Worker:
                 return
             out_tmp = Path(produced)
             ctx.progress(99, "Checking output")
-            if not is_valid_output(out_tmp, jt.output_media_type):
+            if not is_valid_output(out_tmp, jt.media_type(ctx.config)):
                 raise RuntimeError("The output file failed validation (unreadable or wrong type).")
 
             final_dir = storage.project_subdir(ctx.owner_id, ctx.project_id, jt.storage_kind)

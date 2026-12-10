@@ -1,8 +1,10 @@
 import { Link2, Trash2, Unlink2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '../../components/ui'
-import type { AudioItem, AudioTrack, Fps, Timeline, VideoItem } from '../../types/video'
+import type { AudioItem, AudioTrack, Fps, Timeline, TimelineWarning, VideoItem } from '../../types/video'
+import { PictureControls, StabiliseControl, TransitionInspector } from './ClipPicture'
 import { type ClipPatch, type EditResult, type MediaInfo, findItem, itemEnd, itemLen, setClipProps, setItemTimes, withLinked } from './commands'
+import { NumberField, SliderField } from './fields'
 import { parseTime, timecode } from './time'
 
 /**
@@ -38,54 +40,16 @@ function TimeField({ label, valueUs, fps, onCommit, disabled, help }: {
   )
 }
 
-/** A number field that commits on Enter or when it loses focus (one undo step). */
-function NumberField({ label, value, min, max, step, unit, onCommit, disabled }: {
-  label: string; value: number; min: number; max: number; step: number; unit?: string
-  onCommit: (v: number) => void; disabled?: boolean
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft == null) return
-    const v = Number(draft)
-    setDraft(null)
-    if (Number.isFinite(v) && v !== value) onCommit(Math.min(max, Math.max(min, v)))
-  }
-  return (
-    <label className="ci-field">
-      <span>{label}</span>
-      <span className="ci-input">
-        <input type="number" className="input sm" min={min} max={max} step={step} disabled={disabled}
-          value={draft ?? String(Math.round(value * 1000) / 1000)}
-          onChange={(e) => setDraft(e.target.value)} onBlur={commit}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur() } if (e.key === 'Escape') setDraft(null) }} />
-        {unit && <span className="small muted">{unit}</span>}
-      </span>
-    </label>
-  )
-}
-
-/** A slider that previews while dragging and commits once on release. */
-function SliderField({ label, value, min, max, step, format, onCommit, disabled }: {
-  label: string; value: number; min: number; max: number; step: number; format: (v: number) => string
-  onCommit: (v: number) => void; disabled?: boolean
-}) {
-  const [draft, setDraft] = useState<number | null>(null)
-  const commit = () => { if (draft != null && draft !== value) onCommit(draft); setDraft(null) }
-  return (
-    <label className="ci-field">
-      <span>{label} <span className="muted">{format(draft ?? value)}</span></span>
-      <input type="range" min={min} max={max} step={step} disabled={disabled} value={draft ?? value}
-        onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
-    </label>
-  )
-}
-
 /**
  * Controls for the selected clip (Inspector tab). Each change is one command
  * (commands.setClipProps) → one undo step → autosaved.
  */
-export function ClipInspector({ doc, selection, media, onCommit, onTrackGain, onLink, onUnlink, onDelete }: {
+export function ClipInspector({ doc, selection, media, onCommit, onTrackGain, onLink, onUnlink, onDelete, warnings = [], onMediaAdded }: {
   doc: Timeline
+  /** The last save's warnings (M7: handle_short under the transition). */
+  warnings?: TimelineWarning[]
+  /** A new file (a stabilised version) was added to the project. */
+  onMediaAdded?: () => void
   selection: string[]
   media: Map<string, MediaInfo>
   onCommit: (r: EditResult) => void
@@ -172,6 +136,9 @@ export function ClipInspector({ doc, selection, media, onCommit, onTrackGain, on
               <option value="stretch">Stretch</option>
             </select>
           </label>
+          <TransitionInspector doc={doc} itemId={item.id} media={media} warnings={warnings} onCommit={onCommit} disabled={locked} />
+          <PictureControls doc={doc} itemId={item.id} media={media} onCommit={onCommit} disabled={locked} />
+          <StabiliseControl doc={doc} itemId={item.id} media={media} onCommit={onCommit} onDone={onMediaAdded} disabled={locked} />
         </>
       )}
       <div className="ci-actions">

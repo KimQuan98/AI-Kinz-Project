@@ -141,8 +141,11 @@ def position_tag(pos, width: int, height: int) -> str:
     return "{\\an" + str(an) + "\\pos(" + str(x) + "," + str(y) + ")}"
 
 
-def write_ass(track: dict, width: int, height: int) -> str:
-    """The ASS file for one validated caption track at the output size."""
+def write_ass(track: dict, width: int, height: int, ts=None) -> str:
+    """The ASS file for one validated caption track at the output size. `ts` (M7): another
+    timestamp formatter (the renderer rounds down so a cue never starts after its frame);
+    default: _ts, as before."""
+    ts = ts or _ts
     style = track["style"]
     lines = ["[Script Info]", "; Written by AI Kinz Studio", "ScriptType: v4.00+",
              f"PlayResX: {int(width)}", f"PlayResY: {int(height)}", "WrapStyle: 2",
@@ -155,7 +158,7 @@ def write_ass(track: dict, width: int, height: int) -> str:
              "[Events]",
              "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for c in track["cues"]:
-        lines.append(f"Dialogue: 0,{_ts(c['start_us'])},{_ts(c['end_us'])},Default,,0,0,0,,"
+        lines.append(f"Dialogue: 0,{ts(c['start_us'])},{ts(c['end_us'])},Default,,0,0,0,,"
                      + position_tag(c.get("pos") or style.get("pos"), width, height) + dialogue_text(c["text"], style["font"]))
     return "\n".join(lines) + "\n"
 

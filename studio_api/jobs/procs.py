@@ -83,15 +83,17 @@ def run_ffmpeg(job_id: str, ffmpeg: str, args: List[str], *,
                is_cancelled: Callable[[], bool] = lambda: False,
                log: Optional[Callable[[str], None]] = None,
                timeout_s: int = 3600,
-               stderr_file: Optional[str] = None) -> List[str]:
+               stderr_file: Optional[str] = None,
+               cwd: Optional[str] = None) -> List[str]:
     """Run FFmpeg for a job with real progress; raises on failure/cancel.
+    `cwd`: the working folder (the M7 audio graph names its command scripts relatively).
     Returns the last 40 lines of FFmpeg's log (filters such as vfrdet report there).
     `stderr_file`: also write FFmpeg's whole log there (analysis filters report
     one line per event, far more than 40).
     `timeout_s` is a real deadline: a timer kills the process when it passes
     (reading FFmpeg's output would otherwise block until it ends)."""
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
                          shell=False, text=True, encoding="utf-8", errors="replace")
     _register(job_id, p)
     stderr_tail: List[str] = []

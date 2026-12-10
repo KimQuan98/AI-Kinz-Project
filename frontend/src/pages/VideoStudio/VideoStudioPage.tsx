@@ -1,7 +1,7 @@
 import { AlertTriangle, Clapperboard, Download, Film, ListPlus, Plus, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { EmptyState, ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
+import { EmptyState, ErrorState, LoadingRows } from '../../components/states'
 import { StudioWorkspace, type WorkspaceRender } from '../../components/StudioWorkspace'
 import { ModalDialog } from '../../components/Dialog'
 import { Button, Tabs } from '../../components/ui'
@@ -26,6 +26,8 @@ import { captionTracks, deleteCues, setCuePosition, splitCue } from '../../featu
 import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
+import { RenderedPreview } from '../../features/video/RenderedPreview'
+import { RenderPanel } from '../../features/video/RenderPanel'
 import { AudioMixer, type ExtractState } from '../../features/video/AudioMixer'
 import { type Analyses, duckEnvelope } from '../../features/video/duck'
 import { onJobUpdate } from '../../services/socket'
@@ -40,7 +42,7 @@ import type { Media } from '../../types/api'
 import type { Timeline } from '../../types/video'
 import '../../styles/video-studio.css'
 
-type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio'
+type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio' | 'export'
 const CAPTION_TRACK_KEY = 'aikinz.captionTrack.'
 function loadCaptionTrack(seqId: string | null): string | null {
   try { return seqId ? window.localStorage.getItem(CAPTION_TRACK_KEY + seqId) : null } catch { return null }
@@ -512,12 +514,14 @@ export default function VideoStudioPage() {
             {selected && <a className="btn sm" href={`${selected.url}?download=1`}><Download size={14} /> Original</a>}
           </div>
           <div className="stage-canvas video-viewer">
-            {view === 'rendered' ? (
-              <UnavailableNotice title="Rendered preview is not built yet">
-                Rendered preview will show the exact result of the timeline (every track, transition, effect, the audio
-                mix and captions), rendered on this computer from the original files. Only the parts you change will be
-                rendered again.
-              </UnavailableNotice>
+            {view === 'rendered' && seqId && doc && s ? (
+              <RenderedPreview sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved' && !previewing}
+                fps={doc.settings.fps} playheadUs={playheadUs} />
+            ) : view === 'rendered' ? (
+              <EmptyState icon={<Clapperboard size={22} />} title="Open a sequence to render a preview">
+                Rendered preview shows the exact result of a sequence: every track, transition and effect, the audio mix
+                and captions, rendered on this computer.
+              </EmptyState>
             ) : view === 'quick' && doc ? (
               <QuickPreview doc={doc} media={media} prep={prep.byId} playheadUs={playheadUs} playing={playing} rate={rate}
                 onTime={setPlayheadUs} onPlaying={onPreviewPlaying} envelope={envelope} selection={liveSelection}
@@ -621,7 +625,7 @@ export default function VideoStudioPage() {
             <h3><Sparkles size={17} color="var(--primary)" /> AI Assistant</h3>
             <Tabs label="Assistant" value={tab} onChange={setTab} tabs={[
               { id: 'inspector', label: 'Inspector' }, { id: 'analyze', label: 'Analyze' }, { id: 'auto', label: 'Auto Edit' },
-              { id: 'captions', label: 'Captions' }, { id: 'audio', label: 'Audio' },
+              { id: 'captions', label: 'Captions' }, { id: 'audio', label: 'Audio' }, { id: 'export', label: 'Export' },
             ]} />
           </div>
           <div className="assist-body">
@@ -634,7 +638,8 @@ export default function VideoStudioPage() {
                 {doc && liveClips.length > 0 && (
                   <ClipInspector doc={doc} selection={liveClips} media={media} onCommit={(r) => { commit(r) }}
                     onTrackGain={(id, db) => edit((d) => setTrackProps(d, id, { gain_db: db }))}
-                    onLink={actions.link} onUnlink={actions.unlink} onDelete={actions.lift} />
+                    onLink={actions.link} onUnlink={actions.unlink} onDelete={actions.lift}
+                    warnings={seq.warnings} onMediaAdded={reloadMedia} />
                 )}
                 {doc && s && liveClips.length === 0 && !(selectedTrack && doc.tracks.some((t) => t.id === selectedTrack)) && (
                   <>
@@ -727,6 +732,10 @@ export default function VideoStudioPage() {
                 onExtract={(mid) => void startExtract(mid)}
                 onSelectTrack={(id) => { setSelectedTrack(id); setSelection([]); setTab('inspector') }} />
             ) : <p className="small muted">Open a sequence to mix its sound.</p>)}
+            {tab === 'export' && (savedDoc && s ? (
+              <RenderPanel doc={savedDoc} sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved'}
+                onExported={reloadMedia} />
+            ) : <p className="small muted">Open a sequence to render and export it.</p>)}
           </div>
         </>
       )}

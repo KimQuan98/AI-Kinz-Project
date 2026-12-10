@@ -217,7 +217,13 @@ def main() -> int:
 
             page.get_by_role("tab", name="Rendered preview").click()
             page.wait_for_timeout(300)
-            results["checks"]["rendered_preview_honest"] = page.locator("text=Rendered preview is not built yet").count() == 1
+            # M1 showed an honest placeholder here; M7 built the real Rendered preview. It must now offer to
+            # render the saved revision (nothing is rendered until asked) and the old placeholder must be gone.
+            results["checks"]["rendered_preview_honest"] = (
+                page.locator("[data-testid=rendered-preview]").count() == 1
+                and page.locator("text=See the exact result").count() == 1
+                and page.get_by_role("button", name="Render preview").count() == 1
+                and page.locator("text=Rendered preview is not built yet").count() == 0)
             page.get_by_role("tab", name="Captions").click()
             page.wait_for_timeout(300)
             page.screenshot(path=str(OUT / "06-rendered-preview-not-built.png"))

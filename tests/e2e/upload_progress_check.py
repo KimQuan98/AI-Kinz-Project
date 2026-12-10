@@ -90,7 +90,12 @@ def main() -> int:
             page.wait_for_selector(".upload-progress", timeout=10000)
             seen, shot = [], False
             for _ in range(400):
-                line = page.locator(".upload-progress-line").inner_text() if page.locator(".upload-progress").count() else ""
+                line = ""
+                if page.locator(".upload-progress").count():
+                    try:    # the bar can close between the count and the read: skip that sample
+                        line = page.locator(".upload-progress-line").inner_text(timeout=1000)
+                    except Exception:
+                        line = ""
                 if line:
                     seen.append(line)
                 if not shot and "%" in line and 30 <= int(line.split("%")[0] or 0) <= 70:

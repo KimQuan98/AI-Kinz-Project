@@ -18,7 +18,14 @@ wired to any route.
     track through `asendcmd` (one command per step; numbers only). The stream
     is cut into 1 ms frames first so each step lands within 1 ms;
   * the total of every looped body's aloop buffer is limited to 512 MiB, as in
-    the validator.
+    the validator;
+  * crossfades (M7, PHASE3_PLAN §4.2.1 "Audio"): an audio item's
+    `transition_in` of type crossfade on the cut C (sample grid) occupies
+    [C − L, C + R): the clip before runs R samples past its out point and
+    fades out over those d = L + R samples, the clip after starts L samples
+    early and fades in over them (both `afade curve=tri`, so the two gains
+    sum to 1, as acrossfade's default). Source material missing beyond either
+    edge is silence. A looped clip has no transition (validator).
 """
 from __future__ import annotations
 
@@ -95,6 +102,28 @@ def _atempo_chain(speed: float) -> List[str]:
     return out
 
 
+def _crossfades(items, rate: int) -> dict:
+    """{item id: (samples before its start, samples after its end)} plus ("in"|"out", id): d, for every
+    crossfade on a track (the validator checked the cut, the lengths and the type)."""
+    from .timebase import frame_of, split_transition
+    out: dict = {}
+    prev = None
+    for it in items:
+        tr = it.get("transition_in")
+        if tr is not None and prev is not None and not loops.is_looped(prev) and not loops.is_looped(it):
+            if loops.n_of(loops.item_end_us(prev), rate) == loops.n_of(it["start_us"], rate):
+                d = max(1, frame_of(tr["duration_us"], rate, 1))
+                left, right = split_transition(d)
+                b0, _a0 = out.get(prev["id"], (0, 0))
+                out[prev["id"]] = (b0, right)
+                _b1, a1 = out.get(it["id"], (0, 0))
+                out[it["id"]] = (left, a1)
+                out[("out", prev["id"])] = d
+                out[("in", it["id"])] = d
+        prev = it
+    return out
+
+
 def _heard(track, item, solo: bool) -> bool:
     return not item["muted"] and not track["muted"] and (not solo or track["solo"])
 
@@ -129,19 +158,25 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
     notes: List[str] = []
     for ti, tr in enumerate(audio):
         clip_labels = []
+        ext = _crossfades(tr["items"], rate)
         for it in tr["items"]:
             if not _heard(tr, it, solo):
                 continue
-            S = loops.n_of(it["start_us"], rate)
-            E = loops.n_of(loops.item_end_us(it), rate)
+            xb, xa = ext.get(it["id"], (0, 0))             # crossfade samples before the start / after the end
+            S = loops.n_of(it["start_us"], rate) - xb
+            E = loops.n_of(loops.item_end_us(it), rate) + xa
             if E <= out_a or S >= out_b:
                 continue
             idx = len(inputs)
-            i_n = loops.n_of(it["in_us"], rate)
+            i_n = loops.n_of(it["in_us"], rate) - int(round(xb * it["speed"]))
             seek_n = max(0, (i_n - 2 * rate) // rate) * rate          # whole seconds: an exact input seek
             inputs.append({"media_id": it["media_id"], "seek_s": _f(seek_n / rate, 6)})
             f = [f"aresample={rate}", "aformat=sample_fmts=flt", "asetpts=PTS-STARTPTS"]
             off = i_n - seek_n
+            lead = 0
+            if off < 0:                                   # no source before the start: silence there
+                lead = int(math.ceil(-off / it["speed"]))
+                off = 0
             if loops.is_looped(it):
                 p = loops.params(it, rate)
                 B, L, phi = p["B"], p["L"], p["phi"]
@@ -151,7 +186,7 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
                 length = L
             else:
                 length = E - S
-                src_len = int(round(length * it["speed"]))
+                src_len = int(round((length - lead) * it["speed"]))
                 f += [f"atrim=start_sample={off}:end_sample={off + src_len}", "asetpts=PTS-STARTPTS"]
                 f += _atempo_chain(it["speed"])
             f.append("aformat=sample_fmts=flt:channel_layouts=stereo")
@@ -163,13 +198,24 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
                     if d.startswith("afftdn") and ":nf=" not in d:
                         notes.append(f"clip {idx}: noise floor not measured; denoise uses FFmpeg's default estimate")
             f.append(f"volume={_lin(it['gain_db'])}:precision=float")
+            if lead:
+                f.append(f"adelay=delays={lead}S:all=1")
             fi, fo = loops.n_of(it["fade_in_us"], rate), loops.n_of(it["fade_out_us"], rate)
+            body = length - xb - xa                       # the clip's own length (without crossfade handles)
             if fi > 0:
-                f.append(f"afade=t=in:ss=0:ns={fi}:curve=tri")
+                f.append(f"afade=t=in:ss={xb}:ns={fi}:curve=tri")
             if fo > 0:
-                f.append(f"afade=t=out:ss={max(0, length - fo)}:ns={fo}:curve=tri")
+                f.append(f"afade=t=out:ss={max(0, xb + body - fo)}:ns={fo}:curve=tri")
+            dxi = ext.get(("in", it["id"]))
+            if dxi:                                       # crossfade in over [0, d)
+                f.append(f"afade=t=in:ss=0:ns={dxi}:curve=tri")
+            dxo = ext.get(("out", it["id"]))
+            if dxo:                                       # crossfade out over the last d samples
+                f.append(f"afade=t=out:ss={max(0, length - dxo)}:ns={dxo}:curve=tri")
             if S > 0:
                 f.append(f"adelay=delays={S}S:all=1")
+            if S < 0:                                     # only when a crossfade starts before 0 (cannot: C − L ≥ 0)
+                raise GraphError("a crossfade starts before the sequence")
             lab = f"c{idx}"
             chains.append(f"[{idx}:a:0]{','.join(f)}[{lab}]")
             clip_labels.append(lab)

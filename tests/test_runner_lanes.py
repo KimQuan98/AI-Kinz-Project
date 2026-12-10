@@ -155,9 +155,10 @@ def test_a_long_heavy_job_does_not_block_light_jobs(conn):
 # ── fairness and limits ────────────────────────────────────────────────────
 
 def test_claiming_is_fair_between_users(conn):
-    pa, pb = _project(conn, 11), _project(conn, 12)
-    a1, a2, a3 = (repo.create_job(conn, 11, "lt.heavy", {}, project_id=pa) for _ in range(3))
-    b1 = repo.create_job(conn, 12, "lt.heavy", {}, project_id=pb)
+    # owners no other test creates: fairness looks at each owner's job history
+    pa, pb = _project(conn, 9011), _project(conn, 9012)
+    a1, a2, a3 = (repo.create_job(conn, 9011, "lt.heavy", {}, project_id=pa) for _ in range(3))
+    b1 = repo.create_job(conn, 9012, "lt.heavy", {}, project_id=pb)
     order = []
     for _ in range(4):
         row = repo.claim_next(conn, include_types=["lt.heavy"])

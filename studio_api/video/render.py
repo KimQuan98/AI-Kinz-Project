@@ -1,0 +1,645 @@
+"""
+Runs render plans (PHASE3_PLAN.md §4.3–§4.7): video segments with a cache,
+the whole-range audio pass, the join and mux, and the output checks.
+Used by video.render (final, originals) and video.preview (proxies).
+
+Everything that runs FFmpeg goes through a `Run` callable, which for a job
+is the job context's FFmpeg runner (the per-job process registry, so a
+cancel stops only that job's processes; real progress; a real deadline).
+
+Segments (§4.4):
+  * each segment is encoded video-only with identical settings into its own
+    MP4 (H.264 / H.265; MOV for ProRes, WebM for VP9). The plan named raw
+    Annex-B streams for H.264/H.265; measured on this FFmpeg build, joining
+    Annex-B segments that contain B-frames gives misordered timestamps after
+    the mux (frames 2, 3, 3, 4 … at the start), while per-segment MP4 joined
+    with the concat demuxer and stream copy gave every frame once with a
+    constant timestamp step. So segments are MP4 and are never re-encoded
+    when joined.
+  * a segment's file name is its cache key: the SHA-256 of canonical JSON of
+    the compiler version, the effective FFmpeg build, the segment's filter
+    script (frame numbers relative to the segment), every input's source
+    SHA-256 and the source range it reads, the encoder settings, the size and
+    rate, the frame count, each burned-in ASS file's SHA-256 and the font
+    files' SHA-256. A cached file is reused only if its frame count is right.
+Audio (§4.3): the M6 audio graph (audiograph.build) for the whole range,
+once, to a float WAV, cached by its own key; loudness is two-pass.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+from .. import config
+from . import audiograph, captions, compiler, fonts, loops
+from .timebase import frame_of, time_of
+
+RENDER_VERSION = 1
+
+
+class RenderError(RuntimeError):
+    def __init__(self, message: str, code: str = "render"):
+        super().__init__(message)
+        self.code = code
+
+
+# ── encoders ───────────────────────────────────────────────────────────────
+
+COLOR_TAGS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
+
+H264_QUALITY = {"high": ("medium", 18), "standard": ("veryfast", 21), "small": ("medium", 26)}
+
+FORMATS = {
+    # name: container, segment extension, video kind, audio codec args, subtitle codec, output media type
+    "mp4_h264":   {"ext": ".mp4", "seg": ".mp4", "video": "h264", "audio": ["-c:a", "aac", "-b:a", "192k"],
+                   "subs": "mov_text", "media": "video", "label": "MP4 (H.264 + AAC)"},
+    "mp4_h265":   {"ext": ".mp4", "seg": ".mp4", "video": "h265", "audio": ["-c:a", "aac", "-b:a", "192k"],
+                   "subs": "mov_text", "media": "video", "label": "MP4 (H.265 + AAC)"},
+    "webm_vp9":   {"ext": ".webm", "seg": ".webm", "video": "vp9", "audio": ["-c:a", "libopus", "-b:a", "160k"],
+                   "subs": "webvtt", "media": "video", "label": "WebM (VP9 + Opus)"},
+    "mov_prores": {"ext": ".mov", "seg": ".mov", "video": "prores", "audio": ["-c:a", "pcm_s16le"],
+                   "subs": "mov_text", "media": "video", "label": "MOV (ProRes 422)"},
+    "m4a":        {"ext": ".m4a", "video": None, "audio": ["-c:a", "aac", "-b:a", "192k"], "subs": None,
+                   "media": "audio", "label": "M4A (AAC audio)"},
+    "wav":        {"ext": ".wav", "video": None, "audio": ["-c:a", "pcm_s16le"], "subs": None,
+                   "media": "audio", "label": "WAV (audio)"},
+    "mp3":        {"ext": ".mp3", "video": None, "audio": ["-c:a", "libmp3lame", "-b:a", "192k"], "subs": None,
+                   "media": "audio", "label": "MP3 (audio)"},
+    "gif":        {"ext": ".gif", "seg": ".mp4", "video": "h264", "audio": None, "subs": None,
+                   "media": "image", "label": "GIF (from the rendered result)"},
+}
+GIF_MAX_S = 60
+GIF_MAX_PX = 720
+GIF_FPS = 15
+MAX_OUTPUT_PIXELS = 3840 * 2160
+
+
+def gop(fps: Tuple[int, int]) -> int:
+    """A keyframe every 2 seconds."""
+    return max(1, round(2 * fps[0] / fps[1]))
+
+
+def video_args(kind: str, fps: Tuple[int, int], quality: str = "standard", preview: bool = False) -> List[str]:
+    """Encoder settings for one segment. Identical for every segment of one render."""
+    g = str(gop(fps))
+    if kind == "h264":
+        preset, crf = ("veryfast", 28) if preview else H264_QUALITY[quality]
+        return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-profile:v", "high", "-pix_fmt", "yuv420p",
+                "-g", g, "-bf", "3", "-x264-params", "open-gop=0", *COLOR_TAGS]
+    if kind == "h265":
+        return ["-c:v", "libx265", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
+                "-g", g, "-x265-params", "log-level=error:open-gop=0", *COLOR_TAGS]
+    if kind == "vp9":
+        return ["-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1", "-deadline", "good",
+                "-cpu-used", "4", "-pix_fmt", "yuv420p", "-g", g, *COLOR_TAGS]
+    if kind == "prores":
+        return ["-c:v", "prores_ks", "-profile:v", "2", "-vendor", "apl0", "-pix_fmt", "yuv422p10le", *COLOR_TAGS]
+    raise RenderError(f"unknown video encoder {kind}")
+
+
+def pix_fmt_of(kind: str) -> str:
+    return "yuv422p10le" if kind == "prores" else "yuv420p"
+
+
+# ── runner ─────────────────────────────────────────────────────────────────
+
+# run(args, duration_s=None, step=None, span=(lo, hi), cwd=None, stderr_file=None) -> stderr tail
+Run = Callable[..., List[str]]
+
+
+def subprocess_run(args: List[str], duration_s=None, step=None, span=(0, 100), cwd=None, stderr_file=None):
+    """A plain runner (tests, tools). Jobs use JobContext.ffmpeg instead."""
+    from processors import FFMPEG
+    p = subprocess.run([FFMPEG, "-hide_banner", "-nostdin", "-y", *args], cwd=cwd, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    if stderr_file:
+        Path(stderr_file).write_text(p.stderr, encoding="utf-8")
+    if p.returncode != 0:
+        raise RuntimeError(f"FFmpeg failed (exit {p.returncode}): " + "\n".join(p.stderr.splitlines()[-8:]))
+    return p.stderr.splitlines()[-40:]
+
+
+# ── identities and hashes ──────────────────────────────────────────────────
+
+_id_lock = threading.Lock()
+_ffmpeg_id: Optional[str] = None
+_hash_cache: Dict[Tuple[str, int, int], str] = {}
+
+
+def ffmpeg_identity() -> str:
+    """SHA-256 of the FFmpeg binary plus its -version text, once per process (§4.4 item 4)."""
+    global _ffmpeg_id
+    with _id_lock:
+        if _ffmpeg_id is None:
+            from processors import FFMPEG
+            h = hashlib.sha256()
+            with open(FFMPEG, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            v = subprocess.run([FFMPEG, "-hide_banner", "-version"], capture_output=True, text=True)
+            h.update(v.stdout.encode("utf-8"))
+            _ffmpeg_id = h.hexdigest()
+        return _ffmpeg_id
+
+
+def file_sha256(path: Path) -> str:
+    st = Path(path).stat()
+    k = (str(path), st.st_size, int(st.st_mtime_ns))
+    with _id_lock:
+        if k in _hash_cache:
+            return _hash_cache[k]
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    with _id_lock:
+        _hash_cache[k] = h.hexdigest()
+    return _hash_cache[k]
+
+
+def font_hashes(tracks: List[dict]) -> List[str]:
+    """SHA-256 of every font file (regular and bold) of the families the caption styles use, plus the
+    Simplified Chinese fallback the writer may switch to (§4.4 item 5)."""
+    st = fonts.state()
+    if not st["available"]:
+        raise RenderError(st["reason"] or "Caption fonts are unavailable.", code="fonts")
+    fams = {t["style"]["font"] for t in tracks} | {fonts.FALLBACK}
+    return sorted(f["sha256"] for f in st["manifest"]["files"] if f["family"] in fams)
+
+
+def canonical_key(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _floor_ts(us: int) -> str:
+    """ASS time, rounded down to the centisecond: a cue never starts or ends after its frame."""
+    cs = max(0, us) // 10_000
+    h, rem = divmod(cs, 360_000)
+    m, rem = divmod(rem, 6_000)
+    s, c = divmod(rem, 100)
+    return f"{h}:{m:02d}:{s:02d}.{c:02d}"
+
+
+def segment_ass(doc: dict, track: dict, f0: int, f1: int) -> str:
+    """The M6 ASS file of one caption track for timeline frames [f0, f1), times relative to f0, at the
+    sequence size (libass scales it to the frame it draws on)."""
+    N, D = doc["settings"]["fps"]["num"], doc["settings"]["fps"]["den"]
+    a, b = time_of(f0, N, D), time_of(f1, N, D)
+    part = compiler.segment_cues(track, a, b)
+    return captions.write_ass(part, doc["settings"]["width"], doc["settings"]["height"], ts=_floor_ts)
+
+
+# ── cache directories ──────────────────────────────────────────────────────
+
+def cache_dir(kind: str, owner: int) -> Path:
+    """<data>/cache/<kind>/<owner>/ : kind is 'render' (final segments and audio) or 'previews'."""
+    if kind not in ("render", "previews"):
+        raise ValueError(kind)
+    if not isinstance(owner, int) or owner <= 0:
+        raise ValueError("owner")
+    d = config.data_dir() / "cache" / kind / str(owner)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def cache_limit_bytes(kind: str) -> int:
+    mb = config._env_int("AIKINZ_PREVIEW_CACHE_MB", 2048) if kind == "previews" else \
+        config._env_int("AIKINZ_RENDER_CACHE_MB", 10240)
+    return mb * 1024 * 1024
+
+
+def evict(d: Path, limit: int, keep: set) -> int:
+    """Remove the least recently used files until the folder is under `limit` bytes (never `keep`)."""
+    files = []
+    for p in d.iterdir():
+        if p.is_file() and not p.name.startswith("."):
+            st = p.stat()
+            files.append((st.st_mtime, st.st_size, p))
+    total = sum(s for _, s, _ in files)
+    removed = 0
+    for _mt, size, p in sorted(files):
+        if total <= limit:
+            break
+        if p.name in keep:
+            continue
+        try:
+            p.unlink()
+            total -= size
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def _touch(p: Path) -> None:
+    try:
+        os.utime(p, None)
+    except OSError:
+        pass
+
+
+# ── counting and probing ───────────────────────────────────────────────────
+
+def count_frames(run: Run, path: Path, work: Path) -> int:
+    """Video packets of the first video stream (one per frame), without decoding."""
+    out = work / f".frames-{os.getpid()}-{threading.get_ident()}.txt"
+    run(["-v", "error", "-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "framecrc", str(out)])
+    try:
+        return sum(1 for line in out.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#"))
+    finally:
+        out.unlink(missing_ok=True)
+
+
+def frame_times(run: Run, path: Path, work: Path) -> List[int]:
+    """Presentation timestamps (in the stream's time base) of every video packet, in order."""
+    out = work / f".pts-{os.getpid()}-{threading.get_ident()}.txt"
+    run(["-v", "error", "-i", str(path), "-map", "0:v:0", "-c", "copy", "-f", "framecrc", str(out)])
+    try:
+        pts = []
+        for line in out.read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                pts.append(int(line.split(",")[2]))
+        return sorted(pts)
+    finally:
+        out.unlink(missing_ok=True)
+
+
+def wav_samples(path: Path) -> int:
+    """Sample frames in a WAV file (any data chunk layout)."""
+    with open(path, "rb") as fh:
+        if fh.read(4) not in (b"RIFF", b"RF64"):
+            return -1
+        fh.read(4)
+        if fh.read(4) != b"WAVE":
+            return -1
+        block, size64 = 0, None
+        while True:
+            hdr = fh.read(8)
+            if len(hdr) < 8:
+                return -1
+            cid, size = hdr[:4], struct.unpack("<I", hdr[4:])[0]
+            if cid == b"ds64":
+                body = fh.read(size)
+                size64 = struct.unpack("<Q", body[8:16])[0]
+                continue
+            if cid == b"fmt ":
+                body = fh.read(size)
+                block = struct.unpack("<H", body[12:14])[0]
+                continue
+            if cid == b"data":
+                n = size64 if (size == 0xFFFFFFFF and size64 is not None) else size
+                return n // block if block else -1
+            fh.seek(size + (size & 1), 1)
+
+
+# ── segments ───────────────────────────────────────────────────────────────
+
+@dataclass
+class SegmentResult:
+    index: int
+    path: Path
+    frames: int
+    reused: bool
+    key: str
+
+
+@dataclass
+class VideoJob:
+    """Everything needed to render a plan's video."""
+    doc: dict
+    plan: compiler.Plan
+    paths: Dict[str, Path]             # media id → file read
+    shas: Dict[str, str]               # media id → SHA-256 of that file
+    encoder: List[str]
+    seg_ext: str
+    cache: Path
+    work: Path
+    threads: List[str] = field(default_factory=list)
+
+
+def segment_key(job: VideoJob, seg: compiler.Segment, ass_texts: List[str], font_shas: List[str]) -> str:
+    return canonical_key({
+        "v": [compiler.COMPILER_VERSION, RENDER_VERSION], "ffmpeg": ffmpeg_identity(),
+        "script": seg.script, "frames": seg.frames, "size": [job.plan.width, job.plan.height],
+        "fps": list(job.plan.fps), "inputs": [[job.shas[i.media_id], i.seek_us, i.dur_us, i.still]
+                                              for i in seg.inputs],
+        "encoder": job.encoder, "ext": job.seg_ext,
+        "ass": [hashlib.sha256(t.encode("utf-8")).hexdigest() for t in ass_texts],
+        "fonts": font_shas if ass_texts else [],
+    })
+
+
+def _escape_concat(p: Path) -> str:
+    return "file '" + str(Path(p).resolve()).replace("\\", "/").replace("'", "'\\''") + "'"
+
+
+def render_segments(run: Run, job: VideoJob, on_progress: Callable[[float, str], None],
+                    cancelled: Callable[[], bool], span=(0.0, 90.0), log=lambda m: None) -> List[SegmentResult]:
+    """Reuse or encode every segment of the plan; progress is weighted by frames."""
+    from processors import _ffmpeg_filter_path
+    N, D = job.plan.fps
+    total = max(1, job.plan.frames)
+    done = 0
+    out: List[SegmentResult] = []
+    font_dir = _ffmpeg_filter_path(str(fonts.FONT_DIR))
+    for seg in job.plan.segments:
+        if cancelled():
+            raise RenderError("cancelled", code="cancelled")
+        tracks = [t for t in job.doc["tracks"] if t["kind"] == "caption" and t["id"] in seg.ass]
+        tracks.sort(key=lambda t: seg.ass.index(t["id"]))
+        ass_texts = [segment_ass(job.doc, t, seg.f0, seg.f1) for t in tracks]
+        font_shas = font_hashes(tracks) if tracks else []
+        key = segment_key(job, seg, ass_texts, font_shas)
+        final = job.cache / f"{key}{job.seg_ext}"
+        lo = span[0] + (span[1] - span[0]) * done / total
+        hi = span[0] + (span[1] - span[0]) * (done + seg.frames) / total
+        if final.exists():
+            try:
+                n = count_frames(run, final, job.work)
+            except Exception:  # noqa: BLE001 — unreadable: render it again
+                n = -1
+            if n == seg.frames:
+                _touch(final)
+                out.append(SegmentResult(seg.index, final, n, True, key))
+                done += seg.frames
+                on_progress(hi, f"Segment {seg.index + 1} of {len(job.plan.segments)}: reused")
+                log(f"segment {seg.index} frames [{seg.f0},{seg.f1}) reused {key[:16]}")
+                continue
+            final.unlink(missing_ok=True)
+        script = seg.script.replace("{FONTS}", font_dir)
+        for i, text in enumerate(ass_texts):
+            ap = job.work / f"seg{seg.index:05d}_{i}.ass"
+            ap.write_text(text, encoding="utf-8")
+            script = script.replace("{ASS" + str(i) + "}", _ffmpeg_filter_path(str(ap)))
+        sp = job.work / f"seg{seg.index:05d}.filter"
+        sp.write_text(script, encoding="utf-8")
+        args = [*job.threads]
+        for inp in seg.inputs:
+            src = str(job.paths[inp.media_id])
+            if inp.still:
+                args += ["-loop", "1", "-framerate", f"{N}/{D}", "-t", compiler._f(inp.dur_us / 1e6), "-i", src]
+            else:
+                args += ["-ss", compiler._f(inp.seek_us / 1e6), "-t", compiler._f(inp.dur_us / 1e6), "-i", src]
+        tmp = job.cache / f".{key}.{os.getpid()}.{threading.get_ident()}{job.seg_ext}"
+        args += ["-/filter_complex", str(sp), "-map", "[out]", "-an", "-sn", "-dn", "-map_metadata", "-1",
+                 *job.encoder, "-r", f"{N}/{D}", "-frames:v", str(seg.frames),
+                 str(tmp)]
+        on_progress(lo, f"Rendering segment {seg.index + 1} of {len(job.plan.segments)}")
+        try:
+            run(args, duration_s=seg.frames * D / N, span=(lo, hi))
+            n = count_frames(run, tmp, job.work)
+            if n != seg.frames:
+                raise RenderError(f"segment {seg.index} has {n} frames, expected {seg.frames}", code="frames")
+            try:
+                os.replace(tmp, final)
+            except PermissionError:
+                # Another job made the same segment meanwhile and has it open (Windows): theirs is identical.
+                if not final.is_file():
+                    raise
+        finally:
+            tmp.unlink(missing_ok=True)
+        out.append(SegmentResult(seg.index, final, seg.frames, False, key))
+        log(f"segment {seg.index} frames [{seg.f0},{seg.f1}) rendered {key[:16]} inputs={len(seg.inputs)}")
+        done += seg.frames
+        on_progress(hi, None)
+    return out
+
+
+def join_segments(run: Run, segs: List[SegmentResult], work: Path, out: Path) -> Path:
+    """Stream-copy join (concat demuxer); no re-encoding."""
+    lst = work / "segments.txt"
+    lst.write_text("ffconcat version 1.0\n" + "".join(_escape_concat(s.path) + "\n" for s in segs),
+                   encoding="utf-8")
+    run(["-f", "concat", "-safe", "0", "-i", str(lst), "-map", "0:v:0", "-c", "copy", str(out)])
+    return out
+
+
+# ── audio ──────────────────────────────────────────────────────────────────
+
+_LOUD_KEYS = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+
+
+def parse_loudnorm(text: str) -> Optional[dict]:
+    """The JSON block loudnorm prints at the end (print_format=json)."""
+    m = list(re.finditer(r"\{[^{}]*\"input_i\"[^{}]*\}", text, re.S))
+    if not m:
+        return None
+    try:
+        d = json.loads(m[-1].group(0))
+        return {k: float(d[k]) for k in _LOUD_KEYS}
+    except (ValueError, KeyError):
+        return None
+
+
+@dataclass
+class AudioJob:
+    doc: dict
+    facts: Dict[str, audiograph.Facts]
+    rng_us: Tuple[int, int]
+    paths: Dict[str, Path]
+    shas: Dict[str, str]
+    envelope: Optional[dict]
+    noise_floors: Dict[str, Optional[float]]
+    cache: Path
+    work: Path
+    threads: List[str] = field(default_factory=list)
+
+
+def _audio_inputs(g: dict, paths: Dict[str, Path]) -> List[str]:
+    args = []
+    for inp in g["inputs"]:
+        args += ["-ss", inp["seek_s"], "-i", str(Path(paths[inp["media_id"]]).resolve())]
+    return args
+
+
+def _audio_key(job: AudioJob, g: dict, stage: str) -> str:
+    return canonical_key({"v": [RENDER_VERSION, stage], "ffmpeg": ffmpeg_identity(), "script": g["filter_script"],
+                          "cmd": g["sendcmd_scripts"], "samples": g["out_samples"],
+                          "inputs": [[job.shas[i["media_id"]], i["seek_s"]] for i in g["inputs"]]})
+
+
+def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], None], span=(0.0, 100.0),
+                 log=lambda m: None) -> Tuple[Path, dict]:
+    """The mix of the range as a 48 kHz (or 44.1 kHz) stereo float WAV, from the M6 audio graph.
+    Returns (path, info). Loudness: pass 1 measures, pass 2 applies (linear)."""
+    rate = job.doc["settings"]["sample_rate"]
+    job.work, job.cache = Path(job.work).resolve(), Path(job.cache).resolve()   # FFmpeg runs in job.work
+    dur_s = (job.rng_us[1] - job.rng_us[0]) / 1e6
+    target = job.doc["master"].get("loudness_target", "off")
+    info = {"loudness_target": target, "notes": []}
+    measured = None
+    lo, hi = span
+    mid = lo + (hi - lo) * 0.5 if target != "off" else lo
+    if target != "off":
+        g1 = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, None, job.noise_floors)
+        k1 = _audio_key(job, g1, "measure")
+        mpath = job.cache / f"{k1}.loud.json"
+        if mpath.exists():
+            measured = json.loads(mpath.read_text(encoding="utf-8"))
+            _touch(mpath)
+        else:
+            for name, body in g1["sendcmd_scripts"].items():
+                (job.work / name).write_text(body, encoding="utf-8")
+            fs = job.work / "audio_measure.filter"
+            fs.write_text(g1["filter_script"], encoding="utf-8")
+            log_path = job.work / "loudnorm.log"
+            on_progress(lo, "Measuring loudness")
+            run([*job.threads, *_audio_inputs(g1, job.paths), "-/filter_complex", str(fs), "-map", "[out]",
+                 "-f", "null", "-"], duration_s=dur_s, span=(lo, mid), cwd=str(job.work), stderr_file=log_path)
+            measured = parse_loudnorm(log_path.read_text(encoding="utf-8", errors="replace"))
+            if measured is None:
+                raise RenderError("The loudness measurement gave no result.", code="loudness")
+            mpath.write_text(json.dumps(measured), encoding="utf-8")
+        info["measured"] = measured
+    g = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, measured, job.noise_floors)
+    info["notes"] = g["notes"]
+    key = _audio_key(job, g, "mix")
+    final = job.cache / f"{key}.wav"
+    if final.exists() and wav_samples(final) == g["out_samples"]:
+        _touch(final)
+        info.update(reused=True, key=key, samples=g["out_samples"])
+        on_progress(hi, "Audio mix: reused")
+        log(f"audio reused {key[:16]}")
+        return final, info
+    for name, body in g["sendcmd_scripts"].items():
+        (job.work / name).write_text(body, encoding="utf-8")
+    fs = job.work / "audio.filter"
+    fs.write_text(g["filter_script"], encoding="utf-8")
+    tmp = job.cache / f".{key}.{os.getpid()}.{threading.get_ident()}.wav"
+    on_progress(mid, "Mixing the audio")
+    try:
+        run([*job.threads, *_audio_inputs(g, job.paths), "-/filter_complex", str(fs), "-map", "[out]",
+             "-c:a", "pcm_f32le", "-f", "wav", "-rf64", "auto", "-map_metadata", "-1", str(tmp)],
+            duration_s=dur_s, span=(mid, hi), cwd=str(job.work))
+        n = wav_samples(tmp)
+        if n != g["out_samples"]:
+            raise RenderError(f"the audio mix has {n} samples, expected {g['out_samples']}", code="samples")
+        os.replace(tmp, final)
+    finally:
+        tmp.unlink(missing_ok=True)
+    info.update(reused=False, key=key, samples=g["out_samples"])
+    log(f"audio rendered {key[:16]} samples={g['out_samples']} rate={rate}")
+    return final, info
+
+
+# ── mux and output checks ──────────────────────────────────────────────────
+
+def mux(run: Run, fmt: str, video: Optional[Path], audio: Optional[Path], subs: List[Tuple[Path, str]],
+        out: Path, duration_s: float) -> Path:
+    """Video (stream copy) + audio (encoded once) + soft subtitles → the output file."""
+    spec = FORMATS[fmt]
+    args: List[str] = []
+    maps: List[str] = []
+    n = 0
+    if video is not None:
+        args += ["-i", str(video)]
+        maps += ["-map", f"{n}:v:0"]
+        n += 1
+    if audio is not None:
+        args += ["-i", str(audio)]
+        maps += ["-map", f"{n}:a:0"]
+        n += 1
+    sub_meta: List[str] = []
+    for j, (sp, lang) in enumerate(subs):
+        args += ["-i", str(sp)]
+        maps += ["-map", f"{n}:s:0"]
+        sub_meta += [f"-metadata:s:s:{j}", f"language={lang}"]
+        n += 1
+    codecs: List[str] = []
+    if video is not None:
+        codecs += ["-c:v", "copy"]
+    if audio is not None:
+        codecs += spec["audio"]
+    if subs:
+        codecs += ["-c:s", spec["subs"]]
+    extra = ["-movflags", "+faststart"] if spec["ext"] in (".mp4", ".m4a", ".mov") else []
+    run([*args, *maps, *codecs, *sub_meta, "-map_metadata", "-1", *extra, str(out)], duration_s=duration_s)
+    return out
+
+
+@dataclass
+class Expect:
+    kind: str                         # video | audio | image
+    frames: Optional[int] = None
+    fps: Optional[Tuple[int, int]] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+    duration_us: int = 0
+    audio: bool = False
+    sound: bool = False               # the timeline is heard in this range (not all silence)
+    subtitles: int = 0
+
+
+def _max_volume(run: Run, path: Path, work: Path) -> float:
+    log = work / ".volume.log"
+    run(["-i", str(path), "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"], stderr_file=log)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    log.unlink(missing_ok=True)
+    m = re.findall(r"max_volume:\s*(-?inf|-?[\d.]+)\s*dB", text)
+    if not m:
+        return float("-inf")
+    return float(m[-1]) if "inf" not in m[-1] else float("-inf")
+
+
+def check_output(run: Run, path: Path, exp: Expect, work: Path) -> dict:
+    """§4.7 checks before commit. Raises RenderError with what failed."""
+    from . import probe
+    if not path.is_file() or path.stat().st_size == 0:
+        raise RenderError("The output file was not written.", code="output")
+    facts = probe.describe(path)
+    found = {"size_bytes": facts["size_bytes"], "duration_s": facts["duration_s"]}
+    dur = facts.get("duration_s")
+    tol_s = 0.1
+    if exp.fps:
+        tol_s = max(tol_s, exp.fps[1] / exp.fps[0])
+    if dur is None or abs(dur - exp.duration_us / 1e6) > tol_s + 0.011:
+        raise RenderError(f"The output lasts {dur} s, expected {exp.duration_us / 1e6:.3f} s.", code="duration")
+    if exp.kind in ("video", "image"):
+        v = facts.get("video")
+        if not v:
+            raise RenderError("The output has no video stream.", code="streams")
+        found.update(width=v["width"], height=v["height"], fps=v["fps"])
+        if v["width"] != exp.width or (exp.height is not None and v["height"] != exp.height):
+            raise RenderError(f"The output is {v['width']}×{v['height']}, expected {exp.width}×{exp.height}.",
+                              code="size")
+        if exp.kind == "video" and exp.fps and v["fps"] and abs(v["fps"] - exp.fps[0] / exp.fps[1]) > 0.011:
+            raise RenderError(f"The output runs at {v['fps']} fps, expected {exp.fps[0] / exp.fps[1]:.3f}.",
+                              code="fps")
+        if exp.frames is not None:
+            n = count_frames(run, path, work)
+            found["frames"] = n
+            if n != exp.frames:
+                raise RenderError(f"The output has {n} frames, expected {exp.frames}.", code="frames")
+    a = facts.get("audio")
+    if exp.audio and not a:
+        raise RenderError("The output has no audio stream.", code="streams")
+    if exp.subtitles:
+        from ..media_validation import _run_ffmpeg
+        text = _run_ffmpeg(["-i", str(path)], config.PROBE_TIMEOUT_S).stderr.decode("utf-8", errors="replace")
+        n_subs = len(re.findall(r"Stream #0:\d+[^:]*: Subtitle:", text))
+        found["subtitle_streams"] = n_subs
+        if n_subs != exp.subtitles:
+            raise RenderError(f"The output has {n_subs} subtitle streams, expected {exp.subtitles}.", code="streams")
+    # decode the first and the last second without errors
+    for head in (["-t", "1", "-i", str(path)], ["-sseof", "-1", "-i", str(path)]):
+        log = work / ".decode.log"
+        run(["-v", "error", *head, "-f", "null", "-"], stderr_file=log)
+        errs = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        log.unlink(missing_ok=True)
+        if errs:
+            raise RenderError(f"The output does not decode cleanly: {errs[0][:200]}", code="decode")
+    if exp.audio:
+        mv = _max_volume(run, path, work)
+        found["max_volume_db"] = mv
+        if exp.sound and mv < -80.0:
+            raise RenderError("The output's sound is silent, but the timeline has sound here.", code="silent")
+    return found
