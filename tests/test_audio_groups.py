@@ -407,3 +407,143 @@ def test_damaged_group_and_final_mix_headers_are_rendered_again(fx, tmp_path):
     p4, st4 = _render_range(fx, d, "hdr4", cache, (a, b))
     check(p4)
     assert st4["audio"]["reused"] is True
+
+
+# ── fmt chunk validation (M7 final review, second round) ───────────────────
+# Only PCM (1) and IEEE float (3) are read, directly or as WAVE_FORMAT_EXTENSIBLE with the PCM or float
+# subtype GUID; the rate must be above 0, the byte rate must equal rate × block alignment and the block
+# alignment channels × bits ÷ 8. FFmpeg writes EXTENSIBLE for more than 2 channels, PCM wider than 16 bits
+# or rates above 48 kHz; the render cache always writes float stereo with tag 3 (checked below).
+
+_SUB_TAIL = bytes.fromhex("00001000800000aa00389b71")
+
+
+def _fmt(tag, ch, rate, bits, align=None, brate=None, ext=None, cb=None):
+    align = ch * bits // 8 if align is None else align
+    brate = rate * align if brate is None else brate
+    body = struct.pack("<HHIIHH", tag, ch, rate, brate, align, bits)
+    if ext is not None:                                     # (valid bits, channel mask, subtype tag, GUID tail)
+        valid, mask, sub, tail = ext
+        body += struct.pack("<HHI", 22 if cb is None else cb, valid, mask) + struct.pack("<I", sub) + tail
+    elif cb is not None:
+        body += struct.pack("<H", cb)
+    return body
+
+
+def _wav_bytes(fmt_body, data):
+    def ck(cid, b):
+        return cid + struct.pack("<I", len(b)) + b + (b"\0" if len(b) & 1 else b"")
+    riff = b"WAVE" + ck(b"fmt ", fmt_body) + ck(b"data", data)
+    return b"RIFF" + struct.pack("<I", len(riff)) + riff
+
+
+def test_wav_samples_reads_only_consistent_pcm_and_float_formats(tmp_path):
+    sine = ["-f", "lavfi", "-i", "sine=f=440:r=48000:d=0.5"]
+    valid = {                                               # name: (ffmpeg args, expected tag in the file)
+        "cache_f32_stereo": (["-ac", "2", "-c:a", "pcm_f32le", "-rf64", "auto"], 0x0003),
+        "f32_rf64": (["-ac", "2", "-c:a", "pcm_f32le", "-rf64", "always"], 0x0003),
+        "f32_44k1": (["-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le"], 0x0003),
+        "f64": (["-ac", "2", "-c:a", "pcm_f64le"], 0x0003),
+        "s16": (["-ac", "2", "-c:a", "pcm_s16le"], 0x0001),
+        "u8": (["-ac", "2", "-c:a", "pcm_u8"], 0x0001),
+        "ext_s24": (["-ac", "2", "-c:a", "pcm_s24le"], 0xFFFE),
+        "ext_s32": (["-ac", "2", "-c:a", "pcm_s32le"], 0xFFFE),
+        "ext_s16_6ch": (["-ac", "6", "-c:a", "pcm_s16le"], 0xFFFE),
+        "ext_f32_6ch": (["-ac", "6", "-c:a", "pcm_f32le"], 0xFFFE),
+        "ext_s16_96k": (["-ac", "2", "-ar", "96000", "-c:a", "pcm_s16le"], 0xFFFE),
+    }
+    for name, (args, tag) in valid.items():
+        p = tmp_path / f"{name}.wav"
+        subprocess.run([rl.FFMPEG, "-v", "error", "-y", *sine, *args, "-f", "wav", str(p)], check=True)
+        b = p.read_bytes()
+        o = _chunk(b, b"fmt ")
+        assert struct.unpack("<H", b[o + 8:o + 10])[0] == tag, name
+        want = 48000 if name == "ext_s16_96k" else (22050 if name == "f32_44k1" else 24000)
+        assert render.wav_samples(p) == want, name
+
+    data = bytes(8 * 100)                                    # 100 stereo float frames
+    ok = {"float": _fmt(3, 2, 48000, 32), "float_cb0": _fmt(3, 2, 48000, 32, cb=0), "pcm16": _fmt(1, 2, 48000, 16),
+          "ext_float": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x3, 3, _SUB_TAIL)),
+          "ext_pcm32": _fmt(0xFFFE, 2, 48000, 32, ext=(24, 0x3, 1, _SUB_TAIL)),      # 24 valid bits in 32
+          "ext_no_mask": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0, 3, _SUB_TAIL))}
+    for name, f in ok.items():
+        p = tmp_path / f"ok_{name}.wav"
+        p.write_bytes(_wav_bytes(f, data))
+        assert render.wav_samples(p) == 800 // (2 * struct.unpack("<H", f[14:16])[0] // 8), name
+    bad = {
+        "tag_unknown_0": _fmt(0, 2, 48000, 32),
+        "tag_adpcm_2": _fmt(2, 2, 48000, 32),
+        "tag_alaw_6": _fmt(6, 2, 48000, 32),
+        "tag_mp3_0x55": _fmt(0x55, 2, 48000, 32),
+        "tag_0x1234": _fmt(0x1234, 2, 48000, 32),
+        "rate_zero": _fmt(3, 2, 0, 32, brate=0),
+        "rate_zero_brate_set": _fmt(3, 2, 0, 32, brate=384000),
+        "byte_rate_off_by_one": _fmt(3, 2, 48000, 32, brate=384001),
+        "byte_rate_zero": _fmt(3, 2, 48000, 32, brate=0),
+        "byte_rate_other_rate": _fmt(3, 2, 48000, 32, brate=44100 * 8),
+        "float_24_bits": _fmt(3, 2, 48000, 24),
+        "float_16_bits": _fmt(3, 2, 48000, 16),
+        "pcm_12_bits": _fmt(1, 2, 48000, 12, align=4),
+        "pcm_40_bits": _fmt(1, 2, 48000, 40),
+        "align_not_channels_x_bits": _fmt(3, 2, 48000, 32, align=6),
+        "zero_channels": _fmt(3, 0, 48000, 32, align=8),
+        "ext_too_short": _fmt(0xFFFE, 2, 48000, 32, cb=0),                          # 18 bytes, no extension
+        "ext_cb_too_small": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x3, 3, _SUB_TAIL), cb=0),
+        "ext_subtype_adpcm": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x3, 2, _SUB_TAIL)),
+        "ext_subtype_unknown": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x3, 0x1234, _SUB_TAIL)),
+        "ext_guid_tail_wrong": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x3, 3, _SUB_TAIL[:-1] + b"\x72")),
+        "ext_valid_bits_zero": _fmt(0xFFFE, 2, 48000, 32, ext=(0, 0x3, 3, _SUB_TAIL)),
+        "ext_valid_bits_too_many": _fmt(0xFFFE, 2, 48000, 32, ext=(33, 0x3, 3, _SUB_TAIL)),
+        "ext_mask_more_than_channels": _fmt(0xFFFE, 2, 48000, 32, ext=(32, 0x7, 3, _SUB_TAIL)),
+        "ext_float_24_bits": _fmt(0xFFFE, 2, 48000, 24, ext=(24, 0x3, 3, _SUB_TAIL)),
+        "ext_rate_zero": _fmt(0xFFFE, 2, 0, 32, brate=0, ext=(32, 0x3, 3, _SUB_TAIL)),
+        "ext_byte_rate_wrong": _fmt(0xFFFE, 2, 48000, 32, brate=1, ext=(32, 0x3, 3, _SUB_TAIL)),
+    }
+    for name, f in bad.items():
+        p = tmp_path / f"bad_{name}.wav"
+        p.write_bytes(_wav_bytes(f, data))
+        assert render.wav_samples(p) == -1, name
+    # an extensible fmt cut inside its extension: complete chunk header, short body
+    ext = _wav_bytes(ok["ext_float"], data)
+    o = _chunk(ext, b"fmt ")
+    for k in range(o + 8, o + 8 + 40):
+        p = tmp_path / "ext_cut.wav"
+        p.write_bytes(ext[:k])
+        assert render.wav_samples(p) == -1, k
+
+
+def test_cache_entries_with_complete_but_invalid_fmt_metadata_are_rendered_again(fx, tmp_path):
+    t0, clip = 600 * US, 45_000
+    d = _rebuild_doc(80, clip, t0)
+    a, b = t0 + 1 * US, t0 + 3 * US
+    n = (b - a) * 48000 // US
+    want = rl.read_audio(fx["paths"][TONE])[(a - t0) * 48000 // US:(b - t0) * 48000 // US]
+    cache = tmp_path / "cache"
+    p1, st1 = _render_range(fx, d, "fmt1", cache, (a, b))
+    groups = sorted(cache.glob("*.grp.wav"))
+    mix = cache / f"{st1['audio']['key']}.wav"
+    assert len(groups) == 2
+    for p in (*groups, mix):                                 # the cache writes float stereo, tag 3, 48 kHz
+        body = p.read_bytes()
+        o = _chunk(body, b"fmt ") + 8
+        assert struct.unpack("<HHIIHH", body[o:o + 16]) == (3, 2, 48000, 384000, 8, 32), p.name
+        assert render.wav_samples(p) == n
+
+    def patch_fmt(p, field, value):                          # same length: the file stays structurally whole
+        body = p.read_bytes()
+        o = _chunk(body, b"fmt ") + 8
+        off, fmt = {"tag": (0, "<H"), "rate": (4, "<I"), "brate": (8, "<I")}[field]
+        p.write_bytes(_patch(body, o + off, fmt, value))
+        assert render.wav_samples(p) == -1
+
+    patch_fmt(groups[0], "tag", 0x0055)                     # unknown format tag
+    patch_fmt(groups[1], "brate", 384001)                   # byte rate not rate × block alignment
+    patch_fmt(mix, "rate", 0)                               # zero sample rate
+    p2, st2 = _render_range(fx, d, "fmt2", cache, (a, b))
+    assert st2["audio"]["reused"] is False
+    assert st2["audio"]["groups_invalid"] == 2 and st2["audio"]["groups_rendered"] == 2
+    assert all(render.wav_samples(p) == n for p in (*groups, mix))
+    out = rl.read_audio(p2)
+    assert out.shape[0] == n and float(np.max(np.abs(out - want))) < 1e-4
+    p3, st3 = _render_range(fx, d, "fmt3", cache, (a, b))   # and the repaired entries are reused
+    assert st3["audio"]["reused"] is True

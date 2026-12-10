@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; three rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction" and "M7 final review correction"). Not accepted. |
+| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"). Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5181,6 +5181,106 @@ Same environment. The commands were run from `video_editor/`:
 
 **Files changed:**
 - `studio_api/video/render.py` (`wav_samples` only);
+- `tests/test_audio_groups.py`;
+- `docs/PHASE3_PLAN.md` (status) and this report.
+
+**Review:** the correction is submitted for independent review. M7 is not accepted.
+
+### M7 fmt validation correction (review of `fabd9fd`, awaiting independent review)
+
+The review accepted the header-truncation fix in `fabd9fd` in principle. It found one remaining weakness: `wav_samples()` did not check the audio format tag (`wFormatTag`), the sample rate or the byte rate. A structurally complete file with an unknown format could therefore return a sample count, and a damaged cache entry could be reused.
+
+The correction is a separate commit on top of `fabd9fd`. It changes only `wav_samples()` and its tests. Unchanged:
+- audio grouping and render-range calculations;
+- cache keys;
+- the M6 graph;
+- the deletion and recovery protections;
+- Quick preview.
+
+`Testing123.mp4` was not used. M8, Reels & Shorts and Phase 4 are not started.
+
+**What FFmpeg writes, checked first** (FFmpeg 9.0.2, the `fmt ` chunk of each output):
+- **Format tag 3 (IEEE float)**, an 18-byte `fmt `: float WAV at 48 kHz and at 44.1 kHz, float RF64, mono float and 64-bit float.
+- **Format tag 1 (PCM)**, a 16-byte `fmt `: 16-bit and 8-bit PCM.
+- **WAVE_FORMAT_EXTENSIBLE (0xFFFE)**, a 40-byte `fmt ` with `cbSize` 22 and the standard PCM or float subtype GUID: more than 2 channels, PCM wider than 16 bits (24- and 32-bit), and rates above 48 kHz.
+  - 6-channel 16-bit: valid bits 16, mask 0x3f, PCM GUID.
+  - 6-channel float: float GUID.
+  - 24-bit stereo: valid bits 24, mask 0x3.
+- **The render cache** writes float stereo at the sequence rate (48 or 44.1 kHz), so its group WAVs and final mix always use tag 3, never EXTENSIBLE. The cache test below checks this on real cache files: tag 3, 2 channels, 48 kHz, 384,000 bytes a second, block 8, 32 bits.
+
+**The correction** (`studio_api/video/render.py`, new helper `_fmt_block`, called by `_wav_samples`):
+- **Format tag:** only PCM (1) and IEEE float (3) are read.
+- **WAVE_FORMAT_EXTENSIBLE (0xFFFE)** is read only when all of these hold:
+  - the `fmt ` is at least 40 bytes and `cbSize` is at least 22;
+  - the subtype GUID ends in the standard `00001000800000aa00389b71`, and its first four bytes give PCM (1) or float (3);
+  - the valid bits are between 1 and the container size;
+  - the channel mask has no more bits than there are channels.
+
+  The subtype then counts as the format tag for the checks below. Anything else is refused.
+- **Sample size:** PCM must use 8, 16, 24 or 32 bits; float must use 32 or 64.
+- **Rate and block alignment:**
+  - at least one channel;
+  - a sample rate above 0;
+  - block alignment equal to channels × bits ÷ 8;
+  - byte rate equal to sample rate × block alignment.
+- **As before:**
+  - every refused or malformed file gives -1, with nothing raised; the `OSError` / `ValueError` / `struct.error` guard stays;
+  - only whole frames present count;
+  - the exact sample-count checks for group WAVs and the final mix are unchanged.
+
+**The fault, reproduced:** both new tests were run against `render.py` from `fabd9fd`.
+- The format test failed at its first refused case: format tag 0 gave 100 samples instead of -1.
+- The cache test failed: a group WAV with format tag 0x55 gave 96,000 samples, so it would have been reused.
+
+**New tests** (`tests/test_audio_groups.py`, now 17):
+- **`test_wav_samples_reads_only_consistent_pcm_and_float_formats`:**
+  - **Valid FFmpeg files keep their counts,** and the test checks which format tag each file has:
+    - tag 3: the cache's float stereo (`-rf64 auto`), float RF64, float at 44.1 kHz, 64-bit float;
+    - tag 1: 16-bit and 8-bit PCM;
+    - EXTENSIBLE: 24- and 32-bit PCM, 6-channel 16-bit, 6-channel float, 16-bit at 96 kHz.
+  - **Valid built files are read:**
+    - float, with and without `cbSize` 0;
+    - 16-bit PCM;
+    - EXTENSIBLE float;
+    - EXTENSIBLE 32-bit PCM with 24 valid bits;
+    - EXTENSIBLE with channel mask 0.
+  - **27 refused cases give -1:**
+    - **unknown or unsupported tags:** 0, 2 (ADPCM), 6 (A-law), 0x55 (MP3), 0x1234;
+    - **sample rate 0,** with byte rate 0 or 384,000;
+    - **byte rate** off by one, 0, or computed for another rate;
+    - **sample size:** float at 24 or 16 bits; PCM at 12 or 40 bits;
+    - **channels:** block alignment not equal to channels × bits ÷ 8; 0 channels;
+    - **EXTENSIBLE header:** without its extension (18 bytes); with `cbSize` 0; with an ADPCM or unknown subtype; with a wrong GUID tail;
+    - **EXTENSIBLE values:** valid bits 0 or 33; a channel mask with more bits than channels; float at 24 bits; rate 0; a wrong byte rate.
+  - **An EXTENSIBLE file cut inside its extension** gives -1 at every length.
+- **`test_cache_entries_with_complete_but_invalid_fmt_metadata_are_rendered_again`:** the 80-clip timeline at 10:00, rendered for 2 s from 10:01.
+  - The real group WAVs and final mix are checked first: tag 3, float stereo at 48 kHz.
+  - Then three fields are patched in place, keeping each file the same length and structurally whole:
+    - group 0 gets format tag 0x55;
+    - group 1 gets byte rate 384,001;
+    - the final mix gets sample rate 0.
+  - The next render renders the mix again (`reused` false), with `groups_invalid` = 2 and `groups_rendered` = 2. Every entry again holds exactly 96,000 samples, and the output equals the source's range within 1e-4.
+  - A further render reuses the repaired mix.
+- **Kept unchanged:** the RF64 and truncated-header tests from `fabd9fd` (`test_wav_samples_counts_valid_files_and_rejects_damaged_headers`, `test_damaged_group_and_final_mix_headers_are_rendered_again`) and every earlier grouping test. All pass.
+
+**Regression after the correction**
+
+Same environment. The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py -q -p no:cacheprovider` | **17 passed** |
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py tests/test_audiograph.py tests/test_render_compiler.py tests/test_render_measured.py tests/test_render_jobs.py tests/test_runner_lanes.py -q -p no:cacheprovider` | **128 passed** |
+| `.venv/Scripts/python -m pytest tests -q -p no:cacheprovider --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1,447 passed, 37 skipped** |
+| `.venv/Scripts/python -m pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py -q -p no:cacheprovider` | **52 passed** |
+| `npx vitest run` (in `frontend/`) | **428 passed (20 files)** |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | all three exit 0: no TypeScript errors, no oxlint warnings, production build succeeded |
+| The 25 browser suites, each run as `.venv/Scripts/python.exe tests/e2e/<suite>.py` with `AIKINZ_TEST_ASR=whisper_base` | **25 of 25 passed, each on its first run, no console errors** |
+
+The main run has 2 more tests than after `fabd9fd` (1,445): the two new tests in `tests/test_audio_groups.py`. The 37 skips are the same as before. The documented Quick Preview loop-seam timing race did not occur in this run; no suite was rerun. The screenshots that `capture_screens` rewrites were restored with `git checkout -- docs/screenshots` before committing.
+
+**Files changed:**
+- `studio_api/video/render.py` (`wav_samples` and its new helper `_fmt_block` only);
 - `tests/test_audio_groups.py`;
 - `docs/PHASE3_PLAN.md` (status) and this report.
 

@@ -275,6 +275,35 @@ def frame_times(run: Run, path: Path, work: Path) -> List[int]:
 
 _DS64_MIN = 28          # RF64 ds64: RIFF size, data size, sample count (8 bytes each), table length (4)
 _FMT_MIN = 16           # WAVEFORMAT: tag, channels, rate, byte rate, block align, bits per sample
+_FMT_EXT_MIN = 40       # WAVEFORMATEXTENSIBLE: the 18 bytes above + cbSize, then 22 bytes of extension
+_WAVE_PCM, _WAVE_FLOAT, _WAVE_EXTENSIBLE = 0x0001, 0x0003, 0xFFFE
+_BITS = {_WAVE_PCM: (8, 16, 24, 32), _WAVE_FLOAT: (32, 64)}           # supported container sizes
+_GUID_TAIL = bytes.fromhex("00001000800000aa00389b71")                # KSDATAFORMAT_SUBTYPE_* after the tag
+
+
+def _fmt_block(body: bytes) -> int:
+    """The block alignment of a complete fmt chunk body, or -1 when the format is not one this module
+    reads: PCM (1) or IEEE float (3), directly or as WAVE_FORMAT_EXTENSIBLE with the PCM or float subtype
+    GUID. The sample rate must be above 0, the byte rate must equal rate × block alignment, and the block
+    alignment must equal channels × bits per sample ÷ 8 for a supported container size."""
+    tag, channels, rate, brate, align, bits = struct.unpack("<HHIIHH", body[:16])
+    if tag == _WAVE_EXTENSIBLE:
+        # FFmpeg writes this for more than 2 channels, PCM wider than 16 bits or rates above 48 kHz
+        # (the render cache itself always writes float stereo with tag 3)
+        if len(body) < _FMT_EXT_MIN:
+            return -1
+        cb, valid, mask = struct.unpack("<HHI", body[16:24])
+        sub = body[24:40]
+        if cb < 22 or sub[4:] != _GUID_TAIL:
+            return -1
+        tag = struct.unpack("<I", sub[:4])[0]
+        if not 1 <= valid <= bits or bin(mask).count("1") > channels:
+            return -1
+    if tag not in _BITS or bits not in _BITS[tag]:
+        return -1                                            # unknown format tag, or an unsupported size
+    if channels < 1 or rate < 1 or align != channels * bits // 8 or brate != rate * align:
+        return -1
+    return align
 
 
 def wav_samples(path: Path) -> int:
@@ -282,8 +311,8 @@ def wav_samples(path: Path) -> int:
 
     Only whole frames actually present count: a file cut short in its data reports what it holds, not
     what its header claims. A malformed, truncated or unsupported header (a chunk shorter than it says,
-    a ds64 or fmt chunk too short to read, a missing or unusable block alignment, an RF64 file without
-    its ds64 size) gives -1, so a damaged cache entry is rendered again instead of failing the render."""
+    a ds64 or fmt chunk too short to read, a format other than PCM or IEEE float (_fmt_block), an
+    inconsistent rate, byte rate or block alignment, an RF64 file without its ds64 size) gives -1, so a damaged cache entry is rendered again instead of failing the render."""
     try:
         return _wav_samples(path)
     except (OSError, ValueError, struct.error):
@@ -325,10 +354,9 @@ def _wav_samples(path: Path) -> int:
                 else:
                     if size < _FMT_MIN:
                         return -1
-                    channels, _rate, _brate, align, bits = struct.unpack("<HIIHH", body[2:16])
-                    if channels < 1 or align < 1 or bits < 1 or (bits % 8 == 0 and align != channels * bits // 8):
-                        return -1                           # block alignment unusable or inconsistent
-                    block = align
+                    block = _fmt_block(body)
+                    if block < 1:
+                        return -1                           # unsupported or inconsistent format
                 if size & 1:
                     fh.seek(1, 1)
                 continue
