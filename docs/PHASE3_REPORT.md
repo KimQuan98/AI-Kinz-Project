@@ -18,7 +18,7 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results, and is **awaiting another independent review** (section "S5 follow-up 2"). M6 is not complete; it is accepted only after S5. |
+| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | Not started |
 | M8 | Integration and testing | Not started |
 
@@ -55,7 +55,7 @@ A living report: each milestone adds its section with the results that were actu
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
 | Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
 | Rendered video export | **Not implemented** (M7). |
-| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). The S5 follow-up T1 correction (transcriber version 4, corrected after review in version 5, awaiting another independent review) moves a segment's first word that starts in genuine silence to the speech onset. The gate now passes (p95 150 ms), and the owner's film is unchanged (section "S5 follow-up: T1 correction"). |
+| Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). The S5 follow-up T1 correction (transcriber version 4, corrected after review in version 5; the version 5 code corrections were accepted in the review of `d6e655e`, and the S5 closeout is awaiting review) moves a segment's first word that starts in genuine silence to the speech onset. The gate now passes (p95 150 ms), and the owner's film is unchanged (section "S5 follow-up: T1 correction"). |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
 ---
@@ -4236,7 +4236,7 @@ There were no minor findings. The per-state results are in `e2e-m6-keyboard-resu
 | T2 | Automatic and chosen language | py `test_asr_real.py::test_automatic_language_is_english`, `::test_a_chosen_language_is_used_as_given`; `test_asr_multilingual.py` (Chinese, English, Malay; wrong choice used as given and flagged); `test_language_check.py` (19 collected) | pass (ASR run: `test_asr_real.py` 8 of 9 pass, the one failure is T1; `test_asr_multilingual.py` 11/11; `test_language_check.py` 19/19) |
 | T3 | Cancel, failure and child kill | py `test_transcribe_job.py::test_cancel_during_transcription_kills_the_child_and_spares_others`, `::test_cancel_during_decoding_never_starts_the_child`, `::test_time_limit_kills_the_child`, `::test_bad_child_output_fails_the_job_and_stores_nothing`; e2e `phase3_m6_flow` `s4_cancel_stops_child`, `s4_cancel_saves_nothing` | pass (`test_transcribe_job.py` 45/45 with ASR; browser checks PASS) |
 | T4 | Overlapping blocks: no loss or duplication, every discarded word accounted for (anchor late starts, midpoint pairs), every emitted word `end > start`, uncertain boundaries flagged | py `test_transcript_merge.py` (41 collected, incl. `test_anchor_with_positive_drift_reclassifies_the_late_start`, `test_midpoint_classifies_a_split_matched_pair`, `test_merge_error_on_a_bad_kept_interval`, `test_midpoint_with_zero_risk_is_still_unreliable`); `test_transcribe_job.py::test_block_offsets_and_merge_with_small_blocks`, `::test_uncertain_boundary_is_reported_through_the_api`; `test_asr_real.py::test_continuous_speech_across_block_boundaries` | pass (41/41; the two job tests pass; `test_continuous_speech_across_block_boundaries` passes with ASR) |
-| T5 | Flat memory | `tests/perf_transcribe.py` (reported, not gated): the child's own peak working set at 10 min and 60 min | **Measured, not gated; not strictly flat.** The child's peak working set: tiny 733 MB at 11 min → **1202 MB at 4 h 26 min** (27 blocks); base 766 MB at 11 min → 869 MB at 66 min. That is bounded growth of about 18 MB per block, not a flat line. It is the same pattern as the figures reported at S4 acceptance (tiny 690 → 1176 MB, base 725 → 847 MB). The reviewer decides whether this meets "flat memory" |
+| T5 | Flat memory | `tests/perf_transcribe.py` (reported, not gated): the child's own peak working set at 10 min and 60 min | **Measured, not gated; not strictly flat.** The child's peak working set: tiny 733 MB at 11 min → **1202 MB at 4 h 26 min** (27 blocks); base 766 MB at 11 min → 869 MB at 66 min. That is bounded growth of about 18 MB per block, not a flat line. It is the same pattern as the figures reported at S4 acceptance (tiny 690 → 1176 MB, base 725 → 847 MB). Under Q4, CPU and memory are reported honestly and are not gated, so this row is a measurement with no pass or fail. *(Corrected after the review of `d6e655e`: this cell used to say the reviewer decides whether the figures meet "flat memory", as if that were a separate gate. It is not one.)* |
 | T6 | CPU benchmark reported | `tests/perf_transcribe.py`, run in S5 (table below) | reported (table below) |
 | T7 | Missing engine or model → Unavailable | py `test_transcribe_job.py::test_no_package_is_unavailable`, `::test_package_but_no_model`; `test_v2_api.py::test_transcription_capability_follows_the_asr_report` (S5); e2e `phase3_m6_flow` `s1_no_engine_shows_unavailable` (now also checks the capability report says `missing`) | pass (pytest and browser; the browser check now also sees `missing` in the capability report) |
 | T8 | Untested versions → refused or labelled | py `test_transcribe_job.py::test_other_versions_refused_unless_allowed_then_labelled`, `::test_engine_versions_are_part_of_the_key`, `::test_engine_changed_after_queueing_fails_the_job`; `test_v2_api.py` (capability `untested`, S5) | pass |
@@ -4397,7 +4397,7 @@ The frontend was built once, before any browser run, and was not rebuilt during 
 #### Remaining limitations
 
 - **T1** (above): corrected in the S5 follow-up (transcriber version 4), and the review's correctness finding fixed in version 5. The unchanged gate passes: p95 150 ms, median 65 ms, WER 0.0033. The correction is **awaiting another independent review** (sections "S5 follow-up: T1 correction" and "S5 follow-up 2"). *Earlier status, kept as history: "the word-timing p95 gate fails since region decoding (535 ms against 400 ms). By the owner's decision it stays open, with the gate unchanged, until the caption/audio synchronisation work is separately authorised."*
-- **T5:** the transcription child's memory grows by about 18 MB per 10-minute block (1202 MB after 4 h 26 min with tiny). This is bounded and was reported the same way at S4, but it is not strictly flat. These are measurements, not an acceptance gate; the reviewer decides whether they meet "flat memory".
+- **T5:** the transcription child's memory grows by about 18 MB per 10-minute block (1202 MB after 4 h 26 min with tiny). This is bounded and was reported the same way at S4, but it is not strictly flat. Under Q4, CPU and memory are reported honestly and are not gated: this is a measurement, not a pass or fail. *(Corrected after the review of `d6e655e`.)*
 - **Caption/audio synchronisation** on the owner's film is deferred and unresolved.
 - **M7 is not built:**
   - no video export, burned-in captions or rendered preview;
@@ -4471,7 +4471,7 @@ The new start is that onset frame. The segment's start follows its first word, a
 - **Per line:**
   - Line 21's start error went from 0.41 s early to 0.01 s.
   - Lines 5, 7, 15 and 17 came out 0.13–0.33 s later. Recognition missed the opening of these quiet sentences, so their first recognised word was already 1.6–3.5 s after the sentence onset, and that word now starts on its own sound.
-  - That is what raises the p95 and adds one late start. The words themselves are placed correctly, at the sound.
+  - That raises the p95. *(Corrected after the review of `d6e655e`: this bullet also said these lines add the one extra late start and that the words are "placed correctly, at the sound". The extra late start is line 27 (section "S5 follow-up 2"). The scorer puts these quiet sentences' onsets below −70 dBFS, so the later starts are not shown to be correct.)*
 - These measurements are not a gate, and they are reported as measured.
 
 **English and Chinese, 8 conditions each** (`asr_eval`, word starts against the synthetic voice's word boundaries; `tests/asr_eval.py` conditions):
@@ -4488,7 +4488,7 @@ The new start is that onset frame. The segment's start follows its first word, a
 | mixed music, Include quiet speech | 530 / 80 → same | 0 | 486 / 81 → same | 0 |
 
 - The error rates are unchanged in every condition.
-- No condition is worse.
+- **Of these 16 `asr_eval` conditions, 4 improved** (English and Chinese, normal and mixed −25 dB) **and 12 are unchanged; none of the 16 is worse.** This covers `asr_eval` only. On FLEURS, mixed −25 dB is worse than version 3 (p95 3313 → 3480 ms, late starts 8 → 9; above), so not every multilingual timing result improved. *(Scope added after the review of `d6e655e`; this bullet used to say "No condition is worse".)*
 - Under music and noise nothing moves.
 
 #### Tests
@@ -4655,7 +4655,7 @@ The independent review of `19eac82` found one correctness issue in `asr_worker.p
 **English and Chinese, 8 conditions each** (`asr_eval`):
 - **15 of 16 conditions are identical to version 4,** with the same words moved (Chinese normal 29, mixed −25 dB 27; English mixed −25 dB 40; 0 under music and noise) and 0 refused.
 - **English normal** gave p95 140 ms and median 60 ms in the measurement run (version 4: 145 / 65), with the same 43 words moved. Rerun three times in a row with version 5, it gave 145 / 65 each time, the version 4 result. The one-off difference is decoding, not the correction.
-- Error rates are unchanged in every condition. No condition is worse than version 3.
+- Error rates are unchanged in every condition. Against version 3, 4 of the 16 `asr_eval` conditions improved and 12 are unchanged; none of the 16 is worse. *(Scope added after the review of `d6e655e`; this used to say "No condition is worse than version 3".)* This covers `asr_eval` only: on FLEURS, mixed −25 dB stays worse than version 3 (p95 3313 → 3480 ms, late starts 8 → 9, line 27 above).
 
 #### Tests run (2026-12-09, at `19eac82` plus this change)
 
@@ -4687,6 +4687,96 @@ Measurement commands, from the repository root: the same as for version 4 above 
 - **Review:** S5 and M6 remain unaccepted until the independent review of this change.
 - **Caption/audio synchronisation** on the owner's film stays deferred; no word moves there.
 - **Very quiet speech starts** below −70 dBFS are treated like pauses (FLEURS line 27 above).
+
+### S5 closeout after the review of `d6e655e` (documentation only), awaiting independent review
+
+The independent review of `d6e655e` accepted the version 5 code corrections. It asked for:
+- a full rerun of the browser regression under the same conditions as the earlier full run;
+- an explanation of the `phase3_m6_audio_review` failure in that run;
+- corrections to the T5 wording and to the scope of the multilingual timing results.
+
+This commit changes documentation only. The transcription algorithm, the T1 thresholds, the T1 gate, the fixtures and every test assertion are unchanged. `Testing123.mp4` was not used.
+
+#### Full regression rerun (2026-12-10, 09:06–09:53, at `d6e655e`)
+
+Same script and conditions as the version 5 full run:
+- every step in one sequence;
+- the browser suites in Edge, one after another, with `AIKINZ_TEST_ASR=whisper_base`;
+- the owner's server running on port 5000 throughout.
+
+| Command | Result |
+|---|---|
+| `cd frontend && npx vitest run` | **419 passed** |
+| `npx tsc -b` | exit 0 |
+| `npx oxlint src` | exit 0, no warnings |
+| `npm run build` | built |
+| `.venv\Scripts\python -m pytest -q -rs` without `AIKINZ_TEST_SILERO`, `AIKINZ_TEST_YUNET` or `AIKINZ_TEST_ASR` | **1399 passed, 37 skipped** |
+| the same with Silero, YuNet and `AIKINZ_TEST_ASR=whisper_base`, without the two files below | **1380 passed, 0 failed** |
+| `pytest tests/test_transcribe_job.py`, same settings, own process | **45 passed** |
+| `pytest tests/test_asr_multilingual.py`, same settings, own process | **11 passed** |
+| `pip check` | "No broken requirements found." |
+| `.venv\Scripts\python tools/check_core_install.py` | exit 0 |
+| every browser suite in `tests/e2e/` except `m5_timeline_perf` (24 suites) | **24 of 24 passed, 0 console errors** |
+
+- **Browser suites, counts:**
+  - `phase3_m6_flow` 65/65, `phase3_m6_caption_position` 41/41, `phase3_m5_ux_flow` 37/37, `phase3_m6_clip_move` 31/31, `phase3_m6_keyboard_a11y` 30/30, `phase3_m6_s4_ui` 28/28.
+  - `phase3_m6_audio_flow` 25/25, **`phase3_m6_audio_review` 24/24**, `phase3_m5_flow` 23/23, `phase3_m3_closeout` 22/22, `phase3_m6_caption_nav` 21/21, `phase3_m6_caption_rows_responsive` 17/17.
+  - `phase3_m6_caption_lowzoom` 15/15, `phase3_m4_flow` 14/14, `phase3_m6_caption_duration` 11/11, `phase3_m6_timeline_scroll` 10/10, `phase3_m6_caption_drag_live` 9/9.
+  - `phase3_m1_flow`, `phase3_m2_flow`, `phase3_m3_flow`, `phase2_image_flow`, `upload_progress_check`, `delete_flow_check` and `capture_screens`: every check true.
+- **`phase3_m6_audio_review` seams in this run:** 2 swaps, both by the timer, both measured: 11.7 ms and 1.9 ms late, new element 10.2 ms and 3.7 ms from the clock.
+- **Not in the regression:** `tests/e2e/m5_timeline_perf.py` (measurements only).
+- **Screenshots and results files** re-rendered by the browser runs were restored and are not part of this commit.
+
+#### The earlier `phase3_m6_audio_review` failure (19/24 in the version 5 full run)
+
+**The failed run's seam log**, for the looped clip `c_r`; passes start at 7 s and 17 s:
+
+| # | pass | swapped by | late | new element offset from the clock |
+|---|---|---|---|---|
+| 1 | 1 | timer | 12.9 ms | 10.8 ms |
+| 2 | 2 | timer | 0.5 ms | not measured |
+| 3 | 2 | frame | 5.4 ms | 0.6 ms |
+
+The 17 s seam was swapped twice: once by the timer, then again by the frame check.
+
+**The 5 failed checks all follow from that double swap:**
+- `A_two_swaps_at_the_phase_shifted_wraps` saw 3 swaps instead of 2.
+- `A_passes_0_1_2_alternate_elements`: the second swap went back to the first element.
+- `A_swap_lateness_within_50ms`, `A_new_element_offset_within_60ms` and `A_new_pass_starts_at_body_start`: the second entry has no measurement. These checks fail on a missing value; no lateness or offset was out of range. Every recorded lateness is under 13 ms and every offset under 11 ms.
+
+**What still passed:** the heard checks (level follows the expected source, no gap at the seams, a jump from end to start at each seam). No console errors.
+
+**Likely cause: a race in the Quick preview loop-seam code** (`frontend/src/features/video/QuickPreview.tsx`, about lines 246–290). This code is from S3 (`c97073e`, revised in `588961e`). It has not changed since `588961e`, and neither version 4 nor version 5 touches the frontend.
+1. The swap timer for the 17 s seam is set from `performance.now()`. It fired 0.5 ms "late" by that clock, but before the preview's playback clock reached 17 s. The callback swapped the elements and set the clip's pass to 2.
+2. On the next animation frame the playback clock still gave pass 1. The pass check (`a.pass !== pos.pass`) set the clip's pass back to 1 without swapping back. The "timer is due" guard does not apply, because the timer had already run.
+3. On the following frame the clock gave pass 2. The "timer missed it: swap on this frame" branch saw pass 1 → 2 and swapped a second time. Its log entry replaced the timer's entry before the timer's swap was measured, which is why entry 2 has no offset.
+
+**How this was established:** from the seam log and the code. The race was not reproduced on demand.
+- It needs the timer to fire within one frame before the playback clock reaches the wrap.
+- In the 6 other recorded full and single runs of this suite (2026-12-09 and 2026-12-10, including the rerun alone and this full run), every seam was swapped once, by the timer.
+
+**Assessment:** an existing timing flake from S3. It is not caused by the transcription changes, which touch only the transcription worker. The assertions were not changed, and the failure is recorded as it happened.
+
+**Proposed fix, not made:** this commit is documentation only, and the fix needs authorisation. In the pass check, when the timer has already swapped to pass N + 1 and the playback clock is within one frame before that wrap, keep the pass instead of resetting it. Also, do not let a frame swap replace a seam log entry that has not been measured yet. A unit test or browser check that fires the timer just ahead of the clock should come with the fix.
+
+#### Documentation corrections in this commit
+
+- **T5 (memory),** in the §10.7 table and in "Known limitations":
+  - Under Q4, CPU and memory are reported honestly and are not gated.
+  - The old wording, that the reviewer decides whether the figures meet "flat memory", implied a separate acceptance gate. It is replaced, with a note.
+- **FLEURS mixed −25 dB (version 4 section):**
+  - The bullet that said lines 5, 7, 15 and 17 "add one late start" and are "placed correctly, at the sound" is corrected, with a note.
+  - The extra late start is line 27. The later starts are not shown to be correct, because the scorer puts these quiet sentences' onsets below −70 dBFS.
+- **"No condition is worse"** (version 4 and version 5 sections) is now scoped to the 16 `asr_eval` conditions: 4 improved (English and Chinese, normal and mixed −25 dB) and 12 are unchanged.
+- **Multilingual timing is not all improved.** FLEURS mixed −25 dB is worse than version 3 (p95 3313 → 3480 ms, late starts 8 → 9). It remains an explicit limitation.
+- **Status lines** (M6 row and speech-to-text row): the version 5 code corrections are accepted by independent review, and the S5 closeout awaits review.
+
+#### Still open
+
+- **Review:** S5 and M6 remain unaccepted until the independent review of this closeout.
+- **Quick preview loop seam:** the timer/frame double swap above is an existing intermittent flake (1 in 7 recorded runs). The proposed fix awaits authorisation.
+- **Very quiet speech starts** below −70 dBFS are treated like pauses (FLEURS mixed −25 dB, line 27). That condition is worse than version 3.
+- **Caption/audio synchronisation** on the owner's film stays deferred; no word moves there.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
