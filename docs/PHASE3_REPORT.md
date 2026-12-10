@@ -18,8 +18,8 @@ A living report: each milestone adds its section with the results that were actu
 | M3 | Persistent multi-track timeline (editing) | **Done**; accepted in review (`8dcc178`, closeout `7f551b1`) |
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
-| M6 | Captions and audio editing | **In progress**: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | Not started |
+| M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
+| M7 | Rendering and export | **Implemented, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; section "M7: Rendering and export"). Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -37,14 +37,14 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline panel: ruler, playhead, tracks, clips with filmstrips and waveforms, captions (display), resizing, track mute/solo/lock/hide | **Implemented** (M1, M3). Since the M5 overlay adjustment the playhead is never drawn over the track names and can be dragged by its knob in the ruler, by its line over any empty track, and with Alt over a clip (clip moves and trims keep priority without Alt). |
 | Timeline editing: drag from the bin, move (also to another track), trim, split, delete and ripple delete, link/unlink, snapping, add/remove tracks, clip controls (speed, volume, mute, fades, opacity, fit), track volume, undo/redo | **Implemented** (M3) |
 | Quick preview of the timeline | **Implemented** (M3): plays the timeline from the preview copies and follows every edit. Sound is measured in Edge (closeout): several clips together, track mute, solo, clip mute, fades, seeking and cuts. One picture at a time (the top visible clip); transitions, looks and position/crop are not drawn there (rendered preview, M7), and the viewer says so. Since M6 S2, captions are drawn over it with the bundled fonts and the ASS geometry the render will use. |
-| Rendered preview | **Not implemented** (M7). The tab says so. |
+| Rendered preview | **Implemented** (M7, awaiting review): the saved revision rendered through the export compiler at 540 lines on the light lane; only changed parts are rendered again; marked out of date after an edit. |
 | Preview copies (540p proxies), filmstrips, waveforms, made automatically after upload | **Implemented** (M2) |
-| Player on the preview copy, with Range seeking; original one click away | **Implemented** (M2). Renders will use originals (M7). |
+| Player on the preview copy, with Range seeking; original one click away | **Implemented** (M2). Renders use the originals (M7). |
 | Metadata panel: duration, size, container, resolution with rotation, frame rate with measured VFR, codec and bit depth, HDR, audio | **Implemented** (M2) |
 | "Used in N sequences" warning when removing a file | **Implemented** (M2) |
 | Timeline zoom: Ctrl+wheel around the pointer, Shift+wheel along time, plain wheel through tracks, + / −, Zoom to Fit; zoom and scroll remembered per sequence (not revisions) | **Implemented** (M3). Since the closeout, Zoom to Fit shows sequences up to the 4-hour limit (scale 0.02–400 px/s); checked in Edge with a 16 min 13 s and a 4-hour sequence. |
 | Locked tracks: no edit changes a clip on a locked track, including a linked partner (the whole edit is refused) | **Implemented** (M3 closeout) |
-| Transitions, effects, transform and crop editing | **Not implemented** (M7, approved after M3); the timeline keeps existing transitions valid |
+| Transitions, effects, transform and crop editing | **Implemented** (M7, awaiting review): TransitionInspector (21 types, length in frames, linked audio crossfade), picture controls (scale, position, rotate, crop, look, brightness, contrast, saturation), Stabilise as a new version. Keyframes are out of scope. |
 | Video analysis: scenes, black and frozen picture, dead air, letterboxing, camera shake, silences, loudness (LUFS, LRA, true peak), noise floor and SNR, clipping, level changes, format facts; findings with severity, time ranges, measured value, threshold and heuristic confidence; drawn on the timeline clips; cached per analyser version | **Implemented** (M4). Signal measurements and rules, not trained models (except speech detection below). Since the M5 UX corrections: **Cancel analysis** in the Analyze tab, **Clear analysis** (removes the cached result only), and timeline marks behind a **Show analysis marks** toggle (hidden by default, per sequence). When shown, they move with a clip while it is dragged or trimmed and are drawn **behind** the clip's filename label (overlay adjustment). |
 | Speech detection (Silero VAD v5.1.2, MIT, SHA-256 pinned) | **Implemented** (M4) as an optional Model Center download. **Unavailable** until a user downloads it; analysis then reports sound vs. quiet (energy-based) and never calls it speech. |
 | Auto Edit (M5): remove silences, trim dead air at the start and end, scene markers, short-form clip suggestions; every suggestion reviewable, toggled one by one, previewed read-only and applied only after confirmation as one pinned revision with Undo | **Implemented** (M5). Plans come from measurements and stated rules (signal analysis, Silero VAD when installed, YuNet faces for framing), not from understanding what is said or shown; short-form ranking is a heuristic and the UI says so. |
@@ -53,8 +53,8 @@ A living report: each milestone adds its section with the results that were actu
 | Timeline virtualisation (only the clips near the view are drawn) and filmstrip tiles on the visible slice of a clip | **Implemented** (M5). Zoom to Fit still draws every clip (see M5 limitations). |
 | Gap-free Quick preview at cuts (two picture elements, A/B) | **Implemented** (M5). Measured: no gap longer than before (see M5); one late frame (66.7 ms) remains at one cut. |
 | Captions: SRT/VTT import with a fix report, editing (cue list, lane drag and trim, split, merge, time fields, nudge), styles with 12 bundled fonts (OFL, Regular and Bold, loaded on demand), resize handles on the lane, a Language menu, up to 4 caption tracks, preview overlay, SRT/VTT export of a saved revision | **Implemented** (M6 S2, accepted; the S2 UX follow-up for handles, Language menu and fonts accepted, with amendment A1: no per-caption maximum). ASS/SSA import is not implemented, and the editor says so. Burning captions into a video comes with rendering (M7). |
-| Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7); the controls say so. |
-| Rendered video export | **Not implemented** (M7). |
+| Audio editing and mixing: clip and track gain, mute, solo, track roles, master volume, meters, looped audio (Loop to fill, sample-exact), analysis-based ducking, Extract audio | **Implemented** (M6 S3, formally accepted); heard in Quick preview. Noise reduction, the loudness target and the limiter are **Partial**: saved and tested in the render graph, heard from the rendered preview and export (M7, now implemented, awaiting review); Quick preview does not apply them, and the controls say so. |
+| Rendered video export | **Implemented** (M7, awaiting review): MP4 H.264 (High, Standard, Small), H.265, WebM VP9, MOV ProRes, M4A, WAV, MP3, GIF (≤ 60 s, ≤ 720 px); burned, soft or no captions; loudness target; range; render history with progress, cancel, retry and download. HDR **Partial** (tone-mapped to SDR; not measured on real footage). |
 | Speech-to-text (ASR transcription into captions) | **Accepted** (M6 S4; owner statement, 2026-12-09; accepted HEAD not specified, see the M6 plan's status line). *Earlier status, kept as history: "Implemented, awaiting review".* faster-whisper 1.2.1 on this computer, from the optional hash-locked install (`requirements-asr.lock.txt`) and a Whisper model downloaded from the Model Center (tiny, base (default), small). The Captions tab transcribes a file with word timestamps, then generates captions as one undoable edit with a pinned checkpoint. Without the install or a model it says "Speech-to-text: Unavailable", and import, editing and export work without it. The S4 follow-ups that came after this row was first written (spoken language with a mismatch warning and "Use detected language", Include quiet speech, Simplified Chinese conversion, the optional whisper_large_v3_turbo bundle, decoding by speech regions) are described in the S4 sections below. Caption/audio sync on the owner's film is a deferred open issue. S5 found that the 10-minute word-timing gate (p95 ≤ 400 ms) fails since the region decoding (`9205a5c`): p95 535 ms (section "S5: Closeout"). The S5 follow-up T1 correction (transcriber version 4, corrected after review in version 5; the version 5 code corrections were accepted in the review of `d6e655e`, and the S5 closeout is awaiting review) moves a segment's first word that starts in genuine silence to the speech onset. The gate now passes (p95 150 ms), and the owner's film is unchanged (section "S5 follow-up: T1 correction"). |
 | Generative video | Not part of Phase 3, and not shown anywhere |
 
@@ -4777,6 +4777,165 @@ The 17 s seam was swapped twice: once by the timer, then again by the frame chec
 - **Quick preview loop seam:** the timer/frame double swap above is an existing intermittent flake (1 in 7 recorded runs). The proposed fix awaits authorisation.
 - **Very quiet speech starts** below −70 dBFS are treated like pauses (FLEURS mixed −25 dB, line 27). That condition is worse than version 3.
 - **Caption/audio synchronisation** on the owner's film stays deferred; no word moves there.
+
+### M6: formally accepted (2026-12-10)
+
+The owner accepted M6 in the authorisation of M7 ("M6 is accepted"), with the accepted baseline `16fd1ea6a4d6c7abae70ad71eee0a1dbfaa0ffbf`. That covers S1–S5, the owner amendments and the follow-ups above. Open items carried forward unchanged: the Quick preview loop-seam timing race (needs separate authorisation).
+
+## M7: Rendering and export (implemented, awaiting independent review)
+
+The owner authorised M7 on 2026-12-10 against the accepted M6 baseline `16fd1ea`. Scope: `PHASE3_PLAN.md` §4 and the M7 row of §10, items A–G of the authorisation. M8, Reels & Shorts and Phase 4 are not started.
+
+**Commits:** implementation and tests `1980156`; this report, the plan and architecture updates and the measured evidence in the commit after it.
+
+**Not done in M7, by instruction:**
+- The Quick preview loop-seam code was not changed. Its documented intermittent timing race is still open and still needs separate authorisation.
+- `Testing123.mp4` was not used. Every measurement uses generated fixtures.
+- No real phone or camera footage was used (see "Calibration with real footage" below).
+
+### What was built
+
+**A. Compiler and segments** (`studio_api/video/compiler.py`, pure; `render.py`):
+- A saved revision becomes segments of FFmpeg filter scripts built only from allow-listed filters.
+- Timing is frame-exact on the `timebase.py` grid. Items cover [S, E). The sequence length is max F(end). Each output frame shows the source frame nearest its time, including at fractional rates and at speeds 0.25–4.
+- Trims, gaps (background colour), transitions (all 21 allow-listed `xfade` types, span [C − L, C + R)) and handles. A missing handle holds the edge frame.
+- Multiple tracks: the first video track is on top. Per clip: transform, crop, rotate, fit, opacity, look and colour.
+- Segments break at clip edges, never inside a transition. Limits: 40 inputs; 60 s for final renders, 10 s for previews.
+- MP4 segments are joined with the concat demuxer and stream copy. The final render reads the originals.
+- The cache key covers everything that changes a segment's pixels. A cached segment is reused only when its frame count is right.
+
+**B. Audio:**
+- The accepted M6 graph renders the whole range once: gain, mute and solo, fades, speed, denoise, analysis-based ducking (409 `needs_analysis` without the analysis), master gain, two-pass `loudnorm` and the limiter.
+- New in M7: audio crossfades. The outgoing clip is extended by R samples and the incoming one starts L samples early, with triangular fades over d. Without a crossfade the graph is unchanged, and the M6 graph tests still pass.
+- The mux copies the video and encodes the audio once, so the joins cannot shift the sound.
+
+**C. Captions:**
+- Burn-in uses libass with the 12 bundled fonts and the M6 ASS writer, so position and styling match M6. The writer now takes a time formatter: cue times round down to centiseconds and are shifted per segment.
+- Soft subtitles: SRT in MP4 and MOV, WebVTT in WebM.
+- A no-caption option.
+
+**D. Rendered preview** (`video.preview`, light lane):
+- Renders the saved revision through the same compiler and runner, from the preview copies, at 540 lines, with the sound mixed from the originals. The result is a per-owner cache file.
+- The viewer's "Rendered preview" tab (`RenderedPreview.tsx`) replaces the "not built yet" notice shown since M1. It shows:
+  - progress and Cancel;
+  - an out-of-date notice after an edit;
+  - "Render again", which renders only the changed parts;
+  - the video opened at the playhead.
+- It is separate from Quick preview, which is unchanged.
+
+**E. Formats** (`render.FORMATS`):
+- MP4 H.264 + AAC (High CRF 18 medium, Standard CRF 21 veryfast, Small CRF 26 medium);
+- MP4 H.265; WebM VP9 + Opus; MOV ProRes 422;
+- M4A, WAV and MP3;
+- GIF: at most 60 s, long side at most 720 px, 15 fps, using the `processors` palette export.
+
+Each render can set its resolution (short side; the shape is kept; at most 4K pixels), range, captions and loudness (as set in the mix, off, −14, −16 or −23 LUFS).
+
+**F. Lifecycle** (`video.render`, heavy lane):
+- `POST /sequences/<sid>/render` validates the settings, pins the revision and queues the job with the revision's media as inputs.
+- The job re-validates everything, renders into its own folder and checks the output: streams, duration, size, rate, exact frame count, subtitle streams, a clean decode of the first and last second, and not silent when sound is expected.
+- The runner then moves the output atomically into `exports/`. `_on_commit` names it "<sequence> (rev N).ext", inserts the `renders` row and stores the stats.
+- History: `GET /sequences/<sid>/renders`. Progress is real (per segment and FFmpeg `-progress`).
+- Cancel kills only the job's processes.
+- Restart recovery marks an unfinished render interrupted. A retry reuses its cached segments.
+- Ownership, project and revision are checked at queue time and when the job runs.
+
+**G. UI:**
+- **`TransitionInspector`:** type, length in frames (limited by the clips around the cut), removal and the `handle_short` warning. The linked sound gets a crossfade of the same length.
+- **Picture controls:** scale, position, rotate, crop, look, brightness, contrast and saturation, plus a reset.
+- **Stabilise:** `video.stabilize` runs two `vidstab` passes and makes a new version; the original is never written. "Use the stabilised version" points the clip and its linked sound at the new file in one undo step.
+- **Export tab:** the Render dialog and the render history (progress, Cancel, Retry, download).
+
+### Decisions taken during implementation (for review)
+
+1. **MP4 segments, not raw H.264.** Joining Annex-B segments encoded with B-frames gave misordered timestamps (measured). MP4 segments joined by the concat demuxer gave every frame once, at a constant step.
+2. **Geometry:** crop (fractions of the source) → rotate → fit (contain, cover or stretch, into the output) → scale about the centre → offset (x · width, y · height). This keeps M5's meaning of `transform.x`. Quick preview clamps a filled clip's offset at the frame edge; the render does not.
+3. **Output size keeps the sequence's shape.** A resolution choice sets the short side.
+4. **GIFs are made at 15 fps** from the rendered H.264, using the existing palette export.
+5. **Missing audio handles are silence.** When a crossfade needs source sound beyond a clip's end, it gets silence (the picture holds its edge frame).
+6. **Caption timing above 100 fps:** ASS times are centiseconds. Above 100 fps a cue can start or end one frame off (rounded down, so never late).
+7. **HDR is partial.** A source that probe flags as HDR (PQ or HLG) is tone-mapped to BT.709 with `zscale` and `tonemap` (hable). A generated 10-bit PQ clip is detected, rendered and checked: an untagged 8-bit output with a normal picture, neither black nor flat. Colour accuracy on real HDR footage was not measured.
+8. **Preview length:** the preview renders the whole sequence by default. A long sequence can reach the light lane's 15-minute limit; its finished segments stay cached, so pressing Render again continues.
+9. **An open preview file is not replaced on Windows.** A preview file with the same key is kept, since the same key means the same content. A segment rendered at the same time by two jobs keeps the first copy. Both were real `WinError 5` failures found by the tests.
+10. **The stabilise status route** is `GET /media/<mid>/stabilize`. `/media/<mid>/versions` already belongs to Image Studio's version history.
+
+### Acceptance (authorisation criteria 1–10)
+
+Every row was run on this machine; "measured" values come from `tests/render_evidence.py` (output `docs/screenshots/phase3/m7-render-evidence.json`) unless a test is named.
+
+| # | Criterion | Test(s) | Result |
+|---|---|---|---|
+| 1 | Frame-exact cuts | `test_frame_exact_cuts_across_joins`, `test_gaps_are_background`, `test_fractional_rates_and_speed_pick_the_nearest_source_frame` (5 cases), `test_range_render_is_exact` | **Pass.** Every output frame is the source frame nearest its time. Measured over 70 frames and 3 segments per case: 29.97 fps at speeds 1 and 2: error 0 source frames; 30 fps: 0.07 (the source's own timestamps); 29.97 fps at speed 0.5 and 23.976 fps: 0.5 (an exact tie between two source frames, resolved upwards). |
+| 2 | Transition placement and frame count | `test_transition_placement_and_frame_count`, `test_chained_transitions_and_segments_never_split_a_transition`; E2E `preview_a_exact_before_span`, `preview_b_exact_after_span`, `preview_dissolve_inside_span` | **Pass.** A 10-frame dissolve at cut 50 spans frames [45, 55) exactly: clip A's measured weight is 1.0 up to frame 45, falls 0.899, 0.798 … 0.094 (about 0.1 per frame) and is 0 from frame 55. |
+| 3 | Multi-track stacking | `test_upper_track_is_on_top_with_transform_and_opacity`, `test_crop_and_rotate`, `test_effects_and_looks_apply` | **Pass.** The first video track is on top; opacity, hidden tracks, transform, crop, rotate, looks and colour are measured on the pixels. |
+| 4 | Flash and beep within one frame across joins | `test_flash_and_beep_stay_within_one_frame_across_joins` | **Pass.** 10 segments, 9 flashes and 9 beeps: every offset 5.0–5.02 ms (one frame is 33.37 ms). |
+| 5 | Loudness within ±1 LU | `test_two_pass_loudness_within_one_lu` (−14, −16, −23), `test_loudness_setting_overrides_the_sequence_target`; E2E `wav_loudness_within_1lu` | **Pass.** Measured integrated loudness −14.0, −16.0 and −23.0 LUFS (error 0.0 LU); true peak −11.2, −13.1 and −20.2 dBTP. |
+| 6 | Caption burn-in present and positioned | `test_caption_burn_in_present_on_its_frames_and_positioned` (bottom and top, across a join), `test_soft_and_no_captions`; E2E `caption_burned_on_cue_frames_only` | **Pass.** Text pixels on frames 10–39 only, in the expected band, for both positions. |
+| 7 | Joins: no duplicate or missing frames, monotonic timestamps | `test_joins_have_every_frame_once_and_monotonic_timestamps` | **Pass.** 9 segments, 251 frames, none missing, 0 duplicates, one constant timestamp step (1001 in the 1/30000 time base). |
+| 8 | Cancelling one render leaves another user's FFmpeg running | `test_cancelling_one_render_leaves_another_users_ffmpeg_running` | **Pass.** Both renders running; B cannot cancel A's job (404); A cancels it; A's processes stop while B's FFmpeg keeps running; A ends cancelled with its temp folder removed, and B completes. |
+| 9 | Restart, then retry reuses segments | `test_restart_recovery_then_retry_reuses_rendered_segments`, `test_a_corrupt_cached_segment_is_rendered_again` | **Pass.** A simulated crash stops the job after 2 segments; recovery marks the render interrupted; the retry reports at least 2 reused segments. A damaged cached segment is detected by its frame count and rendered again. |
+| 10 | Rendered preview and final export give the expected result | `test_rendered_preview_uses_the_preview_encoder_and_is_exact`, `test_render_a_saved_revision_into_exports`, `test_render_runs_the_pinned_revision_not_the_latest`, `test_every_format_passes_the_output_check`; E2E `phase3_m7_render_flow` (20/20) | **Pass.** The preview and the export have the expected frame counts, the transition and look in the right frames, the burned captions on the cue frames only, the pinned revision in the name, and the original untouched. All ten formats pass the output check. |
+
+Further measurements:
+- **Cache** ([rendered, reused] segments): first render [3, 1]; unchanged and rendered again [0, 4]; one clip edited [1, 3].
+- **Speed:** 20 s of 1920×1080 at 30 fps, rendered to MP4 H.264 Standard in 2.2 s (9.25× real time).
+- **Audio crossfade:** `test_audio_crossfade_keeps_a_continuous_tone_level`: the level through the crossfade stays within 0.5 dB of the same cut without one.
+- **HDR:** `test_an_hdr_source_is_tone_mapped_to_an_sdr_bt709_output` (generated 10-bit PQ clip) and `test_an_hdr_source_is_tone_mapped_and_sdr_is_not` (compiler).
+- **Lifecycle and safety** (`tests/test_render_jobs.py`): refusals (another user's sequence or render history 404, an unknown sequence or revision 404, malformed bodies 400, an unknown format or burned captions on an audio format 422, no CSRF token), the GIF 60-second limit (`test_render_compiler.py`), `needs_analysis` (409) and `media_removed` (409), rendered preview owner-only with `no-store` and Range (206), stabilise (a new version, the original unchanged) and stabilise unavailable (422).
+
+Screenshots (`docs/screenshots/phase3/`): `m7-studio.png`, `m7-transition-inspector.png`, `m7-picture-controls.png`, `m7-rendered-preview.png`, `m7-render-dialog.png`, `m7-render-history.png`, `m7-stabilise.png`. The E2E results are in `e2e-m7-render-results.json`.
+
+### Tests actually run (M7)
+
+Environment: Windows 11 Home (10.0.26300), AMD64 Family 25 Model 97 (16 threads), Python 3.12.10, FFmpeg 9.0.2 (gyan.dev essentials build), Node and Vitest from the lockfile, Microsoft Edge through Playwright. No GPU, no network, no real footage.
+
+| Suite | Result |
+|---|---|
+| pytest, main run (all of `tests/` except the two transcription files) | **1425 passed, 37 skipped**, 0 failed (259.7 s) |
+| pytest, transcription files (`test_transcribe_job.py`, `test_transcript_sessions.py`) | **52 passed**, 0 failed (33.5 s) |
+| pytest, M7 files rerun after the two HDR tests were added (`test_render_compiler.py`, `test_render_measured.py`, `test_render_jobs.py`, `test_runner_lanes.py`) | **89 passed** (41.0 s) |
+| Vitest | **428 passed** (20 files) |
+| `tsc -b` | exit 0 |
+| `oxlint --max-warnings 0` | exit 0, no warnings |
+| `npm run build` | built |
+| Browser suites (25, including Phase 2 `phase2_image_flow`, `upload_progress_check`, `delete_flow_check`, `capture_screens` and every M1–M6 suite) | **25 of 25 pass.** First run: 23 passed. Two failed and were corrected, then rerun alone: `phase3_m1_flow` (14/14) and `upload_progress_check` (6/6); see below. |
+| `phase3_m7_render_flow` (new) | **20/20**, no console errors |
+| `tests/render_evidence.py` | run once; values above |
+
+The known intermittent Quick preview loop-seam race did not occur in this run (`phase3_m6_audio_review` 24/24); it remains open and unchanged.
+
+**The two browser corrections (test code only):**
+- `phase3_m1_flow`, check `rendered_preview_honest`: it expected the M1 text "Rendered preview is not built yet". M7 replaces that notice with the real panel, so the check now asserts the panel, its "See the exact result" explanation and its "Render preview" button, and that the old text is gone. The check's name and intent (the tab never claims a result it does not have) are unchanged.
+- `upload_progress_check`: the sampling loop read the progress line after checking that the bar existed; when the upload finished between the two, the read waited 30 s and failed. A sample is now skipped when the bar has just closed. No upload code changed in M7 (the suite passed in the M6 run).
+
+### Files (M7)
+
+- **New backend:** `studio_api/video/compiler.py` (580 lines, pure), `render.py` (645; formats, segments, cache, output check), `render_job.py` (560; `video.render`), `preview_job.py` (131; `video.preview`), `stabilize.py` (172; `video.stabilize`).
+- **Changed backend:**
+  - `video_api.py`: the render, renders, formats, preview and stabilise routes.
+  - `audiograph.py`: audio crossfades.
+  - `captions.py`: `write_ass` takes an optional time formatter.
+  - `processors.py`: the looks became one shared `COLOR_PRESETS` constant; the GIF palette can go in a job folder.
+  - `jobs/procs.py` and `jobs/runner.py`: an optional working folder for FFmpeg, and `media_type_for` for a render's output type.
+  - `video/jobs.py`: registers the three job types.
+- **New frontend:** `ClipPicture.tsx` (TransitionInspector, picture controls, Stabilise), `RenderedPreview.tsx`, `RenderPanel.tsx`, `fields.tsx`, `m7.test.ts`.
+- **Changed frontend:** `ClipInspector.tsx`, `VideoStudioPage.tsx`, `commands.ts`, `api.ts`, `types/video.ts`, `video-studio.css`, `global.css` (the assistant tabs wrap instead of squeezing).
+- **Tests:** `test_render_compiler.py` (36), `test_render_measured.py` (34), `test_render_jobs.py` (10), `renderlib.py`, `render_evidence.py`, `e2e/phase3_m7_render_flow.py`; `test_runner_lanes.py` (the fairness test's user ids moved off ids that the new tests use); the two browser corrections above.
+- **Docs:** this report, `PHASE3_PLAN.md`, `PHASE3_M6_PLAN.md`, `ARCHITECTURE.md` and `SECURITY.md`.
+- **No new dependency.** Everything uses the bundled FFmpeg (libx264, libx265, libvpx-vp9, prores_ks, libmp3lame, libopus, libass, vidstab, zscale) and existing Python packages.
+
+### Limitations after M7
+
+- **No calibration on real footage.** Every measurement uses generated fixtures. Checking colour, sync and loudness on phone or camera footage needs one or two short owner clips with speech, kept local and never committed. They have not been requested yet.
+- **HDR is partial** (decision 7). Colour accuracy on real HDR footage is not measured.
+- **Captions above 100 fps** can be one frame early at a cue edge (decision 6).
+- **Long previews** can reach the light lane's 15-minute limit; Render again continues from the cached parts (decision 8).
+- **Quick preview differs from the render** in two known places: the filled-clip offset clamp (decision 2), and denoise, loudness and the limiter, which are heard only in the rendered preview and the export (the M6 labels say so).
+- **The Quick preview loop-seam timing race** is still open and unchanged; fixing it needs separate authorisation.
+- **Out of scope**, as authorised: keyframes, motion tracking, multicam, speed ramps, colour wheels, curves, LUTs, cloud rendering and generative video. M8, Reels & Shorts and Phase 4 are not started.
+
+**Review:** M7 is implemented and submitted for independent review. It is not accepted.
+
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

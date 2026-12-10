@@ -64,7 +64,7 @@ queued → validating → scheduled → processing → completed
 | `image.edit` | `studio_api/image/jobs.py` | A new version (`role=version`, `versions/`) **plus** a `versions` row in the same transaction. Recovery writes it too. |
 | `image.export` | `studio_api/image/jobs.py` | An export file (`role=export`, `exports/`) in JPG, PNG, WEBP or TIFF |
 
-Video job types are added in the milestone that implements each one (`studio_api/video/jobs.py` lists them), so no job type exists that cannot really run. Registered after M6:
+Video job types are added in the milestone that implements each one (`studio_api/video/jobs.py` lists them), so no job type exists that cannot really run. Registered after M7:
 
 | Type | Lane | Output | Milestone |
 |---|---|---|---|
@@ -73,8 +73,55 @@ Video job types are added in the milestone that implements each one (`studio_api
 | `video.plan` | light | data (`cut_plans`) | M5 |
 | `video.extract_audio` | heavy | media (a new audio file in the same project) | M6 S3 |
 | `video.transcribe` | heavy | data (`transcripts`) | M6 S4 |
+| `video.preview` | light | data (the result names a file in the per-owner preview cache; no media row) | M7 |
+| `video.render` | heavy | media (an export, `role=export`, `exports/`) plus a `renders` row in the same transaction | M7 |
+| `video.stabilize` | heavy | media (a version, `role=version`, `versions/`) plus a `versions` row labelled "Stabilised" | M7 |
 
-`video.preview`, `video.render` and `video.stabilize` are M7 and not registered.
+A job type may name its output media type from its config (`JobType.media_type_for`): a render is a video, an audio file or an image (GIF) depending on the format. Validation and restart recovery use the same answer.
+
+## Rendering (Phase 3, M7)
+
+One pipeline serves Rendered preview and the final export (`studio_api/video/`):
+
+1. **`compiler.py` (pure, no I/O):** a saved timeline revision → a `Plan` of segments. Each segment has its FFmpeg filter script, its inputs (file, seek, length) and its caption tracks. Every filter name comes from `ALLOWED_FILTERS`; labels are positional; no user text enters a graph. Timing follows the frame grid of `timebase.py`:
+   - an item covers frames [S, E);
+   - a transition of d frames covers [C − L, C + R), where L = ⌊d/2⌋ and R = d − L;
+   - each output frame shows the source frame nearest its time (`setpts` with a half-frame shift, then `fps=…:round=up`, `tpad`, `trim`);
+   - the first video track in the document is on top;
+   - per clip: crop → rotate → fit → scale about the centre → offset, then opacity; tracks are joined with `xfade`, gaps are transparent, and everything is laid over the background colour;
+   - captions are burned in with `subtitles=` (libass, bundled fonts) from the M6 ASS writer.
+2. **Segments:**
+   - boundaries never fall inside a transition and prefer clip edges;
+   - at most 40 inputs, 60 s (final) or 10 s (preview) per segment;
+   - each segment is an MP4 encoded with a closed GOP;
+   - the cache key is a SHA-256 over the compiler and render versions, the FFmpeg binary, the script, the frame range, the size and rate, each input's file SHA-256, seek and length, the encoder settings, and the ASS and font hashes;
+   - a cached segment is reused only if its frame count is right;
+   - segments are joined with the concat demuxer and stream copy. Raw H.264 with B-frames gave misordered timestamps; MP4 segments gave every frame once, at a constant step (measured).
+3. **Audio:** the accepted M6 graph (`audiograph.py`) renders the whole range to one WAV, cached by key: gain, mute and solo, fades, speed, denoise, analysis-based ducking (409 `needs_analysis` without it), audio crossfades, master gain, two-pass `loudnorm` and the limiter. M7 adds audio crossfades: the outgoing clip runs R samples past the cut and the incoming one starts L samples early, with triangular fades over d. Without a crossfade the graph is unchanged.
+4. **Mux:** the video is copied, and the audio is encoded once for the format. Soft subtitles are SRT in MP4 and MOV, or WebVTT in WebM. A GIF uses the existing `processors` palette export at 15 fps, with the long side at most 720 px.
+5. **Output check** (`render.check_output`), before the runner's atomic move:
+   - streams, duration (within one frame or 0.1 s), size, frame rate and exact frame count;
+   - subtitle stream count;
+   - a clean decode of the first and last second;
+   - not silent when the timeline has sound.
+
+**Formats** (`render.FORMATS`): MP4 H.264 + AAC (High, Standard or Small), MP4 H.265, WebM VP9 + Opus, MOV ProRes 422, M4A, WAV, MP3 and GIF (at most 60 s). Each render can set its resolution (short side; the sequence's shape is kept; at most 4K pixels), range, captions (burn, soft or none) and loudness.
+
+**Lifecycle:**
+- `POST /sequences/<sid>/render` pins the revision and queues the job with the revision's media as inputs, so the render always reads that frozen document.
+- `_on_commit` names the export "<sequence> (rev N).ext", inserts the `renders` row and copies the stats into `jobs.result_json`.
+- Cancel kills only that job's processes.
+- Restart recovery marks an unfinished render interrupted, and a retry reuses the cached segments.
+- `GET /sequences/<sid>/renders` is the history.
+
+**Caches:**
+- `<data>/cache/render/<owner>/` (10 GB by default, `AIKINZ_RENDER_CACHE_MB`);
+- `<data>/cache/previews/<owner>/` (2 GB by default);
+- least recently used files are evicted after each job.
+
+A preview file is named by a key derived from its segment and audio keys. An existing file with the same key is kept, not replaced, because a player may have it open (Windows).
+
+**Stabilise** (`stabilize.py`): two `vidstab` passes in the job folder, H.264 output, and the audio copied when MP4 can hold it. The original is never written.
 
 ## Job worker: one queue, two lanes (Phase 3, M1)
 

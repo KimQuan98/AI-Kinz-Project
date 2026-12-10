@@ -1,0 +1,81 @@
+{
+  "console_errors": [],
+  "checks": {
+    "transition_saved": true,
+    "linked_crossfade_saved": true,
+    "look_saved": true,
+    "preview_frame_count": true,
+    "preview_a_exact_before_span": true,
+    "preview_b_exact_after_span": true,
+    "preview_look_applied": true,
+    "preview_dissolve_inside_span": true,
+    "preview_marked_stale": true,
+    "preview_reuses_parts": true,
+    "quick_preview_present": true,
+    "export_named_after_revision": true,
+    "export_pinned_revision": true,
+    "export_frame_count": true,
+    "caption_burned_on_cue_frames_only": true,
+    "wav_loudness_within_1lu": true,
+    "stabilised_swapped_both": true,
+    "original_unchanged": true,
+    "quick_preview_renders": true,
+    "no_console_errors": true
+  },
+  "notes": {
+    "transition": [
+      {
+        "duration_us": 333334,
+        "type": "fade"
+      },
+      {
+        "duration_us": 333334,
+        "type": "crossfade"
+      }
+    ],
+    "preview_text": "Rendered preview\nRevision 5 \u00b7 640\u00d7360 \u00b7 0:00:07:00 \u00b7 1 of 1 part rendered, 0 reused\nRender again",
+    "preview_again_text": "Rendered preview\nRevision 6 \u00b7 640\u00d7360 \u00b7 0:00:07:00 \u00b7 0 of 1 part rendered, 1 reused\nRender again",
+    "caption_frames": [
+      30,
+      59
+    ],
+    "export_result": {
+      "audio": {
+        "key": "946b7c82e21dbec9d6c31fd03e9122cd6eddae98f39ca3518c48db145ab5a1fb",
+        "loudness_target": "off",
+        "measured": null,
+        "reused": false,
+        "samples": 336000
+      },
+      "duration_us": 7000000,
+      "format": "mp4_h264",
+      "frames": 210,
+      "height": 360,
+      "output": {
+        "duration_s": 7.0,
+        "fps": 30.0,
+        "frames": 210,
+        "height": 360,
+        "max_volume_db": -13.8,
+        "size_bytes": 427067,
+        "width": 640
+      },
+      "range": [
+        0,
+        210
+      ],
+      "rendered": 1,
+      "reused": 0,
+      "segments": 1,
+      "sequence_name": "Launch cut",
+      "subtitles": 0,
+      "width": 640
+    },
+    "wav_loudness": {
+      "integrated_lufs": -15.0,
+      "true_peak_dbtp": -10.9
+    }
+  },
+  "passed": 20,
+  "total": 20
+}

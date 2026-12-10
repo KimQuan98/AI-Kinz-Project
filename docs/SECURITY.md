@@ -137,12 +137,38 @@ Cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in 
 
 **One server per port (M6 S4 owner testing):** on Windows the server binds its socket with `SO_EXCLUSIVEADDRUSE`, so a second server cannot share the port (or be reached instead of the current one), and it refuses to start on a taken port. The configured `AIKINZ_HOST` address is added to the Host and Origin allow-lists (wildcards never).
 
-**Still to come**, as each milestone lands (plan §9):
+**Rendering (M7):**
 
-- FFmpeg video graphs built only from allow-listed nodes (the audio graph builder already is, M6 S3)
-- user text reaching FFmpeg only as sanitised ASS captions in a file (the writer exists since M6 S2; FFmpeg uses it from M7)
-- a per-owner preview cache
-- render limits
+- **Graphs:**
+  - The video compiler emits only filters in `compiler.ALLOWED_FILTERS`; any other node is refused (`CompileError`).
+  - Labels are positional, and numbers are formatted from validated document fields.
+  - No user text (sequence, track or file names, caption text, ids) enters a filter script, and tests check this with hostile names and caption text.
+  - Caption text reaches FFmpeg only inside an ASS file written by the M6 escaping writer, in the job folder.
+  - The runner fills the `subtitles=` file and font paths with `_ffmpeg_filter_path`.
+  - Scripts are passed as files (`-/filter_complex`), never on the command line.
+- **Routes** (`/video/render-formats`, `/sequences/<sid>/render`, `/sequences/<sid>/renders`, `/sequences/<sid>/preview`, `/previews/<key>`, `/media/<mid>/stabilize`) apply:
+  - login and owner checks (another user's sequence or file is 404);
+  - closed JSON bodies (unknown keys 400);
+  - CSRF and same Origin on every change.
+- **Settings:** every setting is re-validated on the server, at queue time and again when the job runs:
+  - allow-listed format, quality, resolution, captions and loudness;
+  - a range in whole frames inside the sequence;
+  - a GIF of at most 60 s and 720 px;
+  - at most 3840 × 2160 output pixels.
+- **The revision is pinned:** a render reads the pinned, saved revision, never the live document. A clip whose file was removed is 409 `media_removed`; ducking without its analysis is 409 `needs_analysis`.
+- **Files:**
+  - Renders read originals through `storage.resolve_media` (owner and project checked) and never write them.
+  - Work files stay in the job's temporary folder; the export is moved into the project's `exports/` only after the output check.
+  - Stabilised versions go to `versions/`.
+  - Previews stay in the cache, never in the project.
+- **Caches are split by owner:**
+  - `cache/render/<owner>/` and `cache/previews/<owner>/`;
+  - `GET /previews/<key>` accepts only a 64-character hex key in the caller's own folder, and is served `no-store` and `nosniff`;
+  - both caches have size limits and least-recently-used eviction.
+- **Limits:**
+  - A render's time limit is 30 min + 3 × its length.
+  - The preview runs on the light lane (15 min).
+  - Cancel and the time limit kill only that job's FFmpeg processes, and a test checks that another user's render keeps running.
 
 ## Known remaining risks
 
