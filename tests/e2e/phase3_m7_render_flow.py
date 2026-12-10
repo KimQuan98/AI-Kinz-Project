@@ -19,6 +19,8 @@ Generated fixtures only (frame-numbered pattern clips with a tone; a jittering t
   5c. Delete: a done WAV render and a cancelled one ticked → Delete selected → the confirmation warns that the
      file is deleted for good → Cancel keeps both → Delete permanently: one request, both entries gone, the WAV
      export gone from the project (404, not among removed items), the other renders and their files kept.
+  5d. A ticked, cancelled render with the delete confirmation open → Retry: unticked, confirmation closed; it runs
+     and ends unticked with no confirmation; a new tick selects it again.
      The AI Assistant's five tabs share one row at 1280, 1400, 1600 and 1920 px wide windows.
      The manager on a narrow window: one column, full screen, the history still reachable.
   6. Stabilise: the jittering clip → "Use the stabilised version" swaps the clip and its linked sound to the new file;
@@ -407,6 +409,45 @@ def main() -> int:
             chk["delete_one_request_no_error"] = len(del_posts) == 1 and dlg.locator("[role=alert]").count() == 0 \
                 and dlg.locator(".rh-tools").inner_text().find("selected") < 0
             dlg.screenshot(path=str(OUT / "m7-export-after-delete.png"))
+
+            # 5d. A ticked render that is retried leaves the selection for good (review of 9ed0524)
+            dlg.locator(".render-new select").first.select_option("mov_prores")
+            n3 = dlg.locator(".render-row").count()
+            dlg.get_by_role("button", name="Render", exact=True).click()
+            page.wait_for_function(f"() => document.querySelectorAll('.render-row').length === {n3 + 1}", timeout=20000)
+            sjid = dlg.locator(".render-row").first.get_attribute("data-job")
+            srow = dlg.locator(f".render-row[data-job='{sjid}']")
+            srow.get_by_role("button", name="Cancel").click()
+            page.wait_for_selector(f".render-row[data-job='{sjid}'][data-status='cancelled']", timeout=60000)
+            srow.locator(".rr-check").check()
+            dlg.get_by_role("button", name="Delete selected (1)").click()
+            sconfirm = dlg.get_by_role("group", name="Confirm delete")
+            chk["retry_selected_confirmation_open"] = sconfirm.count() == 1
+            srow.get_by_role("button", name="Retry").click()
+            chk["retry_unticks_and_closes_confirmation"] = sconfirm.count() == 0 \
+                and not srow.locator(".rr-check").is_checked() \
+                and dlg.get_by_role("button", name=re.compile("Delete selected")).count() == 0
+            seen = set()
+            for _ in range(600):                                 # follow it through queued/rendering to its end
+                st = srow.get_attribute("data-status")
+                seen.add(st)
+                if st == "processing" or st == "queued":
+                    if srow.locator(".rr-check").is_checked() or sconfirm.count():
+                        seen.add("TICKED_WHILE_RUNNING")
+                if st in ("completed", "failed"):
+                    break
+                page.wait_for_timeout(100)
+            notes["retry_selected_states_seen"] = sorted(s or "" for s in seen)
+            page.wait_for_timeout(800)                           # the reload after its end
+            chk["retry_selected_ended_not_reselected"] = srow.get_attribute("data-status") in ("completed", "failed") \
+                and "TICKED_WHILE_RUNNING" not in seen \
+                and srow.locator(".rr-check").is_enabled() and not srow.locator(".rr-check").is_checked() \
+                and sconfirm.count() == 0 and dlg.get_by_role("button", name=re.compile("Delete selected")).count() == 0 \
+                and "selected" not in dlg.locator(".rh-tools").inner_text()
+            srow.locator(".rr-check").check()                    # a new tick is needed, and works
+            chk["retry_selected_new_tick_works"] = "1 selected" in dlg.locator(".rh-tools").inner_text() \
+                and dlg.get_by_role("button", name="Delete selected (1)").count() == 1
+            dlg.locator(".rh-tools").get_by_role("button", name="Clear").click()
 
             # the manager on a narrow window
             page.set_viewport_size({"width": 700, "height": 900})

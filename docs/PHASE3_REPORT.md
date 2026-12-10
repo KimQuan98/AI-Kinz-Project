@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"); owner-approved follow-up made (section "Follow-up after M7: Export manager and render retry"), awaiting independent review; second owner request made (section "Follow-up after M7 (2)": assistant tabs on one row, deleting renders), awaiting independent review. Not accepted. |
+| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"); owner-approved follow-up made (section "Follow-up after M7: Export manager and render retry"), awaiting independent review; second owner request made (section "Follow-up after M7 (2)": assistant tabs on one row, deleting renders); its review corrections made (section "Review correction of 9ed0524"), awaiting independent review. Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5472,6 +5472,87 @@ The main and transcription suites ran on the final backend; only frontend files 
 - **No undo in the editor.** Render deletion is not an editor operation (Ctrl+Z does not bring it back).
 
 **Review:** submitted for review. M7 is not accepted. M8, Reels & Shorts and Phase 4 were not started.
+
+### Review correction of 9ed0524: older attempts, the selection through a retry, the fmt extension length (awaiting independent review)
+
+The independent review of `9ed0524` accepted the permanent-delete transaction, the owner and sequence checks, the in-use protection, the file cleanup and the Export manager UI in principle. It asked for three corrections, made in one commit on top of `9ed0524`. Earlier commits are not rewritten. The delete is still all or nothing, and the permanent-delete protections are unchanged. M6 graph, audio grouping and Quick preview are not changed.
+
+#### 1. Older attempts of a deleted render can no longer be retried
+
+**The problem:** before the render retry ran in place, a retry made a new job row (`retry_of_job_id` → the attempt it retried). The history lists only the newest row of such a chain. Deleting it set `dismissed_at` on that row only. The older rows were hidden but not dismissed, so a retry of one of them (Processing Queue, or `POST /api/v2/jobs/<id>/retry`) could run and make an export that no history shows.
+
+**The fix:**
+- **The delete takes the whole chain.** `render_job.delete_renders` finds the older attempts of every requested render with a recursive query on `retry_of_job_id` (same owner, `video.render`, not yet dismissed). It treats them exactly like the requested renders, in the same transaction:
+  - one that is not finished refuses the whole request (409 `still_running`);
+  - one with an export has it deleted permanently with the same checks (409 `in_use` refuses everything);
+  - each gets `dismissed_at` and the event "Deleted from the render history by owner (an older attempt of a deleted render)".
+  The response lists them as `older_attempts`.
+- **An older attempt is never queued again.** `retry_in_place` refuses any render that has a newer attempt: 409 `superseded`, "A newer attempt of this render exists: retry that one instead." This also covers chains nobody deleted. Inside the transaction, `requeue_in_tx` now also requires `NOT EXISTS (… retry_of_job_id = jobs.id)`, next to `dismissed_at IS NULL`.
+- **Migration 0008** (`0008_render_chain_dismissed.sql`) marks the chains of renders deleted before this fix. Every finished older attempt of a dismissed render, of the same owner, gets `dismissed_at`. On the owner's database it marked the three older attempts of the cancelled revision 371 render deleted earlier.
+- **Ordinary renders are unchanged.** A render without a chain is retried in place as before, and a deleted render is refused (409 `not_found`) as before.
+
+#### 2. A retried render really leaves the selection
+
+**The problem:** the ticks were a `Set` in `ExportManager`, and `deletable()` only filtered out renders that were running. A ticked render that was retried stayed in the `Set`. When it ended it was ticked again. An open confirmation (tied to the same `Set`) could come back.
+
+**The fix:** the selection is now a reducer, `selection()` in `exportState.ts`. Its state is the ticks and whether the confirmation is open, and `ExportManager` runs it with `useReducer`. Every change to the ticks closes the confirmation. A render leaves the ticks for good when:
+- a retry request for it begins (`retry`, dispatched before the request is sent);
+- a job update says it runs again (`job` with a status that is not finished, from the socket or the retry answer). This also covers a retry started from the Processing Queue;
+- a reloaded list shows it running or no longer lists it (`list`).
+
+When the render ends it is not ticked again. Deleting it needs a new tick, and opening the confirmation needs a new click. A reload that changes nothing keeps an open confirmation open.
+
+#### 3. The `fmt ` extension must be fully present
+
+`render._fmt_block` checked that cbSize is at least 22, but not that the `fmt ` body holds the extension it declares. It now also requires `len(body) >= 18 + cbSize`, so a cache entry claiming a longer extension than it has is rendered again.
+
+#### Files
+
+- **Backend:** `studio_api/video/render_job.py` (chain in `delete_renders`, `superseded` refusal), `studio_api/jobs/repository.py` (`requeue_in_tx` guard), `studio_api/migrations/0008_render_chain_dismissed.sql` (new), `studio_api/video/render.py` (`_fmt_block`).
+- **Frontend:** `features/video/exportState.ts` (`selection`, `NO_SELECTION`), `features/video/ExportManager.tsx` (`useReducer`; `DeleteBar` takes the selection and `dispatch`).
+- **Tests:** `tests/test_render_delete.py` (2 new tests), `tests/test_migrations.py` (schema 8 and a 0008 upgrade test), `tests/test_audio_groups.py` (1 new test), `exportManager.test.ts` (6 new tests), `tests/e2e/phase3_m7_render_flow.py` (step 5d).
+- **Docs:** ARCHITECTURE, PHASE3_PLAN, this report. **Screenshots:** the M7 ones are updated.
+
+#### Tests
+
+| Test | What it shows |
+|---|---|
+| `test_older_attempts_of_a_deleted_render_cannot_be_retried` | Chain a ← b ← c (the history lists c) and an ordinary done render. Before the delete, a retry of a or b gets 409 `superseded`, nothing changed. Deleting c gets `deleted: [c]`, `older_attempts: [a, b]`; all three are dismissed with their events. Retrying any of them (API, which is also the Processing Queue's path) gets 409 `not_found`, and `requeue_in_tx` in a transaction refuses each. Afterwards: status, attempt and output of every attempt unchanged; nothing queued or rendered; the media count and the `exports/` files unchanged; the history still lists only the ordinary render. |
+| `test_an_attempt_with_a_newer_attempt_is_not_requeued` | With no delete at all, `requeue_in_tx` refuses an attempt that has a newer one. The newest attempt is retried in place as usual (same id, attempt 3). |
+| `test_0008_dismisses_the_older_attempts_of_deleted_renders` | A database at schema 7 with a deleted chain, an undeleted chain, a lone render and another owner's deleted chain. 0008 dismisses exactly the older attempts of deleted renders (of their own owner). The rest is untouched, and existing `dismissed_at` values stay. |
+| `test_extensible_fmt_must_hold_the_extension_it_declares` | cbSize 22 with a 40-byte body: accepted. cbSize 23 with 40: rejected. cbSize 65535 with 40: rejected. cbSize 30 with a fully present 48-byte body: accepted. cbSize 30 with 46: rejected. cbSize 22 with 48 (padding after it): accepted. Checked through `wav_samples` and `_fmt_block`. |
+
+**Vitest (`selection`, the reducer `ExportManager` runs):**
+- The whole lifecycle, replayed in the order the component dispatches it: tick two renders, open the confirmation, retry one; then queued, validating, scheduled and processing; then completed (once) and failed (once). The retried render is unticked and the confirmation closed from the retry on. It is not ticked again when it ends, can be ticked again only by a new tick, and the confirmation does not come back.
+- A render started again from elsewhere (socket update only) leaves the selection.
+- A reload drops renders that run again or left the list, and keeps an open confirmation when nothing changed.
+- Any change to the ticks closes the confirmation, and a delete clears it.
+- `ExportManager` dispatches into this reducer, and there is no second copy of the ticks.
+
+No DOM test library (jsdom, Testing Library) is installed, and none was added. The rendered component is covered by the browser test below.
+
+**Browser (`phase3_m7_render_flow.py`, step 5d):**
+- A cancelled MOV render is ticked and the delete confirmation opened, then Retry is clicked. At once it is unticked, the confirmation is closed and there is no Delete button.
+- Polled every 100 ms, the page showed it as "processing" until it reached "completed". It was never ticked while running and ended Done, unticked, with no confirmation and no Delete button.
+- A new tick selects it again ("1 selected", "Delete selected (1)").
+
+#### Results
+
+The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_render_delete.py tests/test_render_retry.py tests/test_migrations.py tests/test_permanent_delete.py tests/test_delete_races.py tests/test_audio_groups.py -q -p no:cacheprovider` | **70 passed** |
+| Main suite | **1465 passed, 37 skipped (was 1461; 4 new)** |
+| Transcription tests | **52 passed** |
+| `npx vitest run` | **446 passed in 21 files (was 440)** |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | all exit 0 |
+| `phase3_m7_render_flow.py` (alone) | **53 of 53 checks, no console errors** |
+| The 25 browser suites (`AIKINZ_TEST_ASR=whisper_base`) | **all 25 exit 0, every check passed, 0 console errors** |
+
+Every check in the browser suites passed, with no console errors. The `false` values in the JSON-style suites' output are notes or data, as in earlier runs. The intermittent Quick preview loop-seam race did not appear (`phase3_m6_caption_nav` 21/21). The M7 flow ran alone (53/53) and again in the full run (53/53). Only the M7 screenshots and `e2e-m7-render-results.json` are kept; the other screenshots rewritten by the suites were restored.
+
+**Review:** submitted for independent review. M7 is not accepted. M8, Reels & Shorts and Phase 4 were not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

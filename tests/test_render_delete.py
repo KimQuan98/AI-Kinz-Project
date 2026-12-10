@@ -9,7 +9,9 @@
   * unknown, foreign or already deleted renders → 404; bad input → 400;
   * a deleted render cannot be retried;
   * other renders and later renders of the sequence are unaffected;
-  * deleting the newest attempt of an older attempt chain hides the whole chain.
+  * deleting the newest attempt of an older attempt chain deletes the whole chain:
+    no older attempt can be retried into an export nobody sees (nor before the
+    delete: an attempt with a newer attempt is refused, 409 superseded).
 """
 from __future__ import annotations
 
@@ -178,6 +180,89 @@ def test_deleting_the_newest_attempt_hides_an_older_chain(make_user, worker, cli
     assert [e["job"]["id"] for e in _history(u, sid)] == [newest]
     assert _delete(u, sid, [newest]).status_code == 200
     assert _history(u, sid) == []
+
+
+def test_older_attempts_of_a_deleted_render_cannot_be_retried(make_user, worker, clips):
+    """A chain a <- b <- c made by the old retry (the history lists only c). Before the delete an
+    older attempt is refused (409 superseded); deleting c dismisses b and a too, and no retry of any
+    of them (API, Processing Queue path, in-transaction guard) queues a run, an export or a file."""
+    u = make_user()
+    pid, sid, rev = _seq(u, worker, clips["talk"])
+    a = _queue(u, worker, sid, rev, format="wav")
+    assert u.post(f"/api/v2/jobs/{a}/cancel", base_url=BASE).status_code == 200
+    row = job(worker, a)
+    inputs = [r["media_id"] for r in worker.conn.execute("SELECT media_id FROM job_inputs WHERE job_id=?", (a,))]
+    chain = [a]
+    for n in (2, 3):                                         # what the old retry made
+        j = repo.create_job(worker.conn, u.id, render_job.TYPE, json.loads(row["config_json"]), inputs,
+                            row["project_id"], retry_of=chain[-1], attempt=n)
+        worker.conn.execute("UPDATE jobs SET status=? WHERE id=?", ("failed" if n == 2 else "cancelled", j))
+        chain.append(j)
+    _, b, c = chain
+    keep = _queue(u, worker, sid, rev, quality="small")      # an ordinary render, done: kept
+    assert drain(worker, RENDER) == [keep]
+    assert [e["job"]["id"] for e in _history(u, sid)] == [keep, c]
+
+    def retry(j):
+        return u.post(f"/api/v2/jobs/{j}/retry", base_url=BASE)
+
+    def state():
+        return {j: (job(worker, j)["status"], job(worker, j)["attempt"], job(worker, j)["output_media_id"])
+                for j in chain}
+    media = lambda: worker.conn.execute("SELECT COUNT(*) FROM media_assets WHERE owner_user_id=?",  # noqa: E731
+                                        (u.id,)).fetchone()[0]
+    before, n_media, files = state(), media(), _export_files(u, pid)
+    # before the delete: the hidden older attempts are refused, the newest is not touched
+    for j in (a, b):
+        r = retry(j)
+        assert r.status_code == 409 and r.get_json()["code"] == "superseded", r.get_data(as_text=True)
+    assert state() == before
+    # the delete takes the whole chain
+    r = _delete(u, sid, [c])
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()["deleted"] == [c] and r.get_json()["older_attempts"] == [a, b]
+    assert all(job(worker, j)["dismissed_at"] for j in chain)
+    assert worker.conn.execute("SELECT COUNT(*) FROM job_events WHERE job_id IN (?,?) AND message LIKE"
+                               " '%older attempt of a deleted render%'", (a, b)).fetchone()[0] == 2
+    assert [e["job"]["id"] for e in _history(u, sid)] == [keep]
+    for j in chain:                                          # API (and the Processing Queue's retry)
+        r = retry(j)
+        assert r.status_code == 409 and r.get_json()["code"] == "not_found", r.get_data(as_text=True)
+    for j in chain:                                          # the guard inside the transaction
+        try:
+            with repo.transaction(worker.conn):
+                repo.requeue_in_tx(worker.conn, j, u.id, "test")
+            raise AssertionError("requeued a deleted attempt")
+        except repo.InvalidTransition:
+            pass
+    assert state() == before
+    assert drain(worker, RENDER) == []                       # nothing queued, nothing rendered
+    assert media() == n_media and _export_files(u, pid) == files
+    assert [e["job"]["id"] for e in _history(u, sid)] == [keep]
+    assert retry(keep).status_code == 409                    # a done render: unchanged rule
+
+
+def test_an_attempt_with_a_newer_attempt_is_not_requeued(make_user, worker, clips):
+    """The in-transaction guard alone (no dismissed_at): an older attempt is never queued again."""
+    u = make_user()
+    _pid, sid, rev = _seq(u, worker, clips["talk"])
+    a = _queue(u, worker, sid, rev, format="wav")
+    assert u.post(f"/api/v2/jobs/{a}/cancel", base_url=BASE).status_code == 200
+    row = job(worker, a)
+    newer = repo.create_job(worker.conn, u.id, render_job.TYPE, json.loads(row["config_json"]), [],
+                            row["project_id"], retry_of=a, attempt=2)
+    worker.conn.execute("UPDATE jobs SET status='failed' WHERE id=?", (newer,))
+    try:
+        with repo.transaction(worker.conn):
+            repo.requeue_in_tx(worker.conn, a, u.id, "test")
+        raise AssertionError("requeued an older attempt")
+    except repo.InvalidTransition:
+        pass
+    assert job(worker, a)["status"] == "cancelled" and job(worker, a)["attempt"] == 1
+    # the newest attempt itself is retried in place as usual
+    r = u.post(f"/api/v2/jobs/{newer}/retry", base_url=BASE)
+    assert r.status_code == 200 and r.get_json()["job_id"] == newer, r.get_data(as_text=True)
+    assert job(worker, newer)["status"] == "queued" and job(worker, newer)["attempt"] == 3
 
 
 def test_an_export_in_use_is_refused_and_nothing_is_deleted(make_user, worker, clips):

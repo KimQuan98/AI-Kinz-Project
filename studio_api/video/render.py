@@ -285,7 +285,8 @@ def _fmt_block(body: bytes) -> int:
     """The block alignment of a complete fmt chunk body, or -1 when the format is not one this module
     reads: PCM (1) or IEEE float (3), directly or as WAVE_FORMAT_EXTENSIBLE with the PCM or float subtype
     GUID. The sample rate must be above 0, the byte rate must equal rate × block alignment, and the block
-    alignment must equal channels × bits per sample ÷ 8 for a supported container size."""
+    alignment must equal channels × bits per sample ÷ 8 for a supported container size. An extensible
+    fmt must hold the whole extension it declares (cbSize at least 22, and 18 + cbSize bytes present)."""
     tag, channels, rate, brate, align, bits = struct.unpack("<HHIIHH", body[:16])
     if tag == _WAVE_EXTENSIBLE:
         # FFmpeg writes this for more than 2 channels, PCM wider than 16 bits or rates above 48 kHz
@@ -294,7 +295,7 @@ def _fmt_block(body: bytes) -> int:
             return -1
         cb, valid, mask = struct.unpack("<HHI", body[16:24])
         sub = body[24:40]
-        if cb < 22 or sub[4:] != _GUID_TAIL:
+        if cb < 22 or len(body) < 18 + cb or sub[4:] != _GUID_TAIL:
             return -1
         tag = struct.unpack("<I", sub[:4])[0]
         if not 1 <= valid <= bits or bin(mask).count("1") > channels:

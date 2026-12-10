@@ -520,6 +520,11 @@ def retry_in_place(conn, row, owner: int) -> str:
     jid = row["id"]
     if row["dismissed_at"]:
         raise repo.RetryRefused("This render was deleted, so it cannot run again.", "not_found", 409)
+    if conn.execute("SELECT 1 FROM jobs WHERE retry_of_job_id=? AND owner_user_id=?", (jid, owner)).fetchone():
+        # An older attempt of a chain made by the earlier retry: the history lists only the
+        # newest attempt, so a new run of this one would make an export nobody sees.
+        raise repo.RetryRefused("A newer attempt of this render exists: retry that one instead.",
+                                "superseded", 409)
     cfg = json.loads(row["config_json"])
     try:
         srow, doc = load_revision(conn, owner, cfg["sequence_id"], int(cfg["revision"]))
@@ -617,7 +622,9 @@ def delete_renders(conn, owner: int, sid: str, job_ids) -> dict:
     project item (media_delete.purge_in_tx): refused (409 in_use) while a sequence or a
     running job uses it; the rows are marked in this transaction and the files are removed
     after it commits. The job row stays (Processing Queue, job events) with dismissed_at
-    set. Older attempt rows of the same render (the earlier retry) stay hidden, as before."""
+    set. The older attempts of a deleted render (a chain of rows made by the earlier retry,
+    retry_of_job_id; the history lists only the newest) are deleted with it, in the same way
+    and with the same checks, so none of them can be retried into an export nobody sees."""
     from .. import media_delete
     if (not isinstance(job_ids, list) or not job_ids or len(job_ids) > MAX_DELETE
             or not all(isinstance(j, str) and _JOB_ID.fullmatch(j) for j in job_ids)):
@@ -635,11 +642,24 @@ def delete_renders(conn, owner: int, sid: str, job_ids) -> dict:
             (*ids, owner, TYPE, sid)).fetchall()
         if len(rows) != len(ids):
             raise RenderRefused("A render was not found; reload the list and try again.", "not_found", 404)
-        busy = [r["id"] for r in rows if r["status"] not in repo.TERMINAL]
+        # older attempts of these renders (retry_of_job_id chains), not already deleted
+        older = conn.execute(
+            f"WITH RECURSIVE anc(id) AS ("
+            f"  SELECT retry_of_job_id FROM jobs WHERE id IN ({marks}) AND owner_user_id=?"
+            f"   AND retry_of_job_id IS NOT NULL"
+            f"  UNION SELECT j.retry_of_job_id FROM jobs j JOIN anc ON j.id=anc.id"
+            f"   WHERE j.owner_user_id=? AND j.retry_of_job_id IS NOT NULL)"
+            f" SELECT j.id, j.status, j.output_media_id, m.purged_at FROM jobs j JOIN anc ON j.id=anc.id"
+            f" LEFT JOIN media_assets m ON m.id=j.output_media_id AND m.owner_user_id=j.owner_user_id"
+            f" WHERE j.owner_user_id=? AND j.type=? AND j.dismissed_at IS NULL"
+            f"   AND j.id NOT IN ({marks}) ORDER BY j.created_at",
+            (*ids, owner, owner, owner, TYPE, *ids)).fetchall()
+        older_ids = {r["id"] for r in older}
+        busy = [r["id"] for r in (*rows, *older) if r["status"] not in repo.TERMINAL]
         if busy:
             raise RenderRefused("A render is still waiting or rendering: cancel it first, then delete it.",
                                 "still_running", 409, job_ids=busy)
-        for r in rows:
+        for r in (*rows, *older):
             if r["output_media_id"] and r["purged_at"] is None:
                 try:
                     purges.append(media_delete.purge_in_tx(conn, owner, r["output_media_id"]))
@@ -650,13 +670,15 @@ def delete_renders(conn, owner: int, sid: str, job_ids) -> dict:
                     pass                                      # already gone
             conn.execute("UPDATE jobs SET dismissed_at=?, updated_at=? WHERE id=? AND owner_user_id=?",
                          (now, now, r["id"], owner))
-            repo.add_event(conn, r["id"], r["status"], None, None, "Deleted from the render history by owner")
+            repo.add_event(conn, r["id"], r["status"], None, None, "Deleted from the render history by owner"
+                           + (" (an older attempt of a deleted render)" if r["id"] in older_ids else ""))
     freed = pending = 0
     for p in purges:
         out = media_delete.finish_purge(owner, p)
         freed += out["freed_bytes"]
         pending += out["pending_files"]
-    return {"deleted": [r["id"] for r in rows], "files_deleted": sum(len(p.rows) for p in purges),
+    return {"deleted": [r["id"] for r in rows], "older_attempts": [r["id"] for r in older],
+            "files_deleted": sum(len(p.rows) for p in purges),
             "freed_bytes": freed, "pending_files": pending}
 
 

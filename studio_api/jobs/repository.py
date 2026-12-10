@@ -283,7 +283,8 @@ def requeue_in_tx(conn, job_id: str, owner_id: int, message: str) -> int:
         " cancel_requested=0, finished_at=NULL, result_json=NULL, expected_output_relpath=NULL,"
         " attempt=attempt+1, updated_at=? WHERE id=? AND owner_user_id=?"
         " AND status IN ('failed', 'cancelled', 'interrupted') AND output_media_id IS NULL"
-        " AND dismissed_at IS NULL RETURNING attempt", (utcnow(), job_id, owner_id)).fetchone()
+        " AND dismissed_at IS NULL AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.retry_of_job_id=jobs.id)"
+        " RETURNING attempt", (utcnow(), job_id, owner_id)).fetchone()
     if not cur:
         raise InvalidTransition("This job is already queued or running again.")
     add_event(conn, job_id, "queued", 0, None, f"{message} (attempt {cur['attempt']})")

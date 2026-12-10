@@ -512,6 +512,26 @@ def test_wav_samples_reads_only_consistent_pcm_and_float_formats(tmp_path):
         assert render.wav_samples(p) == -1, k
 
 
+def test_extensible_fmt_must_hold_the_extension_it_declares(tmp_path):
+    """cbSize is the length of the extension after the 18-byte base: the fmt body must hold all of it."""
+    data = bytes(8 * 100)                                    # 100 stereo float frames
+    ext = (32, 0x3, 3, _SUB_TAIL)
+    cases = {                                                # name: (fmt body, expected frames)
+        "cb22_body40": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=22), 100),
+        "cb23_body40": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=23), -1),
+        "cb65535_body40": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=65535), -1),
+        "cb30_body48": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=30) + bytes(8), 100),   # longer, fully present
+        "cb30_body46": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=30) + bytes(6), -1),    # 2 bytes short
+        "cb22_body48": (_fmt(0xFFFE, 2, 48000, 32, ext=ext, cb=22) + bytes(8), 100),   # padding after it
+    }
+    for name, (f, want) in cases.items():
+        assert len(f) == {"cb30_body48": 48, "cb30_body46": 46, "cb22_body48": 48}.get(name, 40), name
+        p = tmp_path / f"{name}.wav"
+        p.write_bytes(_wav_bytes(f, data))
+        assert render.wav_samples(p) == want, name
+        assert render._fmt_block(f) == (8 if want > 0 else -1), name
+
+
 def test_cache_entries_with_complete_but_invalid_fmt_metadata_are_rendered_again(fx, tmp_path):
     t0, clip = 600 * US, 45_000
     d = _rebuild_doc(80, clip, t0)

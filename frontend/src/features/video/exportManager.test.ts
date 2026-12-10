@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { RenderEntry } from '../../types/video'
-import { RetryGate, applyJob, canDelete, canRetry, deletable, deleteSummary } from './exportState'
+import { NO_SELECTION, RetryGate, applyJob, canDelete, canRetry, deletable, deleteSummary, selection } from './exportState'
+import type { Selection, SelectionAction } from './exportState'
 
 // Export manager (owner follow-up after M7): Retry runs the same render again,
 // so its entry is updated in place; one retry request per render at a time;
@@ -115,6 +116,82 @@ describe('deleting renders from the history', () => {
     expect(src).toMatch(/aria-label="Confirm delete"/)
     expect(src).toMatch(/'Delete permanently'/)
     expect(src).toMatch(/api\.deleteRenders\(sequenceId, jobIds\)/)
+  })
+})
+
+describe('the delete selection through a retry (the reducer the Export manager runs)', () => {
+  // Replays what ExportManager dispatches, in order: ticks, the confirmation, retry() (retry, then
+  // the answer's job), socket job updates, and load() after each end (list).
+  const run = (s: Selection, ...acts: SelectionAction[]) => acts.reduce(selection, s)
+  const ids = (s: Selection) => [...s.checked].sort()
+  const lifecycle = (end: 'completed' | 'failed') => {
+    const list0 = [entry('a', 'failed'), entry('b', 'cancelled'), entry('c', 'completed')]
+    let s = run(NO_SELECTION, { type: 'toggle', id: 'a' }, { type: 'toggle', id: 'b' }, { type: 'confirm' })
+    expect(ids(s)).toEqual(['a', 'b'])
+    expect(s.confirming).toBe(true)
+    // the owner retries a while it is ticked and the confirmation is open
+    s = run(s, { type: 'retry', id: 'a' })
+    expect(ids(s)).toEqual(['b'])                                        // really unticked
+    expect(s.confirming).toBe(false)                                     // the confirmation closed
+    s = run(s, { type: 'job', id: 'a', status: 'queued' })               // the retry answer
+    let list = applyJob(list0, { id: 'a', status: 'queued' })
+    s = run(s, { type: 'list', list })
+    expect(deletable(s.checked, list, new Set())).toEqual(['b'])
+    for (const st of ['validating', 'scheduled', 'processing'] as const) {        // socket updates while it runs
+      list = applyJob(list, { id: 'a', status: st })
+      s = run(s, { type: 'job', id: 'a', status: st }, { type: 'list', list })
+      expect(ids(s)).toEqual(['b'])
+      expect(s.confirming).toBe(false)
+    }
+    // it ends: the socket event, then load()
+    list = applyJob(list, { id: 'a', status: end })
+    s = run(s, { type: 'job', id: 'a', status: end }, { type: 'list', list })
+    expect(ids(s)).toEqual(['b'])                                        // not ticked again
+    expect(s.confirming).toBe(false)                                     // no confirmation comes back
+    expect(deletable(s.checked, list, new Set())).toEqual(['b'])
+    expect(canDelete(end, false)).toBe(true)                             // it can be ticked again...
+    s = run(s, { type: 'toggle', id: 'a' })                              // ...only by a new tick
+    expect(deletable(s.checked, list, new Set())).toEqual(['a', 'b'])
+    expect(s.confirming).toBe(false)
+  }
+  it('selection → retry → queued/running → completed: the render is unticked for good', () => lifecycle('completed'))
+  it('selection → retry → queued/running → failed: the render is unticked for good', () => lifecycle('failed'))
+
+  it('a render started again from elsewhere (socket only, e.g. the Processing Queue) leaves the selection', () => {
+    let s = run(NO_SELECTION, { type: 'set', ids: ['a', 'b'] }, { type: 'confirm' })
+    s = run(s, { type: 'job', id: 'a', status: 'queued' })
+    expect(ids(s)).toEqual(['b'])
+    expect(s.confirming).toBe(false)
+    s = run(s, { type: 'job', id: 'a', status: 'cancelled' })
+    expect(ids(s)).toEqual(['b'])
+  })
+
+  it('a reloaded list drops renders that run again or left it, and keeps an open confirmation when nothing changed', () => {
+    let s = run(NO_SELECTION, { type: 'set', ids: ['a', 'b', 'c'] }, { type: 'confirm' })
+    const same = run(s, { type: 'list', list: [entry('a', 'failed'), entry('b', 'cancelled'), entry('c', 'completed')] })
+    expect(same).toBe(s)                                                 // unchanged: still confirming
+    s = run(s, { type: 'list', list: [entry('a', 'processing'), entry('b', 'cancelled')] })
+    expect(ids(s)).toEqual(['b'])
+    expect(s.confirming).toBe(false)
+  })
+
+  it('any change to the ticks closes the confirmation; a delete clears the selection', () => {
+    const open = run(NO_SELECTION, { type: 'set', ids: ['a', 'b'] }, { type: 'confirm' })
+    expect(run(open, { type: 'toggle', id: 'c' }).confirming).toBe(false)
+    expect(run(open, { type: 'set', ids: [] }).confirming).toBe(false)
+    expect(run(open, { type: 'cancel' }).confirming).toBe(false)
+    expect(run(NO_SELECTION, { type: 'confirm' }).confirming).toBe(false)   // nothing ticked: no confirmation
+    expect(run(open, { type: 'retry', id: 'z' })).toBe(open)               // an unticked render: nothing changes
+    expect(run(open, { type: 'deleted' })).toEqual(NO_SELECTION)
+  })
+
+  it('ExportManager runs this reducer: retry and job updates dispatch into it', () => {
+    const src = readFileSync(fileURLToPath(new URL('./ExportManager.tsx', import.meta.url)), 'utf8')
+    expect(src).toMatch(/useReducer\(selection, NO_SELECTION\)/)
+    expect(src).toMatch(/if \(!gate\.current\.begin\(id\)\) return\s+dispatch\(\{ type: 'retry', id \}\)/)
+    expect(src).toMatch(/dispatch\(\{ type: 'job', id: j\.id, status: j\.status \}\)/)
+    expect(src).toMatch(/dispatch\(\{ type: 'list', list: r\.renders \}\)/)
+    expect(src).not.toMatch(/useState<Set<string>>/)                    // no second copy of the ticks
   })
 })
 

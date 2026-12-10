@@ -38,8 +38,8 @@ def _media(c, owner, pid, rel=None):
 
 def test_fresh_migration_and_pragmas(tmp_path):
     c = db.connect(tmp_path / "s.db")
-    assert db.migrate(c) == [1, 2, 3, 4, 5, 6, 7]
-    assert db.schema_version(c) == 7
+    assert db.migrate(c) == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert db.schema_version(c) == 8
     assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert c.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
@@ -55,7 +55,7 @@ def test_fresh_migration_and_pragmas(tmp_path):
 
 def test_migration_twice_is_safe(conn):
     assert db.migrate(conn) == []
-    assert db.schema_version(conn) == 7
+    assert db.schema_version(conn) == 8
 
 
 def test_failed_migration_is_rolled_back(tmp_path, monkeypatch):
@@ -127,6 +127,41 @@ def test_media_constraints(conn):
                      (_id(), 1, pid, "original", "document", "media/1/d.pdf", 1, db.utcnow()))
 
 
+def test_0008_dismisses_the_older_attempts_of_deleted_renders(tmp_path, monkeypatch):
+    """Renders deleted under 0007 left their older attempts (retry_of_job_id chain) undismissed:
+    0008 marks every finished older attempt of a dismissed render, and nothing else."""
+    mig = tmp_path / "migs"
+    mig.mkdir()
+    for p in sorted(db.MIGRATIONS_DIR.glob("000[1-7]_*.sql")):
+        shutil.copy(p, mig / p.name)
+    monkeypatch.setattr(db, "MIGRATIONS_DIR", mig)
+    c = db.connect(tmp_path / "s.db")
+    assert db.migrate(c) == [1, 2, 3, 4, 5, 6, 7]
+    now = db.utcnow()
+
+    def job(owner, pid, status="cancelled", parent=None, dismissed=None, type_="video.render"):
+        jid = _id()
+        c.execute("INSERT INTO jobs(id, owner_user_id, project_id, type, status, retry_of_job_id, dismissed_at,"
+                  " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (jid, owner, pid, type_, status, parent, dismissed, now, now))
+        return jid
+    p3, p4 = _project(c, 3), _project(c, 4)
+    a = job(3, p3, "failed")                                 # a <- b <- c, c deleted under 0007
+    b = job(3, p3, "cancelled", a)
+    cc = job(3, p3, "interrupted", b, dismissed=now)
+    x = job(3, p3, "failed")                                 # x <- y, y still listed: untouched
+    y = job(3, p3, "cancelled", x)
+    lone = job(3, p3, "cancelled")                           # an ordinary render: untouched
+    o1 = job(4, p4, "failed")                                # another owner's chain, deleted: its own
+    o2 = job(4, p4, "failed", o1, dismissed=now)
+    monkeypatch.undo()
+    assert db.migrate(c) == [8]
+    got = {r["id"]: r["dismissed_at"] for r in c.execute("SELECT id, dismissed_at FROM jobs")}
+    assert all(got[j] for j in (a, b, cc, o1, o2))
+    assert not any(got[j] for j in (x, y, lone))
+    assert got[cc] == now and got[o2] == now                 # already deleted: unchanged
+
+
 def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
     """A Phase 1 database (schema 1, with data) upgrades to the latest schema without loss."""
     mig = tmp_path / "migs"
@@ -138,7 +173,7 @@ def test_upgrade_from_phase1_database(tmp_path, monkeypatch):
     pid = _project(c, 3)
     mid = _media(c, 3, pid)
     monkeypatch.undo()
-    assert db.migrate(c) == [2, 3, 4, 5, 6, 7]
+    assert db.migrate(c) == [2, 3, 4, 5, 6, 7, 8]
     assert c.execute("SELECT id FROM media_assets WHERE id=?", (mid,)).fetchone()
     c.execute("INSERT INTO image_analyses(id, owner_user_id, media_id, analyzer_version, result_json,"
               " created_at) VALUES (?,?,?,?,?,?)", (_id(), 3, mid, 1, "{}", db.utcnow()))
