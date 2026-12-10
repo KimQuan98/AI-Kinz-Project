@@ -573,8 +573,15 @@
 .render-form .select { width: 100%; }
 .rr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .render-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.render-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card); }
+.render-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card); }
 .rr-info { display: grid; gap: 6px; min-width: 0; }
+.rr-check:disabled { cursor: not-allowed; opacity: 0.35; }
+.rh-bulk { display: grid; gap: 8px; }
+.rh-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 28px; }
+.rh-confirm { display: grid; gap: 8px; border: 1px solid var(--error-soft, rgba(255, 107, 107, 0.4)); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--error) 8%, var(--card)); }
+.rh-confirm p { margin: 0; }
+.rh-files { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.rr-file { overflow-wrap: anywhere; }
 .rr-actions { justify-content: flex-end; flex-wrap: wrap; max-width: 380px; }
 @media (max-width: 760px) {
   .dialog-backdrop:has(.export-manager) { padding: 0; }
@@ -583,8 +590,8 @@
   .em-new, .em-history { min-height: auto; }
   .em-new { overflow: visible; border-right: 0; padding-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
   .em-history .render-list { overflow: visible; }
-  .render-row { grid-template-columns: 1fr; }
-  .rr-actions { justify-content: flex-start; max-width: none; }
+  .render-row { grid-template-columns: auto minmax(0, 1fr); }
+  .rr-actions { grid-column: 2; justify-content: flex-start; max-width: none; }
 }
 .render-row[data-status='failed'], .render-row[data-status='interrupted'] { border-color: color-mix(in srgb, var(--error) 45%, var(--line)); }
 .rr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }

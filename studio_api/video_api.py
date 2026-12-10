@@ -37,6 +37,8 @@ state-changing request, and other users' sequences answer 404.
   POST /api/v2/sequences/<sid>/render          ({revision, settings} → 202 job; 409 needs_analysis /
                                                 media_removed; 422 invalid settings)
   GET  /api/v2/sequences/<sid>/renders         (render history: jobs, revisions, settings, outputs)
+  POST /api/v2/sequences/<sid>/renders/delete  ({job_ids} → deletes finished renders and their exports for good;
+                                                409 still_running / in_use)
   POST /api/v2/sequences/<sid>/preview         ({revision, range?} → 202 job: Rendered preview, light lane)
   GET  /api/v2/previews/<key>                  (the caller's own preview file; Range; no-store)
   POST /api/v2/media/<mid>/stabilize           (202 job: a stabilised version of the video; 422 unavailable)
@@ -1040,6 +1042,22 @@ def list_renders(sid):
     if not row:
         return err("Sequence not found.", 404)
     return jsonify({"renders": rj.history(db(), current_owner_id(), sid)})
+
+
+@bp.post("/sequences/<sid>/renders/delete")
+def delete_renders(sid):
+    from .video import render_job as rj
+    row = _sequence_or_404(sid)
+    if not row:
+        return err("Sequence not found.", 404)
+    body, bad = _json_body(("job_ids",), ("job_ids",))
+    if bad:
+        return bad
+    try:
+        out = rj.delete_renders(db(), current_owner_id(), sid, body["job_ids"])
+    except rj.RenderRefused as exc:
+        return _refused(exc)
+    return jsonify({"ok": True, **out})
 
 
 @bp.post("/sequences/<sid>/preview")

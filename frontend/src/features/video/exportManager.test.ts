@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { RenderEntry } from '../../types/video'
-import { RetryGate, applyJob, canRetry } from './exportState'
+import { RetryGate, applyJob, canDelete, canRetry, deletable, deleteSummary } from './exportState'
 
 // Export manager (owner follow-up after M7): Retry runs the same render again,
 // so its entry is updated in place; one retry request per render at a time;
@@ -68,5 +68,60 @@ describe('Export placement', () => {
     expect(bar).toMatch(/aria-label="Export"[\s\S]*<Upload size=\{14\} \/><span className="sa-label"> Export<\/span><\/Button>/)
     expect(bar).toMatch(/<ExportManager /)
     expect(page.match(/<ExportManager /g)).toHaveLength(1)
+  })
+})
+
+describe('deleting renders from the history', () => {
+  const done = (id: string, size: number, removed = false): RenderEntry => ({ ...entry(id, 'completed'),
+    output: { media_id: `m${id}`, filename: `${id}.mp4`, size_bytes: size, removed, url: '' } })
+
+  it('only finished renders with no retry request open can be ticked', () => {
+    for (const s of ['completed', 'failed', 'cancelled', 'interrupted']) {
+      expect(canDelete(s, false)).toBe(true)
+      expect(canDelete(s, true)).toBe(false)
+    }
+    for (const s of ['queued', 'validating', 'scheduled', 'processing']) expect(canDelete(s, false)).toBe(false)
+  })
+
+  it('the selection keeps list order and drops renders that started again or left the list', () => {
+    const list = [done('a', 10), entry('b', 'failed'), entry('c', 'processing'), entry('d', 'cancelled')]
+    const ticked = new Set(['d', 'c', 'a', 'gone', 'b'])
+    expect(deletable(ticked, list, new Set())).toEqual(['a', 'b', 'd'])
+    expect(deletable(ticked, list, new Set(['b']))).toEqual(['a', 'd'])            // b is being retried
+    const retried = applyJob(list, { id: 'd', status: 'queued' })
+    expect(deletable(ticked, retried, new Set())).toEqual(['a', 'b'])
+  })
+
+  it('the confirmation counts the exported files that will be deleted for good', () => {
+    const list = [done('a', 2_000_000), done('b', 500_000), done('x', 9, true), entry('c', 'failed')]
+    expect(deleteSummary(['a', 'b', 'x', 'c'], list)).toEqual({ renders: 4, files: 2, bytes: 2_500_000, names: ['a.mp4', 'b.mp4'] })
+    expect(deleteSummary(['c'], list)).toEqual({ renders: 1, files: 0, bytes: 0, names: [] })
+  })
+
+  it('each render says whether it has a file in the Project column, and the confirmation names the files', () => {
+    const src = readFileSync(fileURLToPath(new URL('./ExportManager.tsx', import.meta.url)), 'utf8')
+    expect(src).toMatch(/File in the Project column:/)
+    expect(src).toMatch(/No file was produced\./)
+    expect(src).toMatch(/never produced a file'}, so nothing in the Project column is deleted/)
+    expect(src).toMatch(/aria-label="Files to delete"/)
+    expect(src).toMatch(/const name = `\$\{STATUS_LABEL\[j\.status\]/)
+  })
+
+  it('the Export manager has Select all, per-render checkboxes and a confirmed permanent delete', () => {
+    const src = readFileSync(fileURLToPath(new URL('./ExportManager.tsx', import.meta.url)), 'utf8')
+    expect(src).toMatch(/aria-label="Select all finished renders"/)
+    expect(src).toMatch(/aria-label=\{`Select \$\{name\}`\}/)
+    expect(src).toMatch(/Delete selected \(\{ticked\.length\}\)/)
+    expect(src).toMatch(/aria-label="Confirm delete"/)
+    expect(src).toMatch(/'Delete permanently'/)
+    expect(src).toMatch(/api\.deleteRenders\(sequenceId, jobIds\)/)
+  })
+})
+
+describe('AI Assistant tabs', () => {
+  it('stay on one row', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../styles/global.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\.assist \.tabs \{[^}]*flex-wrap: nowrap/)
+    expect(css).not.toMatch(/\.assist \.tabs \{[^}]*flex-wrap: wrap/)
   })
 })

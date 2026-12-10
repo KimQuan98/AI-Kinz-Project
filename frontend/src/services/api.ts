@@ -330,6 +330,9 @@ export const api = {
   startRender: (sequenceId: string, revision: number, settings: RenderSettings) =>
     request<{ job_id: string; job: Job; settings: RenderSettings }>('POST', `/api/v2/sequences/${sequenceId}/render`, { revision, settings }),
   renders: (sequenceId: string) => request<{ renders: RenderEntry[] }>('GET', `/api/v2/sequences/${sequenceId}/renders`),
+  deleteRenders: (sequenceId: string, jobIds: string[]) =>
+    request<{ ok: true; deleted: string[]; files_deleted: number; freed_bytes: number; pending_files: number }>(
+      'POST', `/api/v2/sequences/${sequenceId}/renders/delete`, { job_ids: jobIds }),
   /** Rendered preview of a saved revision (202 → a light-lane job whose result names the file). */
   startPreview: (sequenceId: string, revision: number, range?: { in_us: number; out_us: number }) =>
     request<{ job_id: string; job: Job }>('POST', `/api/v2/sequences/${sequenceId}/preview`, range ? { revision, range } : { revision }),

@@ -321,8 +321,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* assistant panel: compact tabs so every label fits */
-.assist .tabs { gap: 0; flex-wrap: wrap; }   /* M7: six video tabs wrap to a second row rather than squeeze */
-.assist .tab { padding: 8px 7px; font-size: 12.5px; flex: none; }
+.assist .tabs { gap: 0; flex-wrap: nowrap; }   /* the five assistant tabs share one row */
+.assist .tab { padding: 8px 4px; font-size: 12.5px; flex: 1 1 auto; white-space: nowrap; text-align: center; }
 .version-chip { white-space: nowrap; }
 
 /* upload progress (Image + Video Studio rail) */

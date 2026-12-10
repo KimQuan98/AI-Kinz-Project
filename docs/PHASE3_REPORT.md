@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"); owner-approved follow-up made (section "Follow-up after M7: Export manager and render retry"), awaiting independent review. Not accepted. |
+| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"); owner-approved follow-up made (section "Follow-up after M7: Export manager and render retry"), awaiting independent review; second owner request made (section "Follow-up after M7 (2)": assistant tabs on one row, deleting renders), awaiting independent review. Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5382,6 +5382,96 @@ Notes on the results:
 - **Narrow layout.** Below 760 px the manager is full screen with one scrolling column. It was checked at 700 × 900 px; phone sizes were not tested separately.
 
 **Review:** submitted for independent review. M7 is not accepted. M8, Reels & Shorts and Phase 4 were not started.
+
+### Follow-up after M7 (2): assistant tabs on one row, deleting renders (owner request, awaiting review)
+
+After the Export manager follow-up, the owner asked for two more changes:
+- the AI Assistant tabs on one row instead of two;
+- deleting renders from the Export manager's "Renders of this sequence" with checkboxes.
+
+The owner chose what deletion does to an exported file: it is **deleted permanently**. The alternatives offered were a restorable removal or clearing only the list entry. Implemented on top of `1c20e5d`. M7 itself is unchanged and is still not accepted.
+
+#### AI Assistant tabs on one row
+
+`.assist .tabs` no longer wraps. The five tabs (Inspector, Analyze, Auto Edit, Captions, Audio) share the row: each tab is 4 px of padding either side and grows to fill the width. Browser-checked at 1280 × 800, 1400 × 900, 1600 × 1000 and 1920 × 1080: one row, nothing scrolled out of view.
+
+#### Deleting renders
+
+**Frontend (Export manager):**
+- Every render has a checkbox, named "Select <status> <format> render, revision N".
+- Each finished render says whether it owns a project file: "File in the Project column: <name>" or "No file was produced." This was added after the owner tried it out. Two revision 371 renders looked alike: a cancelled one with no file and a done one. The owner deleted the cancelled one and expected the done one's export to leave the Project column.
+- The checkbox is disabled while the render is waiting or rendering, or while a retry request for it is open. A render that starts again drops out of the selection.
+- Above the list: "Select all" (it can show a partial selection), "N selected", "Clear" and "Delete selected (N)".
+- "Delete selected" opens a confirmation in the list (not a second dialog), with the focus on its button. It says how many renders are deleted and how many exported files, with their total size, will be deleted permanently ("This cannot be undone."). It lists the names of the files to delete. For renders with no file it says "This render never produced a file, so nothing in the Project column is deleted."
+- Cancel keeps everything. Any change to the ticks closes the confirmation, so it always describes what will be deleted.
+- After a delete, the list and the project's media (the rail) are reloaded. A refusal is shown in the history.
+
+**Backend:** `POST /api/v2/sequences/<sid>/renders/delete` with `{"job_ids": [...]}` (1–100 ids), in `render_job.delete_renders`. It runs in one `BEGIN IMMEDIATE` transaction and is all or nothing:
+- **What can be deleted:** each render must be the owner's, a `video.render` of this sequence, and still listed. Otherwise 404 and nothing is deleted. A render that is waiting or rendering is refused: 409 `still_running` with its id. The runner therefore never loses the row of a job it is running.
+- **The export:** a done render's export is deleted permanently by the existing permanent-delete code. `purge_media` was split, without changing its behaviour, into `purge_in_tx` (the checks and row updates, in the caller's transaction) and `finish_purge` (stop cache jobs, remove the files after the commit). `purge_media` is these two steps, as before.
+- **In use:** while a sequence or a running job uses the export, the request is refused with 409 `in_use`, the render's id and the usual message ("This file is used in …"). Nothing is deleted.
+- **Already deleted:** an export already deleted permanently from the project does not block the render's deletion.
+- **What stays:** the job row (Processing Queue, job events) and its `renders` row, as for any permanent delete. The job gets `dismissed_at` (migration 0007, `ALTER TABLE jobs ADD COLUMN dismissed_at TEXT`) and the event "Deleted from the render history by owner". The history leaves out dismissed renders.
+- **Retry:** a deleted render cannot be retried. `retry_in_place` refuses it with 409, and `requeue_in_tx` also requires `dismissed_at IS NULL` inside the transaction.
+- **Older attempt chains:** deleting the newest attempt of an attempt chain made by the earlier retry hides the whole chain.
+
+#### Files
+
+- **Backend:** `studio_api/migrations/0007_render_history_delete.sql` (new), `studio_api/video/render_job.py` (`delete_renders`, history filter, retry guard), `studio_api/video_api.py` (route), `studio_api/media_delete.py` (`purge_in_tx` / `finish_purge`), `studio_api/jobs/repository.py` (`requeue_in_tx` guard).
+- **Frontend:** `features/video/ExportManager.tsx` (checkboxes, `DeleteBar`), `features/video/exportState.ts` (`canDelete`, `deletable`, `deleteSummary`, `hasFile`), `services/api.ts` (`deleteRenders`), `styles/video-studio.css`, `styles/global.css` (tabs).
+- **Tests:** `tests/test_render_delete.py` (new, 7 tests), `tests/test_migrations.py` (schema version 7), `exportManager.test.ts` (6 new tests), `tests/e2e/phase3_m7_render_flow.py` (step 5c and the tab check).
+- **Screenshots:** `m7-assistant-tabs-one-row.png`, `m7-export-delete-confirm.png` and `m7-export-after-delete.png` (new); the other M7 screenshots are updated.
+- **Not changed:** the Quick preview loop seam, the M6 graph, audio grouping, the permanent-delete checks themselves, the Original download.
+
+#### Tests
+
+**`tests/test_render_delete.py`:**
+
+| Test | What it shows |
+|---|---|
+| `test_delete_several_finished_renders` | A done, a cancelled and a failed render deleted in one request (a repeated id counts once). Another user gets 404. The history keeps only the untouched render. The job rows stay with `dismissed_at` and the event. The export is purged: not in the project, not among removed items, file gone from `exports/`, 404 on download and restore. The `renders` row stays. A second delete of the same render gets 404, including when it is mixed with a valid one. |
+| `test_a_waiting_render_is_refused_and_nothing_is_deleted` | A finished render together with a waiting one: 409 `still_running` naming the waiting one, nothing deleted. After it finishes, both delete. |
+| `test_bad_requests_and_other_sequences` | Empty, non-list, malformed or more than 100 ids, an extra field, or a body that is not an object: 400. A render of another sequence, an unknown id or a non-render job: 404, nothing deleted. An unknown sequence: 404. |
+| `test_a_deleted_render_cannot_be_retried` | Retry of a deleted render: 409, state and attempt unchanged; the in-transaction guard refuses too. A new render is listed as usual. |
+| `test_deleting_the_newest_attempt_hides_an_older_chain` | An attempt chain left by the old retry disappears as a whole. |
+| `test_an_export_in_use_is_refused_and_nothing_is_deleted` | An export used in a sequence: 409 `in_use` naming the render and the sequence. Neither render is deleted, and the file stays. Once the export is no longer used, both delete. |
+| `test_a_done_render_whose_export_was_already_deleted` | The export was deleted permanently from the project first: the render still deletes (0 files). |
+
+**Vitest:** which statuses can be ticked; the selection keeps list order and drops renders that started again, are being retried or have left the list; the confirmation counts only existing export files, with their size and names; each row says whether it has a file; the Export manager has Select all, per-render checkboxes and the confirmed delete; the assistant tabs do not wrap.
+
+**Browser (`phase3_m7_render_flow.py`, new checks):**
+- The assistant tabs share one row at four window sizes.
+- A render just started cannot be ticked. With nothing ticked there is no Delete button.
+- The WAV row reads "File in the Project column: <its file>"; the cancelled MOV row reads "No file was produced."
+- With only the cancelled MOV ticked, the confirmation says it never produced a file and nothing in the Project column is deleted; its button is "Delete". Cancel.
+- Ticking the done WAV and a cancelled MOV shows "2 selected" and a partial "Select all".
+- The confirmation reads "Delete 2 renders from this list? 1 exported file (1.3 MB) will be deleted permanently from the project. This cannot be undone.", lists the file name, and has the focus. Cancel keeps both.
+- Delete permanently sends one request; both entries go. The WAV export is gone from the project (download 404, not among removed items). The other renders and their downloads stay, and no error is shown.
+
+#### Results
+
+The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_render_delete.py tests/test_render_retry.py tests/test_migrations.py tests/test_permanent_delete.py tests/test_delete_races.py -q -p no:cacheprovider` | **49 passed** |
+| Main suite (as above) | **1461 passed, 37 skipped (was 1454 + 7 new)** |
+| Transcription tests (as above) | **52 passed** |
+| `npx vitest run` | **440 passed in 21 files (was 434)** |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | all exit 0 |
+| `phase3_m7_render_flow.py` (alone) | **49 of 49 checks, no console errors** |
+| The 25 browser suites (`AIKINZ_TEST_ASR=whisper_base`) | **all 25 exit 0, every check passed, 0 console errors** |
+
+The main and transcription suites ran on the final backend; only frontend files changed after that run (the file labels on rows and in the confirmation), and the Vitest, tsc, oxlint, build and all browser suites above ran on the final build. In the browser suites every check passed and there were no console errors. The intermittent Quick preview loop-seam race did not appear in this run (`phase3_m6_caption_nav` 21/21). Only the M7 screenshots and `e2e-m7-render-results.json` are kept; the other screenshots rewritten by the suites were restored.
+
+#### Limitations and decisions (for review)
+
+- **Permanent, as the owner chose.** The export file cannot be restored after the confirmation. The job row and `renders` row are kept for the Processing Queue and job events, as with every permanent delete.
+- **All or nothing.** If one ticked render is running, or its export is used in a sequence, nothing is deleted. The message names the reason, and the response names the render.
+- **Renders only.** Exports are still listed as project media. Deleting an export from the media rail leaves its render in the history with "The file was removed from the project." It can now be deleted there too.
+- **No undo in the editor.** Render deletion is not an editor operation (Ctrl+Z does not bring it back).
+
+**Review:** submitted for review. M7 is not accepted. M8, Reels & Shorts and Phase 4 were not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

@@ -169,37 +169,55 @@ def _delete_files(paths: list) -> tuple[int, int]:
 def purge_media(conn, owner: int, media_id: str) -> dict:
     """Permanently delete an item and its family. Raises Blocked or LookupError."""
     with transaction(conn):
-        rows = family(conn, owner, media_id)
-        if not any(r["id"] == media_id for r in rows):
-            raise LookupError("Media not found.")
-        u = usage(conn, owner, media_id)
-        msg = _blocked_message(u)
-        if msg:
-            raise Blocked(msg, u)
-        ids = [r["id"] for r in rows]
-        derivs = _derivative_rows(conn, owner, ids)
-        now = utcnow()
-        q = ",".join("?" * len(ids))
-        running = _cancel_cache_jobs(conn, owner, f"ji.media_id IN ({q})", ids)
-        conn.execute(f"UPDATE media_assets SET deleted_at=COALESCE(deleted_at, ?), purged_at=?"
-                     f" WHERE owner_user_id=? AND id IN ({q})", [now, now, owner, *ids])
-        conn.execute(f"UPDATE versions SET deleted_at=COALESCE(deleted_at, ?)"
-                     f" WHERE owner_user_id=? AND (output_media_id IN ({q}) OR source_media_id IN ({q}))",
-                     [now, owner, *ids, *ids])
-        conn.execute(f"UPDATE projects SET cover_media_id=NULL WHERE owner_user_id=? AND cover_media_id IN ({q})",
-                     [owner, *ids])
-        conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
-        conn.execute(f"DELETE FROM video_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
-        conn.execute(f"DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
-        conn.execute(f"DELETE FROM transcripts WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
-        # Auto Edit plans that refer to a purged file (in their sequence or their evidence)
-        for mid in ids:
-            conn.execute("DELETE FROM cut_plans WHERE owner_user_id=? AND (plan_json LIKE ? OR sequence_id IN"
-                         " (SELECT sequence_id FROM sequence_media WHERE media_id=? AND owner_user_id=?))",
-                         (owner, f"%{mid}%", mid, owner))
-    _stop(running)
-    freed, pending = _delete_files(_paths(owner, list(rows) + list(derivs)))
-    return {"deleted": len(ids), "freed_bytes": freed, "pending_files": pending}
+        p = purge_in_tx(conn, owner, media_id)
+    return finish_purge(owner, p)
+
+
+class Purge:
+    """What purge_in_tx marked: its files are removed by finish_purge after the commit."""
+
+    def __init__(self, rows: list, derivs: list, running: list):
+        self.rows, self.derivs, self.running = rows, derivs, running
+
+
+def finish_purge(owner: int, p: "Purge") -> dict:
+    _stop(p.running)
+    freed, pending = _delete_files(_paths(owner, list(p.rows) + list(p.derivs)))
+    return {"deleted": len(p.rows), "freed_bytes": freed, "pending_files": pending}
+
+
+def purge_in_tx(conn, owner: int, media_id: str) -> "Purge":
+    """The database part of purge_media, inside the caller's transaction (all checks and
+    marks); the caller commits and then calls finish_purge. Raises Blocked or LookupError."""
+    rows = family(conn, owner, media_id)
+    if not any(r["id"] == media_id for r in rows):
+        raise LookupError("Media not found.")
+    u = usage(conn, owner, media_id)
+    msg = _blocked_message(u)
+    if msg:
+        raise Blocked(msg, u)
+    ids = [r["id"] for r in rows]
+    derivs = _derivative_rows(conn, owner, ids)
+    now = utcnow()
+    q = ",".join("?" * len(ids))
+    running = _cancel_cache_jobs(conn, owner, f"ji.media_id IN ({q})", ids)
+    conn.execute(f"UPDATE media_assets SET deleted_at=COALESCE(deleted_at, ?), purged_at=?"
+                 f" WHERE owner_user_id=? AND id IN ({q})", [now, now, owner, *ids])
+    conn.execute(f"UPDATE versions SET deleted_at=COALESCE(deleted_at, ?)"
+                 f" WHERE owner_user_id=? AND (output_media_id IN ({q}) OR source_media_id IN ({q}))",
+                 [now, owner, *ids, *ids])
+    conn.execute(f"UPDATE projects SET cover_media_id=NULL WHERE owner_user_id=? AND cover_media_id IN ({q})",
+                 [owner, *ids])
+    conn.execute(f"DELETE FROM media_derivatives WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+    conn.execute(f"DELETE FROM video_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+    conn.execute(f"DELETE FROM image_analyses WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+    conn.execute(f"DELETE FROM transcripts WHERE owner_user_id=? AND media_id IN ({q})", [owner, *ids])
+    # Auto Edit plans that refer to a purged file (in their sequence or their evidence)
+    for mid in ids:
+        conn.execute("DELETE FROM cut_plans WHERE owner_user_id=? AND (plan_json LIKE ? OR sequence_id IN"
+                     " (SELECT sequence_id FROM sequence_media WHERE media_id=? AND owner_user_id=?))",
+                     (owner, f"%{mid}%", mid, owner))
+    return Purge(rows, derivs, running)
 
 
 def _dir_bytes(d: Path) -> int:

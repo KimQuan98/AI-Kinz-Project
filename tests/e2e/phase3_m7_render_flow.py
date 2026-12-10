@@ -16,6 +16,10 @@ Generated fixtures only (frame-numbered pattern clips with a tone; a jittering t
   5. A WAV export of the same revision; −16 LUFS loudness measured within ±1 LU.
   5b. Retry: a render cancelled at once → Retry clicked three times in one go → one request, the same entry (same job,
      attempt 2) goes back to rendering and becomes Done with its download; no new entry, one export file per render.
+  5c. Delete: a done WAV render and a cancelled one ticked → Delete selected → the confirmation warns that the
+     file is deleted for good → Cancel keeps both → Delete permanently: one request, both entries gone, the WAV
+     export gone from the project (404, not among removed items), the other renders and their files kept.
+     The AI Assistant's five tabs share one row at 1280, 1400, 1600 and 1920 px wide windows.
      The manager on a narrow window: one column, full screen, the history still reachable.
   6. Stabilise: the jittering clip → "Use the stabilised version" swaps the clip and its linked sound to the new file;
      the original's bytes are unchanged.
@@ -27,6 +31,7 @@ Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m7_render_flow.py
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -242,6 +247,22 @@ def main() -> int:
                 small_h <= one_row_h + 1 and bar.get_by_role("link", name="Original").is_visible()
                 and bar.get_by_role("button", name="Export", exact=True).is_visible())
             page.locator(".stage-bar").screenshot(path=str(OUT / "m7-export-button-compact.png"))
+            # the five AI Assistant tabs share one row (no second row, nothing scrolled out of view)
+            tabs_js = """() => { const l = document.querySelector('.assist-head [role=tablist]') ?? document.querySelector('.assist-head .tabs');
+                const t = [...document.querySelectorAll('.assist-head [role=tab]')].map((e) => e.getBoundingClientRect());
+                return { tops: t.map((r) => Math.round(r.top)), overflow: l.scrollWidth - l.clientWidth,
+                         right: Math.round(Math.max(...t.map((r) => r.right))), box: Math.round(l.getBoundingClientRect().right) } }"""
+            tab_rows = {}
+            for vw, vh in ((1400, 900), (1280, 800), (1600, 1000), (1920, 1080)):
+                page.set_viewport_size({"width": vw, "height": vh})
+                page.wait_for_timeout(300)
+                tab_rows[f"{vw}x{vh}"] = page.evaluate(tabs_js)
+            notes["assistant_tab_rows"] = tab_rows
+            chk["assistant_tabs_one_row"] = all(len(set(v["tops"])) == 1 and v["overflow"] <= 0 and v["right"] <= v["box"]
+                                                for v in tab_rows.values())
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.wait_for_timeout(300)
+            page.locator(".assist-head").screenshot(path=str(OUT / "m7-assistant-tabs-one-row.png"))
             page.set_viewport_size({"width": 1600, "height": 1000})
             page.wait_for_timeout(400)
             bar.get_by_role("button", name="Export", exact=True).click()
@@ -322,6 +343,70 @@ def main() -> int:
             outs = [e["output"]["media_id"] for e in hist if e["output"]]
             notes["exports_in_project"] = len([m for m in pm if m["id"] in outs])
             chk["one_export_per_render"] = len(outs) == len(set(outs)) == n_before + 1
+
+            # 5c. Delete renders: tick a done render (WAV, with its file) and a cancelled one, confirm
+            dlg.locator(".render-new select").first.select_option("mov_prores")
+            n_rows = dlg.locator(".render-row").count()
+            dlg.get_by_role("button", name="Render", exact=True).click()
+            page.wait_for_function(f"() => document.querySelectorAll('.render-row').length === {n_rows + 1}", timeout=20000)
+            cjid = dlg.locator(".render-row").first.get_attribute("data-job")
+            crow = dlg.locator(f".render-row[data-job='{cjid}']")
+            chk["delete_running_render_not_selectable"] = crow.locator(".rr-check").is_disabled() or \
+                crow.get_attribute("data-status") in ("completed", "failed", "cancelled")
+            crow.get_by_role("button", name="Cancel").click()
+            page.wait_for_selector(f".render-row[data-job='{cjid}'][data-status='cancelled']", timeout=60000)
+            hist = page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"]
+            wav_e = next(e for e in hist if e["output"] and e["output"]["filename"].endswith(".wav"))
+            wjid, wmid = wav_e["job"]["id"], wav_e["output"]["media_id"]
+            chk["delete_nothing_ticked_no_button"] = dlg.get_by_role("button", name=re.compile("Delete selected")).count() == 0
+            wrow = dlg.locator(f".render-row[data-job='{wjid}']")
+            chk["delete_rows_say_which_has_a_file"] = \
+                f"File in the Project column: {wav_e['output']['filename']}" in wrow.inner_text() \
+                and "No file was produced." in crow.inner_text() and "File in the Project column" not in crow.inner_text()
+            # A render without a file: the confirmation says nothing in the Project column is deleted
+            crow.locator(".rr-check").check()
+            dlg.get_by_role("button", name="Delete selected (1)").click()
+            ntext = dlg.get_by_role("group", name="Confirm delete").inner_text()
+            notes["delete_confirm_no_file_text"] = ntext
+            chk["delete_confirm_no_file_says_project_kept"] = \
+                "never produced a file, so nothing in the Project column is deleted" in ntext \
+                and dlg.get_by_role("button", name="Delete", exact=True).count() == 1
+            dlg.get_by_role("group", name="Confirm delete").get_by_role("button", name="Cancel").click()
+            wrow.locator(".rr-check").check()
+            chk["delete_two_selected"] = "2 selected" in dlg.locator(".rh-tools").inner_text() and \
+                dlg.get_by_role("checkbox", name="Select all finished renders").evaluate("e => e.indeterminate")
+            dlg.get_by_role("button", name="Delete selected (2)").click()
+            confirm = dlg.get_by_role("group", name="Confirm delete")
+            ctext = confirm.inner_text()
+            notes["delete_confirm_text"] = ctext
+            chk["delete_confirm_warns_permanent"] = "Delete 2 renders" in ctext and "1 exported file" in ctext \
+                and "cannot be undone" in ctext
+            chk["delete_confirm_names_the_file"] = \
+                confirm.get_by_role("list", name="Files to delete").inner_text().strip() == wav_e["output"]["filename"]
+            chk["delete_confirm_focused"] = page.evaluate("() => document.activeElement?.textContent?.includes('Delete permanently')")
+            dlg.screenshot(path=str(OUT / "m7-export-delete-confirm.png"))
+            # Cancel keeps everything
+            confirm.get_by_role("button", name="Cancel").click()
+            chk["delete_cancel_keeps_all"] = dlg.locator(".render-row").count() == n_rows + 1 and confirm.count() == 0
+            dlg.get_by_role("button", name="Delete selected (2)").click()
+            del_posts = []
+            page.on("request", lambda rq: rq.method == "POST" and rq.url.endswith("/renders/delete") and del_posts.append(rq.url))
+            confirm.get_by_role("button", name="Delete permanently").click()
+            page.wait_for_function(f"() => document.querySelectorAll('.render-row').length === {n_rows - 1}", timeout=20000)
+            page.wait_for_timeout(500)
+            hist2 = page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"]
+            ids2 = {e["job"]["id"] for e in hist2}
+            pm2 = page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]
+            notes["delete_posts"] = len(del_posts)
+            chk["delete_removes_both_entries"] = wjid not in ids2 and cjid not in ids2 and len(hist2) == n_rows - 1
+            chk["delete_file_gone_for_good"] = wmid not in {m["id"] for m in pm2} \
+                and page.request.get(f"{BASE}/api/v2/media/{wmid}/file").status == 404 \
+                and wmid not in {m["id"] for m in page.request.get(f"{BASE}/api/v2/projects/{pid}/removed").json()["media"]}
+            chk["delete_other_renders_kept"] = all(e["output"] and page.request.get(BASE + e["output"]["url"]).ok
+                                                   for e in hist2 if e["job"]["status"] == "completed")
+            chk["delete_one_request_no_error"] = len(del_posts) == 1 and dlg.locator("[role=alert]").count() == 0 \
+                and dlg.locator(".rh-tools").inner_text().find("selected") < 0
+            dlg.screenshot(path=str(OUT / "m7-export-after-delete.png"))
 
             # the manager on a narrow window
             page.set_viewport_size({"width": 700, "height": 900})

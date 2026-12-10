@@ -1,4 +1,4 @@
-import { Download, Film, RotateCw, Upload, X } from 'lucide-react'
+import { Download, Film, RotateCw, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ModalDialog } from '../../components/Dialog'
 import { Button, ProgressBar } from '../../components/ui'
@@ -6,7 +6,7 @@ import { ApiError, api } from '../../services/api'
 import { onJobUpdate } from '../../services/socket'
 import type { CaptionMode, Fps, RenderEntry, RenderFormats, RenderSettings, Timeline } from '../../types/video'
 import { sequenceEnd } from './commands'
-import { ENDED, RetryGate, applyJob, canRetry } from './exportState'
+import { ENDED, RetryGate, applyJob, canDelete, canRetry, deletable, deleteSummary, hasFile } from './exportState'
 import { parseTime, timecode } from './time'
 
 // Render and export (PHASE3_PLAN §4.5, §4.7): a saved revision is rendered
@@ -150,9 +150,64 @@ function bytes(n: number | null | undefined) {
   return n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} kB`
 }
 
+/** Select all / Delete selected above the history, and the confirmation (the files are deleted for good). */
+function DeleteBar({ list, pending, checked, setChecked, onDelete }: {
+  list: RenderEntry[]; pending: ReadonlySet<string>; checked: ReadonlySet<string>
+  setChecked: (s: Set<string>) => void; onDelete: (ids: string[]) => Promise<boolean>
+}) {
+  const allRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLDivElement>(null)
+  const can = list.filter((r) => canDelete(r.job.status, pending.has(r.job.id))).map((r) => r.job.id)
+  const ticked = deletable(checked, list, pending)
+  const state = ticked.length === 0 ? 'none' : ticked.length === can.length ? 'all' : 'some'
+  // The confirmation belongs to the selection it was opened for: any change to the ticks closes it.
+  const [confirmFor, setConfirmFor] = useState<ReadonlySet<string> | null>(null)
+  const confirming = confirmFor === checked && ticked.length > 0
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (allRef.current) allRef.current.indeterminate = state === 'some' })
+  useEffect(() => { if (confirming) confirmRef.current?.querySelector<HTMLButtonElement>('.btn.danger')?.focus() }, [confirming])
+  if (!can.length) return null
+  const sum = deleteSummary(ticked, list)
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+  return (
+    <div className="rh-bulk">
+      <div className="rh-tools">
+        <label className="cap-check-all">
+          <input ref={allRef} type="checkbox" checked={state === 'all'} aria-label="Select all finished renders"
+            onChange={() => setChecked(state === 'all' ? new Set() : new Set(can))} />
+          Select all
+        </label>
+        <span className="small muted" aria-live="polite">{ticked.length ? `${ticked.length} selected` : ''}</span>
+        {ticked.length > 0 && !confirming && <>
+          <Button size="sm" onClick={() => setChecked(new Set())}>Clear</Button>
+          <Button size="sm" variant="danger" onClick={() => setConfirmFor(checked)}>
+            <Trash2 size={12} /> Delete selected ({ticked.length})</Button>
+        </>}
+      </div>
+      {confirming && (
+        <div className="rh-confirm" role="group" aria-label="Confirm delete" ref={confirmRef}>
+          <p className="small">
+            Delete {plural(sum.renders, 'render')} from this list?
+            {sum.files ? ` ${plural(sum.files, 'exported file')}${sum.bytes ? ` (${bytes(sum.bytes)})` : ''} will be deleted permanently from the project. This cannot be undone.`
+              : ` ${sum.renders === 1 ? 'This render never produced a file' : 'These renders never produced a file'}, so nothing in the Project column is deleted.`}
+          </p>
+          {sum.files > 0 && <ul className="small rh-files" aria-label="Files to delete">{sum.names.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          <div className="ci-actions">
+            <Button size="sm" disabled={busy} onClick={() => setConfirmFor(null)}>Cancel</Button>
+            <Button size="sm" variant="danger" disabled={busy} aria-busy={busy || undefined}
+              onClick={() => { setBusy(true); void onDelete(ticked).then((ok) => { setBusy(false); if (ok) setConfirmFor(null) }) }}>
+              <Trash2 size={12} /> {busy ? 'Deleting…' : sum.files ? 'Delete permanently' : 'Delete'}</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The sequence's render history (newest first): one entry per render, a retry updates its entry. */
-function RenderHistory({ fps, list, err, pending, onCancel, onRetry }: {
+function RenderHistory({ fps, list, err, pending, checked, onCheck, onCancel, onRetry }: {
   fps: Timeline['settings']['fps']; list: RenderEntry[] | null; err: string | null; pending: ReadonlySet<string>
+  checked: ReadonlySet<string>; onCheck: (id: string) => void
   onCancel: (id: string) => void; onRetry: (id: string) => void
 }) {
   return (
@@ -166,8 +221,13 @@ function RenderHistory({ fps, list, err, pending, onCancel, onRetry }: {
           const live = !ENDED.includes(j.status)
           const busy = pending.has(j.id)
           const rng = r.settings.range_us
+          const name = `${STATUS_LABEL[j.status] ?? j.status} ${FORMAT_LABEL[r.settings.format] ?? r.settings.format} render, revision ${r.revision}`
           return (
             <li key={j.id} className="render-row" data-status={j.status} data-job={j.id}>
+              <input type="checkbox" className="cue-check rr-check" aria-label={`Select ${name}`}
+                checked={checked.has(j.id) && canDelete(j.status, busy)} disabled={!canDelete(j.status, busy)}
+                title={canDelete(j.status, busy) ? undefined : 'Cancel it or let it finish before deleting'}
+                onChange={() => onCheck(j.id)} />
               <div className="rr-info">
                 <div className="rr-head">
                   <strong>{FORMAT_LABEL[r.settings.format] ?? r.settings.format}</strong>
@@ -180,6 +240,8 @@ function RenderHistory({ fps, list, err, pending, onCancel, onRetry }: {
                   {j.status === 'completed' && r.result?.segments != null && ` · ${r.result.reused ?? 0} of ${r.result.segments} parts reused`}</div>
                 {live && <ProgressBar value={j.progress} />}
                 {(j.status === 'failed' || j.status === 'interrupted') && j.error_summary && <p className="small form-error">{j.error_summary}</p>}
+                {hasFile(r) && <div className="small rr-file">File in the Project column: <strong>{r.output?.filename}</strong></div>}
+                {!live && !r.output && <div className="small muted rr-file">No file was produced.</div>}
               </div>
               <div className="ci-actions rr-actions">
                 {live && <Button size="sm" onClick={() => onCancel(j.id)}><X size={13} /> Cancel</Button>}
@@ -234,6 +296,21 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
       load()
     }
   }
+  // Delete: tick finished renders, then confirm; the server deletes them all or none.
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const remove = async (jobIds: string[]) => {
+    try {
+      await api.deleteRenders(sequenceId, jobIds)
+      setChecked(new Set()); setErr(null)
+      setList((l) => l && l.filter((r) => !jobIds.includes(r.job.id)))
+      onExported?.()
+      return true
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+      return false
+    } finally { load() }
+  }
   const cancel = async (id: string) => {
     try { await api.cancelJob(id) } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
     load()
@@ -253,8 +330,9 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
         <section className="em-history" aria-label="Renders of this sequence">
           <h3 className="meta-title">Renders of this sequence</h3>
           <p className="small muted">Exports go into this project's media, named after the sequence and revision.</p>
-          <RenderHistory fps={doc.settings.fps} list={list} err={err} pending={pending}
-            onCancel={(id) => void cancel(id)} onRetry={(id) => void retry(id)} />
+          {list && <DeleteBar list={list} pending={pending} checked={checked} setChecked={setChecked} onDelete={remove} />}
+          <RenderHistory fps={doc.settings.fps} list={list} err={err} pending={pending} checked={checked}
+            onCheck={toggle} onCancel={(id) => void cancel(id)} onRetry={(id) => void retry(id)} />
         </section>
       </div>
     </ModalDialog>

@@ -518,6 +518,8 @@ def retry_in_place(conn, row, owner: int) -> str:
     state. The status is checked and changed in one transaction: of several retry
     requests for the same render, one queues an attempt and the others are refused."""
     jid = row["id"]
+    if row["dismissed_at"]:
+        raise repo.RetryRefused("This render was deleted, so it cannot run again.", "not_found", 409)
     cfg = json.loads(row["config_json"])
     try:
         srow, doc = load_revision(conn, owner, cfg["sequence_id"], int(cfg["revision"]))
@@ -582,6 +584,7 @@ def history(conn, owner: int, sid: str, limit: int = 50) -> List[dict]:
         " m.deleted_at AS media_deleted FROM jobs j LEFT JOIN renders r ON r.job_id=j.id AND r.owner_user_id=j.owner_user_id"
         " LEFT JOIN media_assets m ON m.id=j.output_media_id AND m.owner_user_id=j.owner_user_id"
         " WHERE j.owner_user_id=? AND j.type=? AND json_extract(j.config_json, '$.sequence_id')=?"
+        " AND j.dismissed_at IS NULL"
         " AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.retry_of_job_id=j.id AND c.owner_user_id=j.owner_user_id)"
         " ORDER BY j.created_at DESC LIMIT ?", (owner, TYPE, sid, limit)).fetchall()
     out = []
@@ -598,6 +601,63 @@ def history(conn, owner: int, sid: str, limit: int = 50) -> List[dict]:
                         "url": f"/api/v2/media/{j['output_media_id']}/file"},
                     "result": result})
     return out
+
+
+MAX_DELETE = 100
+_JOB_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def delete_renders(conn, owner: int, sid: str, job_ids) -> dict:
+    """Deletes renders from the sequence's render history (Export manager), all or none.
+
+    Each render must be the owner's, of this sequence, still listed and finished (done,
+    failed, cancelled or interrupted): a render that is waiting or rendering is refused
+    (409 still_running), so its runner never loses its row. A done render's export is
+    deleted permanently, with the same checks and steps as "Delete permanently" on any
+    project item (media_delete.purge_in_tx): refused (409 in_use) while a sequence or a
+    running job uses it; the rows are marked in this transaction and the files are removed
+    after it commits. The job row stays (Processing Queue, job events) with dismissed_at
+    set. Older attempt rows of the same render (the earlier retry) stay hidden, as before."""
+    from .. import media_delete
+    if (not isinstance(job_ids, list) or not job_ids or len(job_ids) > MAX_DELETE
+            or not all(isinstance(j, str) and _JOB_ID.fullmatch(j) for j in job_ids)):
+        raise RenderRefused(f"Choose between 1 and {MAX_DELETE} renders to delete.", "bad_request", 400)
+    ids = list(dict.fromkeys(job_ids))
+    now = utcnow()
+    purges = []
+    with transaction(conn):
+        marks = ",".join("?" * len(ids))
+        rows = conn.execute(
+            f"SELECT j.id, j.status, j.output_media_id, m.purged_at FROM jobs j LEFT JOIN media_assets m"
+            f" ON m.id=j.output_media_id AND m.owner_user_id=j.owner_user_id"
+            f" WHERE j.id IN ({marks}) AND j.owner_user_id=? AND j.type=?"
+            f" AND json_extract(j.config_json, '$.sequence_id')=? AND j.dismissed_at IS NULL",
+            (*ids, owner, TYPE, sid)).fetchall()
+        if len(rows) != len(ids):
+            raise RenderRefused("A render was not found; reload the list and try again.", "not_found", 404)
+        busy = [r["id"] for r in rows if r["status"] not in repo.TERMINAL]
+        if busy:
+            raise RenderRefused("A render is still waiting or rendering: cancel it first, then delete it.",
+                                "still_running", 409, job_ids=busy)
+        for r in rows:
+            if r["output_media_id"] and r["purged_at"] is None:
+                try:
+                    purges.append(media_delete.purge_in_tx(conn, owner, r["output_media_id"]))
+                except media_delete.Blocked as exc:
+                    raise RenderRefused(f"A render's file cannot be deleted: {exc}", "in_use", 409,
+                                        job_ids=[r["id"]], usage=exc.usage) from None
+                except LookupError:
+                    pass                                      # already gone
+            conn.execute("UPDATE jobs SET dismissed_at=?, updated_at=? WHERE id=? AND owner_user_id=?",
+                         (now, now, r["id"], owner))
+            repo.add_event(conn, r["id"], r["status"], None, None, "Deleted from the render history by owner")
+    freed = pending = 0
+    for p in purges:
+        out = media_delete.finish_purge(owner, p)
+        freed += out["freed_bytes"]
+        pending += out["pending_files"]
+    return {"deleted": [r["id"] for r in rows], "files_deleted": sum(len(p.rows) for p in purges),
+            "freed_bytes": freed, "pending_files": pending}
 
 
 def formats() -> dict:
