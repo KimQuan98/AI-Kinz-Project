@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; review corrections made, awaiting another independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export" and "M7 review corrections"). Not accepted. |
+| M7 | Rendering and export | **Implemented; two rounds of review corrections made, awaiting another independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections" and "M7 second review correction"). Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5022,6 +5022,90 @@ Same environment as above. The commands were run from `video_editor/`:
 - `docs/PHASE3_PLAN.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md` and this report.
 
 **Review:** the corrections are submitted for another independent review. M7 is not accepted.
+
+### M7 second review correction (review of `bdb01e4`, awaiting independent review)
+
+The second independent review accepted these parts of `bdb01e4`:
+- the deleted-sequence fix;
+- restart recovery;
+- project-deletion protection;
+- the documentation corrections.
+
+It found the grouping design sound, but asked for one more correction: group WAVs must hold only the render range, and the group cache must be checked properly. The correction is a separate commit on top of `bdb01e4`. The M6 baseline and the earlier M7 commits are not changed. As before:
+- the Quick preview loop-seam code was not changed;
+- `Testing123.mp4` was not used;
+- M8, Reels & Shorts and Phase 4 are not started.
+
+**The fault, measured on `bdb01e4`:**
+- Each clip chain ends with `adelay` to its absolute timeline sample, and a group summed those chains from timeline zero. A group WAV therefore ran from zero to the end of its last clip, whatever range was asked for.
+- The test timeline was 80 clips at 10:00, rendered for 2 s from 10:01.
+  - At `bdb01e4`: two group WAVs of 28,944,720 and 28,916,640 samples (about 231 MB each), for a 96,000-sample output.
+  - With this correction: two group WAVs of exactly 96,000 samples (768 KB each).
+  - The final output was 96,000 samples both times.
+- The render deadline (`_max_runtime`) is based on the range, so the old size was out of proportion to it.
+
+**The correction** (`audiograph.py`, `render.py`, `render_job.py`):
+- **Range-sized groups:** a group WAV now covers exactly the range [out_a, out_b), that is out_b − out_a samples, recorded as the group's `samples`. Its sample 0 is timeline sample out_a.
+  - A source that starts at S ≥ out_a is delayed by S − out_a, not by S.
+  - A source that starts before the range (S < out_a) loses its first out_a − S samples with `atrim`. This happens after its own gain, fades, speed, denoise and crossfade fades, so every sample keeps its timeline position.
+  - The group's sum is padded and trimmed to exactly out_b − out_a samples (`apad=whole_len`, `atrim=end_sample`). Sound past the range is not kept.
+- **Groups of groups:** they use the same range, so their inputs need no shift. Multi-level grouping works as before.
+- **The final graph:** it delays each group input back to out_a, so track gain, the analysis-based ducking commands (timeline times), the master, loudness and the limiter work on the same timeline as before.
+- **No change for 32 clips or fewer:** the clip chain no longer carries its `adelay`; the delay to S is added where the chain is placed. With 32 clips or fewer the final graph text is the same as before.
+- **Unchanged:** groups stay within one track, and no graph has more than 32 inputs.
+- **Group cache:**
+  - The group key now includes the sample count.
+  - A cached group WAV is reused only when it holds exactly the group's sample count; any other entry is rendered again and logged.
+  - A newly rendered group must have exactly that count, or the render fails.
+  - `render.wav_samples` now counts only the whole frames actually in the file, not what the header claims, so a file cut short is caught. The final mix's own cache check uses it too.
+  - The render stats record `groups`, `groups_reused`, `groups_rendered` and `groups_invalid` under `audio`.
+
+**No change for 32 clips or fewer, checked again:** the temporary plugin compared every `audiograph.build` call in the six audio and render test files against the module at `1980156`.
+- 126 calls in total.
+- 96 gave an identical result.
+- 9 raised the same error in both versions.
+- 21 were grouped graphs (the grouping tests only).
+
+**New tests** (`tests/test_audio_groups.py`, now 13; the 10 earlier tests are kept unchanged, including the 32-clip, 45-clip and 1,100-clip tests):
+- **`test_a_short_range_far_from_zero_makes_range_sized_groups_and_validates_the_group_cache`:** 80 touching 45 ms clips from 10:00, each playing the tone from its own offset; rendered for 2 s from 10:01. Clips 22 and 66 cross the range edges, and the cut between the two groups falls inside the range. It checks:
+  - **Groups hold only the range:** groups of 32 + 13. Each group has `samples` = 96,000, every delay inside a group is less than the range, and the straddling clip is trimmed by exactly out_a − S. The final graph delays both groups to out_a. Each group WAV in the cache holds exactly 96,000 samples, and its file is under 96,000 × 8 bytes + 4 KB.
+  - **The output is exact:** exactly 96,000 samples, equal to the tone's [1 s, 3 s) within 1e-4. There is no leading silence (sound from the first 10 ms), no sound from outside the range, and the alignment holds across the group cut and both range edges.
+  - **A repeat render reuses the cache:** with only the master gain changed, both groups are reused (`groups_reused` = 2, none rendered), and the output equals the tone at −6 dB.
+  - **Bad cache entries are rendered again:** one group file was cut to half its bytes (header unchanged) and the other replaced by garbage. The next render reports `groups_invalid` = 2 and `groups_rendered` = 2, both files hold 96,000 samples again, and the output is correct (−3 dB).
+- **`test_1100_clips_far_from_zero_rebuild_their_range_through_two_levels_of_groups`:**
+  - 1,100 clips of 9 ms from 5:00, rendered for 9.6 s from 5:00.3, so 1,067 clips are heard.
+  - The groups: 34 groups of clips, then 2 groups of groups that need no shift; the final graph has 2 inputs.
+  - All 36 group WAVs hold exactly the range.
+  - The output equals the tone's [0.3 s, 9.9 s) within 1e-4.
+- **`test_grouped_mix_of_a_range_far_from_zero_equals_the_single_graph`:**
+  - The 45-clip timeline (fades, speed 1.5, crossfades, track gain, ducking, two-pass loudness at −16 LUFS, limiter), with its clips and ducking steps moved to 2:00, rendered for 4 s from 2:01.1 so the range cuts through clips.
+  - Rendered in groups and as one graph (limit raised for the test): the same 192,000 samples, differing by less than 1e-4.
+
+**Regression after the correction**
+
+Same environment. The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py -q -p no:cacheprovider` | **13 passed (57.8 s)** |
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py tests/test_audiograph.py tests/test_render_compiler.py tests/test_render_measured.py tests/test_render_jobs.py tests/test_runner_lanes.py -q -p no:cacheprovider` | **124 passed (102.2 s)** |
+| `.venv/Scripts/python -m pytest tests -q -p no:cacheprovider --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1443 passed, 37 skipped, 0 failed (280.8 s)** |
+| `.venv/Scripts/python -m pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py -q -p no:cacheprovider` | **52 passed, 0 failed (30.2 s)** |
+| `npx vitest run` (in `frontend/`) | **428 passed (20 files)** |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | exit 0, exit 0 (no warnings), built |
+| The 25 browser suites, each run as `.venv/Scripts/python.exe tests/e2e/<suite>.py` with `AIKINZ_TEST_ASR=whisper_base` | **25 of 25 pass on the first run, with no console errors; `phase3_m7_render_flow` 20/20** |
+
+- The main pytest run has 3 more tests than after `bdb01e4` (1,440): the three new range tests.
+- The known Quick preview loop-seam race did not occur in this run (`phase3_m6_audio_review` 24/24). It remains open and unchanged.
+- Screenshots and result files rewritten by the browser runs were restored to the committed ones, so the evidence is unchanged.
+- `tests/render_evidence.py` was not run again: no evidence case has more than 32 clips, so its audio graphs are identical.
+
+**Files changed:**
+- `studio_api/video/audiograph.py`, `studio_api/video/render.py`, `studio_api/video/render_job.py` (render stats only);
+- `tests/test_audio_groups.py`;
+- `docs/PHASE3_PLAN.md` (§4.3 item 5, status), `docs/ARCHITECTURE.md` and this report.
+
+**Review:** the correction is submitted for another independent review. M7 is not accepted.
 
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)

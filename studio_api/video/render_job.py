@@ -348,7 +348,8 @@ def produce(env: Env, doc: dict, settings: dict, files: Files, envelope: Optiona
         wav, info = render.render_audio(env.run, aj, env.progress, span=(70.0 if has_video else 5.0, 90.0),
                                         log=env.log)
         sound = "nothing is heard in this range" not in info["notes"]
-        stats["audio"] = {k: info.get(k) for k in ("reused", "key", "samples", "measured", "loudness_target")}
+        stats["audio"] = {k: info.get(k) for k in ("reused", "key", "samples", "measured", "loudness_target",
+                                                   "groups", "groups_reused", "groups_rendered", "groups_invalid")}
     if env.cancelled():
         raise procs.JobCancelled()
     env.progress(91.0, "Writing the file")

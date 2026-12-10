@@ -274,7 +274,9 @@ def frame_times(run: Run, path: Path, work: Path) -> List[int]:
 
 
 def wav_samples(path: Path) -> int:
-    """Sample frames in a WAV file (any data chunk layout)."""
+    """Sample frames in a WAV file (any data chunk layout). Only whole frames actually present count:
+    a file cut short (a truncated cache entry) reports what it holds, not what its header claims."""
+    file_size = os.path.getsize(path)
     with open(path, "rb") as fh:
         if fh.read(4) not in (b"RIFF", b"RF64"):
             return -1
@@ -297,6 +299,7 @@ def wav_samples(path: Path) -> int:
                 continue
             if cid == b"data":
                 n = size64 if (size == 0xFFFFFFFF and size64 is not None) else size
+                n = min(n, max(0, file_size - fh.tell()))
                 return n // block if block else -1
             fh.seek(size + (size & 1), 1)
 
@@ -474,7 +477,7 @@ def _group_keys(job: AudioJob, g: dict) -> List[str]:
     for grp in g.get("groups") or []:
         keys.append(canonical_key({"v": [RENDER_VERSION, "group"], "ffmpeg": ffmpeg_identity(),
                                    "script": grp["filter_script"], "rate": job.doc["settings"]["sample_rate"],
-                                   "inputs": _input_ids(job, grp, keys)}))
+                                   "samples": grp["samples"], "inputs": _input_ids(job, grp, keys)}))
     return keys
 
 
@@ -484,14 +487,22 @@ def _audio_key(job: AudioJob, g: dict, stage: str, group_keys: Optional[List[str
                           "inputs": _input_ids(job, g, group_keys or [])})
 
 
-def _render_groups(run: Run, job: AudioJob, g: dict, keys: List[str], log=lambda m: None) -> Dict[int, Path]:
-    """Each group's float WAV in the per-owner cache (reused when present), in dependency order."""
+def _render_groups(run: Run, job: AudioJob, g: dict, keys: List[str], log=lambda m: None,
+                   stats: Optional[dict] = None) -> Dict[int, Path]:
+    """Each group's float WAV in the per-owner cache, in dependency order. A cached WAV is reused only
+    when it has exactly the group's sample count (the render range); otherwise it is rendered again."""
     files: Dict[int, Path] = {}
+    stats = stats if stats is not None else {}
     for k, grp in enumerate(g.get("groups") or []):
         final = job.cache / f"{keys[k]}.grp.wav"
-        if final.exists() and wav_samples(final) > 0:
+        n_have = wav_samples(final) if final.exists() else None
+        if n_have == grp["samples"]:
             _touch(final)
+            stats["groups_reused"] = stats.get("groups_reused", 0) + 1
         else:
+            if n_have is not None:
+                log(f"audio group {k} cache entry invalid ({n_have} samples, expected {grp['samples']}): rendered again")
+                stats["groups_invalid"] = stats.get("groups_invalid", 0) + 1
             fs = job.work / f"audio_group{k}.filter"
             fs.write_text(grp["filter_script"], encoding="utf-8")
             tmp = job.cache / f".{keys[k]}.{os.getpid()}.{threading.get_ident()}.wav"
@@ -499,15 +510,17 @@ def _render_groups(run: Run, job: AudioJob, g: dict, keys: List[str], log=lambda
                 run([*job.threads, *_audio_inputs(grp, job.paths, files), "-/filter_complex", str(fs),
                      "-map", "[out]", "-c:a", "pcm_f32le", "-f", "wav", "-rf64", "auto", "-map_metadata", "-1",
                      str(tmp)], cwd=str(job.work))
-                if wav_samples(tmp) <= 0:
-                    raise RenderError("an audio group gave no samples", code="samples")
+                n = wav_samples(tmp)
+                if n != grp["samples"]:
+                    raise RenderError(f"an audio group has {n} samples, expected {grp['samples']}", code="samples")
                 try:
                     os.replace(tmp, final)
                 except PermissionError:           # another job wrote the same group (same key, same content)
-                    if not final.exists():
+                    if not final.exists() or wav_samples(final) != grp["samples"]:
                         raise
             finally:
                 tmp.unlink(missing_ok=True)
+            stats["groups_rendered"] = stats.get("groups_rendered", 0) + 1
             log(f"audio group {k} rendered {keys[k][:16]} ({len(grp['inputs'])} inputs)")
         files[k] = final
     return files
@@ -536,7 +549,7 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
         else:
             if g1["groups"]:
                 on_progress(lo, "Mixing the audio in groups")
-            gf1 = _render_groups(run, job, g1, gk1, log)
+            gf1 = _render_groups(run, job, g1, gk1, log, info)
             for name, body in g1["sendcmd_scripts"].items():
                 (job.work / name).write_text(body, encoding="utf-8")
             fs = job.work / "audio_measure.filter"
@@ -568,7 +581,7 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
     fs.write_text(g["filter_script"], encoding="utf-8")
     if g["groups"]:
         on_progress(mid, "Mixing the audio in groups")
-    gf = _render_groups(run, job, g, gk, log)
+    gf = _render_groups(run, job, g, gk, log, info)
     tmp = job.cache / f".{key}.{os.getpid()}.{threading.get_ident()}.wav"
     on_progress(mid, "Mixing the audio")
     try:

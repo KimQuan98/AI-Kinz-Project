@@ -34,8 +34,11 @@ wired to any route.
     then the track's gain and ducking volume), so the mix is the same up to
     float rounding. Groups never cross tracks; a track keeps at most
     GROUP_MAX // (tracks heard) inputs (grouping again if needed), so the
-    final graph has at most 32 inputs. With 32 clips or fewer `groups` is
-    empty and the graph is exactly the M6 one.
+    final graph has at most 32 inputs. A group WAV holds only the render
+    range [out_a, out_b), exactly out_b − out_a samples (`samples`); in the
+    final graph it is delayed back to out_a, so track ducking and the master
+    see timeline times as before. With 32 clips or fewer `groups` is empty and
+    the graph is exactly the M6 one.
 """
 from __future__ import annotations
 
@@ -164,10 +167,12 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
 
     sendcmd: Dict[str, str] = {}
     notes: List[str] = []
-    heard: List[Tuple[int, List[Tuple[dict, List[str]]], List[str]]] = []   # (ti, [(input, clip filters)], track filters)
+    # (ti, [(input, clip filters, timeline start sample S)], track filters); the delay to S is added when
+    # the chain is placed: adelay=S in the final graph, or shifted to the range in a group
+    heard: List[Tuple[int, List[Tuple[dict, List[str], int]], List[str]]] = []
     n_clips = 0
     for ti, tr in enumerate(audio):
-        recs: List[Tuple[dict, List[str]]] = []
+        recs: List[Tuple[dict, List[str], int]] = []
         ext = _crossfades(tr["items"], rate)
         for it in tr["items"]:
             if not _heard(tr, it, solo):
@@ -223,11 +228,9 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
             dxo = ext.get(("out", it["id"]))
             if dxo:                                       # crossfade out over the last d samples
                 f.append(f"afade=t=out:ss={max(0, length - dxo)}:ns={dxo}:curve=tri")
-            if S > 0:
-                f.append(f"adelay=delays={S}S:all=1")
             if S < 0:                                     # only when a crossfade starts before 0 (cannot: C − L ≥ 0)
                 raise GraphError("a crossfade starts before the sequence")
-            recs.append((inp, f))
+            recs.append((inp, f, S))
         if not recs:
             continue
         f = [f"volume={_lin(tr['gain_db'])}:precision=float"]
@@ -248,8 +251,9 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
             while len(recs) > cap:
                 nxt = []
                 for c0 in range(0, len(recs), GROUP_MAX):
-                    groups.append(_group_graph(recs[c0:c0 + GROUP_MAX], rate))
-                    nxt.append(({"group": len(groups) - 1, "seek_s": _f(0, 6)}, [_GROUP_IN]))
+                    groups.append(_group_graph(recs[c0:c0 + GROUP_MAX], rate, out_a, out_b))
+                    # a group WAV holds exactly [out_a, out_b): it starts at timeline sample out_a
+                    nxt.append(({"group": len(groups) - 1, "seek_s": _f(0, 6)}, [_GROUP_IN], out_a))
                 recs = nxt
             regrouped.append((ti, recs, tf))
         heard = regrouped
@@ -260,10 +264,12 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
     track_labels: List[str] = []
     for ti, recs, f in heard:
         clip_labels = []
-        for inp, cf in recs:
+        for inp, cf, start in recs:
             idx = len(inputs)
             inputs.append(inp)
             lab = f"c{idx}"
+            if start > 0:
+                cf = cf + [f"adelay=delays={start}S:all=1"]
             chains.append(f"[{idx}:a:0]{','.join(cf)}[{lab}]")
             clip_labels.append(lab)
         tl = f"t{ti}"
@@ -311,14 +317,26 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
 _GROUP_IN = "aformat=sample_fmts=flt:channel_layouts=stereo"
 
 
-def _group_graph(recs: List[Tuple[dict, List[str]]], rate: int) -> dict:
+def _group_graph(recs: List[Tuple[dict, List[str], int]], rate: int, out_a: int, out_b: int) -> dict:
     """One group (§4.3 item 5): the plain sum (amix normalize=0) of at most GROUP_MAX sources of one
-    track (clips with their own chains, or earlier groups), from sample 0, as float stereo."""
-    chains = [f"[{i}:a:0]{','.join(cf)}[c{i}]" for i, (_, cf) in enumerate(recs)]
+    track (clips with their own chains, or earlier groups), as float stereo, holding only the render
+    range: sample 0 of the WAV is timeline sample out_a and it has exactly out_b − out_a samples.
+    A source starting at S ≥ out_a is delayed by S − out_a; one starting earlier loses its first
+    out_a − S samples after its own fades, so every sample keeps its timeline position."""
+    n = out_b - out_a
+    chains = []
+    for i, (_, cf, start) in enumerate(recs):
+        shift = start - out_a
+        if shift > 0:
+            cf = cf + [f"adelay=delays={shift}S:all=1"]
+        elif shift < 0:
+            cf = cf + [f"atrim=start_sample={-shift}", "asetpts=PTS-STARTPTS"]
+        chains.append(f"[{i}:a:0]{','.join(cf)}[c{i}]")
     labels = "".join(f"[c{i}]" for i in range(len(recs)))
     mix = (f"{labels}amix=inputs={len(recs)}:normalize=0:duration=longest" if len(recs) > 1 else f"{labels}anull")
-    chains.append(f"{mix},aformat=sample_fmts=flt:sample_rates={rate}:channel_layouts=stereo[out]")
-    return {"inputs": [inp for inp, _ in recs], "filter_script": ";\n".join(chains)}
+    chains.append(f"{mix},apad=whole_len={n},atrim=end_sample={n},asetpts=PTS-STARTPTS,"
+                  f"aformat=sample_fmts=flt:sample_rates={rate}:channel_layouts=stereo[out]")
+    return {"inputs": [inp for inp, _, _ in recs], "filter_script": ";\n".join(chains), "samples": n}
 
 
 def filters_used(script: str) -> List[str]:
