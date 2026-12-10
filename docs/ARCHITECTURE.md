@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (Phase 3 in progress: M1–M6 built; M6 S5 closeout awaiting review; M7 not started)
+# AI Kinz: Architecture (Phase 3 in progress: M1–M7 built and formally accepted; M8 in planning, not authorised)
 
 ```
  Browser
