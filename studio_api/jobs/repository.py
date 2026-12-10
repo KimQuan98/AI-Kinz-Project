@@ -239,17 +239,74 @@ def recover_after_restart(conn, output_is_valid) -> dict:
     return summary
 
 
+class RetryRefused(InvalidTransition):
+    """A retry refused for a reason the client can act on (`code`, HTTP `status`, `extra`)."""
+
+    def __init__(self, message: str, code: str = "invalid", status: int = 409, **extra):
+        super().__init__(message)
+        self.code, self.status, self.extra = code, status, extra
+
+
+# Job types whose Retry runs the same job again (same id, config, inputs and place in
+# history) instead of creating a new job row: type → hook(conn, row, owner_id) → job id.
+# Registered by the job type (Phase 3: video.render); every other type keeps retry_job's
+# new-row behaviour below.
+RETRY_IN_PLACE: dict = {}
+
+
+def requeue_in_tx(conn, job_id: str, owner_id: int, message: str) -> int:
+    """Put a failed, cancelled or interrupted job back in the queue as its next attempt,
+    keeping its id, config, inputs and created_at. For a caller holding BEGIN IMMEDIATE.
+    One retry per request even when requests race: the status is checked and changed
+    in the same transaction, so a second request finds the job queued and is refused.
+    Returns the new attempt number."""
+    row = conn.execute("SELECT status, project_id, output_media_id FROM jobs WHERE id=? AND owner_user_id=?",
+                       (job_id, owner_id)).fetchone()
+    if not row:
+        raise KeyError(job_id)
+    if row["status"] not in RETRYABLE:
+        raise InvalidTransition("This job is already queued or running again." if row["status"] not in TERMINAL
+                                else f"Only failed, cancelled or interrupted jobs can be retried "
+                                     f"(this one is {row['status']}).")
+    if row["output_media_id"]:
+        raise InvalidTransition("This job already has its output.")
+    inputs = [r["media_id"] for r in conn.execute(
+        "SELECT media_id FROM job_inputs WHERE job_id=? ORDER BY position", (job_id,))]
+    _check_inputs_in_tx(conn, owner_id, row["project_id"], inputs)
+    waiting = conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_user_id=? AND status='queued'",
+                           (owner_id,)).fetchone()[0]
+    if waiting >= MAX_QUEUED_PER_OWNER:
+        raise QueueFull(f"You already have {waiting} jobs waiting. Wait for some to finish, "
+                        "or cancel them, before adding more.")
+    cur = conn.execute(
+        "UPDATE jobs SET status='queued', progress=0, current_step=NULL, error_summary=NULL,"
+        " cancel_requested=0, finished_at=NULL, result_json=NULL, expected_output_relpath=NULL,"
+        " attempt=attempt+1, updated_at=? WHERE id=? AND owner_user_id=?"
+        " AND status IN ('failed', 'cancelled', 'interrupted') AND output_media_id IS NULL"
+        " RETURNING attempt", (utcnow(), job_id, owner_id)).fetchone()
+    if not cur:
+        raise InvalidTransition("This job is already queued or running again.")
+    add_event(conn, job_id, "queued", 0, None, f"{message} (attempt {cur['attempt']})")
+    return cur["attempt"]
+
+
 def retry_job(conn, job_id: str, owner_id: int) -> str:
-    """Create a new attempt of a failed/cancelled/interrupted job (owner only)."""
+    """Retry a failed/cancelled/interrupted job (owner only): a new attempt row, or for a
+    type in RETRY_IN_PLACE the same job queued again. Returns the job id to follow."""
     row = conn.execute("SELECT * FROM jobs WHERE id=? AND owner_user_id=?",
                        (job_id, owner_id)).fetchone()
     if not row:
         raise KeyError(job_id)
+    in_place = RETRY_IN_PLACE.get(row["type"])
+    if in_place is not None and row["status"] not in TERMINAL:
+        raise InvalidTransition("This job is already queued or running again.")
     if row["status"] not in RETRYABLE:
         raise InvalidTransition(f"Only failed, cancelled or interrupted jobs can be retried "
                                 f"(this one is {row['status']}).")
     if not row["retry_safe"]:
         raise InvalidTransition("This job type is not safe to retry automatically.")
+    if in_place is not None:
+        return in_place(conn, row, owner_id)
     inputs = [r["media_id"] for r in conn.execute(
         "SELECT media_id FROM job_inputs WHERE job_id=? ORDER BY position", (job_id,))]
     return create_job(conn, owner_id, row["type"], json.loads(row["config_json"]), inputs,

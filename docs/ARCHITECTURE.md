@@ -54,7 +54,7 @@ queued → validating → scheduled → processing → completed
 - **Restart:**
   - Queued jobs stay queued.
   - Running jobs become `interrupted`, unless their expected output exists **and** validates.
-  - Nothing is re-run automatically. Retry is owner-only and creates a new attempt.
+  - Nothing is re-run automatically. Retry is owner-only and creates a new attempt (a new job row linked by `retry_of_job_id`). Exception, after M7: a render (`video.render`, `repository.RETRY_IN_PLACE`) is retried as the same job, queued again with its attempt number raised, so its history entry and output target stay the same and racing requests queue one attempt.
 - **Cancel** is owner-only. It kills only that job's FFmpeg processes, which are tracked per job.
 
 ## Job types

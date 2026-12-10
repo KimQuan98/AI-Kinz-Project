@@ -498,6 +498,49 @@ JOB = JobType(name=TYPE, handler=_handler, output_media_type="video", output_rol
 
 def register() -> None:
     register_job_type(JOB)
+    repo.RETRY_IN_PLACE[TYPE] = retry_in_place
+
+
+def retry_in_place(conn, row, owner: int) -> str:
+    """Retry of a failed, cancelled or interrupted render: the same logical render again.
+
+    The job keeps its id, so the render keeps its place and entry in the history, and its
+    stored sequence, revision (pinned when it was queued) and settings; only its attempt
+    number goes up (each attempt is recorded in job_events). No job row and no `renders`
+    row is created: the `renders` row and the export's media row are written once, by
+    _on_commit, when an attempt succeeds, and the output is written to the job's tmp folder
+    and moved atomically into exports/ as for the first attempt. An output a crash left
+    in exports/ without a media row (an interrupted job's expected output that failed the
+    recovery check) is deleted, so a retry leaves no second file behind.
+
+    The revision is checked again first, so a retry that cannot work (a file removed, the
+    sequence deleted, ducking that now needs analysis) is refused and the entry keeps its
+    state. The status is checked and changed in one transaction: of several retry
+    requests for the same render, one queues an attempt and the others are refused."""
+    jid = row["id"]
+    cfg = json.loads(row["config_json"])
+    try:
+        srow, doc = load_revision(conn, owner, cfg["sequence_id"], int(cfg["revision"]))
+        if srow["project_id"] != row["project_id"]:
+            raise RenderRefused("The sequence moved to another project.", status=409)
+        settings = validate_settings(_raw_settings(cfg["settings"]), doc)
+        if render.FORMATS[settings["format"]]["audio"]:
+            ducking(conn, owner, doc)
+    except RenderRefused as exc:
+        # The render itself exists: a sequence or revision that is gone is a conflict, not a 404.
+        msg = "The sequence was deleted, so this render cannot run again." if exc.code == "not_found" else str(exc)
+        raise repo.RetryRefused(msg, exc.code, 409 if exc.status == 404 else exc.status, **exc.extra) from None
+    with transaction(conn):
+        stale = conn.execute("SELECT expected_output_relpath FROM jobs WHERE id=? AND owner_user_id=?",
+                             (jid, owner)).fetchone()
+        repo.requeue_in_tx(conn, jid, owner, "Retry requested by owner")
+        rel = stale["expected_output_relpath"] if stale else None
+        if rel and not conn.execute("SELECT 1 FROM media_assets WHERE storage_relpath=?", (rel,)).fetchone():
+            try:
+                storage.resolve_media(rel, owner, row["project_id"]).unlink(missing_ok=True)
+            except (PermissionError, ValueError, OSError):
+                pass
+    return jid
 
 
 # ── submission and history ─────────────────────────────────────────────────
@@ -530,12 +573,16 @@ def queue(conn, owner: int, sid: str, revision, raw_settings) -> Tuple[str, dict
 
 
 def history(conn, owner: int, sid: str, limit: int = 50) -> List[dict]:
-    """Every render job of the sequence (newest first) with its output, if any."""
+    """Every render of the sequence (newest first) with its output, if any: one entry per
+    logical render. A retry runs the same job again (retry_in_place), so it adds no entry;
+    of a chain of attempt rows made by the earlier retry (retry_of_job_id), only the
+    newest is listed."""
     rows = conn.execute(
         "SELECT j.*, r.id AS render_id, r.revision AS render_revision, m.original_filename, m.size_bytes,"
         " m.deleted_at AS media_deleted FROM jobs j LEFT JOIN renders r ON r.job_id=j.id AND r.owner_user_id=j.owner_user_id"
         " LEFT JOIN media_assets m ON m.id=j.output_media_id AND m.owner_user_id=j.owner_user_id"
         " WHERE j.owner_user_id=? AND j.type=? AND json_extract(j.config_json, '$.sequence_id')=?"
+        " AND NOT EXISTS (SELECT 1 FROM jobs c WHERE c.retry_of_job_id=j.id AND c.owner_user_id=j.owner_user_id)"
         " ORDER BY j.created_at DESC LIMIT ?", (owner, TYPE, sid, limit)).fetchall()
     out = []
     for j in rows:

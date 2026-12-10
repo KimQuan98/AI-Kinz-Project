@@ -12,11 +12,26 @@
     "preview_marked_stale": true,
     "preview_reuses_parts": true,
     "quick_preview_present": true,
+    "assistant_has_no_export_tab": true,
+    "export_button_beside_original": true,
+    "stage_bar_one_row_in_smaller_window": true,
+    "manager_is_wide": true,
+    "history_scrolls": true,
     "export_named_after_revision": true,
     "export_pinned_revision": true,
     "export_frame_count": true,
     "caption_burned_on_cue_frames_only": true,
     "wav_loudness_within_1lu": true,
+    "cancelled_shows_retry": true,
+    "retry_one_request_for_three_clicks": true,
+    "retry_same_entry_no_new_one": true,
+    "retry_completed_same_job_attempt_2": true,
+    "retry_no_error_shown": true,
+    "one_export_per_render": true,
+    "manager_narrow_full_width_one_column": true,
+    "manager_narrow_sections_do_not_overlap": true,
+    "manager_narrow_history_reachable": true,
+    "manager_closes": true,
     "stabilised_swapped_both": true,
     "original_unchanged": true,
     "quick_preview_renders": true,
@@ -35,12 +50,33 @@
     ],
     "preview_text": "Rendered preview\nRevision 5 \u00b7 640\u00d7360 \u00b7 0:00:07:00 \u00b7 1 of 1 part rendered, 0 reused\nRender again",
     "preview_again_text": "Rendered preview\nRevision 6 \u00b7 640\u00d7360 \u00b7 0:00:07:00 \u00b7 0 of 1 part rendered, 1 reused\nRender again",
+    "assistant_tabs": [
+      "Inspector",
+      "Analyze",
+      "Auto Edit",
+      "Captions",
+      "Audio"
+    ],
+    "stage_bar_height": {
+      "1600": 69.25,
+      "1400": 69.25
+    },
+    "manager_box": {
+      "x": 250,
+      "y": 120,
+      "width": 1100,
+      "height": 760
+    },
     "caption_frames": [
       30,
       59
     ],
     "export_result": {
       "audio": {
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
         "key": "946b7c82e21dbec9d6c31fd03e9122cd6eddae98f39ca3518c48db145ab5a1fb",
         "loudness_target": "off",
         "measured": null,
@@ -74,8 +110,92 @@
     "wav_loudness": {
       "integrated_lufs": -15.0,
       "true_peak_dbtp": -10.9
-    }
+    },
+    "retry_status_after_click": "processing",
+    "retry_posts": 1,
+    "retry_entry": {
+      "attempt": 2,
+      "cancel_requested": false,
+      "created_at": "2026-12-10T09:58:35.131855Z",
+      "current_step": "Done",
+      "error_summary": null,
+      "finished_at": "2026-12-10T09:58:36.070006Z",
+      "id": "41f3dfa8956a4f0b889960fd7a5148ee",
+      "output_media_id": "3975cfcbd9a248d88c3e484977b7a5ab",
+      "progress": 100.0,
+      "project_id": "ae3e93867b1d4094b8676db1518a1779",
+      "result": {
+        "audio": {
+          "groups": 0,
+          "groups_invalid": null,
+          "groups_rendered": null,
+          "groups_reused": null,
+          "key": "cfd80c58d41346e8b09f140b17095ffca133db8fcdc56be640187816b6e47472",
+          "loudness_target": "-16",
+          "measured": {
+            "input_i": -18.92,
+            "input_lra": 7.4,
+            "input_thresh": -29.13,
+            "input_tp": -13.8,
+            "target_offset": 1.33
+          },
+          "reused": true,
+          "samples": 336000
+        },
+        "duration_us": 7000000,
+        "format": "mov_prores",
+        "frames": 210,
+        "height": 360,
+        "output": {
+          "duration_s": 7.0,
+          "fps": 30.0,
+          "frames": 210,
+          "height": 360,
+          "max_volume_db": -10.9,
+          "size_bytes": 6650979,
+          "width": 640
+        },
+        "range": [
+          0,
+          210
+        ],
+        "rendered": 1,
+        "reused": 0,
+        "segments": 1,
+        "sequence_name": "Launch cut",
+        "subtitles": 0,
+        "width": 640
+      },
+      "retry_of_job_id": null,
+      "retry_safe": true,
+      "started_at": "2026-12-10T09:58:35.197124Z",
+      "status": "completed",
+      "type": "video.render",
+      "updated_at": "2026-12-10T09:58:36.070006Z"
+    },
+    "exports_in_project": 3,
+    "manager_narrow_box": {
+      "x": 0,
+      "y": 0,
+      "width": 700,
+      "height": 900
+    },
+    "manager_narrow_columns": "670px",
+    "manager_narrow_sections": [
+      {
+        "x": 15,
+        "y": 57,
+        "width": 670,
+        "height": 550.25
+      },
+      {
+        "x": 15,
+        "y": 625.25,
+        "width": 670,
+        "height": 374.75
+      }
+    ]
   },
-  "passed": 20,
-  "total": 20
+  "passed": 35,
+  "total": 35
 }

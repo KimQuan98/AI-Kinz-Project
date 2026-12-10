@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"). Not accepted. |
+| M7 | Rendering and export | **Implemented; four rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction", "M7 final review correction" and "M7 fmt validation correction"); owner-approved follow-up made (section "Follow-up after M7: Export manager and render retry"), awaiting independent review. Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5286,6 +5286,102 @@ The main run has 2 more tests than after `fabd9fd` (1,445): the two new tests in
 
 **Review:** the correction is submitted for independent review. M7 is not accepted.
 
+
+### Follow-up after M7: Export manager and render retry (owner-approved, awaiting independent review)
+
+The owner approved two Video Studio improvements after M7, on top of `cd1c838`, and each is tested on its own. They were meant to be one commit, but they are two. Because of a staging mistake, `75ef18c` holds only the file rename `RenderPanel.tsx` → `ExportManager.tsx`, and the commit after it holds all the content. `75ef18c` was already pushed, so it was not rewritten. Review the change as `cd1c838..` that second commit. M7 itself is unchanged and is still not accepted.
+
+#### Task 1: Retry no longer creates duplicate renders
+
+**What was wrong:** `repository.retry_job()` created a new job row (new id, `retry_of_job_id` pointing at the old one) for every retry, and `render_job.history()` listed every render job. Each Retry therefore added another card with the same sequence, revision and settings.
+
+**What a render retry does now:**
+- **Same logical render.** `render_job.retry_in_place()` (registered in the new `repository.RETRY_IN_PLACE`) queues the same job again. Its id, sequence, revision (pinned when it was first queued), settings, inputs, `created_at` and place in the history stay the same. The attempt number goes up, and the old error, progress, result and cancel flag are cleared.
+- **Checked again first.** The stored revision and settings are validated as at queue time: files still available, sequence still present, ducking analysis available. A refusal (409 `media_removed`, `not_found`, `needs_analysis`) leaves the entry as it was. The project and inputs are checked again inside the transaction, together with the queue limit.
+- **One attempt per request, even when requests race.** The status is checked and changed in one `BEGIN IMMEDIATE` transaction with a conditional `UPDATE … WHERE status IN ('failed','cancelled','interrupted')`. A second request finds the job queued and gets 409 "already queued or running again".
+- **No duplicate records or files.** No job row and no `renders` row is created. The `renders` row and the export's media row are written once, by the existing `_on_commit`, when an attempt succeeds. The file is written to the job's tmp folder, checked, and moved into `exports/` with `os.replace`, as for any render. A file a crash left in `exports/` without a media row (an interrupted render whose output failed the recovery check) is deleted by the retry, so it does not stay behind next to the new one.
+- **Output target.** The export is named as before (`<sequence>_rev<N>` on disk, "<sequence> (rev N).ext" as the media name). A failed, cancelled or interrupted render never has an output, so the successful attempt writes the render's only file.
+- **Attempt history kept internally.** Each retry adds a job event "Retry requested by owner (attempt N)"; each failure keeps its event and its log lines (the job log is appended to across attempts).
+- **API.** `POST /api/v2/jobs/<id>/retry` for a render answers 200 with `job_id` equal to the id it was called with, `same_job: true` and the job. Other types still answer 201 with a new job id.
+- **Other job types are unchanged.** Only `video.render` is registered for in-place retry. Image jobs, `video.preview`, stabilise and every other type still get a new attempt row with `retry_of_job_id`.
+- **Older data.** Renders retried before this change have one job row per attempt. The history lists only the newest attempt of such a chain, so the duplicates no longer show.
+
+**Frontend:**
+- Retry calls the same endpoint. A `RetryGate` (a ref, so it answers before React re-renders) lets one request per render through. The button is disabled and reads "Retrying…" while the request is open.
+- The answer updates the same entry in place (`applyJob`): it shows Waiting/Rendering with progress and a Cancel button instead of Retry. When the attempt ends, the same entry shows Done with its download, or Failed with Retry again. "Attempt N" is shown from the second attempt.
+- There is no automatic retry loop: one click, one attempt.
+
+#### Task 2: Export moved out of the AI Assistant
+
+- The AI Assistant tabs are now Inspector, Analyze, Auto Edit, Captions and Audio.
+- The stage bar has an **Export** button beside **Original** (same link and download), shown whenever a sequence is open. The stage bar stays one row: when the stage is narrower than 680 px (for example a 1400 × 900 window), Original and Export show only their icons and keep their names (`aria-label`, tooltip), and the title truncates. Otherwise the taller bar would shrink the preview. It opens the **Export manager** (`ExportManager.tsx`, formerly `RenderPanel.tsx`), a modal dialog.
+- The manager shows the render settings and Render button on the left and the render history on the right: progress, Cancel, Retry, download, status and error details, with every setting of each render on one line. The history scrolls on its own when there are many renders.
+- Up to 1100 × 760 px on a wide window. Below 760 px wide it becomes full screen and one column (settings, then history), and the dialog scrolls.
+- The manager stays open after Render, so a new render can be followed in the list.
+- The Export controls exist in one place only. Rendered preview and Quick preview are unchanged.
+
+#### Files
+
+- **Backend:** `studio_api/jobs/repository.py` (`RETRY_IN_PLACE`, `requeue_in_tx`, `RetryRefused`, dispatch in `retry_job`), `studio_api/video/render_job.py` (`retry_in_place`, registration, history without superseded attempt rows), `studio_api/api.py` (retry answer: refusal codes, 200 and the job for a same-job retry).
+- **Frontend:** `features/video/ExportManager.tsx` (renamed from `RenderPanel.tsx`), `features/video/exportState.ts`, `pages/VideoStudio/VideoStudioPage.tsx`, `services/api.ts`, `styles/video-studio.css`.
+- **Tests:** `tests/test_render_retry.py` (new, 7 tests), `frontend/src/features/video/exportManager.test.ts` (new, 6 tests), `tests/e2e/phase3_m7_render_flow.py` (Export button and manager, retry, narrow window).
+- **Docs:** `PHASE3_PLAN.md` (status, §2 retry rule), `ARCHITECTURE.md` (retry rule), this report.
+- **Screenshots:** `m7-export-button.png`, `m7-export-button-compact.png`, `m7-export-retry.png` and `m7-export-narrow.png` (new); `m7-render-dialog.png` and `m7-render-history.png` (now the manager); `m7-rendered-preview.png`, `m7-studio.png`, `e2e-m7-render-results.json`.
+- **Not changed:** the M6 graph, audio grouping, render ranges, cache keys, deletion/recovery protections, Quick preview, Rendered preview and the Original download.
+
+#### Tests
+
+**`tests/test_render_retry.py`** (all fail against `cd1c838`, checked by running them on that commit's backend):
+
+| Test | What it shows |
+|---|---|
+| `test_cancelled_render_retry_runs_the_same_render_again` | Cancelled → Retry: 200, same job id, attempt 2, one history entry (Waiting), config unchanged. A later revision saved before the retry is not used (60 frames, the original 2 s). Completed: one entry with download, 1 job / 1 `renders` row / 1 export media row / 1 file; another user gets 404; a completed render cannot be retried (409). |
+| `test_failed_render_retry_fails_again_then_succeeds_on_the_same_entry` | Failed → Retry → fails again: still one entry, Failed, attempt 2, no output, Retry accepted again. Third attempt: Completed on the same entry, one of each record. Job events record attempts 2 and 3 and both failures. |
+| `test_rapid_retries_queue_one_attempt` | 8 threads, each with its own database connection, retry the same cancelled render at the same moment: exactly one succeeds, 7 are refused, attempt 2, one "Retry requested" event. A further API retry while queued: 409. One attempt runs. |
+| `test_retry_is_checked_again_and_refused_without_changing_the_entry` | A removed file → 409 `media_removed`; a deleted sequence → 409 `not_found`. The entry stays Cancelled, attempt 1. |
+| `test_retry_of_an_interrupted_render_removes_its_leftover_output` | Crash after the move into `exports/`, file damaged, recovery → Interrupted with the file left. Retry removes it; completed with exactly one file and one of each record. |
+| `test_older_attempt_chains_show_as_one_entry` | An attempt chain made by the old retry shows as one entry (the newest). |
+| `test_other_job_types_keep_their_retry` | Only `video.render` is in place. `video.preview`, `image.edit` and a test type still get 201, a new job id, `retry_of_job_id`, attempt 2; the old row is unchanged. |
+
+**`exportManager.test.ts`** (Vitest): Retry offered only on failed/cancelled/interrupted with no request open; a retry answer updates the same entry (no new entry, error and progress replaced, revision and settings kept); progress events change only what they carry; the gate ignores a second click; the Assistant tabs are exactly Inspector, Analyze, Auto Edit, Captions, Audio; the stage bar has Original and Export and the manager is used once.
+
+**Browser (`phase3_m7_render_flow.py`)**, new checks:
+- Assistant tabs without Export; Export beside Original in the stage bar; in a 1400 × 900 window the stage bar keeps its one-row height with both buttons visible and named; the manager at least 1000 px wide; the history list scrolls (`overflow-y: auto`).
+- A MOV render cancelled at once shows Retry. Retry clicked three times in one go sends **one** request; the same entry (same job) goes back to rendering and becomes Done, attempt 2, with its `.mov` download; the history has no new entry; one export per render; no error shown.
+- At 700 px wide: full width, one column, the settings above the history without overlap, the history reachable. Close works.
+- The existing M7 checks (preview, MP4 with burned captions, WAV loudness, stabilise, Quick preview) still pass through the manager.
+
+#### Results
+
+Same environment as the M7 sections. The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_render_retry.py -q -p no:cacheprovider` | **7 passed** |
+| `.venv/Scripts/python -m pytest tests/test_render_retry.py tests/test_render_jobs.py tests/test_jobs.py tests/test_audio_groups.py tests/test_audiograph.py tests/test_render_compiler.py tests/test_render_measured.py tests/test_runner_lanes.py -q -p no:cacheprovider` | **150 passed** |
+| `.venv/Scripts/python -m pytest tests -q -p no:cacheprovider --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1454 passed, 37 skipped** |
+| `.venv/Scripts/python -m pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py -q -p no:cacheprovider` | **52 passed** |
+| `npx vitest run` (in `frontend/`) | **21 files, 434 tests passed** |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | all exit 0 (no type errors, no lint warnings, build OK) |
+| `.venv/Scripts/python.exe tests/e2e/phase3_m7_render_flow.py` (alone) | **35 of 35 checks, no console errors** |
+| The 25 browser suites, each run as `.venv/Scripts/python.exe tests/e2e/<suite>.py` with `AIKINZ_TEST_ASR=whisper_base` | **25 of 25 passed, no console errors (run after the stage-bar fix below)** |
+
+Notes on the results:
+- The main suite has 7 more tests than at `cd1c838` (1447 → 1454 passed), all from `tests/test_render_retry.py`. Vitest went from 428 to 434 tests (the new `exportManager.test.ts`).
+- **A regression found by the full run and fixed.** In the first full run, `phase3_m6_caption_position` passed 40 of 41: `G_same_place_at_other_preview_sizes` failed in the 1400 × 900 window. The added Export button made the stage bar too wide there, so the title wrapped to three lines, the bar grew taller and the preview frame shrank (398 instead of 443 px wide). At that size the drawn caption landed 0.010 of the frame height from its reference, against a tolerance of 0.008. Fixed in the stage bar, as described under Task 2: it now keeps one row (69 px at both 1400 and 1600 px windows). A new browser check, `stage_bar_one_row_in_smaller_window`, guards this. All 25 suites were then run again on the final code; that second run is the one reported above, and `phase3_m6_caption_position` passed 41 of 41.
+- The intermittent Quick preview loop-seam timing race did not occur in either full run. It was not touched.
+- Screenshots: only the M7 export screenshots and `e2e-m7-render-results.json` are committed from these runs. The screenshots every other suite rewrites were restored to their committed versions.
+
+#### Limitations and decisions (for review)
+
+- **The job id is the render's identity.** A render retry reuses the job row, so its `created_at` and its place in the queue order are the original's. A retried render is therefore claimed before renders queued after it (fair-share between owners is unchanged).
+- **The file name is not byte-identical across attempts.** Exports on disk are `<sequence>_rev<N>_<timestamp>_<random>.<ext>` (`storage.unique_path`, unchanged). Because only the successful attempt writes a file, there is still one file per render. Making the disk name fixed would change the runner for every job type, which the brief ruled out.
+- **Older duplicate cards are hidden, not deleted.** Superseded attempt rows from before this change stay in the database (Queue page, events) and are only left out of the render history.
+- **Interrupted leftovers.** Only a file at the job's own expected output path with no media row is deleted, and only inside the owner's project folder (`storage.resolve_media`).
+- **Queue page.** A render retried from the Queue page also runs in place (same endpoint); the Queue page simply reloads.
+- **Narrow layout.** Below 760 px the manager is full screen with one scrolling column. It was checked at 700 × 900 px; phone sizes were not tested separately.
+
+**Review:** submitted for independent review. M7 is not accepted. M8, Reels & Shorts and Phase 4 were not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

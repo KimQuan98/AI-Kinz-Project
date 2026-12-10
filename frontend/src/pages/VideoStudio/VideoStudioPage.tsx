@@ -1,4 +1,4 @@
-import { AlertTriangle, Clapperboard, Download, Film, ListPlus, Plus, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Clapperboard, Download, Film, ListPlus, Plus, Sparkles, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingRows } from '../../components/states'
@@ -27,7 +27,7 @@ import { useCaptionFonts } from '../../features/video/captionFonts'
 import { FilmstripFrame, MetadataPanel, PrepareBadge, SourcePlayer } from '../../features/video/MediaPreview'
 import { QuickPreview } from '../../features/video/QuickPreview'
 import { RenderedPreview } from '../../features/video/RenderedPreview'
-import { RenderPanel } from '../../features/video/RenderPanel'
+import { ExportManager } from '../../features/video/ExportManager'
 import { AudioMixer, type ExtractState } from '../../features/video/AudioMixer'
 import { type Analyses, duckEnvelope } from '../../features/video/duck'
 import { onJobUpdate } from '../../services/socket'
@@ -42,7 +42,7 @@ import type { Media } from '../../types/api'
 import type { Timeline } from '../../types/video'
 import '../../styles/video-studio.css'
 
-type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio' | 'export'
+type Tab = 'inspector' | 'analyze' | 'auto' | 'captions' | 'audio'
 const CAPTION_TRACK_KEY = 'aikinz.captionTrack.'
 function loadCaptionTrack(seqId: string | null): string | null {
   try { return seqId ? window.localStorage.getItem(CAPTION_TRACK_KEY + seqId) : null } catch { return null }
@@ -83,6 +83,8 @@ export default function VideoStudioPage() {
   const seqId = params.get('seq')
   const seq = useSequence(seqId)
   const [tab, setTab] = useState<Tab>('inspector')
+  // The Export manager (stage bar's Export button), open for this sequence id.
+  const [exportFor, setExportFor] = useState<string | null>(null)
   const [viewChoice, setView] = useState<View>('quick')
   const [listKey, setListKey] = useState(0)
   const [copyError, setCopyError] = useState<string | null>(null)
@@ -498,8 +500,8 @@ export default function VideoStudioPage() {
       )}
       renderStage={({ selected, project }) => (
         <>
-          <div className="stage-bar">
-            <div>
+          <div className="stage-bar video-stage-bar">
+            <div className="stage-title">
               <h2 style={{ fontSize: 17 }}>Video Studio</h2>
               <span className="small muted">{project ? project.name : 'No project selected'}{s ? ` · ${s.name}` : ''}</span>
             </div>
@@ -511,8 +513,19 @@ export default function VideoStudioPage() {
               <button type="button" role="tab" aria-selected={view === 'rendered'} className="view-tab"
                 onClick={() => { setPlaying(false); setView('rendered') }}>Rendered preview</button>
             </div>
-            {selected && <a className="btn sm" href={`${selected.url}?download=1`}><Download size={14} /> Original</a>}
+            <div className="stage-actions">
+              {selected && <a className="btn sm" href={`${selected.url}?download=1`} aria-label="Original" title="Download the original file"><Download size={14} /><span className="sa-label"> Original</span></a>}
+              {s && (
+                <Button size="sm" variant="primary" aria-haspopup="dialog" aria-label="Export" disabled={!savedDoc}
+                  title={savedDoc ? 'Render this sequence and download its renders' : 'Loading the sequence…'}
+                  onClick={() => setExportFor(s.id)}><Upload size={14} /><span className="sa-label"> Export</span></Button>
+              )}
+            </div>
           </div>
+          {exportFor && s && exportFor === s.id && savedDoc && (
+            <ExportManager doc={savedDoc} sequenceId={s.id} sequenceName={s.name} revision={seq.revision}
+              saved={seq.status === 'saved'} onClose={() => setExportFor(null)} onExported={reloadMedia} />
+          )}
           <div className="stage-canvas video-viewer">
             {view === 'rendered' && seqId && doc && s ? (
               <RenderedPreview sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved' && !previewing}
@@ -625,7 +638,7 @@ export default function VideoStudioPage() {
             <h3><Sparkles size={17} color="var(--primary)" /> AI Assistant</h3>
             <Tabs label="Assistant" value={tab} onChange={setTab} tabs={[
               { id: 'inspector', label: 'Inspector' }, { id: 'analyze', label: 'Analyze' }, { id: 'auto', label: 'Auto Edit' },
-              { id: 'captions', label: 'Captions' }, { id: 'audio', label: 'Audio' }, { id: 'export', label: 'Export' },
+              { id: 'captions', label: 'Captions' }, { id: 'audio', label: 'Audio' },
             ]} />
           </div>
           <div className="assist-body">
@@ -732,10 +745,6 @@ export default function VideoStudioPage() {
                 onExtract={(mid) => void startExtract(mid)}
                 onSelectTrack={(id) => { setSelectedTrack(id); setSelection([]); setTab('inspector') }} />
             ) : <p className="small muted">Open a sequence to mix its sound.</p>)}
-            {tab === 'export' && (savedDoc && s ? (
-              <RenderPanel doc={savedDoc} sequenceId={s.id} revision={seq.revision} saved={seq.status === 'saved'}
-                onExported={reloadMedia} />
-            ) : <p className="small muted">Open a sequence to render and export it.</p>)}
           </div>
         </>
       )}

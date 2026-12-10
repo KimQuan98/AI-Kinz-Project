@@ -9,9 +9,14 @@ Generated fixtures only (frame-numbered pattern clips with a tone; a jittering t
   3. Rendered preview (light lane): renders the saved revision; the file the browser plays is decoded frame by frame —
      pure A before the transition span [C−L, C+R), pure B after it, the dissolve inside, A in black and white, the
      frame count of the sequence; "Render again" after an edit says the preview is out of date and reuses parts.
-  4. Render dialog → MP4 H.264 Standard with captions burned in → history row (progress, Done, download link); the
-     exported file: frame count, caption pixels on the cue's frames only, revision pinned, named "<seq> (rev N).mp4".
+  4. Export (stage bar, beside Original; no longer an AI Assistant tab, whose tabs are Inspector, Analyze, Auto Edit,
+     Captions, Audio) → Export manager → MP4 H.264 Standard with captions burned in → history row (progress, Done,
+     download link); the exported file: frame count, caption pixels on the cue's frames only, revision pinned, named
+     "<seq> (rev N).mp4".
   5. A WAV export of the same revision; −16 LUFS loudness measured within ±1 LU.
+  5b. Retry: a render cancelled at once → Retry clicked three times in one go → one request, the same entry (same job,
+     attempt 2) goes back to rendering and becomes Done with its download; no new entry, one export file per render.
+     The manager on a narrow window: one column, full screen, the history still reachable.
   6. Stabilise: the jittering clip → "Use the stabilised version" swaps the clip and its linked sound to the new file;
      the original's bytes are unchanged.
   7. Quick preview still plays (unchanged), no console errors.
@@ -217,16 +222,43 @@ def main() -> int:
             chk["preview_reuses_parts"] = "0 of 1 part rendered, 1 reused" in txt
             chk["quick_preview_present"] = page.get_by_role("tab", name="Quick preview").count() == 1
 
-            # 4. Render dialog: MP4 H.264 standard, captions burned in
-            page.get_by_role("tab", name="Export").click()
-            page.get_by_role("button", name="Render…").click()
-            dlg = page.get_by_role("dialog", name="Render")
-            dlg.locator("select").first.select_option("mp4_h264")
+            # 4. Export manager (stage bar): MP4 H.264 standard, captions burned in
+            tabs = page.locator(".assist-head [role=tab]").all_inner_texts()
+            notes["assistant_tabs"] = tabs
+            chk["assistant_has_no_export_tab"] = [t.strip() for t in tabs] == ["Inspector", "Analyze", "Auto Edit", "Captions", "Audio"]
+            page.locator(".rail-list .thumb").first.click()
+            bar = page.locator(".stage-bar .stage-actions")
+            bar.get_by_role("link", name="Original").wait_for(timeout=10000)
+            chk["export_button_beside_original"] = [t.strip() for t in bar.locator("> *").all_inner_texts()] == ["Original", "Export"]
+            page.locator(".stage-bar").screenshot(path=str(OUT / "m7-export-button.png"))
+            # A smaller window: the stage bar stays one row (the preview keeps its height); Original and
+            # Export show their icons and keep their names.
+            one_row_h = page.locator(".stage-bar").bounding_box()["height"]
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.wait_for_timeout(400)
+            small_h = page.locator(".stage-bar").bounding_box()["height"]
+            notes["stage_bar_height"] = {"1600": one_row_h, "1400": small_h}
+            chk["stage_bar_one_row_in_smaller_window"] = (
+                small_h <= one_row_h + 1 and bar.get_by_role("link", name="Original").is_visible()
+                and bar.get_by_role("button", name="Export", exact=True).is_visible())
+            page.locator(".stage-bar").screenshot(path=str(OUT / "m7-export-button-compact.png"))
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            page.wait_for_timeout(400)
+            bar.get_by_role("button", name="Export", exact=True).click()
+            dlg = page.get_by_role("dialog", name="Export")
+            dlg.wait_for()
+            dlg.locator(".render-new select").first.wait_for()
+            dlg.locator(".render-new select").first.select_option("mp4_h264")
             page.wait_for_timeout(200)
+            box = dlg.bounding_box()
+            notes["manager_box"] = box
+            chk["manager_is_wide"] = box["width"] >= 1000
+            chk["history_scrolls"] = page.evaluate(
+                "() => getComputedStyle(document.querySelector('.em-history .render-list')).overflowY") == "auto"
             dlg.screenshot(path=str(OUT / "m7-render-dialog.png"))
             dlg.get_by_role("button", name="Render", exact=True).click()
             page.wait_for_selector(".render-row[data-status='completed'] a.btn", timeout=300000)
-            page.locator(".render-panel").screenshot(path=str(OUT / "m7-render-history.png"))
+            dlg.screenshot(path=str(OUT / "m7-render-history.png"))
             hist = page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"]
             h = hist[0]
             rev_now = server_doc()["sequence"]["revision"]
@@ -243,11 +275,9 @@ def main() -> int:
             chk["caption_burned_on_cue_frames_only"] = bool(on) and on[0] == 30 and on[-1] == 59 and len(on) == 30
             notes["export_result"] = h["result"]
 
-            # 5. WAV of the same revision at −16 LUFS
-            page.get_by_role("button", name="Render…").click()
-            dlg = page.get_by_role("dialog", name="Render")
-            dlg.locator("select").first.select_option("wav")
-            dlg.locator("label:has-text('Loudness') select").select_option("-16")
+            # 5. WAV of the same revision at −16 LUFS (the manager stays open)
+            dlg.locator(".render-new select").first.select_option("wav")
+            dlg.locator(".render-new label:has-text('Loudness') select").select_option("-16")
             dlg.get_by_role("button", name="Render", exact=True).click()
             page.wait_for_function("() => document.querySelectorAll(\".render-row[data-status='completed'] a.btn\").length >= 2",
                                    timeout=300000)
@@ -257,6 +287,60 @@ def main() -> int:
             loud = rl.ebur128(wav)
             notes["wav_loudness"] = loud
             chk["wav_loudness_within_1lu"] = abs(loud["integrated_lufs"] + 16) <= 1.0
+
+            # 5b. Retry: cancel a render at once, then Retry clicked three times in one go
+            retry_posts = []
+            page.on("request", lambda rq: rq.method == "POST" and rq.url.endswith("/retry") and retry_posts.append(rq.url))
+            dlg.locator(".render-new select").first.select_option("mov_prores")
+            n_before = len(page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"])
+            dlg.get_by_role("button", name="Render", exact=True).click()
+            page.wait_for_function(f"() => document.querySelectorAll('.render-row').length === {n_before + 1}", timeout=20000)
+            top = dlg.locator(".render-row").first
+            rjid = top.get_attribute("data-job")
+            row = dlg.locator(f".render-row[data-job='{rjid}']")
+            row.get_by_role("button", name="Cancel").click()
+            page.wait_for_selector(f".render-row[data-job='{rjid}'][data-status='cancelled']", timeout=60000)
+            chk["cancelled_shows_retry"] = row.get_by_role("button", name="Retry").count() == 1
+            page.evaluate(f"""() => {{ const b = [...document.querySelectorAll(".render-row[data-job='{rjid}'] button")]
+                .find((x) => x.textContent.includes('Retry')); b.click(); b.click(); b.click() }}""")
+            page.wait_for_function(f"() => !['cancelled', 'failed'].includes(document.querySelector(\".render-row[data-job='{rjid}']\")?.dataset.status)",
+                                   timeout=20000)
+            mid_hist = page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"]
+            notes["retry_status_after_click"] = row.get_attribute("data-status")
+            page.wait_for_selector(f".render-row[data-job='{rjid}'][data-status='completed'] a.btn", timeout=300000)
+            dlg.screenshot(path=str(OUT / "m7-export-retry.png"))
+            hist = page.request.get(f"{BASE}/api/v2/sequences/{sid}/renders").json()["renders"]
+            mine = [e for e in hist if e["job"]["id"] == rjid]
+            notes["retry_posts"] = len(retry_posts)
+            notes["retry_entry"] = mine[0]["job"] if mine else None
+            chk["retry_one_request_for_three_clicks"] = len(retry_posts) == 1
+            chk["retry_same_entry_no_new_one"] = len(mid_hist) == n_before + 1 and len(hist) == n_before + 1 and len(mine) == 1
+            chk["retry_completed_same_job_attempt_2"] = bool(mine) and mine[0]["job"]["status"] == "completed" \
+                and mine[0]["job"]["attempt"] == 2 and bool(mine[0]["output"]) and mine[0]["output"]["filename"].endswith(".mov")
+            chk["retry_no_error_shown"] = dlg.locator("[role=alert]").count() == 0
+            pm = page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]
+            outs = [e["output"]["media_id"] for e in hist if e["output"]]
+            notes["exports_in_project"] = len([m for m in pm if m["id"] in outs])
+            chk["one_export_per_render"] = len(outs) == len(set(outs)) == n_before + 1
+
+            # the manager on a narrow window
+            page.set_viewport_size({"width": 700, "height": 900})
+            page.wait_for_timeout(300)
+            nb = dlg.bounding_box()
+            notes["manager_narrow_box"] = nb
+            cols = page.evaluate("() => getComputedStyle(document.querySelector('.em-body')).gridTemplateColumns")
+            notes["manager_narrow_columns"] = cols
+            chk["manager_narrow_full_width_one_column"] = nb["width"] >= 690 and len(cols.split()) == 1
+            fb, hb = dlg.locator(".em-new").bounding_box(), dlg.locator(".em-history").bounding_box()
+            notes["manager_narrow_sections"] = [fb, hb]
+            chk["manager_narrow_sections_do_not_overlap"] = fb["y"] + fb["height"] <= hb["y"] + 1
+            dlg.locator(".em-history").scroll_into_view_if_needed()
+            dlg.locator(".render-row").first.scroll_into_view_if_needed()
+            chk["manager_narrow_history_reachable"] = dlg.locator(".render-row").first.is_visible()
+            dlg.screenshot(path=str(OUT / "m7-export-narrow.png"))
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            dlg.get_by_role("button", name="Close export").click()
+            chk["manager_closes"] = page.get_by_role("dialog", name="Export").count() == 0
 
             # 6. Stabilise
             orig = page.request.get(f"{BASE}/api/v2/media/{SH}/file").body()

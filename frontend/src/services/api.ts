@@ -215,7 +215,8 @@ export const api = {
 
   jobs: (status = '') => request<{ jobs: Job[] }>('GET', `/api/v2/jobs${status ? `?status=${status}` : ''}`),
   cancelJob: (id: string) => request<{ ok: true; status: string }>('POST', `/api/v2/jobs/${id}/cancel`),
-  retryJob: (id: string) => request<{ ok: true; job_id: string }>('POST', `/api/v2/jobs/${id}/retry`),
+  // A render is retried as the same job (same_job, 200); other types get a new attempt row (201).
+  retryJob: (id: string) => request<{ ok: true; job_id: string; same_job?: boolean; job?: Job }>('POST', `/api/v2/jobs/${id}/retry`),
 
   settings: () => request<{ settings: Settings }>('GET', '/api/v2/settings'),
 

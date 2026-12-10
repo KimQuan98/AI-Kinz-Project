@@ -485,12 +485,17 @@ def retry(jid):
         new_id = repo.retry_job(db(), jid, owner)
     except KeyError:
         return err("Job not found.", 404)
+    except repo.RetryRefused as exc:
+        return jsonify({"error": str(exc), "code": exc.code, **exc.extra}), exc.status
     except repo.InvalidTransition as exc:
         return err(str(exc), 409)
     if _worker:
         _worker.wake()
     _emit_job(new_id)
-    return jsonify({"ok": True, "job_id": new_id}), 201
+    j = db().execute("SELECT * FROM jobs WHERE id=? AND owner_user_id=?", (new_id, owner)).fetchone()
+    # A render (repo.RETRY_IN_PLACE) is retried as the same job: 200 and the same id.
+    return jsonify({"ok": True, "job_id": new_id, "same_job": new_id == jid,
+                    "job": repo.job_dict(j)}), (200 if new_id == jid else 201)
 
 
 # ── settings (non-secret preferences only) ─────────────────────────────────
