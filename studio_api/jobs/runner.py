@@ -244,12 +244,19 @@ def _verified_output_media(conn, row) -> Optional[str]:
                             (row["expected_output_relpath"],)).fetchone()
     if existing:
         return existing["id"]
-    with transaction(conn):
-        media_id = insert_media_row(conn, row["owner_user_id"], row["project_id"],
-                                    jt.output_role, path, parent_media_id=_first_input(conn, row, jt))
-        if jt.on_commit:
-            jt.on_commit(conn, row, media_id)
-        return media_id
+    try:
+        with transaction(conn):
+            media_id = insert_media_row(conn, row["owner_user_id"], row["project_id"],
+                                        jt.output_role, path, parent_media_id=_first_input(conn, row, jt))
+            if jt.on_commit:
+                jt.on_commit(conn, row, media_id)
+            return media_id
+    except Exception as exc:  # noqa: BLE001
+        # Phase 3 M7: an on_commit hook may refuse the output (e.g. its sequence was deleted while
+        # the job ran). The rows are rolled back; the job is marked interrupted instead of start-up
+        # recovery failing for every other job.
+        log.warning("Recovery: job %s output refused: %s", row["id"], exc)
+        return None
 
 
 def _first_input(conn, row, jt) -> Optional[str]:

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (`823e13c`) was formally approved on 2026-12-03 and M6 implementation authorised. **M6: in progress** (five stages, one commit each): S1 formally accepted (`ec30a84`, `39c65fe`, `e33480d`); S2 (captions without transcription) formally accepted (`c9a8846`, `651e206`, `d13f139`); the owner-requested S2 UX follow-up formally accepted (`85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`), including M6 amendment A1 (no per-caption maximum); S3, S4 and S5 accepted; **M6 formally accepted** (owner, 2026-12-10, baseline `16fd1ea`). **M7 (rendering and export): authorised 2026-12-10, implemented, awaiting independent review** (`PHASE3_REPORT.md`, "M7"). M8: not authorised. |
+| Status | **Approved in principle** (review of 2026-12-01), with amendments A1–A6 below. All are now written into the sections they change. Decisions D1–D6 are approved (§12). M1–M5 accepted; the roadmap additions after M3 approved (2026-12-02, §10). **M5 formally accepted** (`c41b8a5`, `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`). **M6: planning**: `PHASE3_M6_PLAN.md` revision 1 was approved in principle; revision 2 (`f8b9348`) and revision 3 (`d96e80f`) were accepted apart from final corrections; revision 4 (`823e13c`) was formally approved on 2026-12-03 and M6 implementation authorised. **M6: in progress** (five stages, one commit each): S1 formally accepted (`ec30a84`, `39c65fe`, `e33480d`); S2 (captions without transcription) formally accepted (`c9a8846`, `651e206`, `d13f139`); the owner-requested S2 UX follow-up formally accepted (`85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`), including M6 amendment A1 (no per-caption maximum); S3, S4 and S5 accepted; **M6 formally accepted** (owner, 2026-12-10, baseline `16fd1ea`). **M7 (rendering and export): authorised 2026-12-10, implemented (`1980156`, `304d07a`); the first independent review requested corrections (deletion during a render, audio groups, documentation), now made and awaiting another independent review; not accepted** (`PHASE3_REPORT.md`, "M7"). M8: not authorised. |
 | Branch | `phase3/video-studio`, from `phase2/image-studio` (55ee4fd) |
 | Already on the branch | c409f06: the four Phase 2 review corrections (§13) |
 | Machine | Windows 11, Python 3.12, 16 CPU threads, no GPU work, no PyTorch |
@@ -513,6 +513,7 @@ Audio is cheap to process and must not have joins at segment boundaries, so it i
    - optional **two-pass loudness normalisation**: measure with `loudnorm print_format=json`, then apply `loudnorm` with `linear=true` and the measured values; more accurate than the existing single pass
    - then `alimiter` at −1 dBTP
 5. **Limits:** more than 32 items are mixed in groups into intermediate WAVs, so a graph never grows without bound. `apad` pads to the sequence length.
+   - *Implemented in M7 (review correction):* with more than 32 heard clips, each track's clips are summed (`amix normalize=0`) in groups of at most 32 into float WAVs, cached by their own keys; groups never cross tracks, and a track keeps at most 32 ÷ (tracks heard) inputs, grouping again if needed, so no graph has more than 32 inputs. Track gain, ducking and the master stay in the final graph. With 32 clips or fewer the graph is exactly the M6 one.
 
 ### 4.4 Segments and caching: why small edits do not re-render everything
 
@@ -548,12 +549,14 @@ A change to any of these gives a new key, so a stale segment can never be reused
 - the same B-frame settings
 - **no audio** in the segments
 
-How they are joined depends on the codec:
+How they are joined (as implemented and measured in M7): every segment is written in its own container and all segments are joined with the **concat demuxer and stream copy** (`-f concat … -c copy`), never re-encoded:
 
-- **H.264 and H.265:** segments are written as **Annex-B elementary streams** and joined in order. The final mux is given the exact rate (`-r N/D`), so timestamps are regenerated uniformly: no timestamp gaps and no edit-list offsets.
-- **ProRes:** intra-only MOV segments, joined with the concat demuxer.
-- **VP9:** IVF segments, each starting with a keyframe, joined with the concat demuxer.
-- **GIF:** made from the finished render.
+- **H.264 and H.265:** MP4 segments.
+- **ProRes:** intra-only MOV segments.
+- **VP9:** WebM segments, each starting with a keyframe.
+- **GIF:** made from the finished H.264 render (palette export, 15 fps, long side at most 720 px).
+
+*Why this changed from the original plan (M7 decision 1).* The plan first specified **Annex-B elementary streams** for H.264 and H.265, joined in order with the exact rate given to the final mux. Measured on this FFmpeg build (9.0.2), joining Annex-B segments that contain B-frames gave misordered timestamps after the mux (frames 2, 3, 3, 4 … at the start). Per-segment MP4 joined with the concat demuxer gave every frame exactly once with a constant timestamp step: 251 frames across 9 joins, none missing or duplicated, one step (`docs/screenshots/phase3/m7-render-evidence.json`, `test_joins_have_every_frame_once_and_monotonic_timestamps`). The join tests below are unchanged.
 
 **Join tests (M7):**
 
@@ -851,7 +854,7 @@ Each milestone ends with: the full pytest suite, oxlint with 0 warnings, the fro
 | M4 | Accepted (`dfa0baf`) |
 | M5 | **Formally accepted**: `c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b` |
 | M6 | **Formally accepted** (owner, 2026-12-10; S1–S5 and amendments A1–A3; closeout `16fd1ea`) |
-| M7 | **Implemented, awaiting independent review** (authorised 2026-12-10; `PHASE3_REPORT.md`, "M7: Rendering and export") |
+| M7 | **Implemented; review corrections made, awaiting another independent review** (authorised 2026-12-10; `PHASE3_REPORT.md`, "M7: Rendering and export" and "M7 review corrections") |
 | M8 | Not started (not authorised) |
 
 **Scope added after M3 (approved 2026-12-02).** The additions in the M5–M8 rows above come from the M3 closeout's classification of every M3 limitation (`PHASE3_REPORT.md`, "M3 limitations: where each one goes"). Three of them were in the M3 design (§2.3, §4.6) but not delivered and are now committed to later milestones: horizontal virtualisation and the two-player gap-free cut (M5), and the J/K/L, ←/→ and +/− keys (M6). Items with no commitment in Phase 3 are listed in §11 and stay labelled "Not implemented" wherever they could appear.

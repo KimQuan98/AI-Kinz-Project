@@ -25,7 +25,17 @@ wired to any route.
     fades out over those d = L + R samples, the clip after starts L samples
     early and fades in over them (both `afade curve=tri`, so the two gains
     sum to 1, as acrossfade's default). Source material missing beyond either
-    edge is silence. A looped clip has no transition (validator).
+    edge is silence. A looped clip has no transition (validator);
+  * groups (M7, PHASE3_PLAN §4.3 item 5): with more than GROUP_MAX (32) heard
+    clips, each track's clips are summed in groups of at most 32 into
+    intermediate float WAVs (`groups`, in dependency order; an input
+    {"group": k} is group k's WAV), and the final graph mixes those. Every
+    stage after a clip's own chain is linear (amix normalize=0 is a plain sum,
+    then the track's gain and ducking volume), so the mix is the same up to
+    float rounding. Groups never cross tracks; a track keeps at most
+    GROUP_MAX // (tracks heard) inputs (grouping again if needed), so the
+    final graph has at most 32 inputs. With 32 clips or fewer `groups` is
+    empty and the graph is exactly the M6 one.
 """
 from __future__ import annotations
 
@@ -43,6 +53,7 @@ LIMIT_OVERSAMPLE = 4         # resampling back, also on heavily limited noise (�
 LOUDNORM_TP = -1.5
 NF_OFFSET_DB = 5.0           # analysis noise floor (16 kHz) → afftdn's full-band nf (denoise_filter)
 LOUDNORM_LRA = 11
+GROUP_MAX = 32               # §4.3 item 5: most inputs in one graph (clips, or group WAVs)
 
 
 class GraphError(ValueError):
@@ -151,13 +162,12 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
     if total > loops.BUDGET_BYTES:
         raise GraphError(loops.budget_message(total), code="loop_memory")
 
-    inputs: List[dict] = []
-    chains: List[str] = []
-    track_labels: List[str] = []
     sendcmd: Dict[str, str] = {}
     notes: List[str] = []
+    heard: List[Tuple[int, List[Tuple[dict, List[str]]], List[str]]] = []   # (ti, [(input, clip filters)], track filters)
+    n_clips = 0
     for ti, tr in enumerate(audio):
-        clip_labels = []
+        recs: List[Tuple[dict, List[str]]] = []
         ext = _crossfades(tr["items"], rate)
         for it in tr["items"]:
             if not _heard(tr, it, solo):
@@ -167,10 +177,11 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
             E = loops.n_of(loops.item_end_us(it), rate) + xa
             if E <= out_a or S >= out_b:
                 continue
-            idx = len(inputs)
+            idx = n_clips
+            n_clips += 1
             i_n = loops.n_of(it["in_us"], rate) - int(round(xb * it["speed"]))
             seek_n = max(0, (i_n - 2 * rate) // rate) * rate          # whole seconds: an exact input seek
-            inputs.append({"media_id": it["media_id"], "seek_s": _f(seek_n / rate, 6)})
+            inp = {"media_id": it["media_id"], "seek_s": _f(seek_n / rate, 6)}
             f = [f"aresample={rate}", "aformat=sample_fmts=flt", "asetpts=PTS-STARTPTS"]
             off = i_n - seek_n
             lead = 0
@@ -216,14 +227,9 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
                 f.append(f"adelay=delays={S}S:all=1")
             if S < 0:                                     # only when a crossfade starts before 0 (cannot: C − L ≥ 0)
                 raise GraphError("a crossfade starts before the sequence")
-            lab = f"c{idx}"
-            chains.append(f"[{idx}:a:0]{','.join(f)}[{lab}]")
-            clip_labels.append(lab)
-        if not clip_labels:
+            recs.append((inp, f))
+        if not recs:
             continue
-        tl = f"t{ti}"
-        mix = (f"{''.join(f'[{c}]' for c in clip_labels)}amix=inputs={len(clip_labels)}:normalize=0:duration=longest"
-               if len(clip_labels) > 1 else f"[{clip_labels[0]}]anull")
         f = [f"volume={_lin(tr['gain_db'])}:precision=float"]
         env = (envelope or {}).get("tracks", {}).get(tr["id"]) if tr.get("duck") else None
         if env and env.get("steps"):
@@ -232,6 +238,37 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
             sendcmd[name] = "\n".join(lines) + "\n"
             f += ["asetnsamples=n=48:p=0", f"asendcmd=f={name}", f"volume@d{ti}=volume=1:precision=float"]
             notes.append(f"track {ti}: analysis-based ducking, {len(env['steps'])} steps")
+        heard.append((ti, recs, f))
+
+    groups: List[dict] = []
+    if n_clips > GROUP_MAX:
+        cap = max(1, GROUP_MAX // len(heard))
+        regrouped = []
+        for ti, recs, tf in heard:
+            while len(recs) > cap:
+                nxt = []
+                for c0 in range(0, len(recs), GROUP_MAX):
+                    groups.append(_group_graph(recs[c0:c0 + GROUP_MAX], rate))
+                    nxt.append(({"group": len(groups) - 1, "seek_s": _f(0, 6)}, [_GROUP_IN]))
+                recs = nxt
+            regrouped.append((ti, recs, tf))
+        heard = regrouped
+        notes.append(f"{n_clips} clips: mixed in {len(groups)} group(s) of at most {GROUP_MAX} first")
+
+    inputs: List[dict] = []
+    chains: List[str] = []
+    track_labels: List[str] = []
+    for ti, recs, f in heard:
+        clip_labels = []
+        for inp, cf in recs:
+            idx = len(inputs)
+            inputs.append(inp)
+            lab = f"c{idx}"
+            chains.append(f"[{idx}:a:0]{','.join(cf)}[{lab}]")
+            clip_labels.append(lab)
+        tl = f"t{ti}"
+        mix = (f"{''.join(f'[{c}]' for c in clip_labels)}amix=inputs={len(clip_labels)}:normalize=0:duration=longest"
+               if len(clip_labels) > 1 else f"[{clip_labels[0]}]anull")
         chains.append(f"{mix},{','.join(f)}[{tl}]")
         track_labels.append(tl)
 
@@ -262,11 +299,26 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
     m.append(f"aformat=sample_fmts=flt:sample_rates={rate}:channel_layouts=stereo")
     chains.append(f"{mix},{','.join(m)}[out]")
     script = ";\n".join(chains)
-    bad = [n for n in filters_used(script) if n not in ALLOWED_FILTERS]
+    bad = [n for g in [script, *(g["filter_script"] for g in groups)] for n in filters_used(g)
+           if n not in ALLOWED_FILTERS]
     if bad:
         raise GraphError(f"filter not allowed: {bad[0]}")
     return {"inputs": inputs, "filter_script": script, "sendcmd_scripts": sendcmd, "notes": notes,
-            "out_samples": out_b - out_a, "loop_bytes": total}
+            "out_samples": out_b - out_a, "loop_bytes": total, "groups": groups}
+
+
+# A group's WAV as an input of the next stage: already float stereo at the sequence rate.
+_GROUP_IN = "aformat=sample_fmts=flt:channel_layouts=stereo"
+
+
+def _group_graph(recs: List[Tuple[dict, List[str]]], rate: int) -> dict:
+    """One group (§4.3 item 5): the plain sum (amix normalize=0) of at most GROUP_MAX sources of one
+    track (clips with their own chains, or earlier groups), from sample 0, as float stereo."""
+    chains = [f"[{i}:a:0]{','.join(cf)}[c{i}]" for i, (_, cf) in enumerate(recs)]
+    labels = "".join(f"[c{i}]" for i in range(len(recs)))
+    mix = (f"{labels}amix=inputs={len(recs)}:normalize=0:duration=longest" if len(recs) > 1 else f"{labels}anull")
+    chains.append(f"{mix},aformat=sample_fmts=flt:sample_rates={rate}:channel_layouts=stereo[out]")
+    return {"inputs": [inp for inp, _ in recs], "filter_script": ";\n".join(chains)}
 
 
 def filters_used(script: str) -> List[str]:

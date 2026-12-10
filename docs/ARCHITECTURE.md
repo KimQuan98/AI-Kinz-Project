@@ -97,7 +97,7 @@ One pipeline serves Rendered preview and the final export (`studio_api/video/`):
    - the cache key is a SHA-256 over the compiler and render versions, the FFmpeg binary, the script, the frame range, the size and rate, each input's file SHA-256, seek and length, the encoder settings, and the ASS and font hashes;
    - a cached segment is reused only if its frame count is right;
    - segments are joined with the concat demuxer and stream copy. Raw H.264 with B-frames gave misordered timestamps; MP4 segments gave every frame once, at a constant step (measured).
-3. **Audio:** the accepted M6 graph (`audiograph.py`) renders the whole range to one WAV, cached by key: gain, mute and solo, fades, speed, denoise, analysis-based ducking (409 `needs_analysis` without it), audio crossfades, master gain, two-pass `loudnorm` and the limiter. M7 adds audio crossfades: the outgoing clip runs R samples past the cut and the incoming one starts L samples early, with triangular fades over d. Without a crossfade the graph is unchanged.
+3. **Audio:** the accepted M6 graph (`audiograph.py`) renders the whole range to one WAV, cached by key: gain, mute and solo, fades, speed, denoise, analysis-based ducking (409 `needs_analysis` without it), audio crossfades, master gain, two-pass `loudnorm` and the limiter. M7 adds audio crossfades: the outgoing clip runs R samples past the cut and the incoming one starts L samples early, with triangular fades over d. Without a crossfade the graph is unchanged. More than 32 heard clips are first summed per track in groups of at most 32 into cached float WAVs (§4.3 item 5), so no FFmpeg graph has more than 32 inputs; at 32 or fewer the graph is the M6 one.
 4. **Mux:** the video is copied, and the audio is encoded once for the format. Soft subtitles are SRT in MP4 and MOV, or WebVTT in WebM. A GIF uses the existing `processors` palette export at 15 fps, with the long side at most 720 px.
 5. **Output check** (`render.check_output`), before the runner's atomic move:
    - streams, duration (within one frame or 0.1 s), size, frame rate and exact frame count;
@@ -112,6 +112,7 @@ One pipeline serves Rendered preview and the final export (`studio_api/video/`):
 - `_on_commit` names the export "<sequence> (rev N).ext", inserts the `renders` row and copies the stats into `jobs.result_json`.
 - Cancel kills only that job's processes.
 - Restart recovery marks an unfinished render interrupted, and a retry reuses the cached segments.
+- The commit (`_on_commit`, same transaction as the export's media row) refuses an export whose sequence was soft-deleted or whose project was deleted while it rendered: the moved file is removed, no rows remain and the job fails. Recovery treats such a refusal as interrupted.
 - `GET /sequences/<sid>/renders` is the history.
 
 **Caches:**

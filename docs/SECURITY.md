@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M6)
+# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M7)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -161,6 +161,7 @@ Cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in 
   - Work files stay in the job's temporary folder; the export is moved into the project's `exports/` only after the output check.
   - Stabilised versions go to `versions/`.
   - Previews stay in the cache, never in the project.
+  - **Deletion while a render runs:** the export is committed only if its sequence and project still exist (not soft-deleted) and the sequence is still in the job's project, checked in the same transaction as the export's media row. Otherwise the moved file is deleted and the transaction rolled back, so no media row and no `renders` row remain, and the job fails. Restart recovery applies the same check: a refused output marks the job interrupted (its file removed) instead of stopping recovery. A project cannot be deleted (soft or permanent) while a render or preview of it is waiting or running (409); the Rendered preview's commit also refuses a deleted sequence.
 - **Caches are split by owner:**
   - `cache/render/<owner>/` and `cache/previews/<owner>/`;
   - `GET /previews/<key>` accepts only a 64-character hex key in the caller's own folder, and is served `no-store` and `nosniff`;

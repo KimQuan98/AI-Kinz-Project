@@ -389,3 +389,133 @@ def test_stabilize_unavailable_is_422(make_user, clips, monkeypatch):
     m = upload(u, pid, clips["shaky"])
     r = u.post(f"/api/v2/media/{m['id']}/stabilize", base_url=BASE, json={})
     assert r.status_code == 422 and r.get_json()["code"] == "unavailable"
+
+
+# ── deletion while a render runs (review of 304d07a, item 1) ───────────────
+
+def _no_export_left(w, jid, sid, pid):
+    """The job failed or was interrupted and left nothing: no file, no media row, no renders row."""
+    j = job(w, jid)
+    owner = j["owner_user_id"]
+    rel = j["expected_output_relpath"]
+    assert rel, "the output had been moved into exports before the commit"
+    assert not storage.resolve_media(rel, owner, pid).exists()
+    assert w.conn.execute("SELECT COUNT(*) FROM media_assets WHERE storage_relpath=?", (rel,)).fetchone()[0] == 0
+    assert w.conn.execute("SELECT COUNT(*) FROM media_assets WHERE project_id=? AND role='export'",
+                          (pid,)).fetchone()[0] == 0
+    assert w.conn.execute("SELECT COUNT(*) FROM renders WHERE sequence_id=? OR job_id=?",
+                          (sid, jid)).fetchone()[0] == 0
+    exports = storage.project_subdir(owner, pid, "exports")
+    assert not any(exports.iterdir())
+    assert not (storage.tmp_root() / jid).exists()            # job_tmp_dir() would create it
+
+
+def test_a_sequence_deleted_while_it_renders_leaves_no_export(make_user, worker, clips, monkeypatch):
+    u = make_user()
+    pid = project(u)
+    m = upload(u, pid, clips["talk"])
+    sid, rev = sequence(u, pid, m["id"])
+    jid = start(u, sid, rev).get_json()["job_id"]
+    clear_queue(worker.conn, [jid])
+    real = render_job.produce
+
+    def produce_then_delete(*a, **k):
+        out = real(*a, **k)                                      # the render itself finishes...
+        assert u.delete(f"/api/v2/sequences/{sid}", base_url=BASE).status_code == 200   # ...then the delete
+        return out
+
+    monkeypatch.setattr(render_job, "produce", produce_then_delete)
+    drain(worker, RENDER)
+    j = job(worker, jid)
+    assert j["status"] == "failed" and "deleted" in j["error_summary"], (j["status"], j["error_summary"])
+    assert j["output_media_id"] is None
+    _no_export_left(worker, jid, sid, pid)
+    assert u.get(f"/api/v2/sequences/{sid}/renders", base_url=BASE).status_code == 404
+    # the source file is untouched and still in the project
+    assert worker.conn.execute("SELECT deleted_at FROM media_assets WHERE id=?", (m["id"],)).fetchone()[0] is None
+
+
+def test_a_project_cannot_be_deleted_under_a_render_and_a_deleted_project_gets_no_export(
+        make_user, worker, clips, monkeypatch):
+    u = make_user()
+    pid = project(u)
+    m = upload(u, pid, clips["talk"])
+    sid, rev = sequence(u, pid, m["id"])
+    jid = start(u, sid, rev).get_json()["job_id"]
+    clear_queue(worker.conn, [jid])
+    real = render_job.produce
+    seen = {}
+
+    def produce_and_try_delete(*a, **k):
+        out = real(*a, **k)
+        seen["soft"] = u.delete(f"/api/v2/projects/{pid}", base_url=BASE).status_code
+        seen["permanent"] = u.delete(f"/api/v2/projects/{pid}?permanent=1", base_url=BASE).status_code
+        return out
+
+    monkeypatch.setattr(render_job, "produce", produce_and_try_delete)
+    drain(worker, RENDER)
+    assert seen == {"soft": 409, "permanent": 409}               # the running render blocks both deletes
+    j = job(worker, jid)
+    assert j["status"] == "completed", j["error_summary"]
+    assert worker.conn.execute("SELECT COUNT(*) FROM renders WHERE job_id=?", (jid,)).fetchone()[0] == 1
+
+    # A project marked deleted by any other path before the commit: the commit still refuses it.
+    jid2 = start(u, sid, rev).get_json()["job_id"]
+    clear_queue(worker.conn, [jid2])
+
+    def produce_then_mark_deleted(*a, **k):
+        out = real(*a, **k)
+        c = connect()
+        c.execute("UPDATE projects SET deleted_at=datetime('now') WHERE id=?", (pid,))
+        c.commit()
+        c.close()
+        return out
+
+    monkeypatch.setattr(render_job, "produce", produce_then_mark_deleted)
+    drain(worker, RENDER)
+    j2 = job(worker, jid2)
+    assert j2["status"] == "failed" and "deleted" in j2["error_summary"]
+    rel = j2["expected_output_relpath"]
+    assert not storage.resolve_media(rel, j2["owner_user_id"], pid).exists()
+    assert worker.conn.execute("SELECT COUNT(*) FROM media_assets WHERE storage_relpath=?", (rel,)).fetchone()[0] == 0
+    assert worker.conn.execute("SELECT COUNT(*) FROM renders WHERE job_id=?", (jid2,)).fetchone()[0] == 0
+
+
+def test_recovery_after_a_crash_does_not_register_a_deleted_sequences_export(make_user, worker, clips, monkeypatch):
+    """The crash comes after the atomic move and before the commit; the sequence is deleted while the app
+    is down. Recovery must not register the export, must remove the file, and must not fail start-up."""
+    from studio_api.jobs import runner
+    u = make_user()
+    pid = project(u)
+    m = upload(u, pid, clips["talk"])
+    sid, rev = sequence(u, pid, m["id"])
+    jid = start(u, sid, rev).get_json()["job_id"]
+    clear_queue(worker.conn, [jid])
+    real_insert = runner.insert_media_row
+
+    def crash(*a, **k):
+        raise Crash()
+
+    monkeypatch.setattr(runner, "insert_media_row", crash)
+    row = repo.claim_next(worker.conn, include_types=RENDER)
+    with pytest.raises(Crash):
+        worker.run_one(row)
+    j = job(worker, jid)
+    assert j["status"] == "processing"
+    assert storage.resolve_media(j["expected_output_relpath"], j["owner_user_id"], pid).is_file()
+    monkeypatch.setattr(runner, "insert_media_row", real_insert)
+    assert u.delete(f"/api/v2/sequences/{sid}", base_url=BASE).status_code == 200
+    summary = worker.recover()                                    # does not raise
+    assert summary["interrupted"] >= 1
+    assert job(worker, jid)["status"] == "interrupted"
+    rel = j["expected_output_relpath"]
+    assert not storage.resolve_media(rel, j["owner_user_id"], pid).exists()
+    assert worker.conn.execute("SELECT COUNT(*) FROM media_assets WHERE storage_relpath=?", (rel,)).fetchone()[0] == 0
+    assert worker.conn.execute("SELECT COUNT(*) FROM renders WHERE job_id=?", (jid,)).fetchone()[0] == 0
+    # a retry is refused at run time: the sequence is gone
+    r = u.post(f"/api/v2/jobs/{jid}/retry", base_url=BASE)
+    if r.status_code in (200, 201, 202):
+        new = r.get_json().get("job_id") or r.get_json()["job"]["id"]
+        drain(worker, RENDER)
+        assert job(worker, new)["status"] == "failed"
+        assert worker.conn.execute("SELECT COUNT(*) FROM renders WHERE sequence_id=?", (sid,)).fetchone()[0] == 0

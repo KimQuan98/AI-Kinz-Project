@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; section "M7: Rendering and export"). Not accepted. |
+| M7 | Rendering and export | **Implemented; review corrections made, awaiting another independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export" and "M7 review corrections"). Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -4935,6 +4935,93 @@ The known intermittent Quick preview loop-seam race did not occur in this run (`
 - **Out of scope**, as authorised: keyframes, motion tracking, multicam, speed ramps, colour wheels, curves, LUTs, cloud rendering and generative video. M8, Reels & Shorts and Phase 4 are not started.
 
 **Review:** M7 is implemented and submitted for independent review. It is not accepted.
+
+### M7 review corrections (review of `304d07a`, awaiting independent review)
+
+An independent review of `1980156` and `304d07a` asked for four corrections. They are in a separate commit on top of `304d07a`. The M6 history and the two original M7 commits are not changed. The Quick preview loop-seam code was not changed, `Testing123.mp4` was not used, and M8, Reels & Shorts and Phase 4 are not started.
+
+**1. A sequence deleted while it renders gets no export** (`render_job._on_commit`, `jobs/runner.py`):
+- **The fault:** `_on_commit` looked the sequence up without checking `deleted_at`. A sequence soft-deleted during a render therefore still got its export file, an `export` media row and a `renders` row.
+- **The fix:** `_on_commit` now also refuses the output when the sequence is soft-deleted. It already refused a missing sequence, a deleted or missing project, and a sequence moved to another project. In every one of these cases it deletes the file the runner moved into `exports/` and raises. The hook runs in the same transaction as the media row (`runner.run_one`), so the rollback leaves no media row and no `renders` row. The job ends as failed: "The sequence or its project was deleted while it was rendered."
+- **Restart recovery:** recovery also calls `on_commit` (`runner._verified_output_media`). An exception there used to stop `recover()` at start-up. Recovery now catches a refused commit, logs it and marks the job interrupted, so the server starts. A retry of that job then fails at the start of the job, because `load_revision` does not find a deleted sequence.
+- **Project deletion, confirmed by test:**
+  - Both project delete routes (soft, and `?permanent=1`) return 409 while a render is queued or running. `video.render` and `video.preview` are not cache jobs, so that render completes normally.
+  - A project marked deleted by another route before the commit is refused like a deleted sequence.
+  - The Rendered preview already refused a deleted sequence (`preview_job._on_commit`), and still does.
+- **Tests** (`tests/test_render_jobs.py`, three new; the file passes 13/13):
+  - `test_a_sequence_deleted_while_it_renders_leaves_no_export`: the sequence is deleted through the API during the real render. The job fails with no output media, no file in `exports/`, no media row for that path, no `renders` row and no job folder left; `/renders` returns 404; and the source media is untouched.
+  - `test_a_project_cannot_be_deleted_under_a_render_and_a_deleted_project_gets_no_export`: during the render, both project deletes return 409 and the render completes with one `renders` row. A second render whose project is marked deleted before the commit leaves nothing behind.
+  - `test_recovery_after_a_crash_does_not_register_a_deleted_sequences_export`: a crash after the file was moved, then the sequence is deleted and recovery runs. Recovery does not raise; the job is interrupted, the file is removed and no rows remain; a retry fails.
+- **Each fix checked against its test:**
+  - **With the `_on_commit` change reverted** (re-run for this report), the sequence-deletion test and the recovery test fail. The first finds the job "completed", with an export. The project test still passes, because the code at `304d07a` already refused a missing or deleted project. That test documents the behaviour the review asked to confirm.
+  - **With only the recovery change reverted,** the recovery test fails.
+
+  Both changes are restored in the commit.
+
+**2. Audio grouping above 32 clips (plan §4.3 item 5): implemented** (`audiograph.py`, `render.py`):
+- **Counting:** only heard clips in the render range count (muted, solo-excluded and out-of-range clips do not).
+- **32 clips or fewer:** the final graph is identical to the accepted graph, and the only new key is `"groups": []`.
+- **More than 32:** each track's clips (their gain, fades, speed, denoise and crossfades already applied) are summed with `amix normalize=0` in groups of at most 32, into float WAVs. A track keeps at most `32 // heard tracks` inputs in the final graph and is regrouped until it fits, so no FFmpeg graph ever has more than 32 inputs. Groups never mix tracks.
+- **The final graph** then applies track gain, analysis-based ducking, the master, loudness and the limiter exactly as before.
+- **Caching:** group WAVs are keyed by their inputs and filter script and cached (`cache/<key>.grp.wav`). The loudness and mix keys of an ungrouped graph are unchanged, so existing cache entries stay valid.
+- **No change for 32 clips or fewer, measured:** a temporary pytest plugin compared every `audiograph.build` call in the audio, render and job tests against the module at `1980156`.
+  - 115 calls in total.
+  - 94 gave an identical result.
+  - 9 raised the same error in both versions.
+  - 12 were the new tests' grouped graphs (more than 32 clips).
+
+  Without the new tests: 98 calls, 89 identical, 9 identical errors. The plugin was a check only and is not committed.
+- **New tests** (`tests/test_audio_groups.py`, 10, all pass):
+  - **Group shapes:** 32 clips give no groups. 33 give groups of 32 + 1 and a final graph of two group inputs. Muted and out-of-range clips are not counted.
+  - **Graph limits,** for 1 × 33, 1 × 2000, 2 × 17, 3 × 20, 8 × 250 and 8 × 5 clips per track:
+    - every graph has at most 32 inputs;
+    - groups stay within one track;
+    - groups come in dependency order;
+    - every clip is used exactly once.
+
+    One track of 2000 clips becomes 63 groups of clips, then 2 groups of groups, then a final graph of 2 inputs.
+  - **Measured, 45 clips on two tracks:**
+    - dialogue: 40 clips with gains, fades, speed 1.5 and 40 ms crossfades;
+    - music: 5 clips with gain and an envelope, ducked under the dialogue;
+    - master: −16 LUFS with the limiter on.
+
+    Rendered grouped and as one graph (the limit raised for the test), the results have the same shape and differ by less than 1e-4. The measured difference is 0.0. The groups are 32 + 8, and the final graph has 7 inputs.
+  - **Measured, 1100 clips of 9 ms:** they rebuild the source tone within 1e-4, through 37 groups on two levels.
+
+**3. Documentation:**
+- `PHASE3_PLAN.md` §4.4 now describes what was built:
+  - MP4 segments (H.264 or H.265; MOV for ProRes, WebM for VP9) joined by the concat demuxer with stream copy;
+  - GIF made from the H.264 render;
+  - why Annex-B was dropped: measured misordered frames at the joins with B-frames on FFmpeg 9.0.2, and every frame once at a constant step with MP4 segments.
+- `PHASE3_PLAN.md` also has a note for the grouping in §4.3 item 5 and an updated M7 status in §10.
+- The `SECURITY.md` heading now reads "Phases 1–3; Phase 3 up to M7", with a bullet on deletion during a render.
+- `ARCHITECTURE.md` mentions the audio groups and the refused commit.
+
+**4. Regression after the corrections**
+
+Same environment as above. The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py tests/test_render_jobs.py -q -p no:cacheprovider` | **23 passed** (48.6 s) |
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py tests/test_audiograph.py tests/test_render_compiler.py tests/test_render_measured.py tests/test_render_jobs.py tests/test_runner_lanes.py -q -p no:cacheprovider` | **121 passed** (76.4 s) |
+| `.venv/Scripts/python -m pytest tests -q -p no:cacheprovider --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1440 passed, 37 skipped**, 0 failed (277.0 s) |
+| `.venv/Scripts/python -m pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py -q -p no:cacheprovider` | **52 passed**, 0 failed (35.6 s) |
+| `npx vitest run` (in `frontend/`) | **428 passed** (20 files) |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | exit 0, exit 0 (no warnings), built |
+| The 25 browser suites, each run as `.venv/Scripts/python.exe tests/e2e/<suite>.py` with `AIKINZ_TEST_ASR=whisper_base` (the same list as above) | **25 of 25 pass** on the first run, with no console errors; `phase3_m7_render_flow` 20/20 |
+
+- The main pytest run has 15 more tests than at `304d07a`: the 2 HDR tests that were already in `1980156`, the 3 deletion tests and the 10 grouping tests.
+- The known Quick preview loop-seam race did not occur in this run (`phase3_m6_audio_review` 24/24). It remains open and unchanged.
+- Screenshots and result files rewritten by the browser runs were restored to `304d07a`, so the evidence is unchanged.
+- `tests/render_evidence.py` was not run again: no evidence case has more than 32 clips, so its audio graphs are identical.
+
+**Files changed:**
+- `studio_api/video/render_job.py`, `studio_api/jobs/runner.py`, `studio_api/video/audiograph.py`, `studio_api/video/render.py`;
+- `tests/test_render_jobs.py`, `tests/test_audio_groups.py` (new);
+- `docs/PHASE3_PLAN.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md` and this report.
+
+**Review:** the corrections are submitted for another independent review. M7 is not accepted.
 
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)

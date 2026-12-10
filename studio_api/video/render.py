@@ -454,17 +454,63 @@ class AudioJob:
     threads: List[str] = field(default_factory=list)
 
 
-def _audio_inputs(g: dict, paths: Dict[str, Path]) -> List[str]:
+def _audio_inputs(g: dict, paths: Dict[str, Path], group_files: Optional[Dict[int, Path]] = None) -> List[str]:
     args = []
     for inp in g["inputs"]:
-        args += ["-ss", inp["seek_s"], "-i", str(Path(paths[inp["media_id"]]).resolve())]
+        src = group_files[inp["group"]] if "group" in inp else paths[inp["media_id"]]
+        args += ["-ss", inp["seek_s"], "-i", str(Path(src).resolve())]
     return args
 
 
-def _audio_key(job: AudioJob, g: dict, stage: str) -> str:
+def _input_ids(job: AudioJob, g: dict, group_keys: List[str]) -> list:
+    """What each input is, for a cache key: a file's SHA-256 and seek, or a group's own key."""
+    return [["group", group_keys[i["group"]]] if "group" in i else [job.shas[i["media_id"]], i["seek_s"]]
+            for i in g["inputs"]]
+
+
+def _group_keys(job: AudioJob, g: dict) -> List[str]:
+    """§4.3 item 5: the cache key of each group WAV (groups come in dependency order)."""
+    keys: List[str] = []
+    for grp in g.get("groups") or []:
+        keys.append(canonical_key({"v": [RENDER_VERSION, "group"], "ffmpeg": ffmpeg_identity(),
+                                   "script": grp["filter_script"], "rate": job.doc["settings"]["sample_rate"],
+                                   "inputs": _input_ids(job, grp, keys)}))
+    return keys
+
+
+def _audio_key(job: AudioJob, g: dict, stage: str, group_keys: Optional[List[str]] = None) -> str:
     return canonical_key({"v": [RENDER_VERSION, stage], "ffmpeg": ffmpeg_identity(), "script": g["filter_script"],
                           "cmd": g["sendcmd_scripts"], "samples": g["out_samples"],
-                          "inputs": [[job.shas[i["media_id"]], i["seek_s"]] for i in g["inputs"]]})
+                          "inputs": _input_ids(job, g, group_keys or [])})
+
+
+def _render_groups(run: Run, job: AudioJob, g: dict, keys: List[str], log=lambda m: None) -> Dict[int, Path]:
+    """Each group's float WAV in the per-owner cache (reused when present), in dependency order."""
+    files: Dict[int, Path] = {}
+    for k, grp in enumerate(g.get("groups") or []):
+        final = job.cache / f"{keys[k]}.grp.wav"
+        if final.exists() and wav_samples(final) > 0:
+            _touch(final)
+        else:
+            fs = job.work / f"audio_group{k}.filter"
+            fs.write_text(grp["filter_script"], encoding="utf-8")
+            tmp = job.cache / f".{keys[k]}.{os.getpid()}.{threading.get_ident()}.wav"
+            try:
+                run([*job.threads, *_audio_inputs(grp, job.paths, files), "-/filter_complex", str(fs),
+                     "-map", "[out]", "-c:a", "pcm_f32le", "-f", "wav", "-rf64", "auto", "-map_metadata", "-1",
+                     str(tmp)], cwd=str(job.work))
+                if wav_samples(tmp) <= 0:
+                    raise RenderError("an audio group gave no samples", code="samples")
+                try:
+                    os.replace(tmp, final)
+                except PermissionError:           # another job wrote the same group (same key, same content)
+                    if not final.exists():
+                        raise
+            finally:
+                tmp.unlink(missing_ok=True)
+            log(f"audio group {k} rendered {keys[k][:16]} ({len(grp['inputs'])} inputs)")
+        files[k] = final
+    return files
 
 
 def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], None], span=(0.0, 100.0),
@@ -481,19 +527,23 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
     mid = lo + (hi - lo) * 0.5 if target != "off" else lo
     if target != "off":
         g1 = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, None, job.noise_floors)
-        k1 = _audio_key(job, g1, "measure")
+        gk1 = _group_keys(job, g1)
+        k1 = _audio_key(job, g1, "measure", gk1)
         mpath = job.cache / f"{k1}.loud.json"
         if mpath.exists():
             measured = json.loads(mpath.read_text(encoding="utf-8"))
             _touch(mpath)
         else:
+            if g1["groups"]:
+                on_progress(lo, "Mixing the audio in groups")
+            gf1 = _render_groups(run, job, g1, gk1, log)
             for name, body in g1["sendcmd_scripts"].items():
                 (job.work / name).write_text(body, encoding="utf-8")
             fs = job.work / "audio_measure.filter"
             fs.write_text(g1["filter_script"], encoding="utf-8")
             log_path = job.work / "loudnorm.log"
             on_progress(lo, "Measuring loudness")
-            run([*job.threads, *_audio_inputs(g1, job.paths), "-/filter_complex", str(fs), "-map", "[out]",
+            run([*job.threads, *_audio_inputs(g1, job.paths, gf1), "-/filter_complex", str(fs), "-map", "[out]",
                  "-f", "null", "-"], duration_s=dur_s, span=(lo, mid), cwd=str(job.work), stderr_file=log_path)
             measured = parse_loudnorm(log_path.read_text(encoding="utf-8", errors="replace"))
             if measured is None:
@@ -502,7 +552,9 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
         info["measured"] = measured
     g = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, measured, job.noise_floors)
     info["notes"] = g["notes"]
-    key = _audio_key(job, g, "mix")
+    gk = _group_keys(job, g)
+    info["groups"] = len(gk)
+    key = _audio_key(job, g, "mix", gk)
     final = job.cache / f"{key}.wav"
     if final.exists() and wav_samples(final) == g["out_samples"]:
         _touch(final)
@@ -514,10 +566,13 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
         (job.work / name).write_text(body, encoding="utf-8")
     fs = job.work / "audio.filter"
     fs.write_text(g["filter_script"], encoding="utf-8")
+    if g["groups"]:
+        on_progress(mid, "Mixing the audio in groups")
+    gf = _render_groups(run, job, g, gk, log)
     tmp = job.cache / f".{key}.{os.getpid()}.{threading.get_ident()}.wav"
     on_progress(mid, "Mixing the audio")
     try:
-        run([*job.threads, *_audio_inputs(g, job.paths), "-/filter_complex", str(fs), "-map", "[out]",
+        run([*job.threads, *_audio_inputs(g, job.paths, gf), "-/filter_complex", str(fs), "-map", "[out]",
              "-c:a", "pcm_f32le", "-f", "wav", "-rf64", "auto", "-map_metadata", "-1", str(tmp)],
             duration_s=dur_s, span=(mid, hi), cwd=str(job.work))
         n = wav_samples(tmp)

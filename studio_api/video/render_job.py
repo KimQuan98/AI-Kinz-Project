@@ -443,7 +443,10 @@ def _on_commit(conn, job_row, media_id: str) -> None:
                        (cfg["sequence_id"], owner)).fetchone()
     project = conn.execute("SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
                            (job_row["project_id"], owner)).fetchone()
-    if not row or not project or row["project_id"] != job_row["project_id"]:
+    # A sequence deleted (soft delete: deleted_at set) or a project deleted while the render ran:
+    # no export. The moved file is removed here; raising rolls back the export's media row (the
+    # runner's transaction), so no media row and no renders row remain.
+    if not row or row["deleted_at"] is not None or not project or row["project_id"] != job_row["project_id"]:
         new = conn.execute("SELECT storage_relpath FROM media_assets WHERE id=?", (media_id,)).fetchone()
         if new:
             try:
