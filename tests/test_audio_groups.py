@@ -273,3 +273,137 @@ def test_grouped_mix_of_a_range_far_from_zero_equals_the_single_graph(fx, tmp_pa
     assert grouped.shape == single.shape and grouped.shape[0] == 4 * 48000
     assert float(np.max(np.abs(grouped - single))) < 1e-4
     assert float(np.max(np.abs(single))) > 0.05
+
+
+# ── damaged WAV / RF64 headers in the cache (final M7 review) ───────────────
+# wav_samples() returns -1 for any malformed, truncated or unsupported file instead of raising, so a damaged
+# group or final-mix cache entry is rendered again. Valid WAV and RF64 files keep their exact counts.
+
+import struct  # noqa: E402
+import subprocess  # noqa: E402
+
+
+def _ffwav(path, src, *args):
+    subprocess.run([rl.FFMPEG, "-v", "error", "-y", *src, "-c:a", "pcm_f32le", *args, "-f", "wav", str(path)],
+                   check=True)
+    return path
+
+
+def _chunk(b, cid):
+    """Offset of a chunk's 8-byte header in a WAV/RF64 file."""
+    pos = 12
+    while pos + 8 <= len(b):
+        if b[pos:pos + 4] == cid:
+            return pos
+        size = struct.unpack("<I", b[pos + 4:pos + 8])[0]
+        pos += 8 + size + (size & 1)
+    raise AssertionError(f"no {cid!r} chunk")
+
+
+def _patch(b, off, fmt, value):
+    b = bytearray(b)
+    struct.pack_into(fmt, b, off, value)
+    return bytes(b)
+
+
+def test_wav_samples_counts_valid_files_and_rejects_damaged_headers(tmp_path):
+    n = 59_256                                                              # 1.2345 s at 48 kHz
+    sine = ["-f", "lavfi", "-i", "sine=f=440:r=48000:d=1.2345", "-ac", "2"]
+    riff = _ffwav(tmp_path / "riff.wav", sine, "-rf64", "auto")             # what the cache writes
+    rf64 = _ffwav(tmp_path / "rf64.wav", sine, "-rf64", "always")
+    s16 = tmp_path / "s16.wav"
+    subprocess.run([rl.FFMPEG, "-v", "error", "-y", *sine, "-c:a", "pcm_s16le", str(s16)], check=True)
+    assert riff.read_bytes()[:4] == b"RIFF" and rf64.read_bytes()[:4] == b"RF64"
+    assert render.wav_samples(riff) == render.wav_samples(rf64) == render.wav_samples(s16) == n
+
+    R, F = riff.read_bytes(), rf64.read_bytes()
+    ds64, fmt_r, fmt_f = _chunk(F, b"ds64"), _chunk(R, b"fmt "), _chunk(F, b"fmt ")
+    data_r, data_f = _chunk(R, b"data"), _chunk(F, b"data")
+    cases = {
+        "rf64_cut_inside_ds64": F[:ds64 + 8 + 10],                          # 10 of its 28 bytes
+        "rf64_ds64_declared_short": _patch(F, ds64 + 4, "<I", 8),           # a ds64 too short to hold the size
+        "rf64_without_ds64": _patch(F, ds64, "4s", b"JUNK"),               # data size 0xFFFFFFFF with no ds64
+        "wav_cut_inside_fmt": R[:fmt_r + 8 + 6],                            # 6 of its 16+ bytes
+        "rf64_cut_inside_fmt": F[:fmt_f + 8 + 6],
+        "wav_fmt_declared_short": _patch(R, fmt_r + 4, "<I", 12),
+        "block_align_zero": _patch(R, fmt_r + 8 + 12, "<H", 0),
+        "block_align_inconsistent": _patch(R, fmt_r + 8 + 12, "<H", 3),     # stereo float needs 8
+        "zero_channels": _patch(R, fmt_r + 8 + 2, "<H", 0),
+        "data_before_fmt": R[:12] + R[data_r:data_r + 8 + 800],
+        "cut_inside_riff_header": R[:10],
+        "cut_inside_data_header": R[:data_r + 5],
+        "no_data_chunk": R[:data_r],
+        "garbage": b"not a wav at all",
+        "empty": b"",
+    }
+    for name, body in cases.items():
+        p = tmp_path / f"{name}.wav"
+        p.write_bytes(body)
+        assert render.wav_samples(p) == -1, name
+    # every cut through the RF64 and RIFF headers: never an exception, -1 until the data chunk begins
+    for whole, data_at in ((F, data_f), (R, data_r)):
+        p = tmp_path / "cut.wav"
+        for k in range(0, data_at + 8 + 24):
+            p.write_bytes(whole[:k])
+            got = render.wav_samples(p)
+            assert got == (-1 if k < data_at + 8 else (k - data_at - 8) // 8), k
+    # a cut data payload counts only the whole frames present (8 bytes a frame)
+    for whole, data_at in ((F, data_f), (R, data_r)):
+        p = tmp_path / "half.wav"
+        p.write_bytes(whole[:data_at + 8 + 8 * 1000 + 5])
+        assert render.wav_samples(p) == 1000
+    assert render.wav_samples(tmp_path / "missing.wav") == -1
+
+
+def test_damaged_group_and_final_mix_headers_are_rendered_again(fx, tmp_path):
+    t0, clip = 600 * US, 45_000
+    d = _rebuild_doc(80, clip, t0)
+    a, b = t0 + 1 * US, t0 + 3 * US
+    n = (b - a) * 48000 // US
+    src = rl.read_audio(fx["paths"][TONE])
+    want = src[(a - t0) * 48000 // US:(b - t0) * 48000 // US]
+    cache = tmp_path / "cache"
+
+    def check(path):
+        out = rl.read_audio(path)
+        assert out.shape[0] == n and float(np.max(np.abs(out - want))) < 1e-4
+
+    p1, st1 = _render_range(fx, d, "hdr1", cache, (a, b))
+    check(p1)
+    assert st1["audio"]["groups_rendered"] == 2
+    groups = sorted(cache.glob("*.grp.wav"))
+    mix = cache / f"{st1['audio']['key']}.wav"
+    assert len(groups) == 2 and render.wav_samples(mix) == n
+
+    def as_rf64(p):
+        tmp = tmp_path / "rf64_tmp.wav"
+        _ffwav(tmp, ["-i", str(p)], "-rf64", "always")
+        return tmp.read_bytes()
+
+    # group 0: RF64 cut inside ds64; group 1 and the final mix: cut inside fmt
+    g0 = as_rf64(groups[0])
+    groups[0].write_bytes(g0[:_chunk(g0, b"ds64") + 8 + 10])
+    for p in (groups[1], mix):
+        body = p.read_bytes()
+        p.write_bytes(body[:_chunk(body, b"fmt ") + 8 + 6])
+    p2, st2 = _render_range(fx, d, "hdr2", cache, (a, b))                  # same timeline: no exception
+    check(p2)
+    assert st2["audio"]["reused"] is False                                  # the final mix was rendered again
+    assert st2["audio"]["groups_invalid"] == 2 and st2["audio"]["groups_rendered"] == 2
+    assert all(render.wav_samples(p) == n for p in (*groups, mix))
+
+    # a valid RF64 group is reused; a final mix cut inside its ds64 is rendered again
+    groups[1].write_bytes(as_rf64(groups[1]))
+    assert groups[1].read_bytes()[:4] == b"RF64" and render.wav_samples(groups[1]) == n
+    m = as_rf64(mix)
+    mix.write_bytes(m[:_chunk(m, b"ds64") + 8 + 20])
+    p3, st3 = _render_range(fx, d, "hdr3", cache, (a, b))
+    check(p3)
+    assert st3["audio"]["reused"] is False and st3["audio"]["groups_reused"] == 2
+    assert not st3["audio"].get("groups_invalid") and not st3["audio"].get("groups_rendered")
+
+    # a valid RF64 final mix is reused as it is
+    mix.write_bytes(as_rf64(mix))
+    p4, st4 = _render_range(fx, d, "hdr4", cache, (a, b))
+    check(p4)
+    assert st4["audio"]["reused"] is True

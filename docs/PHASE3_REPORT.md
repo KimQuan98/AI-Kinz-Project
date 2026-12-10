@@ -19,7 +19,7 @@ A living report: each milestone adds its section with the results that were actu
 | M4 | Video analysis | **Done**; accepted in review (`dfa0baf`) |
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
-| M7 | Rendering and export | **Implemented; two rounds of review corrections made, awaiting another independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections" and "M7 second review correction"). Not accepted. |
+| M7 | Rendering and export | **Implemented; three rounds of review corrections made, awaiting independent review** (authorised 2026-12-10 from `16fd1ea`; sections "M7: Rendering and export", "M7 review corrections", "M7 second review correction" and "M7 final review correction"). Not accepted. |
 | M8 | Integration and testing | Not started |
 
 ## Feature status (updated every milestone)
@@ -5106,6 +5106,85 @@ Same environment. The commands were run from `video_editor/`:
 - `docs/PHASE3_PLAN.md` (§4.3 item 5, status), `docs/ARCHITECTURE.md` and this report.
 
 **Review:** the correction is submitted for another independent review. M7 is not accepted.
+
+### M7 final review correction (review of `f124cfd`, awaiting independent review)
+
+The final independent review accepted the range-aware audio groups and their tests. It found one remaining edge case: `render.wav_samples()` could raise `struct.error` on a cache file truncated inside its header.
+- **RF64:** a `ds64` chunk shorter than 16 bytes failed `struct.unpack("<Q", body[8:16])`.
+- **WAV:** a `fmt ` chunk shorter than 14 bytes failed `struct.unpack("<H", body[12:14])`.
+
+`_render_groups()` and the final-mix cache check call `wav_samples()` directly, so such a file failed the render instead of being rendered again.
+
+The correction is a separate commit on top of `f124cfd`. Only `wav_samples()` changed in the code. Unchanged:
+- the range-relative grouping;
+- the M6 graph;
+- the M7 deletion and recovery protections;
+- the Quick preview loop-seam code.
+
+`Testing123.mp4` was not used. M8, Reels & Shorts and Phase 4 are not started.
+
+**The fault, reproduced:** the two new tests were run against `render.py` from `f124cfd`. Both failed, with `struct.error: unpack requires a buffer of 8 bytes` (inside `ds64`) and `... of 2 bytes` (inside `fmt `). The cache test failed inside the render.
+
+**The correction** (`studio_api/video/render.py`):
+- **Every check gives -1:** `wav_samples()` returns -1 for any file it cannot use, never an exception. The parser (`_wav_samples`) checks each case below, and the wrapper also turns any `OSError`, `ValueError` or `struct.error` into -1.
+- **The file header:** the 12-byte header must be complete, start with `RIFF` or `RF64` and name `WAVE`.
+- **`ds64` and `fmt `:** each chunk must be complete, with all its declared bytes present.
+  - `ds64` must be at least 28 bytes (RIFF size, data size and sample count, 8 bytes each, then the table length).
+  - `fmt ` must be at least 16 bytes.
+  - Nothing is unpacked before these checks.
+- **Block alignment:** it must be at least 1, with at least one channel and at least 1 bit per sample. For whole-byte sample sizes it must equal channels × bytes per sample. A data chunk that comes before any `fmt ` chunk is refused.
+- **RF64 data size:** an RF64 data chunk whose size is the placeholder 0xFFFFFFFF needs the size from `ds64`; without it the file is refused.
+- **Other chunks:** a chunk before the data that runs past the end of the file is refused.
+- **Counting:** only whole frames actually present in the data chunk count, as before.
+- **Unchanged:** the exact sample-count checks for group WAVs (on reuse and after rendering) and for the final mix. Since -1 never equals a sample count, a damaged entry is rendered again.
+
+**New tests** (`tests/test_audio_groups.py`, now 15):
+- **`test_wav_samples_counts_valid_files_and_rejects_damaged_headers`:**
+  - **Valid files:** FFmpeg float WAV (`-rf64 auto`, as the cache writes), float RF64 (`-rf64 always`) and 16-bit WAV all report 59,256 samples (1.2345 s at 48 kHz).
+  - **These give -1, with no exception:**
+    - an RF64 file cut inside `ds64` (10 of its 28 bytes);
+    - a `ds64` declared as 8 bytes;
+    - an RF64 file whose `ds64` is renamed (data size 0xFFFFFFFF with no `ds64`);
+    - a WAV cut inside `fmt ` (6 bytes in), and an RF64 file cut inside `fmt `;
+    - a `fmt ` declared as 12 bytes;
+    - block alignment 0, block alignment 3 for stereo float, and 0 channels;
+    - data before `fmt `;
+    - a file cut inside the RIFF header, cut inside the data chunk header, or with no data chunk;
+    - garbage, an empty file and a missing file.
+  - **Every cut through the headers:** both the RF64 and the RIFF file were cut at every length from 0 to 24 bytes past the data header. There is never an exception; the result is -1 until the data header is complete, then the whole frames present.
+  - **A data payload cut mid-frame:** 1,000 frames plus 5 bytes reports exactly 1,000, in both formats.
+- **`test_damaged_group_and_final_mix_headers_are_rendered_again`:** the 80-clip timeline at 10:00, rendered for 2 s from 10:01, then rendered three more times with the same cache.
+  1. Group 0 is replaced by its RF64 form cut inside `ds64`; group 1 and the final mix are cut inside `fmt `. The render completes: the mix is rendered again, `groups_invalid` = 2, `groups_rendered` = 2, and every file holds the range again.
+  2. Group 1 is replaced by a valid RF64 copy (reused: `groups_reused` = 2, nothing rendered); the final mix is cut inside its RF64 `ds64` (rendered again).
+  3. The final mix is replaced by a valid RF64 copy, and it is reused.
+
+  Every output equals the source's range within 1e-4.
+- The earlier tests for truncated data payloads and garbage files (`test_a_short_range_far_from_zero_...`) are unchanged and pass.
+
+**Regression after the correction**
+
+Same environment. The commands were run from `video_editor/`:
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py -q -p no:cacheprovider` | **15 passed** (60.9 s) |
+| `.venv/Scripts/python -m pytest tests/test_audio_groups.py tests/test_audiograph.py tests/test_render_compiler.py tests/test_render_measured.py tests/test_render_jobs.py tests/test_runner_lanes.py -q -p no:cacheprovider` | **126 passed** (106.2 s) |
+| `.venv/Scripts/python -m pytest tests -q -p no:cacheprovider --ignore=tests/test_transcribe_job.py --ignore=tests/test_transcript_sessions.py` | **1445 passed, 37 skipped**, 0 failed (293.0 s) |
+| `.venv/Scripts/python -m pytest tests/test_transcribe_job.py tests/test_transcript_sessions.py -q -p no:cacheprovider` | **52 passed**, 0 failed (31.4 s) |
+| `npx vitest run` (in `frontend/`) | **428 passed** (20 files) |
+| `npx tsc -b`, `npx oxlint --max-warnings 0`, `npm run build` | exit 0, exit 0 (no warnings), built |
+| The 25 browser suites, each run as `.venv/Scripts/python.exe tests/e2e/<suite>.py` with `AIKINZ_TEST_ASR=whisper_base` | **25 of 25 pass** on the first run, with no console errors; `phase3_m7_render_flow` 20/20 |
+
+- The main pytest run has 2 more tests than after `f124cfd` (1,443): the two new tests.
+- The known Quick preview loop-seam race did not occur in this run (`phase3_m6_audio_review` 24/24). It remains open and unchanged.
+- Screenshots and result files rewritten by the browser runs were restored to the committed ones, so the evidence is unchanged.
+
+**Files changed:**
+- `studio_api/video/render.py` (`wav_samples` only);
+- `tests/test_audio_groups.py`;
+- `docs/PHASE3_PLAN.md` (status) and this report.
+
+**Review:** the correction is submitted for independent review. M7 is not accepted.
 
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)

@@ -273,34 +273,67 @@ def frame_times(run: Run, path: Path, work: Path) -> List[int]:
         out.unlink(missing_ok=True)
 
 
+_DS64_MIN = 28          # RF64 ds64: RIFF size, data size, sample count (8 bytes each), table length (4)
+_FMT_MIN = 16           # WAVEFORMAT: tag, channels, rate, byte rate, block align, bits per sample
+
+
 def wav_samples(path: Path) -> int:
-    """Sample frames in a WAV file (any data chunk layout). Only whole frames actually present count:
-    a file cut short (a truncated cache entry) reports what it holds, not what its header claims."""
+    """Sample frames in a WAV or RF64 file (any chunk layout), or -1 when the file is not a usable WAV.
+
+    Only whole frames actually present count: a file cut short in its data reports what it holds, not
+    what its header claims. A malformed, truncated or unsupported header (a chunk shorter than it says,
+    a ds64 or fmt chunk too short to read, a missing or unusable block alignment, an RF64 file without
+    its ds64 size) gives -1, so a damaged cache entry is rendered again instead of failing the render."""
+    try:
+        return _wav_samples(path)
+    except (OSError, ValueError, struct.error):
+        return -1
+
+
+def _wav_samples(path: Path) -> int:
     file_size = os.path.getsize(path)
     with open(path, "rb") as fh:
-        if fh.read(4) not in (b"RIFF", b"RF64"):
+        head = fh.read(12)
+        if len(head) < 12 or head[:4] not in (b"RIFF", b"RF64") or head[8:12] != b"WAVE":
             return -1
-        fh.read(4)
-        if fh.read(4) != b"WAVE":
-            return -1
+        rf64 = head[:4] == b"RF64"
         block, size64 = 0, None
         while True:
             hdr = fh.read(8)
             if len(hdr) < 8:
-                return -1
+                return -1                                   # no data chunk, or cut inside a chunk header
             cid, size = hdr[:4], struct.unpack("<I", hdr[4:])[0]
-            if cid == b"ds64":
-                body = fh.read(size)
-                size64 = struct.unpack("<Q", body[8:16])[0]
-                continue
-            if cid == b"fmt ":
-                body = fh.read(size)
-                block = struct.unpack("<H", body[12:14])[0]
-                continue
             if cid == b"data":
-                n = size64 if (size == 0xFFFFFFFF and size64 is not None) else size
-                n = min(n, max(0, file_size - fh.tell()))
-                return n // block if block else -1
+                if size == 0xFFFFFFFF and rf64:
+                    if size64 is None:
+                        return -1                           # RF64 data size lives in ds64, which is missing
+                    n = size64
+                else:
+                    n = size
+                if block <= 0:
+                    return -1                               # no fmt chunk before the data
+                n = min(n, max(0, file_size - fh.tell()))   # only bytes actually present
+                return n // block
+            if cid in (b"ds64", b"fmt "):
+                body = fh.read(size)
+                if len(body) < size:
+                    return -1                               # cut inside the chunk
+                if cid == b"ds64":
+                    if size < _DS64_MIN:
+                        return -1
+                    size64 = struct.unpack("<Q", body[8:16])[0]
+                else:
+                    if size < _FMT_MIN:
+                        return -1
+                    channels, _rate, _brate, align, bits = struct.unpack("<HIIHH", body[2:16])
+                    if channels < 1 or align < 1 or bits < 1 or (bits % 8 == 0 and align != channels * bits // 8):
+                        return -1                           # block alignment unusable or inconsistent
+                    block = align
+                if size & 1:
+                    fh.seek(1, 1)
+                continue
+            if fh.tell() + size > file_size:
+                return -1                                   # cut inside a chunk before the data
             fh.seek(size + (size & 1), 1)
 
 
