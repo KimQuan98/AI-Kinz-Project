@@ -51,7 +51,12 @@ def init_security(app: Flask) -> None:
         if request.method in _UNSAFE_METHODS:
             allowed = {o.lower() for o in config.allowed_origins()}
             origin = request.headers.get("Origin")
-            if origin and origin != "null":
+            # "Origin: null" (sandboxed frames, file: pages, opaque redirects)
+            # is refused outright (M8 S1, Q13): it names no site we can trust,
+            # so a valid CSRF token alone must not let it through.
+            if origin and origin.strip().lower() == "null":
+                return jsonify({"ok": False, "error": "Cross-origin request blocked"}), 403
+            if origin:
                 if origin.lower() not in allowed:
                     return jsonify({"ok": False, "error": "Cross-origin request blocked"}), 403
             else:
