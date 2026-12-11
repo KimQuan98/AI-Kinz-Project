@@ -15,6 +15,13 @@ coalesces an Unlock and the next edit made within 1.5 s into one save, and undo
 across a lock or "keep mine" after a conflict send the same kind of document);
 renaming or hiding a locked track (the editor allows both); every edit on an
 unlocked track; and 409 for a stale base revision, as before.
+
+Final S2 review: the editor also refuses moving a locked track, moving another
+track past it (commands.ts moveTrack), and changing a locked caption track's
+style or language (captionCommands.ts setCaptionStyle, setTrackPosition,
+setCaptionLanguage), so the save route refuses those too while the track stays
+locked. Order is compared among the tracks of the same kind that are in both
+documents, so adding a track or deleting an unlocked one is not a move.
 """
 from __future__ import annotations
 
@@ -185,3 +192,114 @@ def test_a_stale_base_is_still_a_conflict(locked_seq):
     _move_clip(doc, mid)
     r = save(u, sid, rev, doc)
     assert r.status_code == 409, r.get_json()
+
+
+# --- Final S2 review: track order, caption style and language ---------------------------------------
+
+@pytest.fixture
+def stacked_seq(locked_seq):
+    """Video tracks t_v0, t_v1 (locked), t_v2: two unlocked video tracks added around the locked one.
+    Adding tracks next to a locked one is allowed (no track it shares both documents with moves)."""
+    u, sid, mid = locked_seq
+    rev, doc = current(u, sid)
+    i = next(n for n, t in enumerate(doc["tracks"]) if t["id"] == "t_v1")
+    doc["tracks"][i:i + 1] = [{"id": "t_v0", "kind": "video", "name": "Video 0", "items": []},
+                              doc["tracks"][i],
+                              {"id": "t_v2", "kind": "video", "name": "Video 2", "items": []}]
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 200, r.get_json()
+    return u, sid, mid
+
+
+def video_order(doc):
+    return [t["id"] for t in doc["tracks"] if t["kind"] == "video"]
+
+
+def reorder_video(doc, ids):
+    """Put the video tracks in the order `ids`, in the slots the video tracks hold."""
+    by_id = {t["id"]: t for t in doc["tracks"]}
+    slots = [n for n, t in enumerate(doc["tracks"]) if t["kind"] == "video"]
+    for n, tid in zip(slots, ids):
+        doc["tracks"][n] = by_id[tid]
+
+
+def _style(d):
+    track(d, "t_c1")["style"]["size"] = 60
+
+
+def _track_position(d):
+    track(d, "t_c1")["style"]["pos"] = {"x": 0.5, "y": 0.2}
+
+
+def _language(d):
+    track(d, "t_c1")["language"] = "fr"
+
+
+ORDER_EDITS = {
+    "reorder the locked track": ["t_v1", "t_v0", "t_v2"],                # moveTrack on the locked track
+    "move another track across the locked track": ["t_v1", "t_v2", "t_v0"],   # t_v0 to the bottom
+    "swap two tracks across the locked track": ["t_v2", "t_v1", "t_v0"],  # its index is unchanged
+}
+CAPTION_EDITS = {"change the caption style": _style, "change the caption track position": _track_position,
+                 "change the caption language": _language}
+
+
+@pytest.mark.parametrize("edit", list(ORDER_EDITS))
+def test_moving_a_locked_track_or_across_it_is_refused(stacked_seq, edit):
+    u, sid, mid = stacked_seq
+    rev, before = current(u, sid)
+    assert video_order(before) == ["t_v0", "t_v1", "t_v2"]
+    doc = copy.deepcopy(before)
+    reorder_video(doc, ORDER_EDITS[edit])
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 422, (r.status_code, r.get_json())
+    body = r.get_json()
+    assert body.get("code") == "track_locked" and "locked" in body["error"], body
+    assert current(u, sid) == (rev, before)
+
+
+@pytest.mark.parametrize("edit", list(CAPTION_EDITS))
+def test_changing_a_locked_caption_tracks_style_or_language_is_refused(locked_seq, edit):
+    u, sid, mid = locked_seq
+    rev, before = current(u, sid)
+    doc = copy.deepcopy(before)
+    CAPTION_EDITS[edit](doc)
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 422, (r.status_code, r.get_json())
+    body = r.get_json()
+    assert body.get("code") == "track_locked" and "locked" in body["error"], body
+    assert current(u, sid) == (rev, before)
+
+
+def test_unlock_and_move_or_restyle_in_one_save(stacked_seq):
+    """The same-save unlock rule covers position, style and language too."""
+    u, sid, mid = stacked_seq
+    rev, doc = current(u, sid)
+    track(doc, "t_v1")["locked"] = False
+    reorder_video(doc, ["t_v1", "t_v0", "t_v2"])
+    track(doc, "t_c1")["locked"] = False
+    _style(doc)
+    _track_position(doc)
+    _language(doc)
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 200, r.get_json()
+    after = current(u, sid)[1]
+    assert video_order(after) == ["t_v1", "t_v0", "t_v2"]
+    c = track(after, "t_c1")
+    assert (c["style"]["size"], c["style"]["pos"], c["language"]) == (60, {"x": 0.5, "y": 0.2}, "fr")
+
+
+def test_track_changes_that_do_not_move_a_locked_track_save(stacked_seq):
+    """Adding a track, deleting an unlocked one and reordering tracks that do not pass a locked one."""
+    u, sid, mid = stacked_seq
+    rev, doc = current(u, sid)
+    doc["tracks"].insert(0, {"id": "t_v9", "kind": "video", "name": "Video 9", "items": []})   # addTrack (top)
+    doc["tracks"] = [t for t in doc["tracks"] if t["id"] != "t_v0"]                          # delete unlocked
+    a = [n for n, t in enumerate(doc["tracks"]) if t["kind"] == "audio"]
+    doc["tracks"][a[0]], doc["tracks"][a[1]] = doc["tracks"][a[1]], doc["tracks"][a[0]]      # swap audio
+    track(doc, "t_c1")["name"] = "Locked captions"                                           # rename
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 200, r.get_json()
+    after = current(u, sid)[1]
+    assert video_order(after) == ["t_v9", "t_v1", "t_v2"]
+    assert [t["id"] for t in after["tracks"] if t["kind"] == "audio"] == ["t_a2", "t_a1"]
