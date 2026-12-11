@@ -69,3 +69,22 @@ def test_thresholds_are_the_plans():
         "P6_p95_ms": 100, "P7_p95_ms": 100, "P8_serialise_ms": 100, "P8_longest_task_ms": 200,
         "P8_put_p95_ms": 1500, "P9_heap_after_load_mb": 300, "P9_soak_growth_mb": 50, "P9_soak_growth_pct": 20,
         "P10_nodes_60s": 1000}
+
+
+def test_p12_seek_gate_counts_only_seeks_verified_on_the_proxy():
+    from m8_perf_large_media import SEEKS_PER_FILE, seek_gate
+
+    def clicks(n_proxy, n_file=0, n_missing=0, ms=40.0):
+        return ([{"seek_ms": ms, "proxy_verified": True}] * n_proxy + [{"seek_ms": 10.0, "proxy_verified": False}] * n_file
+                + [{"seek_ms": None, "proxy_verified": False}] * n_missing)
+    ok = {"a.mp4": {"per_click": clicks(20)}, "b.mp4": {"per_click": clicks(20, ms=60.0)}}
+    g = seek_gate(ok)
+    assert SEEKS_PER_FILE == 20 and g["pass"] and g["value"] == 60.0 and g["threshold"] == 500
+    assert g["per_file_measured_on_proxy"] == {"a.mp4": "20/20", "b.mp4": "20/20"}
+    # a seek on the original file is not a P12 measurement: 19/20 on the proxy fails, fast /file seeks or not
+    one_file = {"a.mp4": {"per_click": clicks(19, n_file=1)}, "b.mp4": {"per_click": clicks(20)}}
+    assert not seek_gate(one_file)["pass"] and seek_gate(one_file)["per_file_measured_on_proxy"]["a.mp4"] == "19/20"
+    assert not seek_gate({"a.mp4": {"per_click": clicks(19, n_missing=1)}})["pass"]          # a seek not found
+    assert not seek_gate({"a.mp4": {"per_click": clicks(20, ms=501.0)}})["pass"]             # over the threshold
+    assert not seek_gate({"a.mp4": {"per_click": clicks(0, n_file=20)}})["pass"]             # all on /file
+    assert not seek_gate({})["pass"]

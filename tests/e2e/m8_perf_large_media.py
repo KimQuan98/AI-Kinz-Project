@@ -24,6 +24,11 @@ Seek (§9.4): each file is placed as one linked clip in its own sequence, the se
 preview at Zoom to Fit, and the ruler clicked at 20 positions (seed 12); the latency is each seeked
 event minus its seeking event on the preview's video element (the proxy). Gated: p95 <= 500 ms. Heap
 after opening (CDP, after a forced GC) is compared with P9 (<= 300 MB).
+Proxy check (review of S3, 2026-12-11): before the clicks the shown picture element must be playing from
+the proxy URL that the derivatives API reports for the file. A click counts as a P12 measurement only when
+its seek was found and was on that element's proxy (the seek event's source is <media>/derivatives/proxy,
+and the shown element's source after the click is the API's proxy URL). Each file needs 20/20 such
+measurements, or the seek gate fails; a seek on the original file (/file) is never counted.
 
 Usage: .venv\\Scripts\\python tests\\e2e\\m8_perf_large_media.py [--smoke]
 Writes docs/screenshots/phase3/m8-perf-large-media.json. --smoke checks the harness on two 1-minute
@@ -55,6 +60,22 @@ FILES = (  # name, size, fps, minutes, video Mb/s
 )
 THRESHOLDS = {"P12_server_peak_ws_bytes": GIB_1_5, "P12_seek_p95_ms": 500, "P9_heap_after_open_mb": 300}
 MB = 2 ** 20
+SEEKS_PER_FILE = 20
+
+
+def seek_gate(seek):
+    """The P12 seek gate from res["seek"] (per file: per_click with seek_ms and proxy_verified). Only seeks
+    verified on the proxy count; each file needs SEEKS_PER_FILE of them; p95 over all of them <= 500 ms."""
+    lat = {k: [c["seek_ms"] for c in v["per_click"] if c["seek_ms"] is not None and c["proxy_verified"]]
+           for k, v in seek.items()}
+    all_seek = [x for v in lat.values() for x in v]
+    p95 = pct(all_seek, 0.95) if all_seek else None
+    return {"value": p95, "threshold": THRESHOLDS["P12_seek_p95_ms"],
+            "pass": bool(seek) and p95 is not None and p95 <= THRESHOLDS["P12_seek_p95_ms"]
+            and all(len(v) == SEEKS_PER_FILE for v in lat.values()),
+            "per_file_p95": {k: (pct(v, 0.95) if v else None) for k, v in lat.items()},
+            "per_file_measured_on_proxy": {k: f"{len(lat[k])}/{len(seek[k]['per_click'])}" for k in seek},
+            "required_on_proxy_per_file": SEEKS_PER_FILE}
 
 
 def main():
@@ -160,6 +181,7 @@ def main():
 
             # seeks on the proxy, one sequence per file
             media = page.request.get(f"{BASE}/api/v2/projects/{proj}").json()["media"]
+            deriv = page.request.get(f"{BASE}/api/v2/projects/{proj}/derivatives").json()["media"]
             cdp = ctx.new_cdp_session(page)
             cdp.send("Performance.enable")
             rng = random.Random(12)
@@ -179,6 +201,15 @@ def main():
                 page.wait_for_selector(".qp-frame video", state="attached", timeout=60000)
                 page.get_by_role("button", name="Zoom to fit").click()
                 page.wait_for_timeout(2000)
+                purl = ((deriv.get(m["id"]) or {}).get("derivatives") or {}).get("proxy", {}).get("url")
+                proxy_tail = f"{m['id']}/derivatives/proxy"
+                shown_src = ("() => { const v = [...document.querySelectorAll('.qp-frame video')]"
+                             ".find((x) => x.style.visibility !== 'hidden' && x.currentSrc); return v ? v.dataset.src : null }")
+                try:
+                    page.wait_for_function(f"() => ({shown_src})() === {json.dumps(purl)}", timeout=60000, polling=100)
+                except Exception:  # noqa: BLE001
+                    pass
+                src_before = page.evaluate(shown_src)
                 ruler = page.locator(".tl-ruler").bounding_box()
                 corner = page.locator(".tl-corner").bounding_box()
                 x0, x1 = corner["x"] + corner["width"] + 4, ruler["x"] + ruler["width"] - 4
@@ -190,7 +221,7 @@ def main():
                 visible_ct = ("() => { const v = [...document.querySelectorAll('.qp-frame video')]"
                               ".find((x) => x.style.visibility !== 'hidden' && x.currentSrc); return v ? v.currentTime : null }")
                 per_click = []
-                for _ in range(20):
+                for _ in range(SEEKS_PER_FILE):
                     x = rng.uniform(x0, min(x1, page.viewport_size["width"] - 4))
                     before = page.evaluate(visible_ct)
                     page.evaluate("() => window.__m8.seekArm(20000)")
@@ -204,22 +235,30 @@ def main():
                                and (before is None or abs(v["ct"] - before) > 0.05)), None)
                     done = go and next((v for v in ev if v["type"] == "seeked" and v["t"] >= go["t"]
                                         and v["src"] == go["src"] and abs(v["ct"] - go["ct"]) < 0.05), None)
+                    src_after = page.evaluate(shown_src)
+                    on_proxy = bool(go) and go["src"] == proxy_tail and src_after == purl
                     per_click.append({"from_s": before, "to_s": go["ct"] if go else None,
                                       "seek_ms": round(done["t"] - go["t"], 1) if done else None,
                                       "click_to_seeked_ms": round(done["t"] - tc, 1) if done else None,
-                                      "events_in_window": len(ev), "element": go["src"] if go else None})
-                lat = [c["seek_ms"] for c in per_click if c["seek_ms"] is not None]
+                                      "events_in_window": len(ev), "element": go["src"] if go else None,
+                                      "shown_src_after": src_after, "proxy_verified": on_proxy,
+                                      **({} if done else {"events": ev[:40]})})
+                lat = [c["seek_ms"] for c in per_click if c["seek_ms"] is not None and c["proxy_verified"]]
                 cdp.send("HeapProfiler.collectGarbage")
                 mm = {x["name"]: x["value"] for x in cdp.send("Performance.getMetrics")["metrics"]}
                 heap = {"js_heap_used_mb": round(mm["JSHeapUsedSize"] / MB, 1)}
                 res["seek"][m["filename"]] = {
-                    "clicks": len(per_click), "measured": len(lat), "latency_ms": summary(lat),
+                    "proxy_url": purl, "shown_src_before_clicks": src_before,
+                    "shown_on_proxy_before_clicks": bool(purl) and src_before == purl,
+                    "clicks": len(per_click), "measured": len(lat), "measured_on_proxy": len(lat),
+                    "seeks_found_any_source": sum(1 for c in per_click if c["seek_ms"] is not None),
+                    "latency_ms": summary(lat),
                     "click_to_seeked_ms": summary([c["click_to_seeked_ms"] for c in per_click
                                                    if c["click_to_seeked_ms"] is not None]),
                     "raw_ms": lat, "per_click": per_click, "heap_after_open": heap,
                     "idle_seeking_per_s_before_clicks": idle_seeks}
-                print(m["filename"], res["seek"][m["filename"]]["latency_ms"], heap, "idle seeks/s", idle_seeks, flush=True)
-                print(m["filename"], res["seek"][m["filename"]]["latency_ms"], heap, flush=True)
+                print(m["filename"], res["seek"][m["filename"]]["latency_ms"], heap, "idle seeks/s", idle_seeks,
+                      "on proxy", len(lat), "/", len(per_click), flush=True)
             page.screenshot(path=str(OUT / "m8-perf-large-media.png"))
             res["console_errors"] = errors
             res["failed_requests"] = failed
@@ -235,14 +274,11 @@ def main():
             server.kill()
     res["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
     peak_ws = res["memory"]["peak_sampled_ws_bytes"]
-    all_seek = [v for s in res["seek"].values() for v in s["raw_ms"]]
     heap_max = max(s["heap_after_open"]["js_heap_used_mb"] for s in res["seek"].values())
     res["gates"] = {
         "P12_server_peak_ws_bytes": {"value": peak_ws, "value_mib": round(peak_ws / MB, 1), "threshold": GIB_1_5,
                                      "pass": peak_ws <= GIB_1_5},
-        "P12_seek_p95_ms": {"value": pct(all_seek, 0.95), "threshold": 500,
-                            "pass": bool(all_seek) and pct(all_seek, 0.95) <= 500,
-                            "per_file_p95": {k: v["latency_ms"].get("p95") for k, v in res["seek"].items()}},
+        "P12_seek_p95_ms": seek_gate(res["seek"]),
         "P9_heap_after_open_mb": {"value": heap_max, "threshold": 300, "pass": heap_max <= 300},
         "prepare_s": {"value": {k: v["prepare_s"] for k, v in res["per_file"].items()}, "gated": False},
     }
