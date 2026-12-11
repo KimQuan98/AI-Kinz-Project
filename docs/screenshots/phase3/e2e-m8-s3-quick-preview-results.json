@@ -1,0 +1,305 @@
+{
+ "browser": "Microsoft Edge 158.0.4370.61 (headed)",
+ "console_errors": [],
+ "checks": {
+  "A_initial_seek_shows_in_point": true,
+  "A_initial_seek_assigned_in_point": true,
+  "A_idle_no_video_seeking": true,
+  "A_idle_no_currentTime_assignment": true,
+  "A_frame_step_moved_one_frame": true,
+  "A_paused_moves_update_the_frame": true,
+  "A_idle_after_moves_no_seek": true,
+  "A_playing_picture_follows_clock": true,
+  "A_playing_audio_follows_clock": true,
+  "A_after_pause_picture_at_playhead": true,
+  "A_idle_after_pause_no_seek": true,
+  "B_original_has_no_proxy_yet": true,
+  "B_paused_starts_on_original_file": true,
+  "B_paused_switches_to_proxy": true,
+  "B_paused_proxy_seeked_to_source_time": true,
+  "B_paused_state_kept": true,
+  "B_idle_after_switch_no_seek": true,
+  "B_playing_starts_on_original_file": true,
+  "B_playing_switches_to_proxy": true,
+  "B_playing_state_kept": true,
+  "B_playing_proxy_follows_clock": true,
+  "B_playing_audio_follows_clock": true,
+  "B_available_shows_proxy_at_source_time": true,
+  "B_available_plays_proxy": true
+ },
+ "notes": {
+  "A_initial_first_video_assignment": {
+   "tag": "VIDEO",
+   "v": 5,
+   "t": 445.70000000298023,
+   "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file"
+  },
+  "A_shown_after_open": {
+   "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+   "time": 5,
+   "paused": true,
+   "seeking": false,
+   "ready": 4
+  },
+  "A_idle_after_open": {
+   "video_sets": 0,
+   "audio_sets": 0,
+   "seeking": 0,
+   "seeked": 0,
+   "window_ms": 3000
+  },
+  "A_moves": [
+   {
+    "how": "ruler 0.25",
+    "playhead_us": 2683003.174887091,
+    "want_s": 7.683003,
+    "shown": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 7.683003,
+     "paused": true,
+     "seeking": false,
+     "ready": 4
+    },
+    "ok": true,
+    "seeked": 1
+   },
+   {
+    "how": "ruler 0.6",
+    "playhead_us": 6389125.11214115,
+    "want_s": 11.389125,
+    "shown": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 11.389125,
+     "paused": true,
+     "seeking": false,
+     "ready": 4
+    },
+    "ok": true,
+    "seeked": 1
+   },
+   {
+    "how": "ruler 0.1",
+    "playhead_us": 1094665.5136972903,
+    "want_s": 6.094666,
+    "shown": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 6.094665,
+     "paused": true,
+     "seeking": false,
+     "ready": 4
+    },
+    "ok": true,
+    "seeked": 1
+   },
+   {
+    "how": "ArrowRight",
+    "playhead_from_us": 1133334,
+    "playhead_us": 1166667,
+    "want_s": 6.166667,
+    "shown": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 6.166667,
+     "paused": true,
+     "seeking": false,
+     "ready": 4
+    },
+    "ok": true,
+    "seeked": 1
+   }
+  ],
+  "A_idle_after_moves": {
+   "video_sets": 0,
+   "audio_sets": 0,
+   "seeking": 0,
+   "seeked": 0,
+   "window_ms": 3000
+  },
+  "A_playing_samples": [
+   {
+    "clock": 1520000,
+    "pic": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 6.494627,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 6.512,
+     "paused": false
+    }
+   },
+   {
+    "clock": 2020799.9999970198,
+    "pic": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 6.994477,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 7.010667,
+     "paused": false
+    }
+   },
+   {
+    "clock": 2522299.99999702,
+    "pic": {
+     "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+     "time": 7.49566,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 7.512,
+     "paused": false
+    }
+   }
+  ],
+  "A_after_pause": {
+   "playhead_us": 3008499.9999970207,
+   "shown": {
+    "src": "/api/v2/media/cabc6fa82857481599fe21d4da751e2a/file",
+    "time": 8.008499,
+    "paused": true,
+    "seeking": false,
+    "ready": 4
+   }
+  },
+  "A_idle_after_pause": {
+   "video_sets": 0,
+   "audio_sets": 0,
+   "seeking": 0,
+   "seeked": 0,
+   "window_ms": 3000
+  },
+  "B_paused_before": {
+   "playhead_us": 1094665.5136972903,
+   "want_s": 4.094666,
+   "shown": {
+    "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/file",
+    "time": 4.094665,
+    "paused": true,
+    "seeking": false,
+    "ready": 4
+   }
+  },
+  "B_proxy_url": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/derivatives/proxy?v=bed9f6d45668",
+  "B_paused_after": {
+   "playhead_us": 1094665.5136972903,
+   "shown": {
+    "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/derivatives/proxy?v=bed9f6d45668",
+    "time": 4.094665,
+    "paused": true,
+    "seeking": false,
+    "ready": 4
+   },
+   "elements": [
+    "el0",
+    "el1"
+   ],
+   "pictures": [
+    {
+     "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/derivatives/proxy?v=bed9f6d45668",
+     "time": 4.094665,
+     "paused": true,
+     "visible": true,
+     "muted": true
+    },
+    {
+     "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/file",
+     "time": 4.094665,
+     "paused": true,
+     "visible": false,
+     "muted": true
+    }
+   ]
+  },
+  "B_idle_after_switch": {
+   "video_sets": 0,
+   "audio_sets": 0,
+   "seeking": 0,
+   "seeked": 0,
+   "window_ms": 2000
+  },
+  "B_playing_before": {
+   "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/file",
+   "time": 0.970575,
+   "paused": false,
+   "seeking": false,
+   "ready": 4
+  },
+  "B_playing_after": [
+   {
+    "clock": 5684500,
+    "pic": {
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6",
+     "time": 5.520983,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 5.581266,
+     "paused": false,
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6"
+    }
+   },
+   {
+    "clock": 6185199.999999255,
+    "pic": {
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6",
+     "time": 6.021419,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 6.090849,
+     "paused": false,
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6"
+    }
+   },
+   {
+    "clock": 6686100.00000149,
+    "pic": {
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6",
+     "time": 6.52143,
+     "paused": false,
+     "seeking": false,
+     "ready": 4
+    },
+    "audio": {
+     "time": 6.590421,
+     "paused": false,
+     "src": "/api/v2/media/bb553061fad74385804d5e7a9d1968d4/derivatives/proxy?v=a193753c7eb6"
+    }
+   }
+  ],
+  "B_available": {
+   "playhead_us": 0,
+   "shown": {
+    "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/derivatives/proxy?v=bed9f6d45668",
+    "time": 3,
+    "paused": true,
+    "seeking": false,
+    "ready": 4
+   },
+   "original_file_requested": true
+  },
+  "B_available_playing": {
+   "clock": 1212899.99999851,
+   "pic": {
+    "src": "/api/v2/media/29b9421ea8b0450fbe1276518502ec13/derivatives/proxy?v=bed9f6d45668",
+    "time": 4.173535,
+    "paused": false,
+    "seeking": false,
+    "ready": 4
+   }
+  }
+ },
+ "passed": 24,
+ "total": 24
+}

@@ -6170,9 +6170,11 @@ There is no frontend change, so `tsc`, oxlint, Vitest and the build are as repor
 
 **Accepted:** S2, with these corrections, was formally accepted on 2026-12-11 (range `0df861f..e716b5b`). The same decision authorised S3.
 
-## M8: S3 performance (implemented, awaiting independent review)
+## M8: S3 performance (corrections S3-F1 and S3-F2 done and re-measured; awaiting independent review)
 
 S2 was formally accepted on 2026-12-11 (range `0df861f..e716b5b`: `96163f2`, `0662d44`, `e716b5b`). The same decision authorised S3 under plan revision 6 (`841b1d3`). S3 is on `m8/impl` after `e716b5b`. The owner's approvals that apply: Q15 (app performance marks), Q6 (the M5 shape is the gate; the 8-track shape is a diagnostic), Q16 (the P12 thresholds). The thresholds are the plan's §9.4 values, fixed in `tests/e2e/m8_perf.py` (`THRESHOLDS`, checked by `test_thresholds_are_the_plans`) before the first run, and not changed after it.
+
+**Update after the review of `eec0002`:** the owner approved S3-F1 and S3-F2. Both are fixed test-first, and the headed gate and P12 were measured again. See *Owner-approved corrections S3-F1 and S3-F2, and the re-measurement* at the end of this section. The tables that follow are the `5d58929` results, kept as recorded.
 
 ### Commits
 
@@ -6182,7 +6184,7 @@ S2 was formally accepted on 2026-12-11 (range `0df861f..e716b5b`: `96163f2`, `06
 | 23 | `296a13e` | The harness, test tooling only: `tests/e2e/m8_perf_instrument.js` (probe), `tests/e2e/m8_perf.py` (P1–P11, G13), `tests/e2e/m8_perf_large_media.py` (P12), `tests/perfmem.py` (Windows process memory through ctypes, no psutil), `videolib.large()`; unit tests `tests/test_m8_perf_harness.py` and `tests/test_perfmem.py` (10) |
 | 25 | `10f76a9` | Failing-first check of the probe, test only: `tests/e2e/m8_perf_probe_check.py` (see *The first headed run*) |
 | 26 | `5d58929` | The probe and harness fix: wheels at the scroll limit are counted, not charged to a later change; the track scroll stays inside the overflow |
-| 27 | this commit | This section, the S1/S2 acceptance notes, and the results (`m8-perf-headed.json`, `m8-perf-headless.json`, `m8-perf-8track.json`, `m8-perf-large-media.json`, each with a screenshot; the first run's headed, 8-track and large-media files as `*-first-run.json`) |
+| 27 | this commit | This section, the S1/S2 acceptance notes, and the results (`m8-perf-headed-5d58929.json`, `m8-perf-headless.json`, `m8-perf-8track.json`, `m8-perf-large-media-5d58929.json`, each with a screenshot; the first run's headed, 8-track and large-media files as `*-first-run.json`) |
 
 Number 24 is not used: the plan for S3 had a docs commit as 24, and the probe fix came in between.
 
@@ -6306,7 +6308,7 @@ The OS lifetime peak (753.8 MiB) is above the sampled peak, so the 250 ms sampli
 
 Every file has a proxy (`prepare.py` makes one for every video), but Quick preview uses it only if the preparation statuses have arrived when it loads the clip. If the first draw comes before `usePrepareStatuses` returns, the slot loads `/file`, and `load()` sets the source again only when a different clip is loaded. A one-clip sequence therefore keeps the original file for the whole session. This is finding **S3-F2** below. In each run one click on the 2160p file was not measured: no seek to a new position within its window. It is left out, not counted as a pass. Every measured combination is within 500 ms. The slowest is the original 2160p60 file in the first run (p95 330.6 ms); the 1080p proxy was not measured in either run. **The reviewer may accept P12's seek result as measured, or ask for it to be measured again on the proxy after S3-F2 is fixed.**
 
-### Findings for the owner (not fixed in S3)
+### Findings for the owner (as reported at `5d58929`; both fixed after approval, see below)
 
 **S3-F1: Quick preview seeks in an endless loop whenever it is paused on a video frame.** With the 4 h sequence open and nothing happening, the preview's video element fires 9056.6 `seeking` events per second and the page's main thread is 92.3 % busy (headed, 5 s after opening; 8594.4 /s and 92.7 % after the soak; headless 8646.4 /s, 92.1 %; 8-track 12273.6 /s). The cause is in `QuickPreview.tsx` (since `c41b8a5`, M5):
 - `load()` sets `el.onseeked`, which calls `sync()` while paused;
@@ -6332,8 +6334,8 @@ The same 60-step scroll was run with no probe armed: frame interval p50 / p95 / 
 
 | Row | Evidence | Status |
 |---|---|---|
-| G1–G11 | `m8-perf-headed.json` (gate), `m8-perf-headless.json` (comparison) | All pass. One P2 run maximum above 100 ms, reported above |
-| G12 | `m8-perf-large-media.json` | Memory and heap pass. Seek passes as measured, with the proxy deviation for the reviewer (S3-F2) |
+| G1–G11 | `m8-perf-headed-5d58929.json` (gate), `m8-perf-headless.json` (comparison) | All pass. One P2 run maximum above 100 ms, reported above |
+| G12 | `m8-perf-large-media-5d58929.json` | Memory and heap pass. Seek passes as measured, with the proxy deviation for the reviewer (S3-F2) |
 | G13 | `m8-perf-8track.json` | Diagnostic, within every threshold |
 | X12 | `overhead_uninstrumented_scroll` in each file | Recorded: no visible overhead in frame pacing |
 
@@ -6362,8 +6364,158 @@ The browser suites overwrite tracked screenshots and result files; those were re
 - `Testing123.mp4` was not processed;
 - no Reels & Shorts or Phase 4 work.
 
-**Review:** S3 is submitted for independent review. S4 has not been started.
+**Review (at `eec0002`):** the review approved S3-F1 and S3-F2 and kept S3 open.
 
+### Owner-approved corrections S3-F1 and S3-F2, and the re-measurement (review of `eec0002`)
+
+The review of `eec0002` (2026-12-11) kept S3 open and approved two narrowly scoped Quick Preview corrections under §4.0. Each one was done test-first in separate commits, followed by a full re-measurement. The tables above are the `5d58929` results, as recorded then. Their files are now `m8-perf-headed-5d58929.json` and `m8-perf-large-media-5d58929.json`. `m8-perf-headed.json` and `m8-perf-large-media.json` hold the re-measurement below. Headless and the 8-track diagnostic were not re-run; they remain the `5d58929` results.
+
+| # | Commit | What |
+|---|---|---|
+| 28 | `b2d8d26` | S3-F1 failing-first tests, test only: `tests/e2e/m8_s3_quick_preview.py` section A (new browser suite, port 5085) and `frontend/src/features/video/m8s3.test.ts` |
+| 29 | `d207611` | S3-F1 fix: `pictureNeedsSeek()` in `twoPlayer.ts`; a paused preview seeks the shown picture only when it is more than 1 ms from the playhead's source time |
+| 30 | `7cbb655` | S3-F2 failing-first tests, test only: suite section B and five `decide()` unit tests |
+| 31 | `3ca8729` | S3-F2 fix: `Slot.src` and `decide(…, srcOf)` in `twoPlayer.ts`; `QuickPreview.tsx` reloads a picture element whose source URL changed, also for the same clip |
+| 32 | `944b5a8` | P12 harness, test tooling only: a seek counts only when verified on the proxy; 20/20 per file or the seek gate fails (`seek_gate()`, unit-tested) |
+| 33 | `6791c00` | Failing-first harness test, test only: ruler clicks must stay on the clip |
+| 34 | `84e819c` | P12 harness: the clicks are drawn over the clip (`click_span()`) |
+| 35 | this commit | This section, the results and screenshots |
+
+#### S3-F1: a paused preview no longer seeks again and again
+
+- **Failing first (commit 28, against `eec0002`'s code):** suite section A, 7/11. In 3 s of idle, the video element fired 28,991 `seeking` events, and `currentTime` was assigned 28,990 times on the video element and 28,990 times on the audio element. The four idle checks failed. `m8s3.test.ts`: 3/3 failed (the helper did not exist).
+- **Fix (commit 29):** `sync()` used to assign `currentTime` on every paused draw, and the picture element's `seeked` handler calls `sync()` again. Now, while paused, it seeks only when `|currentTime − want|` > `PAUSED_SEEK_EPS_S` (1 ms, under one frame at 240 fps). The playing rule (re-seek past 0.3 s of drift) is unchanged, and so are scrubbing, the audio elements and their rules, and the excluded loop-seam behaviour.
+- **After:** section A passes 11/11.
+  - **Initial seek:** still happens; the first video assignment is 5 s, the clip's in point.
+  - **Idle:** 0 seeks and 0 assignments in each 3 s window, after opening, after the moves and after Pause.
+  - **Paused moves:** three ruler clicks and one frame step each make exactly one seek, to in + playhead (1 ms), and the frame is shown.
+  - **Playback:** picture and audio follow the clock while playing (0.3 s / 0.15 s), and after Pause the picture is at the playhead.
+- **Idle seek rate (perf harness, headed, primary sequence, 5 s):**
+
+  | Point | `5d58929` | After the fixes |
+  |---|---|---|
+  | After opening | 9056.6 seeks/s, main thread 92.3 % busy | 0.0 seeks/s, main thread 0.0 % busy |
+  | After the 600 s soak | 8594.4 seeks/s, 92.7 % | 0.0 seeks/s, 0.0 % |
+
+  P12: 0.0 and 0.0 seeks/s before the clicks (`5d58929`: 9706.0 and 9708.4).
+
+#### S3-F2: the preview copy that arrives while Quick preview is open is used
+
+- **Failing first (commit 30, against the S3-F1 fix):** the suite gave 18/24; failing: `B_paused_switches_to_proxy`, `B_paused_proxy_seeked_to_source_time`, `B_playing_switches_to_proxy`, `B_playing_proxy_follows_clock`, `B_available_shows_proxy_at_source_time`, `B_available_plays_proxy`. The shown element stayed on `/file` while paused, while playing, and also when the sequence was opened after the proxy existed (the prepare statuses arrive after the first load). Four of the five new `decide()` unit tests failed; the already-available case passed.
+- **Fix (commit 31):** each slot records the URL it was loaded from (`Slot.src`). `decide()` takes `srcOf` and treats an element as holding a clip only when it was loaded from the URL the media plays from now.
+  - A stale active element keeps its frame while the same clip is loaded from the new URL into the idle element, at the playhead's source time. It is swapped in when that seek completes, as at a cut. A stale pre-loaded next clip is loaded again and not pre-rolled.
+  - The paused effect also runs when the picture sources of the timeline's clips change (`pictureSrcs`), so a paused preview switches without a playhead move. While playing, the per-frame `sync()` picks the change up. Refreshing `urlRef` alone was not enough, because the slot was never reloaded.
+- **After:** the suite passes 24/24 (Microsoft Edge 158.0.4370.61 (headed)), 0 console errors.
+  - **Paused:** switches from `/file` to the proxy URL that the derivatives API reports, seeked to 4.094666 s = in + playhead. It stays paused with the playhead unchanged; the same two elements remain, one visible; then 0 seeks in 2 s.
+  - **Playing:** switches while playing, and the picture and audio keep following the clock.
+  - **Proxy already available:** ends on the proxy at the source time, and plays it. In that case `/file` is still requested first (`original_file_requested: true`), because the derivatives arrive after the first load. This is recorded, not changed.
+
+Quick Preview browser regressions after both fixes (headed for the new suite, the others as written):
+
+| Suite | Result |
+|---|---|
+| `m8_s3_quick_preview.py (headed)` | **24/24**, 0 console errors |
+| `phase3_m5_flow.py (Auto Edit result in Quick preview, one visible picture element)` | **23/23**, 0 console errors |
+| `phase3_m5_ux_flow.py` | **37/37**, 0 console errors |
+| `phase3_m6_audio_flow.py (loops, ducking, master in Quick preview)` | **25/25**, 0 console errors |
+| `phase3_m6_audio_review.py (phased loop, fader, Solo)` | **24/24**, 0 console errors |
+| `phase3_m6_caption_nav.py (with AIKINZ_TEST_ASR=whisper_base; audio clock against heard audio)` | **21/21**, 0 console errors |
+| `phase3_m1_flow.py, phase3_m3_flow.py, phase3_m3_closeout.py (22/22), phase3_m7_render_flow.py` | pass, 0 console errors |
+| `phase3_m6_flow.py` | **53/53**, 0 console errors |
+
+#### Headed gate re-run (P1–P11, at `944b5a8`, the same thresholds and method)
+
+Measured at `944b5a8` (`uncommitted_frontend_or_harness: false`), Microsoft Edge 158.0.4370.61 (headed), probe SHA-256 `f51e826834f733e0279d8ef2b69182ad788a3476eaf5c524120796ab0320ee5a` (unchanged). The commits after it change only the P12 harness and its unit tests.
+
+| Row | Measure | Threshold (§9.4) | Run 1 / 2 / 3 | Median (judged) | Result | `5d58929` median |
+|---|---|---|---|---|---|---|
+| G1 | P1 open, first paint (60 s view) | ≤ 3,000 ms | 92.5 / 42.8 / 41.2 | 42.8 | **pass** | 47.6 |
+| G1 | P1 open, interactive (60 s view) | ≤ 5,000 ms | 105.7 / 59.5 / 54.2 | 59.5 | **pass** | 66.6 |
+| G2 | P2 scroll latency p95 | ≤ 50 ms | 21.7 / 21.5 / 21.9 | 21.7 | **pass** | 22.5 |
+| G2 | P2 scroll latency max | ≤ 100 ms | 22.8 / 22.8 / 22.9 | 22.8 | **pass** | 35.1 |
+| G3 | P3 zoom steps p95 | ≤ 50 ms | 21.0 / 21.9 / 22 | 21.9 | **pass** | 26.9 |
+| G3 | P3 Zoom to Fit | ≤ 500 ms | 72.3 / 69.8 / 77.1 | 72.3 | **pass** | 88.8 |
+| G4 | P4 frame interval p95 while scrolling | ≤ 33.4 ms | 5.7 / 5.7 / 5.7 | 5.7 | **pass** | 5.7 |
+| G5 | P5 longest task (scroll and zoom) | none ≥ 200 ms | 0 / 0 / 0 | 0 | **pass** | 0 |
+| G5 | P5 tasks ≥ 50 ms per run | ≤ 3 | 0 / 0 / 0 | 0 | **pass** | 0 |
+| G6 | P6 select + inspector p95 | ≤ 100 ms | 16 / 24 / 24 | 24 | **pass** | 16 |
+| G7 | P7 drag, drop, nudge, trim, undo, redo p95 | ≤ 100 ms | 24 / 32 / 24 | 24 | **pass** | 24 |
+| G10 | P10 DOM nodes at the 60 s view | ≤ 1,000 | 295 / 295 / 295 | 295 | **pass** | 295 |
+| G8 | P8 autosave serialisation, max of 220 saves (3 runs + soak) | ≤ 100 ms | pooled | 1.3 | **pass** | 1.3 |
+| G8 | P8 longest task from serialisation to 250 ms after the response | < 200 ms | pooled | 0 | **pass** | 0 |
+| G8 | P8 PUT round trip p95 | ≤ 1,500 ms | pooled | 151.1 | **pass** | 162.7 |
+| G9 | P9 JS heap after load (forced GC) | ≤ 300 MB | once | 6.5 MB | **pass** | 6.6 MB |
+| G9 | P9 growth over the 600 s soak (11.6 → 13.1 MB) | ≤ 50 MB and ≤ 20 % | once | 1.5 MB, 12.9 % | **pass** | 1.8 MB, 15.3 % |
+| G11 | P11 soak: 215 cycles in 600 s, then one edit saved with Save | no error, no failed request, the edit saved | once | saved (`Saved · rev 225`), 0 console errors, 0 failed requests | **pass** | saved |
+
+**All gated values pass.** Per-run values are kept as measured.
+- **P1 first paint:** run 1 was 92.5 ms, against 42.8 and 41.2 ms in runs 2 and 3.
+- **P2:** the per-run maxima are 22.8 / 22.8 / 22.9 ms. The run-1 maximum of 296.7 ms in the `5d58929` gate run did not recur.
+- **Inputs:** 0 unanswered inputs, 0 discrete inputs without a visible change, 0 wheels at the scroll limit (medians).
+- **Errors and requests:** 0 console errors and 0 failed requests; 34 requests cancelled by the browser (`net::ERR_ABORTED`, not failures).
+
+#### P12 re-run (at `84e819c`)
+
+- **The first re-run (at `944b5a8`, kept as `m8-perf-large-media-944b5a8.json`)** verified every measured seek on the proxy. The 1080p file had 20/20, but the 2160p file had 19/20, so the seek gate **failed**. The missing click is click 8 of that file, and it is the same click (seed 12) in the first run and at `5d58929`. It lands on the ruler past the end of the 10-minute clip. Afterwards no picture element is shown (`shown_src_after: null`, and the next click starts from no picture), so there is nothing to seek.
+- **Harness fix:** the harness drew x over the whole ruler. That defect got a failing test (commit 33), then the fix (commit 34): the clicks are drawn over the clip, inside the viewport. The seed, the click count, the measurement and the thresholds are unchanged; the positions move.
+
+| Measure | Threshold | Result |
+|---|---|---|
+| Peak sampled working set of the server process, upload + prepare (2006 samples, 250 ms) | ≤ 1,610,612,736 B (1.5 GiB) | 329,773,056 B (314.5 MiB): **pass** |
+| Seek p95, seeks verified on the proxy only, 20/20 per file required | ≤ 500 ms | 27.6 ms (1080p 25.1, 2160p 27.6; 20/20 and 20/20): **pass** |
+| JS heap after opening (forced GC) | within P9 (≤ 300 MB) | 8.9 MB: **pass** |
+| Recorded, not gated: OS lifetime peak working set | n/a | 790,831,104 B |
+| Recorded, not gated: upload / prepare time | n/a | 1080p 12.0 s / 424.5 s; 2160p 5.8 s / 89.6 s |
+
+| File | Shown element before the clicks | Seeks verified on the proxy | Seek p50 / p95 / max (ms) | Click to `seeked` p95 (ms) | Idle seeks/s before the clicks | Heap after opening |
+|---|---|---|---|---|---|---|
+| long_1080p30_2h.mp4 | proxy (`media/38ba74a8a0bb4a0a9ff7c39f1f71fbca/derivatives/proxy?v=013c559ef03b`) | 20/20 | 19.1 / 25.1 / 31.5 | 31.6 | 0.0 | 8.9 MB |
+| uhd_2160p60_10min.mp4 | proxy (`media/02ef6b997f6f4a6c9db28a96362282ee/derivatives/proxy?v=282ff129ca66`) | 20/20 | 21.0 / 27.6 / 38.4 | 34.3 | 0.0 | 6.2 MB |
+
+Every one of the 40 clicks is `proxy_verified`: the seek event's source is `<media>/derivatives/proxy`, and the shown element's source after the click is the API's proxy URL. No `/file` seek is counted.
+
+Individual seeks (ms, in click order):
+- long_1080p30_2h.mp4: 31.5, 18.6, 23.8, 13.2, 25.1, 20.5, 19.1, 20.6, 20.2, 16.9, 22.4, 15.4, 19.9, 18.8, 14.6, 17.9, 19.3, 15.9, 20.5, 15.8 ms
+- uhd_2160p60_10min.mp4: 25.0, 1.2, 27.6, 23.3, 38.4, 26.8, 16.8, 26.2, 18.8, 18.3, 0.2, 13, 17.5, 25.1, 23.4, 27.3, 5.4, 21.0, 0.8, 25.4 ms
+
+3 seeks took under 2 ms (0.2, 0.8, 1.2 ms). They are kept as measured: each is a real `seeking` → `seeked` pair on the proxy element to a new position, apparently answered from data the element had already buffered. The P12 seek deviation reported at `5d58929` is resolved: both files are now measured on the proxy only.
+
+0 console errors and 0 failed requests; 73 requests cancelled by the browser.
+
+#### Acceptance (S3 rows, after the corrections)
+
+| Row | Evidence | Status |
+|---|---|---|
+| G1–G11 | `m8-perf-headed.json` (re-run at `944b5a8`) | All pass |
+| G12 | `m8-perf-large-media.json` (re-run at `84e819c`) | Memory, seek (20/20 on the proxy per file) and heap pass |
+| G13, X12, headless | `m8-perf-8track.json`, `m8-perf-headless.json` (`5d58929`) | Unchanged from the S3 submission |
+| S3-F1, S3-F2 | `e2e-m8-s3-quick-preview-results.json`, `m8s3.test.ts`, screenshots `m8-s3-qp-paused.png`, `m8-s3-qp-proxy-switch.png` | Fixed, test-first |
+
+#### Regression (§13.1), at `84e819c`
+
+| Suite | Result |
+|---|---|
+| `pytest -q -rs tests` (full) | **1,689 passed, 38 skipped**, exit 0 (1,687 at `5d58929`, plus the 2 new harness unit tests: `seek_gate` and `click_span`). The same 38 tests are skipped |
+| `tsc -b`, `oxlint --deny-warnings src`, `vite build` | Pass; 0 lint warnings |
+| Vitest | **457 passed** (23 files; 449 at `5d58929`, plus the 8 tests in `m8s3.test.ts`) |
+| `tests/e2e/m8_perf_probe_check.py` | PASS |
+| Browser, `phase3_m6_clip_move.py` | **31/31**, 0 console errors |
+| Browser, `phase3_m6_timeline_scroll.py` | **10/10**, 0 console errors |
+| Browser, Quick Preview suites | See the table above |
+
+The browser suites overwrite tracked screenshots and result files. Those were restored with `git checkout`, except the files this section adds or replaces.
+
+**Not changed:**
+- the thresholds and the P1–P11 method;
+- the probe (`m8_perf_instrument.js`);
+- the ASR lock: no re-lock before 2026-12-25;
+- the Quick Preview audio loop-seam race (still excluded);
+- `phase3/video-studio` (`96352a0`) and `m8/plan` (`841b1d3`);
+- no commit was amended, rebased or force-pushed;
+- `Testing123.mp4` was not processed;
+- no Reels & Shorts or Phase 4 work.
+
+**Review:** the corrected S3 evidence is submitted for independent review. S4 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
