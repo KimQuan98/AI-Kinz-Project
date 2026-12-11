@@ -526,16 +526,31 @@ class VideoProcessor:
             shutil.copy2(input_path, output_path)
             return True
 
-        # Build keep intervals (non-silent with padding)
-        keeps, prev = [], 0.0
-        for s, e in zip(starts, ends):
-            seg_start = max(0.0, prev - padding)
-            seg_end   = min(s + padding, duration)
-            if seg_end - seg_start > 0.05:
+        # Keep intervals (M8 S2, PHASE3_M8_PLAN.md §2.8, Q3). First the
+        # non-silent intervals: the gaps between the detected silences
+        # (silences shorter than min_duration are not reported, so they stay
+        # inside them). FFmpeg reports a silence_end at the end of the stream;
+        # a silence left open runs to the end. A gap of 0.05 s or less is not
+        # sound (the same limit as before).
+        speech, prev = [], 0.0
+        for i, s in enumerate(starts):
+            e = ends[i] if i < len(ends) else duration
+            if s - prev > 0.05:
+                speech.append((prev, min(s, duration)))
+            prev = max(prev, e)
+        if duration - prev > 0.05:
+            speech.append((prev, duration))
+        # Each piece is a non-silent interval with the padding on both sides,
+        # clamped to the file; overlapping pieces are merged so nothing plays
+        # twice. Pieces are made only around sound, so none is padding only, and
+        # an all-silent file keeps nothing and is copied below.
+        keeps = []
+        for a, b in speech:
+            seg_start, seg_end = max(0.0, a - padding), min(duration, b + padding)
+            if keeps and seg_start <= keeps[-1][1]:
+                keeps[-1] = (keeps[-1][0], max(keeps[-1][1], seg_end))
+            else:
                 keeps.append((seg_start, seg_end))
-            prev = e
-        if prev < duration - 0.05:
-            keeps.append((max(0.0, prev - padding), duration))
 
         if not keeps:
             shutil.copy2(input_path, output_path)
