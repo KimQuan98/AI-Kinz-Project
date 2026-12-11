@@ -165,7 +165,11 @@ def _emit(row, tab):
 
 
 def _name(value, default=None):
-    name = str(value if value is not None else (default or "")).strip()
+    if value is None:
+        value = default or ""
+    if not isinstance(value, str):                    # a wrong type is refused, not converted
+        raise ValueError("Sequence name must be text.")
+    name = value.strip()
     if not 1 <= len(name) <= 120:
         raise ValueError("Sequence name must be 1–120 characters.")
     return name
@@ -719,6 +723,8 @@ def captions_parse(sid):
     body = request.get_json(silent=True)
     if not isinstance(body, dict) or set(body) != {"media_id"}:
         return err("Expected exactly {media_id}.", 400)
+    if not isinstance(body["media_id"], str):
+        return err("media_id must be an id.", 400)
     m = _media_row(body["media_id"], owner)
     if not m or m["project_id"] != row["project_id"]:
         return err("Subtitle file not found in this project.", 404)
@@ -882,7 +888,7 @@ def transcribe_media(mid):
         return err("model must be a model name.", 400)
     if language != "auto" and language not in asr.LANGUAGES:
         return err("language must be 'auto' or a Whisper language code.", 400)
-    if quality not in tr.QUALITY:
+    if not isinstance(quality, str) or quality not in tr.QUALITY:
         return err("quality must be 'standard' or 'fast'.", 400)
     if not isinstance(vad, bool):
         return err("vad_filter must be true or false.", 400)

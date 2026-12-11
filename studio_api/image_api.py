@@ -109,7 +109,11 @@ def analyze_media(mid):
     body = json_object()
     if body is None:
         return err(NOT_A_JSON_OBJECT, 400)
-    force = bool(body.get("refresh"))
+    force = body.get("refresh", False)
+    if force is None:
+        force = False
+    if not isinstance(force, bool):
+        return err("refresh must be true or false.", 400)
     try:
         result = get_or_run_analysis(m["id"], current_owner_id(), path, force=force)
     except TimeoutError as exc:

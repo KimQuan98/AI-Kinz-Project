@@ -62,7 +62,7 @@ def validate_settings(raw, doc: dict) -> dict:
     if extra:
         raise RenderRefused(f"Unknown render setting '{sorted(extra)[0]}'.")
     fmt = raw.get("format", "mp4_h264")
-    if fmt not in render.FORMATS:
+    if not isinstance(fmt, str) or fmt not in render.FORMATS:
         raise RenderRefused("Unknown output format.")
     spec = render.FORMATS[fmt]
     quality = raw.get("quality", "standard")

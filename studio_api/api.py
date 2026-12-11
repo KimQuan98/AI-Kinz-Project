@@ -214,11 +214,12 @@ def create_project():
     body = json_object()
     if body is None:
         return err(NOT_A_JSON_OBJECT, 400)
-    name = str(body.get("name") or "").strip()
-    kind = body.get("kind") or "mixed"
-    if not 1 <= len(name) <= 200:
+    name, kind = body.get("name"), body.get("kind")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
         return err("Project name must be 1–200 characters.")
-    if kind not in PROJECT_KINDS:
+    name = name.strip()
+    kind = "mixed" if kind is None else kind          # optional; a wrong type is refused, not defaulted
+    if not isinstance(kind, str) or kind not in PROJECT_KINDS:
         return err(f"Project kind must be one of {', '.join(PROJECT_KINDS)}.")
     pid, now = uuid.uuid4().hex, utcnow()
     with transaction(db()):
@@ -247,9 +248,10 @@ def rename_project(pid):
     body = json_object()
     if body is None:
         return err(NOT_A_JSON_OBJECT, 400)
-    name = str(body.get("name") or "").strip()
-    if not 1 <= len(name) <= 200:
+    name = body.get("name")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
         return err("Project name must be 1–200 characters.")
+    name = name.strip()
     with transaction(db()):
         db().execute("UPDATE projects SET name=?, updated_at=? WHERE id=? AND owner_user_id=?",
                      (name, utcnow(), pid, owner))

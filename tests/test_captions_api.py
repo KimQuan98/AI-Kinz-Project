@@ -70,7 +70,8 @@ def test_parse_body_is_closed(cap):
     assert parse_route(u, sid, {"media_id": cap["vtt"], "path": "C:/x.srt"}).status_code == 400
     assert parse_route(u, sid, {}).status_code == 400
     assert parse_route(u, sid, {"media_id": "../../etc"}).status_code == 404
-    assert parse_route(u, sid, {"media_id": 5}).status_code == 404
+    # M8 S1 B13 (plan §6.2): a wrong-typed id is a 400; a well-typed id that names nothing stays 404
+    assert parse_route(u, sid, {"media_id": 5}).status_code == 400
 
 
 def test_parse_refuses_non_subtitle_media(cap):
