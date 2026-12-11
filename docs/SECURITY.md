@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M7)
+# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M8 S1)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -9,7 +9,9 @@ AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, an
 | Login required | `/api/*`, `/files/*`, `/preview/*`, `/studio`, Socket.IO | Anonymous API calls get `401`. Pages redirect to `/login`. |
 | CSRF token (Flask-WTF) | Every POST, PUT, PATCH and DELETE | Studio: token from `GET /api/v2/csrf`. Login and register forms: hidden field. |
 | Host allow-list | All requests | `127.0.0.1:<port>`, `localhost:<port>`, the specific address in `AIKINZ_HOST` (an IPv6 address in brackets, e.g. `[::1]:<port>`; never a wildcard such as `0.0.0.0` or `::`), plus `AIKINZ_ALLOWED_HOSTS`. Allowed origins are `http://` plus each of these. Blocks DNS rebinding. |
-| Origin / Referer check | State-changing requests | Must match an allowed origin. The Vite dev origin is allowed only with `AIKINZ_DEV=1`. |
+| Origin / Referer check | State-changing requests | Must match an allowed origin. The Vite dev origin is allowed only with `AIKINZ_DEV=1`. A foreign `Origin` → 403. With no `Origin`, a foreign `Referer` → 403. **`Origin: null` → 403**, whatever the token or `Referer` (M8 S1, Q13). **With neither header**, the request is allowed only with a valid CSRF token (non-browser clients); without one it is refused with 400 (browsers send `Origin` on every cross-site POST). |
+| Sign-out | `POST /logout` | POST only, with the CSRF token and the Origin/Referer check (M8 S1). `GET /logout` → 405 and the session is kept, so a cross-site link or image cannot sign the user out. The Studio's two sign-out controls are buttons that POST with the token. |
+| Request bodies | Every API handler that reads JSON | The body must be a JSON object, or absent (read as `{}`). Invalid JSON, or a top-level array, `null`, string or number → 400 "Expected a JSON object." before anything changes (M8 S1, F2). |
 | Socket.IO | Connections | CORS limited to allowed origins (never `*`). The connection is refused without a login. Events go only to the room `user:<id>`. |
 | Session cookies | All | HttpOnly and SameSite=Lax. Signed with a per-installation secret in `<data dir>/secret_key`, never stored in the repo. |
 | Post-login redirect | `/login?next=` | Only same-site relative paths are followed. |
@@ -19,6 +21,8 @@ AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, an
 
 - **The browser never sends file paths.** Studio media is addressed by server-generated IDs.
 - **Path containment.** Every stored path is resolved and must stay inside `media/<owner>/<project>/`.
+- **Windows path aliases are refused** (M8 S1, F3/F4; `storage.unsafe_segment`). A path segment is refused if it is empty, `.` or `..`, ends in a dot or space (Windows drops them, so `x.png.` opens `x.png`), contains `:` (drive letters, NTFS streams such as `x::$DATA`), a backslash or a control character, or is a device name (`CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`, `CONIN$`, `CONOUT$`, with or without an extension). `storage.resolve_media` refuses such a stored path, and `/static/` and `/studio/` answer 404 for such a URL.
+- **`/studio/<path>` exception** (accepted in the S1 review). `/studio/` serves the single-page app's `index.html` for any deep link, so a traversal attempt under `/studio/` may answer 200 with exactly those bytes (or, with no frontend build, exactly the "not built yet" 503 page). Nothing else is served from outside the build folder. A missing file under `/studio/assets/` is a real 404, never the app shell. Every other file-serving rule answers 400 or 404.
 - **Content validation.** Uploads are checked by their real content, not their extension:
   - images: Pillow decode, with a pixel limit
   - audio and video: FFmpeg container check plus a decode of the first 2 seconds
@@ -171,6 +175,119 @@ Cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in 
   - The preview runs on the light lane (15 min).
   - Cancel and the time limit kill only that job's FFmpeg processes, and a test checks that another user's render keeps running.
 
+## Route table (M8 S1)
+
+Every rule–method pair of the running app (`app.url_map`, methods minus HEAD and OPTIONS): **89 rules, 91 pairs**. Some paths have a separate GET rule and POST rule, so there are 76 distinct paths. `tests/test_security_sweep.py` holds the same table (`CLASSIFICATION`) and fails if the app gains, loses or changes a pair. For every pair:
+
+- **Behaviour.** Every GET is safe: the sweep hashes the database and data folder before and after each GET. Every POST, PUT, PATCH and DELETE is state-changing and needs the CSRF token and the Origin/Referer check above. No view is exempt from CSRF.
+- **Ids.** For every id kind a rule takes, another signed-in user gets 404, never 403, and the owner's rows and files are unchanged.
+- **Malformed input.** Malformed ids and integers (wrong length, non-hex, `..`, `%2e%2e`, backslash, NUL, numbers above SQLite's 64-bit range) → 400 or 404. Malformed bodies → 4xx with a readable error, never 500.
+
+Classes: `public`; `public-redirect` (a fixed redirect for every caller); `login-page` (signed out: 302 to `/login?next=<path>`); `login-api` (401 JSON); `login-action` (`/logout`). Files: `owner-file` (the caller's media, derivatives, previews and caption exports); `shared-file` (fonts from the manifest, `static/`, the Studio build).
+
+| # | Method | Rule | Class | Ids checked (another user → 404) | Files | Anonymous answer |
+|---|---|---|---|---|---|---|
+| 1 | GET | `/` | public-redirect | — | none | 302 → `/studio` |
+| 2 | GET | `/favicon.ico` | public-redirect | — | none | 301 → `/static/favicon.svg` |
+| 3 | GET | `/login` | public | — | none | 200 |
+| 4 | POST | `/login` | public | — | none | the form (200 or 302); 400 without a CSRF token |
+| 5 | GET | `/register` | public | — | none | 200 |
+| 6 | POST | `/register` | public | — | none | the form (200 or 302); 400 without a CSRF token |
+| 7 | GET | `/forgot-password` | public | — | none | 200 |
+| 8 | POST | `/logout` | login-action | — | none | 302 → `/login` (signed out already); 400 without a CSRF token |
+| 9 | GET | `/static/<path:filename>` | public | — | shared-file | 200 for a real file, else 404 |
+| 10 | GET | `/studio-assets/fonts/<name>` | public | font | shared-file | 200 for a real file, else 404 |
+| 11 | GET | `/studio` | login-page | — | shared-file | 302 → `/login?next=<path>` |
+| 12 | GET | `/studio/<path:subpath>` | login-page | — | shared-file | 302 → `/login?next=<path>` |
+| 13 | GET | `/api/v2/activity` | login-api | — | none | 401 JSON |
+| 14 | GET | `/api/v2/capabilities` | login-api | — | none | 401 JSON |
+| 15 | GET | `/api/v2/csrf` | login-api | — | none | 401 JSON |
+| 16 | GET | `/api/v2/me` | login-api | — | none | 401 JSON |
+| 17 | GET | `/api/v2/settings` | login-api | — | none | 401 JSON |
+| 18 | PUT | `/api/v2/settings` | login-api | — | none | 401 JSON |
+| 19 | GET | `/api/v2/image/operations` | login-api | — | none | 401 JSON |
+| 20 | GET | `/api/v2/models` | login-api | — | none | 401 JSON |
+| 21 | POST | `/api/v2/models/<name>/download` | login-api | model | none | 401 JSON |
+| 22 | POST | `/api/v2/models/<name>/remove-superseded` | login-api | model | none | 401 JSON |
+| 23 | GET | `/api/v2/video/fonts` | login-api | — | none | 401 JSON |
+| 24 | GET | `/api/v2/video/render-formats` | login-api | — | none | 401 JSON |
+| 25 | GET | `/api/v2/video/transcription` | login-api | — | none | 401 JSON |
+| 26 | GET | `/api/v2/jobs` | login-api | — | none | 401 JSON |
+| 27 | GET | `/api/v2/jobs/<jid>` | login-api | job | none | 401 JSON |
+| 28 | POST | `/api/v2/jobs/<jid>/cancel` | login-api | job | none | 401 JSON |
+| 29 | POST | `/api/v2/jobs/<jid>/retry` | login-api | job | none | 401 JSON |
+| 30 | GET | `/api/v2/projects` | login-api | — | none | 401 JSON |
+| 31 | POST | `/api/v2/projects` | login-api | — | none | 401 JSON |
+| 32 | GET | `/api/v2/projects/<pid>` | login-api | project | none | 401 JSON |
+| 33 | PATCH | `/api/v2/projects/<pid>` | login-api | project | none | 401 JSON |
+| 34 | DELETE | `/api/v2/projects/<pid>` | login-api | project | none | 401 JSON |
+| 35 | GET | `/api/v2/projects/<pid>/derivatives` | login-api | project | none | 401 JSON |
+| 36 | POST | `/api/v2/projects/<pid>/media` | login-api | project | none | 401 JSON |
+| 37 | GET | `/api/v2/projects/<pid>/removed` | login-api | project | none | 401 JSON |
+| 38 | GET | `/api/v2/projects/<pid>/sequences` | login-api | project | none | 401 JSON |
+| 39 | POST | `/api/v2/projects/<pid>/sequences` | login-api | project | none | 401 JSON |
+| 40 | GET | `/api/v2/media/<mid>` | login-api | media | none | 401 JSON |
+| 41 | DELETE | `/api/v2/media/<mid>` | login-api | media | none | 401 JSON |
+| 42 | GET | `/api/v2/media/<mid>/analysis` | login-api | media | none | 401 JSON |
+| 43 | POST | `/api/v2/media/<mid>/analyze` | login-api | media | none | 401 JSON |
+| 44 | GET | `/api/v2/media/<mid>/derivatives` | login-api | media | none | 401 JSON |
+| 45 | GET | `/api/v2/media/<mid>/derivatives/<kind>` | login-api | media, derivative | owner-file | 401 JSON |
+| 46 | POST | `/api/v2/media/<mid>/edits` | login-api | media | none | 401 JSON |
+| 47 | POST | `/api/v2/media/<mid>/export` | login-api | media | none | 401 JSON |
+| 48 | POST | `/api/v2/media/<mid>/extract-audio` | login-api | media | none | 401 JSON |
+| 49 | GET | `/api/v2/media/<mid>/file` | login-api | media | owner-file | 401 JSON |
+| 50 | GET | `/api/v2/media/<mid>/metadata` | login-api | media | none | 401 JSON |
+| 51 | POST | `/api/v2/media/<mid>/plan` | login-api | media | none | 401 JSON |
+| 52 | POST | `/api/v2/media/<mid>/prepare` | login-api | media | none | 401 JSON |
+| 53 | POST | `/api/v2/media/<mid>/preview` | login-api | media | none | 401 JSON |
+| 54 | POST | `/api/v2/media/<mid>/restore` | login-api | media | none | 401 JSON |
+| 55 | POST | `/api/v2/media/<mid>/stabilize` | login-api | media | none | 401 JSON |
+| 56 | GET | `/api/v2/media/<mid>/stabilize` | login-api | media | none | 401 JSON |
+| 57 | POST | `/api/v2/media/<mid>/transcribe` | login-api | media | none | 401 JSON |
+| 58 | GET | `/api/v2/media/<mid>/transcript` | login-api | media | none | 401 JSON |
+| 59 | DELETE | `/api/v2/media/<mid>/transcript` | login-api | media | none | 401 JSON |
+| 60 | GET | `/api/v2/media/<mid>/usage` | login-api | media | none | 401 JSON |
+| 61 | GET | `/api/v2/media/<mid>/versions` | login-api | media | none | 401 JSON |
+| 62 | GET | `/api/v2/media/<mid>/video-analysis` | login-api | media | none | 401 JSON |
+| 63 | DELETE | `/api/v2/media/<mid>/video-analysis` | login-api | media | none | 401 JSON |
+| 64 | POST | `/api/v2/media/<mid>/video-analyze` | login-api | media | none | 401 JSON |
+| 65 | PATCH | `/api/v2/versions/<vid>` | login-api | version | none | 401 JSON |
+| 66 | DELETE | `/api/v2/versions/<vid>` | login-api | version | none | 401 JSON |
+| 67 | GET | `/api/v2/plans/<pid>` | login-api | plan | none | 401 JSON |
+| 68 | POST | `/api/v2/plans/<pid>/apply` | login-api | plan | none | 401 JSON |
+| 69 | POST | `/api/v2/plans/<pid>/discard` | login-api | plan | none | 401 JSON |
+| 70 | POST | `/api/v2/plans/<pid>/preview` | login-api | plan | none | 401 JSON |
+| 71 | POST | `/api/v2/plans/<pid>/sequences` | login-api | plan | none | 401 JSON |
+| 72 | GET | `/api/v2/previews/<key>` | login-api | preview | owner-file | 401 JSON |
+| 73 | GET | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 74 | PATCH | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 75 | DELETE | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 76 | GET | `/api/v2/sequences/<sid>/captions/<track_id>.<fmt>` | login-api | sequence, track, format | owner-file | 401 JSON |
+| 77 | POST | `/api/v2/sequences/<sid>/captions/from-transcript` | login-api | sequence | none | 401 JSON |
+| 78 | POST | `/api/v2/sequences/<sid>/captions/parse` | login-api | sequence | none | 401 JSON |
+| 79 | GET | `/api/v2/sequences/<sid>/duck-envelope` | login-api | sequence | none | 401 JSON |
+| 80 | POST | `/api/v2/sequences/<sid>/duplicate` | login-api | sequence | none | 401 JSON |
+| 81 | GET | `/api/v2/sequences/<sid>/plan-preflight` | login-api | sequence | none | 401 JSON |
+| 82 | GET | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
+| 83 | POST | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
+| 84 | POST | `/api/v2/sequences/<sid>/preview` | login-api | sequence | none | 401 JSON |
+| 85 | POST | `/api/v2/sequences/<sid>/render` | login-api | sequence | none | 401 JSON |
+| 86 | GET | `/api/v2/sequences/<sid>/renders` | login-api | sequence | none | 401 JSON |
+| 87 | POST | `/api/v2/sequences/<sid>/renders/delete` | login-api | sequence | none | 401 JSON |
+| 88 | POST | `/api/v2/sequences/<sid>/restore` | login-api | sequence | none | 401 JSON |
+| 89 | GET | `/api/v2/sequences/<sid>/revisions` | login-api | sequence | none | 401 JSON |
+| 90 | GET | `/api/v2/sequences/<sid>/revisions/<int:rev>` | login-api | sequence, revision | none | 401 JSON |
+| 91 | PUT | `/api/v2/sequences/<sid>/timeline` | login-api | sequence | none | 401 JSON |
+
+**Socket.IO** (`/socket.io/`, not in `url_map`): login required (no session → refused); a handshake with a foreign `Origin` is refused; `studio:job` events go only to the room `user:<id>`; a room join or subscribe sent by the client does nothing (`tests/test_socket_origin.py`, against a running server).
+
 ## Known remaining risks
 
-See `docs/PHASE1_REPORT.md` → "Remaining security risks".
+See `docs/PHASE1_REPORT.md` → "Remaining security risks" for the earlier list. Added or confirmed in M8 S1:
+
+| Risk | Severity (local-first) | Note |
+|---|---|---|
+| A state-changing request with **neither `Origin` nor `Referer`** is accepted when it carries a valid CSRF token | Low | Intended for non-browser clients. A browser sends `Origin` on every cross-site POST, and the token cannot be read cross-site. Without a token the request is refused. |
+| `/studio/<path>` answers 200 with the app shell for unknown paths, including traversal attempts | Low (no file outside the build folder is served) | Accepted exception (S1 review). Tested to return exactly `index.html`, or exactly the not-built page. |
+| Werkzeug development server; no login rate limit; minimum password length 6 | Low on localhost | Unchanged (PHASE1_REPORT §8). |
+| No backup is made before a migration, and the app has no backup feature | Data risk, not access | Recorded (Q14); no backup feature in M8. |

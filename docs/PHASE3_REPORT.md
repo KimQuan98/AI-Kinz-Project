@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In planning**: `docs/PHASE3_M8_PLAN.md` revision 6 (branch `m8/plan` from `96352a0`; revisions 1 `6fd7efb`, 2 `8bb3de7`, 3 `94ffbf6`, 4 `c02c0ac` and 5 `1d33250` reviewed), awaiting final review. **Implementation not authorised.** |
+| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`) and Q1–Q16 approved, implementation authorised. Branch `m8/impl`. **S1 (security sweep) implemented, awaiting independent review** (section "M8: S1 security sweep"). S2–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -5559,6 +5559,131 @@ Every check in the browser suites passed, with no console errors. The `false` va
 The owner formally accepted M7 after the independent review of `96352a0`. **Accepted HEAD: `96352a0829480ffead3aff02734e92a660853cda`** (branch `phase3/video-studio`). This covers the M7 implementation, its review corrections, the owner-approved follow-ups after M7 and the review correction of `9ed0524`, as recorded in the sections above. The "awaiting review" wording in those sections is kept as history.
 
 **M8 (integration and testing) is in planning:** `docs/PHASE3_M8_PLAN.md` revision 6, on branch `m8/plan` from `96352a0` (revisions 1 `6fd7efb`, 2 `8bb3de7`, 3 `94ffbf6`, 4 `c02c0ac` and 5 `1d33250` were reviewed and corrected). **M8 implementation is not authorised.** Reels & Shorts and Phase 4 are not started.
+
+## M8: S1 security sweep (implemented, awaiting independent review)
+
+The owner approved plan revision 6 (`841b1d3`) and Q1–Q16, and authorised M8. S1 is the first stage (§17). Implementation branch: `m8/impl`, made from `841b1d3`. `phase3/video-studio` stays at `96352a0` and `m8/plan` is unchanged.
+
+### Commits
+
+| # | Commit | What |
+|---|---|---|
+| 1 | `0aa66ae` | Failing-first tests only: `tests/test_security_sweep.py`, `tests/test_socket_origin.py`, `tests/test_logout.py` (accepted in review as the baseline) |
+| 2 | `852aa70` | `/logout` is a CSRF-protected POST; both sign-out controls are buttons that POST with the token |
+| 3 | `8fb40d1` | `Origin: null` → 403 on state-changing requests (Q13) |
+| 4 | `8e61744` | F1: revision numbers outside SQLite's 64-bit range → 4xx, not 500 (new `tests/test_revision_bounds.py`) |
+| 5 | `855ff3e` | F2 tests only (review requirement): non-object JSON bodies must be refused with no change; controls for valid and empty bodies |
+| 6 | `ae0917d` | F2 fix: `api.json_object()`; 14 handlers refuse non-object bodies with 400 |
+| 7 | `f067e48` | F3: `/static/` and `/studio/` refuse Windows file-name aliases; the `/studio/` SPA exception tests, narrowed as the review asked |
+| 8 | `b47aa00` | F4: `storage.resolve_media` refuses Windows path aliases |
+| 9 | this commit | `docs/SECURITY.md` (policy, route table, known risks), this section, and the sign-out browser suite `tests/e2e/m8_s1_signout.py` |
+
+Commit titles 1/4 and 2/9 to 8/9 are labels only. The first title was written before the review split S1 into nine commits.
+
+### Inventory (§6.1)
+
+The running app (`app.url_map`, methods minus HEAD and OPTIONS) has **89 rules and 91 rule–method pairs** at `96352a0`, and the same after every S1 commit. `/logout` moved from GET to POST, so the counts did not change. The 89 rules cover 76 distinct paths, because some paths have a separate GET rule and POST rule. The 91 pairs are 47 GET, 33 POST, 6 DELETE, 3 PATCH and 2 PUT. Classes: 7 `public`, 2 `public-redirect`, 2 `login-page`, 79 `login-api` and 1 `login-action`. The table is in `docs/SECURITY.md` → "Route table (M8 S1)" and, as `CLASSIFICATION`, in the sweep, which fails on any pair that is missing or extra. The Socket.IO endpoint is listed separately.
+
+### Failing-first results (at `0aa66ae`)
+
+`pytest tests/test_security_sweep.py tests/test_socket_origin.py tests/test_logout.py`: **56 failed, 14 passed**.
+
+| Failing | Count | Cause | Fixed in |
+|---|---|---|---|
+| `test_logout.py` (6 of 7) | 6 | `/logout` was a GET | 2 |
+| `test_header_policy[...]` (`Origin: null` cases) | 43 | `Origin: null` was treated as missing | 3 |
+| `test_inventory_…`, `test_anonymous_…`, `test_logout_header_policy` | 3 | `/logout` was a GET (see the inventory correction below) | 2, 5 |
+| `test_malformed_ids_never_500` | 1 | F1 | 4 |
+| `test_malformed_bodies_never_500` | 1 | F2 (24 cases) | 6 |
+| `test_shared_file_rules_are_contained` | 1 | F3 | 7 |
+| `test_resolve_media_refuses_every_traversal_form` | 1 | F4 | 8 |
+
+Passing from the start: the cross-user 404s with the owner's rows and files unchanged; GETs change nothing; the oversized-body limits (413); the owner-file containment; job isolation; and all 5 Socket.IO tests.
+
+### Findings and fixes
+
+- **F1: huge revision numbers → 500** (fixed in `8e61744`).
+  - `GET /api/v2/sequences/<sid>/revisions/18446744073709551616` raised sqlite3 `OverflowError`. The focused test found the same through JSON bodies: restore `{"revision": 2**64}` and render `{"revision": 2**64}`.
+  - Fix: `sequences.revision_doc()` and `pin()` treat a number SQLite cannot store as "no such revision", so the callers' existing 404/4xx paths answer.
+  - `tests/test_revision_bounds.py`: 7 tests. 6 failed first; all pass. Normal lookup still answers 200, and the current revision + 1 answers 404.
+- **F2: non-object JSON bodies** (tests in `855ff3e`, fix in `ae0917d`).
+  - 14 handlers used `get_json(silent=True) or {}`. A string or number body gave 500. Invalid JSON, `[]` and `null` were read as `{}`, so invalid requests succeeded with defaults: 4 image exports queued, 4 sequences created, 4 sequences duplicated, and 4 analyses run.
+  - The review rejected the first proposal (treat non-objects as `{}`) and asked for a test-only commit first.
+  - Of the 25 pairs that read a JSON body, 44 cases on 13 pairs were wrong: 24 answered 500 and 20 were accepted. The message of `855ff3e` says 8 of those 20 created records or jobs. The right number is **12**; `ae0917d` records the correction.
+  - Fix: `api.json_object()`. It returns the body when it is an object, and `{}` when there is no body at all (the rule extract-audio and stabilize already used). Anything else answers 400 "Expected a JSON object." before any change.
+  - 29 controls on the 14 handlers keep their answers from before the fix, with a well-formed body and with no body.
+- **F3: Windows aliases of real files** (fixed in `f067e48`).
+  - `/static/favicon.svg.`, `favicon.svg ` and `%20`, and `favicon.svg::$DATA` answered 200 with the file. So did the same forms under `/studio/` and under `/studio/assets/<real asset>` (12 cases). Only files inside those folders were reachable.
+  - Fix: `storage.unsafe_segment()` / `unsafe_url_path()`, and a `before_request` guard that answers 404 for such a path under `/static/` or `/studio/`. None of the 35 entries in `static/` has a refused name.
+- **F4: `storage.resolve_media` accepted aliases** (fixed in `b47aa00`).
+  - It accepted `x.png.`, `x.png ` and `CON` inside the owner's folder.
+  - Fix: every segment of the stored path must pass `unsafe_segment()`. All 33 stored path values in the local `studio.db` (read-only) still pass.
+
+### Accepted exception: `/studio/<path>` serves the SPA shell (S1 review)
+
+`/studio/<path>` serves `index.html` for any deep link, so plan §6.3's "400 or 404" cannot hold for every traversal form there. The review accepted an exception **for this route only**. The tests enforce it narrowly:
+- 400/404;
+- or 200 with bytes **exactly equal** to `static/studio/index.html`;
+- or, with no build, exactly the known "not built yet" 503 page (tested by pointing `STUDIO_DIST` at an empty folder);
+- any other file or answer fails.
+
+`/static/`, `/studio-assets/fonts/` and every owner-file rule still require 400/404. A missing file under `/studio/assets/`, and the alias forms of a real asset, answer 404 and never the shell; the real asset answers 200. `m8/plan` is unchanged. This exception is recorded here and in `SECURITY.md`.
+
+### Other corrections and deviations (for the reviewer)
+
+- **Inventory test (corrected in `855ff3e`).** Commit 1 compared the number of distinct rule paths (76) with 89. It failed at `0aa66ae` because of `/logout` first, which hid this. It now counts `Rule` objects. The pair count and the table comparison are unchanged.
+- **Test name.** Plan B1 names `test_every_route_is_classified`; the test is `test_inventory_matches_the_classification_table`.
+- **F3 tests and fix are in one commit.** The failing-first run, before the fix, is recorded in its message. F1 is the same, in its own commit.
+- **The F2 rule's scope** is the 25 pairs whose view reads a JSON body (found from the view source). Handlers that read no body ignore it, as before. The malformed-body test still requires them to give no 500 and, when they refuse, to change nothing.
+- **A new browser suite.** No existing browser suite exercised sign-out, so `tests/e2e/m8_s1_signout.py` was added.
+- `studio_api/video_api.py` `plan_sequences` keeps a deliberate 500 `apply_failed` for a `TimelineError` raised while making a sequence. The sweep never triggered it. It is a server-bug path, not input validation, and is listed so that "zero unexplained 500s" is exact.
+
+### Acceptance B1–B13
+
+| Row | Evidence | Result |
+|---|---|---|
+| B1 Every pair classified (89 / 91) | `test_inventory_matches_the_classification_table` | Pass |
+| B2 Login on every non-public pair, exact anonymous answer | `test_anonymous_answers_are_exact_and_change_nothing` | Pass |
+| B3 CSRF on every state-changing pair, incl. `/login`, `/register`, `/logout` | `test_header_policy`, `test_logout_header_policy`, `test_no_get_is_state_changing_and_every_state_change_is_csrf_protected`, `test_security.py` (forms) | Pass |
+| B4 Foreign Origin / Referer / Host refused | `test_header_policy` | Pass |
+| B5 Missing headers only with a token; `Origin: null` → 403 (Q13) | `test_header_policy`; `SECURITY.md` | Pass |
+| B6 No GET changes state | `test_gets_change_nothing` (state hash per GET) | Pass |
+| B7 `/logout` POST + CSRF; GET → 405, no sign-out | `test_logout.py` (7); `m8_s1_signout.py` (11 checks) | Pass |
+| B8 Another user's id → 404, data unchanged, every id kind | `test_other_users_ids_answer_404_and_change_nothing` (after `test_owner_get_controls_prove_the_ids_are_real`) | Pass |
+| B9 Nested resources owner-checked | the same, over media, plans, renders, captions, previews and revisions | Pass |
+| B10 Path containment on every file rule; `resolve_media` | `test_shared_file_rules_are_contained`, `test_studio_answers_only_the_exact_not_built_page_without_a_build`, `test_missing_studio_assets_are_404_not_the_spa`, `test_owner_file_rules_are_contained`, `test_resolve_media_refuses_every_traversal_form` | Pass (with the accepted `/studio/` exception) |
+| B11 Jobs refused across users, state unchanged | `test_other_users_job_is_not_listed_or_reachable`, job ids in the cross-user cases; `test_jobs.py` re-run | Pass |
+| B12 Socket.IO login, foreign Origin refused, owner-only events | `test_socket_origin.py` (5, running server) | Pass |
+| B13 Malformed ids, bodies and oversized input → 4xx, never 500 | `test_malformed_ids_never_500`, `test_non_object_bodies_are_refused_without_change`, `test_valid_and_empty_bodies_keep_their_behaviour`, `test_malformed_bodies_never_500`, `test_oversized_bodies_are_refused`, `test_revision_bounds.py` | Pass |
+
+**Zero unexplained 500s** across the generated cases. The `Crash` wrapper turns any exception that escapes a view into a recorded 500, and none is left.
+
+### Regression (§13.1), run at `b47aa00` plus this commit's files
+
+- **S1 suites:** `test_security_sweep.py` 62 passed; `test_logout.py` 7; `test_socket_origin.py` 5; `test_revision_bounds.py` 7.
+- **Full pytest:** `pytest -rs tests`, which includes the transcription tests: **1,598 passed, 37 skipped, 0 failed** (709 s). The 37 skips are the opt-in real-model tests of §13.3, unchanged. At `96352a0`: 1,465 passed, 37 skipped.
+- **Frontend:**
+  - `tsc -b`: 0 errors;
+  - oxlint, with `--deny-warnings`: 0 warnings, 0 errors;
+  - Vitest: 21 files, **446 passed**;
+  - `npm run build`: built (at `852aa70`; no frontend source changed after it).
+- **Browser suites** (Edge, throwaway data). Each exited 0 with 0 console errors:
+
+| Suite | Result |
+|---|---|
+| `m8_s1_signout.py` (new) | 11/11. The header menu and Settings sign-out, keyboard only (Tab, Enter): each lands on `/login`, and `/api/v2/me` then answers 401. A GET `/logout` → 405 and the user stays signed in. |
+| `capture_screens.py` | 12/12 checks; 0 console errors on Studio and sign-in pages |
+| `phase3_m1_flow.py` (sign-in, sequences, restore) | 14/14 |
+| `phase3_m6_keyboard_a11y.py` | 30/30; axe: 0 findings |
+| `phase2_image_flow.py` (analyze, preview, edits, versions, export: F2 handlers) | 11/11 |
+| `phase3_m5_flow.py` (plans preview, apply, short-form sequences: F2 handlers) | 23/23 |
+| `phase3_m7_render_flow.py` | 53/53 |
+
+The screenshots and result files these suites overwrite are tracked evidence from earlier milestones. They were restored after the run; the results above are copied from the run. The only new evidence files are `docs/screenshots/phase3/m8-s1-signout{.json,-menu.png,-settings.png}`.
+
+**Not changed in S1:** the Quick Preview loop-seam timing race (not authorised); the ASR lock (Q4: not before 2026-12-25); `phase3/video-studio` (`96352a0`); and `m8/plan`.
+
+**Review:** S1 is submitted for independent review. S2 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

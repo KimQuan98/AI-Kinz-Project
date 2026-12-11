@@ -1,0 +1,18 @@
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "get_logout_405": true,
+    "still_signed_in_after_get": true,
+    "menu_button_reached_by_tab": true,
+    "menu_sign_out_reached_by_tab": true,
+    "menu_sign_out_is_a_button": true,
+    "menu_sign_out_lands_on_login": true,
+    "menu_sign_out_session_ended": true,
+    "settings_sign_out_reached_by_tab": true,
+    "settings_sign_out_is_a_button": true,
+    "settings_sign_out_lands_on_login": true,
+    "settings_sign_out_session_ended": true
+  },
+  "ok": true
+}
