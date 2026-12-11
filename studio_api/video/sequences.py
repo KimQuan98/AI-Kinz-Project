@@ -163,7 +163,18 @@ def revisions(conn, owner: int, sid: str):
                         " WHERE sequence_id=? AND owner_user_id=? ORDER BY revision DESC", (sid, owner)).fetchall()
 
 
+_SQLITE_INT_MAX = 2 ** 63 - 1
+
+
+def _storable(revision) -> bool:
+    """True if SQLite can hold this number; larger ones cannot name a revision
+    (M8 S1 F1: they raised OverflowError and answered 500)."""
+    return isinstance(revision, int) and -_SQLITE_INT_MAX - 1 <= revision <= _SQLITE_INT_MAX
+
+
 def revision_doc(conn, owner: int, sid: str, revision: int) -> Optional[dict]:
+    if not _storable(revision):
+        return None
     r = conn.execute("SELECT timeline_json FROM sequence_revisions WHERE sequence_id=? AND owner_user_id=?"
                      " AND revision=?", (sid, owner, revision)).fetchone()
     return json.loads(r["timeline_json"]) if r else None
@@ -171,6 +182,8 @@ def revision_doc(conn, owner: int, sid: str, revision: int) -> Optional[dict]:
 
 def pin(conn, owner: int, sid: str, revision: int) -> bool:
     """Keep a revision forever (a job refers to it). Returns False if it does not exist."""
+    if not _storable(revision):
+        return False
     cur = conn.execute("UPDATE sequence_revisions SET pinned=1 WHERE sequence_id=? AND owner_user_id=?"
                        " AND revision=?", (sid, owner, revision))
     return cur.rowcount == 1
