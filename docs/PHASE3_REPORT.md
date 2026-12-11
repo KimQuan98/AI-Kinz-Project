@@ -5840,7 +5840,7 @@ What the manual check found:
   - **30 are pip-audit's.**
   - **4 were found only by hand.** GHSA-wr33-425q-xc9r and GHSA-fc9f-wpf7-548x were already known to the plan. **Two are new since the plan:** GHSA-x9cq-qqfm-8972 / CVE-2026-144341 (fixed in 4.3.0; published 2026-11-22, but missing from the plan's list and from pip-audit) and GHSA-57mj-2m8m-5rrq / CVE-2026-144380 (fixed in 4.4.2; published 2026-12-10).
   - pip-audit reports none of these 4. They are never described as detected by pip-audit, and pip-audit's result for `filelock` is not reported as complete.
-- **rembg 2.0.88: GHSA-jx9g-mfxq-7hgv**, medium, published 2026-12-09, fixed in 2.0.91. Found only by hand. **This is new.**
+- **rembg 2.0.88: GHSA-jx9g-mfxq-7hgv**, medium, published 2026-12-09, fixed in 2.0.91. Found only by hand. **This is new.** Accepted for this checkpoint in the S2 review (row 35).
 - **fsspec** (GHSA-27vj-qcqg-25rc) and **PyJWT** (GHSA-ffqj-6fqr-9h24): the upstream ranges have no upper bound (`>= 0.9.0`, `>= 1.5.0`). But our versions are at or after the patched ones (fsspec 2026.9.0 ≥ 2026.6.0; PyJWT 2.15.1 ≥ 2.4.0). They are listed apart as `in_range_but_patched` and are not open rows.
 
 **The remaining advisories: one row each (§12 acceptance).** Severity is as the advisory gives it. Of the 35 rows, 6 are rated medium and 29 low.
@@ -5881,9 +5881,9 @@ What the manual check found:
 | 32 | GHSA-fc9f-wpf7-548x | none | low | filelock 4.2.11 | 4.3.3 | **manual only** | As above | As above | As above |
 | 33 | GHSA-wr33-425q-xc9r | none | low | filelock 4.2.11 | 4.4.2 | **manual only** | As above | As above | As above |
 | 34 | GHSA-57mj-2m8m-5rrq | CVE-2026-144380 | low | filelock 4.2.11 | 4.4.2 | **manual only** | As above | As above | As above |
-| 35 | GHSA-jx9g-mfxq-7hgv | none | medium | rembg 2.0.88 | 2.0.91 | **manual only** | Not reachable: the advisory is in the `rembg s` HTTP server's session cache; AI Kinz never starts `rembg s` and uses one shared U2Net session made under a lock (`processors.rembg_session`). Impact if reached: memory exhaustion (availability) | Not reachable; local-first app | **Owner to decide:** upgrade the core pin to rembg 2.0.91 (uploaded to PyPI 2026-12-09 18:32 UTC; core pins have no written age rule), or accept until a later upgrade |
+| 35 | GHSA-jx9g-mfxq-7hgv | none | medium | rembg 2.0.88 | 2.0.91 | **manual only** | Not reachable: the advisory is in the `rembg s` HTTP server's session cache; AI Kinz never starts `rembg s` and uses one shared U2Net session made under a lock (`processors.rembg_session`). Impact if reached: memory exhaustion (availability) | Not reachable; local-first app | **Accepted for this checkpoint** (owner decision, S2 review). The advisory stays open against installed rembg 2.0.88. The affected `rembg s` server path is not used: AI Kinz uses the library directly with its own shared U2Net session. No upgrade in S2. Reassess at S7's fresh audit, or earlier if the app starts using that server path |
 
-**The audit is not clean.** 35 advisories remain open, each with its source and decision above. The `filelock` rows stay open until the re-lock on or after 2026-12-25. The `rembg` row needs the owner's decision. Plan §12: the audits are re-run at S7, and the S7 result is the one judged.
+**The audit is not clean.** 35 advisories remain open, each with its source and decision above. The `filelock` rows stay open until the re-lock on or after 2026-12-25. The `rembg` row is accepted for this checkpoint (owner decision in the S2 review) and stays open. Plan §12: the audits are re-run at S7, and the S7 result is the one judged.
 
 ### 3. Scope labels (K1, K2, K3, K5, K6)
 
@@ -5967,7 +5967,7 @@ Recorded, not a control: since `b8f0ac5` (S4 owner follow-up, accepted), **dragg
 
 **FFmpeg 9.0.2's lines, recorded** (`docs/audits/m8-s2-remove-silence.json`): a `silence_end` is reported at the end of the stream. For example, (a) gives `silence_start: 4.5` then `silence_end: 6`, and (e) gives `silence_start: 0` then `silence_end: 3`.
 
-**For the owner's decision, (g) audio without video.** It still returns `False`, as before S2. But since fix 1, FFmpeg gets further before it fails ("Stream specifier ':v' … matches no streams", after it has opened the output). So **a 0-byte output file is now left behind**, where before S2 no file was written. The plan says (g) is not changed without authorisation, so nothing was added for it. **Proposal:** remove the output file when FFmpeg fails (one line). That restores the old result. `remove_silence` has had no caller since `c99ef68`, so no user-visible flow is affected either way.
+**For the owner's decision, (g) audio without video.** It still returns `False`, as before S2. But since fix 1, FFmpeg gets further before it fails ("Stream specifier ':v' … matches no streams", after it has opened the output). So **a 0-byte output file is now left behind**, where before S2 no file was written. The plan says (g) is not changed without authorisation, so nothing was added for it. **Proposal:** remove the output file when FFmpeg fails (one line). That restores the old result. `remove_silence` has had no caller since `c99ef68`, so no user-visible flow is affected either way. **Approved in the S2 review and done** (`afd07bb`, `e37a732`): see "S2 review corrections" below.
 
 ### 5. Unit inventory (U1–U8, Section 7 unit layer)
 
@@ -5982,20 +5982,20 @@ Counts are from `pytest --collect-only` and Vitest at this commit.
 | U5 | Caption timing | `test_subtitles.py` (70: timing parse, limits, the frame grid), `test_captions_api.py` (19), `test_cues_from_transcript.py` (74); Vitest `m6s2.test.ts` (the 0.2 s minimum, the 4-hour limit, no overlap, frame-snapped add, split parts ≥ 0.2 s) | Covered. **Correction to the plan's row:** `cueChecks.test.ts` tests ticking captions for deletion, not timing; the frontend timing tests are in `m6s2.test.ts` |
 | U6 | Interpolation that exists | Transition progress: `test_render_compiler.py::test_xfade_offset_and_duration_follow_the_cut`, `test_odd_transition_lengths_split_left_shorter`, `test_audio_crossfade_extends_both_clips_and_fades_over_d`; measured `test_audio_crossfade_keeps_a_continuous_tone_level`. Fades: `test_audiograph.py::test_fades_follow_the_linear_gain`, Vitest `playback.test.ts` "gain combines clip and track dB with linear fades". Duck envelope: `test_m6s3_duck.py` (54, including `test_basic_ranges_and_ramps`, `test_overlapping_ramps_take_the_lower_gain`), `test_audiograph.py::test_ducking_follows_the_dialogue`, Vitest `m6s3.test.ts` `envelopeSteps`/`duckEnvelope` | Covered; no interpolation without a test was found. Keyframe animation: not applicable (§11) |
 | U7 | Project migrations | `test_migrations.py` (12, including `test_failed_migration_is_rolled_back`, `test_upgrade_from_phase1_database`, `test_0008_dismisses_the_older_attempts_of_deleted_renders`) | Covered. The plan said 10; there are 12 (10 functions, one parametrised) |
-| U8 | Locked tracks refuse edits | Editor: Vitest `commands.test.ts` "refuses to change a locked track", "split … skips unrelated clips on locked tracks". Auto Edit: `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`. **New in `34afa12`:** `test_auto_edit_api.py::test_locked_track_refuses_the_plan_through_the_api` | **Gap closed:** no test drove the rule through the routes. The new test passes: the plan job fails with "track 'Dialogue' is locked; unlock it to cut it", no plan is stored, and the revision, document and media are unchanged. **Recorded:** `PUT /timeline` saves whole documents and does not compare a locked track with the previous revision. Locking is enforced by the editor and by Auto Edit, which is what the row names. The browser part, K12, is S6 |
+| U8 | Locked tracks refuse edits | Editor: Vitest `commands.test.ts` "refuses to change a locked track", "split … skips unrelated clips on locked tracks". Auto Edit: `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`. **New in `34afa12`:** `test_auto_edit_api.py::test_locked_track_refuses_the_plan_through_the_api` | **Gap closed:** no test drove the rule through the routes. The new test passes: the plan job fails with "track 'Dialogue' is locked; unlock it to cut it", no plan is stored, and the revision, document and media are unchanged. **Second gap, closed in the S2 review** (`c27a56c`, `4e97d8a`, `f1e27fb`, `6fde569`): `PUT /timeline` did not compare a locked track with the previous revision; it now does (`test_track_lock_api.py`, see "S2 review corrections" below). The browser part, K12, is S6 |
 
 ### Acceptance (S2 rows)
 
 | Row | Status |
 |---|---|
-| I1 | Done: failing first, two fixes, 11/11 (after the parser correction). (g) is recorded; the 0-byte leftover is for the owner's decision |
+| I1 | Done: failing first, two fixes, 11/11 (after the parser correction). (g): the approved cleanup is done; it returns `False` and leaves no file (`afd07bb`, `e37a732`) |
 | J1 | npm: 0 / 0 |
 | J2 | Installed: 30 (filelock), each in its own row with its source |
 | J3 | `requirements-ai.txt`: 0 (resolved without installing; method change noted) |
 | J4 | Policy enforced and tested (18/18); the re-lock waits for 2026-12-25 (Q4 A); 34 `filelock` rows documented with their sources while the delay is in force |
 | K1, K3, K5, K6 | Done (28/28; Vitest scan; browser scan) |
 | K2 | Done for S2 (Vitest scan + browser scan) |
-| U1–U8 | Mapped; one gap closed (U8 API). U8's browser part (K12) is completed in S6 |
+| U1–U8 | Mapped; two U8 gaps closed (the Auto Edit API in `34afa12`; the timeline save in the S2 review corrections). U8's browser part (K12) is completed in S6 |
 
 ### Regression (§13.1), at `6209bce` plus this commit's files
 
@@ -6022,6 +6022,114 @@ The regression suites overwrite tracked screenshots and result files; those were
 - no Reels & Shorts or Phase 4 work.
 
 **Review:** S2 is submitted for independent review. S3 has not been started.
+
+### S2 review corrections (review of `fa152c1`, awaiting independent review)
+
+The review accepted most of S2, including:
+- the lock tool's committed-`HEAD` baseline, artifact identity and provenance checks, and the extra lock-header line;
+- the changed `test_v2_api.py::test_capabilities_are_honest` assertion and the `transcription: untested` allowance;
+- the resolution-only `requirements-ai.txt` audit;
+- the corrected unit inventory counts and test locations;
+- the concat-order and Q3 fixes, the Q3 all-silent copy, and the parser correction `6209bce`.
+
+None of these is reverted. Three items stayed open. They are done here, on `m8/impl` after `fa152c1`, with no amend, rebase or force-push.
+
+| # | Commit | What |
+|---|---|---|
+| 12 | `afd07bb` | `remove_silence` case (g) must return `False` and leave no output: test only, failing first: **1 failed, 9 passed** |
+| 13 | `e37a732` | `remove_silence` removes the output a failed FFmpeg run leaves (the approved cleanup) |
+| 14 | `c27a56c` | `tests/test_track_lock_api.py`, test only, failing first: **8 failed** (each save answered 200), **5 passed** (the controls) |
+| 15 | `4e97d8a` | `PUT /timeline` refuses changes to a track locked in the stored revision |
+| 16 | `f1e27fb` | Lock test after the owner's decision (below): an explicit unlock may change the track in the same save. Failing first against `4e97d8a`: **1 failed, 12 passed** |
+| 17 | `6fde569` | The rule as decided |
+| 18 | this commit | This section, `SECURITY.md`, the case evidence |
+
+#### 1. `remove_silence` case (g): no output file again
+
+Case (g) is audio without video. It still returns `False`, and **no output file is left**, as before S2. When the FFmpeg cut fails, the function deletes the output path, ignoring `OSError`, and returns `False`. Successful runs are unchanged, and no audio-only processing is added.
+
+The test (`test_audio_without_video_fails_and_leaves_no_output`, which replaced the record-only test) asserts:
+- no exception;
+- `False` is returned;
+- no output file exists.
+
+`docs/audits/m8-s2-remove-silence.json` was regenerated at `6fde569`. Only (g) changed: `output_exists` is now false, and the output hash and stream fields are gone because there is no file. Every other case is identical to the committed evidence, with the same FFmpeg 9.0.2 build.
+
+| Case | Before this correction | Now |
+|---|---|---|
+| (g) audio, no video | `False`, a 0-byte output file | `False`, **no output file** |
+
+`test_remove_silence_regression.py`: 10 passed, plus the evidence writer (11 with `AIKINZ_M8_EVIDENCE`). Every test file that imports `processors`: **402 passed, 18 skipped**.
+
+#### 2. U8: a locked track through the ordinary timeline save
+
+`save_timeline` now compares the validated document with the stored revision (`_locked_track_change`). It applies to every track that is **locked in the stored revision**:
+- the track may not be removed;
+- **while the new document keeps it locked**, its contents may not change: its items, or its cues for a caption track.
+
+Otherwise the save answers **422** `{error, path, code: "track_locked"}` and writes nothing. `track_locked` is the code the planner already uses.
+
+The comparison runs only when the base revision is the stored one. A stale base still reaches `seqs.save` and gets **409**, as before. No other route changes, and the API keeps its shape.
+
+**Owner decision during this correction: unlocking and editing in the same save are allowed.** The first fix (`4e97d8a`) applied the review's wording literally: a track that was locked could change only in a save after the one that unlocked it. That broke the editor. Autosave runs 1.5 s after the last change and combines every change made in that time into one save, so three ordinary actions send one document that both unlocks a track and changes it:
+- clicking "Unlock" and then editing that track within 1.5 s;
+- undoing past a lock;
+- choosing "keep mine" after a conflict.
+
+`4e97d8a` refused that save, and the editor would have shown it as invalid. The owner chose the rule in `6fde569`:
+- a track that stays locked cannot be changed;
+- a document that unlocks a track may change it in the same save;
+- a locked track cannot be removed.
+
+A caller still cannot change a locked track without unlocking it in the document it sends. The browser suites happen to wait 2.5 s after "Unlock", so none of them showed the problem.
+
+What a lock means here, recorded in `SECURITY.md`: a lock guards against accidental edits by the sequence's owner, and is not an access control. Renaming and hiding a locked track stay allowed, as in the editor (`renameTrack`, `setTrackProps`). Reordering tracks is not compared. Restore brings back a whole earlier revision and is not compared either.
+
+**`tests/test_track_lock_api.py`, 13/13.** Each refused case also checks that the revision and the timeline are unchanged:
+
+| Test | Result |
+|---|---|
+| Move, trim, delete or add a clip on locked Video 1 | 422 `track_locked`; nothing written |
+| Edit or delete a cue on locked Captions | 422 `track_locked`; nothing written |
+| Remove the locked track from the document | 422 `track_locked`; nothing written |
+| Unlock (contents unchanged), then edit in a later save | 200, 200 |
+| Unlock and edit in one save (owner decision) | 200 |
+| Edit unlocked Dialogue and Music while Video 1 and Captions are locked | 200; the locked tracks unchanged |
+| Resave unchanged; rename and hide a locked track | 200 |
+| Lock and edit in one save (the track was unlocked in the stored revision) | 200 |
+| A stale base with an edit to a locked track | 409, as before |
+
+With `test_auto_edit_api.py` (including the U8 Auto Edit test, `34afa12`) and `test_revision_bounds.py`: 34 passed, 6 skipped. The U8 browser check (K12) remains in S6.
+
+#### 3. rembg GHSA-jx9g-mfxq-7hgv: accepted for this checkpoint
+
+This is the owner's decision in the S2 review, recorded in row 35 above and in `SECURITY.md`:
+- The advisory stays open against the installed rembg 2.0.88.
+- It is accepted for this checkpoint, because the affected path is the `rembg s` HTTP server's session cache. AI Kinz never starts that server: it uses the library directly, with its own shared U2Net session.
+- rembg is not upgraded in S2.
+- It is reassessed at S7's fresh audit, or earlier if the app starts using that server path.
+
+**The audit is still not clean.** All 35 advisory rows stay visible and individually documented.
+
+#### Regression after the corrections
+
+| Suite | Result |
+|---|---|
+| `pytest -rs tests` (full, at `6fde569`) | **1,669 passed, 38 skipped**, exit 0 (18 min 30 s). That is 1,656 at `6209bce` plus the 13 new lock tests, with the same 38 skips (the real ASR engine, YuNet and Silero model files, and the remove_silence evidence writer) |
+| Browser, `phase3_m6_clip_move.py` (locked-track refusals in the editor, then Unlock and edit) | **31/31**, 0 console errors (D: a clip on locked Dialogue is refused with its reason and nothing is saved; after Unlock, E's edits save) |
+| Browser, `phase3_m6_flow.py` (locked caption track, locked-track reorder refusal) | **53/53**, 0 console errors (including `locked_reorder_refused`, `reload_restores_tracks` and `caption_conflict_keep_mine_saves_b`) |
+
+There is no frontend change, so `tsc`, oxlint, Vitest and the build are as reported for `fa152c1`. The browser suites overwrite tracked screenshots and result files; those were restored with `git checkout`.
+
+**Not changed:**
+- the ASR lock: no re-lock before 2026-12-25 (Q4 A);
+- the Quick Preview loop-seam exclusion;
+- `phase3/video-studio` (`96352a0`) and `m8/plan` (`841b1d3`);
+- no existing commit was amended, rebased or force-pushed;
+- `Testing123.mp4` was not processed;
+- no Reels & Shorts or Phase 4 work.
+
+**Review:** the S2 corrections are submitted for independent review. S3 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

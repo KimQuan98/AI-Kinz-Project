@@ -308,13 +308,8 @@
    ],
    "returned": false,
    "exception": null,
-   "output_exists": true,
-   "output_bytes": 0,
-   "output_identical_copy": false,
-   "output_streams": {
-    "v": false,
-    "a": false
-   }
+   "output_exists": false,
+   "output_bytes": 0
   }
  }
 }
