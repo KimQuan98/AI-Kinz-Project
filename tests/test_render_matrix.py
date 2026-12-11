@@ -42,6 +42,7 @@ from studio_api.video import audiograph, compiler, render, timeline
 from studio_api.video.timebase import time_of
 
 KA, KB, GRN, BARS, MARK, CT, FBT, MARKV = (c * 32 for c in "12345689")
+RAMP = "7" * 32
 COL_A, COL_B = (200, 60, 40), (40, 80, 200)
 BAR_COLOURS = [(191, 191, 191), (191, 191, 0), (0, 191, 191), (0, 191, 0), (191, 0, 191), (191, 0, 0), (0, 0, 191),
                (64, 64, 64)]
@@ -66,6 +67,11 @@ def mx(tmp_path_factory):
     for i, c in enumerate(BAR_COLOURS):
         bars[:, i * 40:(i + 1) * 40] = c
     fx["paths"][BARS] = rl.encode_frames(d / "bars.mp4", (bars for _ in range(30)), 320, 180, "30/1", extra_in=rl.BT709)
+    # Q-R3 proposal: a ramp from A's colour (left) to B's colour (right), so the A-B distance varies across the frame
+    ramp = (np.linspace(0, 1, 320)[None, :, None] * (np.array(COL_B) - np.array(COL_A)) + np.array(COL_A))
+    ramp = np.broadcast_to(ramp, (180, 320, 3)).round().astype(np.uint8)
+    fx["paths"][RAMP] = rl.encode_frames(d / "ramp.mp4", (ramp for _ in range(60)), 320, 180, "30/1", extra_in=rl.BT709)
+    fx["src"][RAMP] = compiler.Source("video", 320, 180, 2_000_000, fps=30.0)
     fx["src"][BARS] = compiler.Source("video", 320, 180, 1_000_000, fps=30.0)
     mark = np.zeros((80, 160, 3), np.uint8)
     mark[:, :80] = (220, 30, 30)
@@ -237,6 +243,180 @@ def test_r3_every_transition_between_two_flat_colours(mx, ttype):
     assert ok_dir, rec
 
 
+# ── Q-R3 proposal measurements (not the plan gate) ─────────────────────────
+# The owner did not approve the Q-R3 amendment as first proposed and asked for a revised proposal. These tests
+# measure the revised proposal for circleopen, circleclose, radial, zoomin and distance. They do not replace
+# test_r3_every_transition_between_two_flat_colours, which keeps the plan's criteria and still fails for those
+# five types until a formal amendment is approved. Tolerances are the R3 ones: 0.05 B share (the 8-level
+# "differs" tolerance / 160) and rl.differs at 8 levels in 20 px blocks.
+SHARE_TOL = 0.05
+
+
+def _smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def _transition(mx, ttype, a_mid=KA, b_mid=KB, name=None):
+    a = tm.vitem(1, a_mid, 0, 0, 20)
+    b = tm.vitem(2, b_mid, 20, 20, 20, tr=10)
+    b["transition_in"]["type"] = ttype
+    out, st = tm.render_doc(mx, tm.mkdoc([[a, b]]), name or f"r3_{ttype}")
+    return rgb(out), st
+
+
+def _half_frame(series):
+    """The first frame index at which a share series reaches 0.5 (len(series) if never)."""
+    return next((k for k, v in enumerate(series) if v >= 0.5), len(series))
+
+
+def _monotone(series, tol=SHARE_TOL, rising=True):
+    d = np.diff(np.asarray(series, dtype=float))
+    return bool((d >= -tol).all()) if rising else bool((d <= tol).all())
+
+
+def _xfade_circle_model(ttype, k):
+    """xfade's own definition of circleopen / circleclose on the flat A/B pair at transition frame k of 10
+    (progress = 1 − k/10): the B share of each pixel."""
+    h, w = 180, 320
+    y, x = np.mgrid[0:h, 0:w].astype(np.float64)
+    r = np.hypot(x - w / 2, y - h / 2) / np.hypot(w / 2, h / 2)
+    prog = 1 - k / 10
+    if ttype == "circleopen":
+        return 1 - _smoothstep(0, 1, r + (prog - 0.5) * 3)          # mix(A, B, m): B share 1 − m
+    return _smoothstep(0, 1, r + (0.5 - prog) * 3)                   # mix(B, A, m): B share m
+
+
+@pytest.mark.parametrize("ttype", ["circleopen", "circleclose"])
+def test_qr3_proposal_circles_ring_profile_and_definition(mx, ttype):
+    """Revised proposal for circles (flat colours kept): (1) pure A before, pure B after, 40 frames (unchanged);
+    (2) in every frame the B share is ordered by radius (open: falls outward; close: rises outward); (3) every
+    ring's share rises over the frames, and the frames where the rings reach 0.5 are ordered by radius and spread
+    over ≥ 3 frames (a moving edge, not a cut); (4) each frame equals xfade's definition on the same pair within
+    the 8-level block tolerance, and the frames that differ from both A and B are those the definition predicts."""
+    f, st = _transition(mx, ttype)
+    ref_a, ref_b = f[5], f[35]
+    span = range(15, 25)
+    h, w = 180, 320
+    y, x = np.mgrid[0:h, 0:w]
+    r = np.hypot(x - w / 2, y - h / 2) / np.hypot(w / 2, h / 2)
+    ring = np.minimum((r * 6).astype(int), 5)
+    share = [(COL_A[0] - f[k][..., 0]) / (COL_A[0] - COL_B[0]) for k in span]
+    rings = [[float(s[ring == i].mean()) for i in range(6)] for s in share]
+    outward = ttype == "circleclose"
+    by_radius = all(_monotone(rr, rising=outward) for rr in rings)
+    per_ring = [[rings[k][i] for k in range(10)] for i in range(6)]
+    rises = all(_monotone(pr) for pr in per_ring)
+    halves = [_half_frame(pr) for pr in per_ring]
+    ordered = halves == sorted(halves, reverse=outward)
+    spread = max(halves) - min(halves)
+    model = [np.repeat(_xfade_circle_model(ttype, k)[..., None], 3, axis=2) * (np.array(COL_B) - np.array(COL_A))
+             + np.array(COL_A) for k in range(10)]
+    model_err = [float(np.abs(rl.block_means(f[15 + k]) - rl.block_means(model[k])).max()) for k in range(10)]
+    pred = [k for k in range(10) if rl.differs(model[k], ref_a) and rl.differs(model[k], ref_b)]
+    got = [k for k in range(10) if rl.differs(f[15 + k], ref_a) and rl.differs(f[15 + k], ref_b)]
+    checks = {"frame_count": st["frames"] == 40,
+              "pure_a_before": all(not rl.differs(f[k], ref_a, tol=3) for k in range(15)),
+              "pure_b_after": all(not rl.differs(f[k], ref_b, tol=3) for k in range(25, 40)),
+              "ordered_by_radius_each_frame": by_radius, "each_ring_rises": rises,
+              "rings_cross_half_in_radius_order": ordered, "edge_spread_ge_3_frames": spread >= 3,
+              "matches_xfade_definition_within_8": max(model_err) <= 8.0,
+              "differing_frames_as_defined": got == pred}
+    save_png(f"m8-s4-qr3-{ttype}.png", np.concatenate([f[k] for k in span], axis=1))
+    rl.record("QR3", ttype, {"checks": checks, "ring_share_by_frame": [[round(v, 3) for v in rr] for rr in rings],
+                             "ring_half_frames": halves, "model_block_error_by_frame": [round(e, 2) for e in model_err],
+                             "frames_differing_from_both": got, "predicted_by_definition": pred})
+    assert all(checks.values()), {k: v for k, v in checks.items() if not v}
+
+
+def test_qr3_proposal_radial_clockwise_sweep(mx):
+    """Revised proposal for radial: (1) as R3 (pure A/B, 40 frames, ≥ 8 of 10 frames differ from both; the plan
+    threshold kept); (2) 8 sectors of 45° around the frame centre, numbered clockwise from 12 o'clock (sector 0 =
+    12 to 1:30): every sector's B share rises over the frames; in every frame the share does not rise from one
+    sector to the next in sweep order; the frames where the sectors reach 0.5 are in sweep order and spread
+    over ≥ 4 frames. This replaces centre vs. corners, which does not describe a sweep."""
+    f, st = _transition(mx, "radial")
+    ref_a, ref_b = f[5], f[35]
+    span = range(15, 25)
+    h, w = 180, 320
+    y, x = np.mgrid[0:h, 0:w]
+    theta = np.mod(np.arctan2(x - w / 2 + 0.5, -(y - h / 2 + 0.5)), 2 * np.pi)       # clockwise from up
+    sector = np.minimum((theta / (np.pi / 4)).astype(int), 7)
+    share = [(COL_A[0] - f[k][..., 0]) / (COL_A[0] - COL_B[0]) for k in span]
+    sec = [[float(s[sector == i].mean()) for i in range(8)] for s in share]
+    per_sector = [[sec[k][i] for k in range(10)] for i in range(8)]
+    halves = [_half_frame(ps) for ps in per_sector]
+    differ_both = [k for k in span if rl.differs(f[k], ref_a) and rl.differs(f[k], ref_b)]
+    checks = {"frame_count": st["frames"] == 40,
+              "pure_a_before": all(not rl.differs(f[k], ref_a, tol=3) for k in range(15)),
+              "pure_b_after": all(not rl.differs(f[k], ref_b, tol=3) for k in range(25, 40)),
+              "ge_8_of_10_differ_from_both": len(differ_both) >= 8,
+              "each_sector_rises": all(_monotone(ps) for ps in per_sector),
+              "sweep_order_each_frame": all(_monotone(ss, rising=False) for ss in sec),
+              "sectors_cross_half_in_sweep_order": halves == sorted(halves),
+              "sweep_spread_ge_4_frames": max(halves) - min(halves) >= 4}
+    save_png("m8-s4-qr3-radial.png", np.concatenate([f[k] for k in span], axis=1))
+    rl.record("QR3", "radial", {"checks": checks, "sector_share_by_frame": [[round(v, 3) for v in ss] for ss in sec],
+                                "sector_half_frames": halves, "frames_differing_from_both": len(differ_both)})
+    assert all(checks.values()), {k: v for k, v in checks.items() if not v}
+
+
+def _progress(f, ref_a, ref_b, span):
+    """Normalised progress of each frame: dA / (dA + dB), d = mean absolute difference over the frame."""
+    out = []
+    for k in span:
+        da, db = float(np.abs(f[k] - ref_a).mean()), float(np.abs(f[k] - ref_b).mean())
+        out.append(da / (da + db) if da + db > 0 else 0.0)
+    return out
+
+
+@pytest.mark.parametrize("ttype,fixture", [("zoomin", "flat"), ("zoomin", "bars_to_flat"),
+                                           ("distance", "flat"), ("distance", "flat_to_ramp")])
+def test_qr3_proposal_zoomin_and_distance_progress(mx, ttype, fixture):
+    """Revised proposal for zoomin and distance: the plan's ≥ 8 of 10 threshold is kept; the pair is changed to one
+    on which the transition's defined motion is visible (zoomin zooms into A, invisible on a flat colour, so A is
+    the colour bars; distance switches each pixel to B when its A-B distance exceeds the progress, so on a flat
+    pair every pixel switches in the same frame and B is a ramp from A's colour to B's). Checks: (1) pure A
+    before, pure B after, 40 frames; (2) ≥ 8 of 10 frames differ from both A and B; (3) the progress
+    dA / (dA + dB) never falls by more than 0.05 and no single frame adds more than 0.35 of it (no cut);
+    (4) zoomin on the bars: the centre bar widens over the zoom half (frames 0–4) to at least twice its width;
+    distance on the ramp: the share of 20 px blocks already pure B rises over ≥ 4 frames.
+    The "flat" cases are the current R3 pair, measured for comparison; they are expected to fail (3) or (2)."""
+    a_mid, b_mid = (BARS, KB) if fixture == "bars_to_flat" else (KA, RAMP) if fixture == "flat_to_ramp" else (KA, KB)
+    f, st = _transition(mx, ttype, a_mid, b_mid, name=f"qr3_{ttype}_{fixture}")
+    ref_a, ref_b = f[5], f[35]
+    span = range(15, 25)
+    differ_both = [k - 15 for k in span if rl.differs(f[k], ref_a) and rl.differs(f[k], ref_b)]
+    prog = _progress(f, ref_a, ref_b, span)
+    steps = np.diff([0.0] + prog + [1.0])
+    rec = {"frames_differing_from_both": differ_both, "progress_by_frame": [round(p, 3) for p in prog],
+           "largest_step": round(float(steps.max()), 3)}
+    checks = {"frame_count": st["frames"] == 40,
+              "pure_a_before": all(not rl.differs(f[k], ref_a, tol=3) for k in range(15)),
+              "pure_b_after": all(not rl.differs(f[k], ref_b, tol=3) for k in range(25, 40)),
+              "ge_8_of_10_differ_from_both": len(differ_both) >= 8,
+              "progress_never_falls": bool((steps >= -SHARE_TOL).all()),
+              "no_step_above_0.35": float(steps.max()) <= 0.35}
+    if ttype == "zoomin" and fixture == "bars_to_flat":
+        # the zoom: the green bar left of the centre (bar 3, x 120-160 in A) widens about the centre
+        row = f[:, 90, :, :]
+        green = [int((np.abs(row[k] - np.array(BAR_COLOURS[3])).max(axis=1) <= 40).sum()) for k in range(15, 20)]
+        rec["green_bar_width_px_frames_0_to_4"] = green
+        checks["zoom_widens_the_centre_bar"] = all(b >= a for a, b in zip(green, green[1:])) and green[-1] >= 2 * green[0]
+    if ttype == "distance" and fixture == "flat_to_ramp":
+        pure_b = [float((np.abs(rl.block_means(f[k]) - rl.block_means(ref_b)).max(axis=2) <= 8).mean())
+                  for k in span]
+        rec["pure_b_block_share"] = [round(v, 3) for v in pure_b]
+        checks["pure_b_rises_over_ge_4_frames"] = _monotone(pure_b, tol=0.0) and \
+            sum(1 for a, b in zip(pure_b, pure_b[1:]) if b > a) >= 4
+    rec["checks"] = checks
+    save_png(f"m8-s4-qr3-{ttype}-{fixture}.png", np.concatenate([f[k] for k in span], axis=1))
+    rl.record("QR3", f"{ttype}_{fixture}", rec)
+    if fixture == "flat":
+        return                                                          # the current pair: measured only
+    assert all(checks.values()), {k: v for k, v in checks.items() if not v}
+
+
 # ── R4 looks and effects (H4) ──────────────────────────────────────────────
 
 def signature(frame) -> np.ndarray:
@@ -318,6 +498,44 @@ def test_r4_two_effects_follow_the_document_order(mx, r4_tolerance):
                               "orders_differ_by": round(apart, 2)})
     assert e1 <= r4_tolerance and e2 <= r4_tolerance, (e1, e2, r4_tolerance)
     assert apart > 3 * r4_tolerance
+
+
+# Q-R4 control (owner request; no tolerance changed). The same bars, the same two paths: a neutral colorbalance
+# (all zero) is put in place of a look in processors.COLOR_PRESETS, which both processors.color_filter (the
+# reference) and the renderer read, so the only difference left is each path's own conversion around
+# colorbalance. Recorded: the neutral error, each colorbalance look's error, and the formula under review,
+# tolerance = measured neutral error + 2 levels, applied only to the looks that use colorbalance. The R4 tests
+# above keep the plan's tolerance.
+NEUTRAL_CB = "colorbalance=rs=0:gs=0:bs=0"
+CB_LOOKS = [k for k in timeline.LOOKS if "colorbalance" in __import__("processors").COLOR_PRESETS[k]]
+
+
+def test_qr4_neutral_colorbalance_round_trip_control(mx, r4_tolerance, monkeypatch):
+    import processors
+    cases = {"neutral": NEUTRAL_CB}
+    for look in CB_LOOKS:                       # each look with its colorbalance zeroed (vintage keeps its eq part)
+        cases[f"{look}_zeroed"] = re.sub(r"colorbalance=[^,]*", NEUTRAL_CB, processors.COLOR_PRESETS[look])
+    errors, filters = {}, {}
+    for name, vf in cases.items():
+        monkeypatch.setitem(processors.COLOR_PRESETS, "warm", vf)
+        ref = ref_color_filter(mx, f"qr4_{name}", preset="warm")
+        got = rendered(mx, f"qr4_{name}", [{"op": "look", "params": {"preset": "warm"}}])
+        errors[name], filters[name] = round(float(np.abs(got - ref).max()), 2), vf
+    monkeypatch.undo()
+    looks = {}
+    for look in CB_LOOKS:
+        ref = ref_color_filter(mx, look, preset=look)
+        got = rendered(mx, look, [{"op": "look", "params": {"preset": look}}])
+        looks[look] = round(float(np.abs(got - ref).max()), 2)
+    proposed = errors["neutral"] + 2.0
+    rl.record("R4", "qr4_neutral_colorbalance_control", {
+        "filters": filters, "neutral_errors": errors, "colorbalance_looks": CB_LOOKS, "look_errors": looks,
+        "plan_tolerance": round(r4_tolerance, 2), "proposed_formula": "measured neutral error + 2 levels",
+        "proposed_tolerance": proposed,
+        "looks_within_proposed": {k: v <= proposed for k, v in looks.items()},
+        "looks_within_plan": {k: v <= r4_tolerance for k, v in looks.items()}})
+    assert set(CB_LOOKS) == {"vintage", "warm", "cool"}, CB_LOOKS
+    assert all(np.isfinite(v) for v in errors.values()), errors
 
 
 # ── R5 transform, crop, position (H5) ──────────────────────────────────────
