@@ -284,6 +284,7 @@ def test_7_provenance_survives_the_commit(world):
     world.upload(B3, OLD)
     world.generate_ok()
     assert world.report()["baseline_commit"] == b1
+    assert f"committed at {b1}" in world.read(LOCK_REL).decode()     # the lock records it too
     c1 = world.commit("generation 1", LOCK_REL, REPORT_REL)
     before = (world.read(LOCK_REL), world.read(REPORT_REL))
     rc, msg = world.check()
