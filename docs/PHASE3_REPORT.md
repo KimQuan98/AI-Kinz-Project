@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`) and Q1–Q16 approved, implementation authorised. Branch `m8/impl`. **S1 (security sweep) implemented, awaiting independent review** (section "M8: S1 security sweep"). S2–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`) and Q1–Q16 approved, implementation authorised. Branch `m8/impl`. **S1 (security sweep) implemented, awaiting independent review** (section "M8: S1 security sweep"). The review of `3e1e777` accepted S1 except B13; the B13 correction (`852a784`, `074328f`) is awaiting independent review (section "S1 B13 correction"). S2–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -5654,7 +5654,7 @@ Passing from the start: the cross-user 404s with the owner's rows and files unch
 | B10 Path containment on every file rule; `resolve_media` | `test_shared_file_rules_are_contained`, `test_studio_answers_only_the_exact_not_built_page_without_a_build`, `test_missing_studio_assets_are_404_not_the_spa`, `test_owner_file_rules_are_contained`, `test_resolve_media_refuses_every_traversal_form` | Pass (with the accepted `/studio/` exception) |
 | B11 Jobs refused across users, state unchanged | `test_other_users_job_is_not_listed_or_reachable`, job ids in the cross-user cases; `test_jobs.py` re-run | Pass |
 | B12 Socket.IO login, foreign Origin refused, owner-only events | `test_socket_origin.py` (5, running server) | Pass |
-| B13 Malformed ids, bodies and oversized input → 4xx, never 500 | `test_malformed_ids_never_500`, `test_non_object_bodies_are_refused_without_change`, `test_valid_and_empty_bodies_keep_their_behaviour`, `test_malformed_bodies_never_500`, `test_oversized_bodies_are_refused`, `test_revision_bounds.py` | Pass |
+| B13 Malformed ids, bodies and oversized input → 4xx, never 500 | `test_malformed_ids_never_500`, `test_non_object_bodies_are_refused_without_change`, `test_valid_and_empty_bodies_keep_their_behaviour`, `test_malformed_bodies_never_500`, `test_oversized_bodies_are_refused`, `test_revision_bounds.py` | Not accepted in the review of `3e1e777`: see "S1 B13 correction" below |
 
 **Zero unexplained 500s** across the generated cases. The `Crash` wrapper turns any exception that escapes a view into a recorded 500, and none is left.
 
@@ -5684,6 +5684,85 @@ The screenshots and result files these suites overwrite are tracked evidence fro
 **Not changed in S1:** the Quick Preview loop-seam timing race (not authorised); the ASR lock (Q4: not before 2026-12-25); `phase3/video-studio` (`96352a0`); and `m8/plan`.
 
 **Review:** S1 is submitted for independent review. S2 has not been started.
+
+### S1 B13 correction (review of `3e1e777`, awaiting independent review)
+
+The review accepted every part of S1 except B13. `test_malformed_bodies_never_500` counted any answer below 400 as readable (`r.status_code < 400 or readable_error(r)`) and compared the state only after a 4xx or 5xx (`r.status_code >= 400 and now != before`). So an invalid object body accepted with 200/201 could change the database and the test still passed. The reviewer's example was `create_project`: a non-string `name` went through `str()`, and an empty-list `kind` fell back to `"mixed"`. Plan §6.2 requires wrong types, missing fields, unknown fields (where refused) and invalid timelines to answer 400/422 with a readable error.
+
+| # | Commit | What |
+|---|---|---|
+| 10 | `852a784` | Tests only: route-specific malformed-object cases; the generic test corrected; 8 more valid controls |
+| 11 | `074328f` | The fix: wrong-typed fields are refused instead of converted (one existing assertion updated, see below) |
+| 12 | this commit | `SECURITY.md` (request-body row) and this section |
+
+**The new test (`852a784`).** `test_route_specific_malformed_objects_are_refused_without_change` has **179 cases** over **all 25** authenticated pairs that read a JSON body. It fails if a body route has no case. Each case is a well-formed request with one field broken:
+- wrong types, including list and object values where a string is looked up;
+- missing required fields;
+- unknown fields, on the routes whose schema is closed (settings, export, extract-audio, stabilize, transcribe, render, preview, renders/delete, captions parse and from-transcript, plan params);
+- invalid timeline structures on `PUT …/timeline`: the timeline of the wrong type; `tracks` of the wrong type or missing; `settings` missing; an unknown top-level key; `fps` of the wrong type; `items` of the wrong type; a clip's `start_us` or `media_id` of the wrong type; a clip whose out point is before its in point; a cue's `text` of the wrong type. Also new-sequence `settings` of the wrong type, a wrong `fps` or `width`, or an unknown key.
+
+Every case must answer 400 or 422 with a JSON `error`. studio.db, the data folder and the users table are hashed before and after **each** case, and must be unchanged. `/plans/<pid>/sequences` is tested on a proposed short-form plan, so its body is reached and not stopped by the plan-state 409.
+
+**The generic test, corrected (`852a784`).** `test_malformed_bodies_never_500` now:
+- snapshots every request on its own;
+- requires a 4xx to be readable and to change nothing;
+- fails an answer below 400 from a handler that reads a JSON body, unless `GENERIC_BAG_ACCEPTED` names that pair and body.
+
+The list has 9 entries: analyze, create-sequence and duplicate, each for the 3 bag bodies that contain none of their fields. These are open schemas with only optional fields, so such a body is the same as an empty one. Their field-level checks are in the route-specific test. The first bag body now also carries wrong-typed `refresh`, `enabled`, `confirm`, `suggestions` and `job_ids`, so no body route may accept it. Handlers that read no body still ignore it, as in F2.
+
+**Valid bodies and defaults are preserved.** `test_valid_and_empty_bodies_keep_their_behaviour` has 37 controls: the 29 from F2 and 8 new ones, all passing before and after the fix. The new ones:
+- a project with only a name, and with `kind: null` → 201;
+- `refresh: false` → 200;
+- a new sequence and a duplicate with `{}` and with `name: null` → 201;
+- a well-typed `media_id` that names nothing on captions parse → 404.
+
+**Failing first, before the fix:** `tests/test_security_sweep.py`: 2 failed, 61 passed. Route-specific: **36 of 179** cases failed. Generic: 5 accepts of the first bag body.
+
+| Route | Cases | Answer before the fix |
+|---|---|---|
+| `POST /projects` | name int, float, bool, list, dict; kind `[]`, `{}`, `0`, `false`, `""` | 201, project created (10) |
+| `PATCH /projects/<pid>` | name int, bool, list, dict | 200, renamed (4) |
+| `POST /projects/<pid>/sequences` | name int, bool, list, dict | 201, sequence created (4) |
+| `PATCH /sequences/<sid>` | name int, bool, list, dict | 200, renamed (4) |
+| `POST /sequences/<sid>/duplicate` | name int, bool, list, dict | 201, sequence created (4) |
+| `POST /media/<mid>/analyze` | refresh `"yes"`, `1`, `[]`, `{}` | 200; `"yes"` and `1` re-ran the analysis (4) |
+| `POST /media/<mid>/transcribe` | quality `[]` | 500 TypeError, unhashable (1) |
+| `POST /sequences/<sid>/render` | settings.format `[]` | 500 TypeError, unhashable (1) |
+| `POST /sequences/<sid>/captions/parse` | media_id int, list, dict, bool | 404 instead of 400 (4) |
+
+The other 143 cases were already refused correctly. Among them: every timeline-structure case, every missing field and every closed-schema unknown field.
+
+**The fix (`074328f`)** changes 4 files (+22/−10 lines):
+- Project `name` must be a string. `kind` absent or `null` still means `"mixed"`; any other value must be a project kind.
+- Sequence names (create, rename, duplicate): absent or `null` keeps the default. A non-string → 422 "Sequence name must be text."
+- `refresh` must be true or false; `null` means false.
+- Transcribe `quality` and render `format` are type-checked before the lookup, so the answers are 400/422 and no longer 500.
+- Captions parse: a non-string `media_id` → 400; a string that names nothing is still 404.
+
+The Studio sends all of these with the right types, so the frontend is unchanged.
+
+**One existing assertion changed (for the reviewer).** `tests/test_captions_api.py::test_parse_body_is_closed` (M6 S2, `c9a8846`) asserted that `{"media_id": 5}` → 404. The first full run after the fix had 1 failure, this one. Plan §6.2 requires 400 for a wrong type, so the assertion is now 400. The same test's `"../../etc"` case (a string) keeps its 404. No other existing test changed.
+
+**Regression after the correction (at `074328f`):**
+- S1 suites: `test_security_sweep.py` **63 passed** (route-specific 179/179); `test_logout.py` 7; `test_revision_bounds.py` 7; `test_socket_origin.py` 5. `test_captions_api.py` 19 passed.
+- Full pytest `-rs`: **1,599 passed, 37 skipped, 0 failed** (1,001 s; 1,598 at `3e1e777` plus the new route-specific test). The 37 skips are the same opt-in real-model tests.
+- Frontend (source unchanged since `852aa70`): `tsc -b` 0 errors; oxlint `--deny-warnings` exit 0; Vitest 21 files, **446 passed**.
+- Browser suites (Edge, throwaway data), the ones that use the changed handlers. Each exited 0 with **0 console errors**:
+
+| Suite | Result | Changed handlers it uses |
+|---|---|---|
+| `m8_s1_signout.py` | 11/11 | — |
+| `phase2_image_flow.py` | 11/11 | create project, analyze, edits, export, rename version |
+| `phase3_m1_flow.py` | 14/14 | create project, create, rename and duplicate sequence, restore |
+| `phase3_m5_flow.py` | 23/23 | plans; short-form sequences |
+| `phase3_m6_caption_duration.py` | 11/11 | captions parse (SRT and VTT import) |
+| `phase3_m7_render_flow.py` | 53/53 | render settings |
+
+The tracked screenshots and result files these suites overwrite were restored afterwards (`git checkout`). The results above are read from the run's copies.
+
+**Zero unexplained 500s:** the two new 500s found (transcribe `quality`, render `format`) are fixed. The only 500 left is `plan_sequences`'s deliberate `apply_failed`, as before.
+
+**B13 after the correction:** `test_route_specific_malformed_objects_are_refused_without_change`, `test_malformed_bodies_never_500` (corrected), `test_valid_and_empty_bodies_keep_their_behaviour` (37 controls), `test_non_object_bodies_are_refused_without_change`, `test_malformed_ids_never_500`, `test_oversized_bodies_are_refused` and `test_revision_bounds.py` all pass. B13 is submitted for independent review. S1 is not formally accepted, and S2 has not been started. The approved plan (`m8/plan`, `841b1d3`), `phase3/video-studio` (`96352a0`) and the M7 baseline are unchanged.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
