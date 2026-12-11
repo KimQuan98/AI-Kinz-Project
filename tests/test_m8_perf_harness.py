@@ -88,3 +88,14 @@ def test_p12_seek_gate_counts_only_seeks_verified_on_the_proxy():
     assert not seek_gate({"a.mp4": {"per_click": clicks(20, ms=501.0)}})["pass"]             # over the threshold
     assert not seek_gate({"a.mp4": {"per_click": clicks(0, n_file=20)}})["pass"]             # all on /file
     assert not seek_gate({})["pass"]
+
+
+def test_p12_clicks_stay_on_the_clip():
+    """A ruler click past the clip's end leaves no picture to seek (the 2160p file's click 8 at seed 12 did):
+    the clicks are drawn from the part of the ruler that is over the clip, inside the viewport."""
+    from m8_perf_large_media import click_span
+    corner = {"x": 0, "width": 200}
+    ruler = {"x": 200, "width": 1400}
+    assert click_span(corner, ruler, {"x": 200, "width": 1300}, 1600) == (204, 1496)     # the clip ends before the ruler
+    assert click_span(corner, ruler, {"x": 200, "width": 5000}, 1600) == (204, 1596)     # wider than the view
+    assert click_span(corner, ruler, {"x": 150, "width": 900}, 1600) == (204, 1046)      # starts under the corner
