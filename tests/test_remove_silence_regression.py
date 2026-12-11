@@ -99,7 +99,10 @@ def silencedetect(path: Path, noise_db=-35, d=0.5):
     """FFmpeg's own lines, and (start, end) pairs (end None if never reported)."""
     r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(path), "-af",
                         f"silencedetect=n={noise_db}dB:d={d}", "-f", "null", "-"], capture_output=True, text=True)
-    lines = [l.strip() for l in r.stderr.splitlines() if "silence_start" in l or "silence_end" in l]
+    # FFmpeg's own lines ("[Parsed_silencedetect_0 @ 0x...] silence_start: 1.5"), without the
+    # instance prefix; other stderr lines (such as the input file name) are left out
+    lines = [l[l.index("silence_"):].strip() for l in r.stderr.splitlines()
+             if "silencedetect" in l and "@" in l and ("silence_start:" in l or "silence_end:" in l)]
     pairs, cur = [], None
     for l in lines:
         m = re.search(r"silence_start:\s*(-?[\d.]+)", l)
@@ -166,6 +169,16 @@ def test_expected_durations_follow_the_plan():
     D, tones, p, m, _ = CASES["d_overlap_merged"]
     k = padded_union(D, tones, p, m)
     assert len(k) == 1 and abs(sum(b - a for a, b in k) - 4.3) < 1e-9      # the union, not the sum (4.5)
+
+
+def test_the_silence_parser_reads_ffmpeg(run_case):
+    """Guard: the output checks below rely on silencedetect() finding silences at all."""
+    src, *_ = run_case("a_silence_start_middle_end")
+    _, pairs = silencedetect(src)
+    want = [(0.0, 1.0), (2.5, 3.5), (4.5, 6.0)]
+    assert len(pairs) == len(want), pairs
+    for (s, e), (ws, we) in zip(pairs, want):
+        assert abs(s - ws) < 0.01 and e is not None and abs(e - we) < 0.01, pairs
 
 
 @pytest.mark.parametrize("name", SPEECH)
