@@ -25,8 +25,11 @@ One run, in order:
        view (gated); the view is the sequence's stored view, written before the click.
   P10  DOM nodes under .tl-grid at the 60 s view.
   P2   60 Shift+wheel steps of 400 px, 16 ms apart (pointer at x = 800); P4 rAF intervals and P5 long
-       tasks over the same steps. Then plain wheel through the tracks (20 down, 20 up, 100 px) when the
-       tracks overflow; otherwise recorded as not applicable. P10 again after scrolling.
+       tasks over the same steps. Then plain wheel through the tracks when the tracks overflow: 40
+       wheels alternating down and up by min(100 px, the overflow), so each one can move the scroller
+       (the overflow and step are recorded); otherwise recorded as not applicable. A wheel that meets
+       the scroll limit is counted at_limit by the probe, never charged to a later change. P10 again
+       after scrolling.
   P3   20 Ctrl+wheel steps (10 in, 10 out); "=" and "-" 3 times each; P5 over the wheel steps.
   P6   10 clip clicks and 10 Enter presses on focused clips (selection + inspector).
   P7   a drag of one clip (a 10 px start, then 12 moves of +2 px and 10 of -2 px, 16 ms apart; then
@@ -331,6 +334,7 @@ class Harness:
         lat = [r["lat"] for r in rec["results"]]
         lt = [x["dur"] for x in got["longtasks"]]
         out = {"label": label, "inputs": len(rec["inputs"]), "answered": len(lat), "unanswered": rec["unanswered"],
+               "at_limit": rec.get("at_limit", 0),
                "latency_ms": summary(lat), "longtasks_ms": [round(x) for x in lt],
                "longtasks_50": sum(1 for x in lt if x >= 50), "longtask_max_ms": round(max(lt), 1) if lt else 0,
                "loafs": got["loafs"][:6], "raw_latency_ms": [round(x, 1) for x in lat]}
@@ -378,11 +382,14 @@ class Harness:
         overflow = page.evaluate("() => { const e = document.querySelector('.tl-scroll'); "
                                  "return e.scrollHeight - e.clientHeight }")
         if overflow > 0:
+            step = min(100, overflow)       # within the overflow, so every wheel can move the scroller
+
             def v_scroll():
                 for i in range(40):
-                    page.mouse.wheel(0, 100 if i < 20 else -100)
+                    page.mouse.wheel(0, step if i % 2 == 0 else -step)
                     page.wait_for_timeout(16)
             r["P2_tracks"] = self.stream("P2 wheel through tracks", "scrollY", ["wheel"], v_scroll)
+            r["P2_tracks"].update({"overflow_px": overflow, "step_px": step})
         else:
             r["P2_tracks"] = {"not_applicable": f"the tracks fit the timeline (overflow {overflow} px)"}
 
@@ -533,7 +540,9 @@ def run_values(r):
         "P10_nodes_fit": r["P10_nodes_fit"],
         "discrete_without_visible_change": (none(r["P3_keys"]) + none(r["P6"]) + none(p7["nudge"]) + none(p7["trim"])
                                             + none(p7["undo"]) + none(p7["redo"]) + none([p7["drop"], r["P3_fit"]])),
-        "unanswered_inputs": r["P2"]["unanswered"] + r["P3_wheel"]["unanswered"] + r["P7"]["drag_moves"]["unanswered"],
+        "unanswered_inputs": (r["P2"]["unanswered"] + r["P2_tracks"].get("unanswered", 0) + r["P3_wheel"]["unanswered"]
+                              + r["P7"]["drag_moves"]["unanswered"]),
+        "wheels_at_scroll_limit": r["P2"]["at_limit"] + r["P2_tracks"].get("at_limit", 0),
     }
 
 

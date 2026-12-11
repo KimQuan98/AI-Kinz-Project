@@ -94,11 +94,26 @@
       for (const inp of charged) probe.results.push({ type: inp.type, tin: inp.t, tc, tv: upd.tv, lat: upd.tv - inp.t })
     })
   }
+  // A wheel that cannot move the watched scroller in its own direction (it is already at the limit)
+  // changes nothing, so it is not waiting for an answer: it is counted in at_limit and never charged
+  // to a later change (which a later wheel makes). The direction is read as the app reads it:
+  // Shift+wheel scrolls along time by deltaY || deltaX (TimelinePanel's onWheel).
+  const atLimit = (e) => {
+    if (e.type !== 'wheel' || (probe.sig !== 'scrollX' && probe.sig !== 'scrollY')) return false
+    const el = probe.scroller
+    if (!el) return false
+    const d = probe.sig === 'scrollX' ? (e.shiftKey ? (e.deltaY || e.deltaX) : e.deltaX) : (e.shiftKey ? 0 : e.deltaY)
+    if (!d) return false
+    const pos = probe.sig === 'scrollX' ? el.scrollLeft : el.scrollTop
+    const max = probe.sig === 'scrollX' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight
+    return d > 0 ? pos >= max - 1 : pos <= 0
+  }
   const onInput = (e) => {
     if (!probe || !probe.types.includes(e.type)) return
     if (probe.key && e.type === 'keydown' && e.key.toLowerCase() !== probe.key.toLowerCase()) return
     const inp = { type: e.type, t: e.timeStamp }
     probe.inputs.push(inp)
+    if (atLimit(e)) { inp.atLimit = true; probe.atLimit += 1; return }
     probe.pending.push(inp)
   }
   for (const type of ['wheel', 'pointermove', 'pointerdown', 'pointerup', 'keydown', 'click']) {
@@ -115,7 +130,7 @@
   /** Start watching one value. spec: {label, sig, arg?, types: [event types], key?} */
   P.arm = (spec) => {
     if (probe) P.disarm()
-    probe = { ...spec, last: null, inputs: [], pending: [], results: [], updates: [], childTimes: [], t0: performance.now() }
+    probe = { ...spec, last: null, inputs: [], pending: [], results: [], updates: [], childTimes: [], atLimit: 0, t0: performance.now() }
     probe.last = read()
     const opts = { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] }
     for (const sel of ['.tl-scroll', '.meta-title', '.ci-times', '.save-state']) {
@@ -128,7 +143,8 @@
     requestAnimationFrame(loop)
     return probe.last
   }
-  /** Stop watching; return what was recorded. Inputs never followed by a change are `unanswered`. */
+  /** Stop watching; return what was recorded. Inputs never followed by a change are `unanswered`;
+   *  wheels that met the scroll limit are `at_limit` (neither answered nor unanswered). */
   P.disarm = () => {
     const p = probe
     probe = null
@@ -136,7 +152,7 @@
     if (p && p.scroller) p.scroller.removeEventListener('scroll', onScroll)
     if (!p) return null
     return { label: p.label, sig: p.sig, t0: p.t0, t1: performance.now(), inputs: p.inputs, results: p.results,
-      updates: p.updates, unanswered: p.pending.length, childTimes: p.childTimes, last: p.last }
+      updates: p.updates, unanswered: p.pending.length, at_limit: p.atLimit, childTimes: p.childTimes, last: p.last }
   }
 
   // ── frame pacing (requestAnimationFrame intervals), as in m5_timeline_perf.py ──
