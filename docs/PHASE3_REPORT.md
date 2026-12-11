@@ -5982,7 +5982,7 @@ Counts are from `pytest --collect-only` and Vitest at this commit.
 | U5 | Caption timing | `test_subtitles.py` (70: timing parse, limits, the frame grid), `test_captions_api.py` (19), `test_cues_from_transcript.py` (74); Vitest `m6s2.test.ts` (the 0.2 s minimum, the 4-hour limit, no overlap, frame-snapped add, split parts ≥ 0.2 s) | Covered. **Correction to the plan's row:** `cueChecks.test.ts` tests ticking captions for deletion, not timing; the frontend timing tests are in `m6s2.test.ts` |
 | U6 | Interpolation that exists | Transition progress: `test_render_compiler.py::test_xfade_offset_and_duration_follow_the_cut`, `test_odd_transition_lengths_split_left_shorter`, `test_audio_crossfade_extends_both_clips_and_fades_over_d`; measured `test_audio_crossfade_keeps_a_continuous_tone_level`. Fades: `test_audiograph.py::test_fades_follow_the_linear_gain`, Vitest `playback.test.ts` "gain combines clip and track dB with linear fades". Duck envelope: `test_m6s3_duck.py` (54, including `test_basic_ranges_and_ramps`, `test_overlapping_ramps_take_the_lower_gain`), `test_audiograph.py::test_ducking_follows_the_dialogue`, Vitest `m6s3.test.ts` `envelopeSteps`/`duckEnvelope` | Covered; no interpolation without a test was found. Keyframe animation: not applicable (§11) |
 | U7 | Project migrations | `test_migrations.py` (12, including `test_failed_migration_is_rolled_back`, `test_upgrade_from_phase1_database`, `test_0008_dismisses_the_older_attempts_of_deleted_renders`) | Covered. The plan said 10; there are 12 (10 functions, one parametrised) |
-| U8 | Locked tracks refuse edits | Editor: Vitest `commands.test.ts` "refuses to change a locked track", "split … skips unrelated clips on locked tracks". Auto Edit: `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`. **New in `34afa12`:** `test_auto_edit_api.py::test_locked_track_refuses_the_plan_through_the_api` | **Gap closed:** no test drove the rule through the routes. The new test passes: the plan job fails with "track 'Dialogue' is locked; unlock it to cut it", no plan is stored, and the revision, document and media are unchanged. **Second gap, closed in the S2 review** (`c27a56c`, `4e97d8a`, `f1e27fb`, `6fde569`): `PUT /timeline` did not compare a locked track with the previous revision; it now does (`test_track_lock_api.py`, see "S2 review corrections" below). The browser part, K12, is S6 |
+| U8 | Locked tracks refuse edits | Editor: Vitest `commands.test.ts` "refuses to change a locked track", "split … skips unrelated clips on locked tracks". Auto Edit: `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`. **New in `34afa12`:** `test_auto_edit_api.py::test_locked_track_refuses_the_plan_through_the_api` | **Gap closed:** no test drove the rule through the routes. The new test passes: the plan job fails with "track 'Dialogue' is locked; unlock it to cut it", no plan is stored, and the revision, document and media are unchanged. **Second gap, closed in the S2 review** (`c27a56c`, `4e97d8a`, `f1e27fb`, `6fde569`; track order, caption style and language in `96163f2`, `0662d44`): `PUT /timeline` did not compare a locked track with the previous revision. It now does, for the same restrictions the editor applies (`test_track_lock_api.py`, see "S2 review corrections" below). The browser part, K12, is S6 |
 
 ### Acceptance (S2 rows)
 
@@ -6023,7 +6023,7 @@ The regression suites overwrite tracked screenshots and result files; those were
 
 **Review:** S2 is submitted for independent review. S3 has not been started.
 
-### S2 review corrections (review of `fa152c1`, awaiting independent review)
+### S2 review corrections (reviews of `fa152c1` and `0df861f`, awaiting final independent review)
 
 The review accepted most of S2, including:
 - the lock tool's committed-`HEAD` baseline, artifact identity and provenance checks, and the extra lock-header line;
@@ -6042,7 +6042,10 @@ None of these is reverted. Three items stayed open. They are done here, on `m8/i
 | 15 | `4e97d8a` | `PUT /timeline` refuses changes to a track locked in the stored revision |
 | 16 | `f1e27fb` | Lock test after the owner's decision (below): an explicit unlock may change the track in the same save. Failing first against `4e97d8a`: **1 failed, 12 passed** |
 | 17 | `6fde569` | The rule as decided |
-| 18 | this commit | This section, `SECURITY.md`, the case evidence |
+| 18 | `0df861f` | This section, `SECURITY.md`, the case evidence |
+| 19 | `96163f2` | Final U8 correction, test only, failing first: **6 failed** (each save answered 200), **15 passed** |
+| 20 | `0662d44` | `PUT /timeline` keeps a locked track's place, caption style and language |
+| 21 | this commit | Section 4 below, the U8 rows, `SECURITY.md` |
 
 #### 1. `remove_silence` case (g): no output file again
 
@@ -6083,7 +6086,7 @@ The comparison runs only when the base revision is the stored one. A stale base 
 
 A caller still cannot change a locked track without unlocking it in the document it sends. The browser suites happen to wait 2.5 s after "Unlock", so none of them showed the problem.
 
-What a lock means here, recorded in `SECURITY.md`: a lock guards against accidental edits by the sequence's owner, and is not an access control. Renaming and hiding a locked track stay allowed, as in the editor (`renameTrack`, `setTrackProps`). Reordering tracks is not compared. Restore brings back a whole earlier revision and is not compared either.
+What a lock means here, recorded in `SECURITY.md`: a lock guards against accidental edits by the sequence's owner, and is not an access control. Renaming and hiding a locked track stay allowed, as in the editor (`renameTrack`, `setTrackProps`). Track order, caption style and caption language were not compared at first; the review of `0df861f` closed that (section 4). Restore brings back a whole earlier revision and is not compared.
 
 **`tests/test_track_lock_api.py`, 13/13.** Each refused case also checks that the revision and the timeline are unchanged:
 
@@ -6111,13 +6114,47 @@ This is the owner's decision in the S2 review, recorded in row 35 above and in `
 
 **The audit is still not clean.** All 35 advisory rows stay visible and individually documented.
 
+#### 4. Final U8 correction (review of `0df861f`)
+
+The review accepted items 1–3 above, including the same-save unlock rule of `6fde569`, and found one remaining U8 gap: the editor refuses more on a locked track than `_locked_track_change` compared.
+- `commands.ts::moveTrack` refuses moving a locked track, and swapping another track with a locked neighbour.
+- `captionCommands.ts::setCaptionStyle`, `setTrackPosition` and `setCaptionLanguage` refuse changing a locked caption track's style, its track position (`style.pos`) or its language.
+
+`PUT /timeline` accepted all of these. Now, for a track that is locked in the stored revision and **stays locked** in the saved document, the save is also refused when:
+- **its place changes among the tracks of its kind:** it moves, or another track moves past it. Order is compared only among the tracks present in both documents, so adding a track, or deleting an unlocked one, does not count as a move;
+- **for a caption track, its `style` (including `style.pos`) or its `language` changes.**
+
+These refusals also answer **422** with code `track_locked` and write nothing. The `path` names the track (`tracks[i]`) or the field (`tracks[i].style`, `tracks[i].language`).
+
+Unchanged:
+- the same-save unlock rule: a document that unlocks the track may move it or change its style or language;
+- renaming and hiding a locked track;
+- edits to unlocked tracks;
+- **409** for a stale base;
+- restore.
+
+**`tests/test_track_lock_api.py`, 21/21.** Failing first against `0df861f`: 6 failed, each answering 200. The 2 new controls and the 13 earlier tests passed.
+
+| New test | Result |
+|---|---|
+| Reorder the locked track (Video 0, **Video 1 locked**, Video 2 → Video 1 first) | 422 `track_locked`; nothing written |
+| Move another track past it (Video 0 to the bottom) | 422 `track_locked`; nothing written |
+| Swap two tracks across it (Video 2 and Video 0 swap; the locked track's index stays the same) | 422 `track_locked`; nothing written |
+| Change the locked caption track's style (size) | 422 `track_locked`; nothing written |
+| Change its track position (`style.pos`) | 422 `track_locked`; nothing written |
+| Change its language (`en` → `fr`) | 422 `track_locked`; nothing written |
+| Unlock, move Video 1 and change the caption style, position and language, in one save | 200 |
+| Add video tracks next to the locked one; add a track at the top, delete an unlocked video track, swap the two unlocked audio tracks, rename the locked caption track | 200 |
+
+With `test_auto_edit_api.py` and `test_revision_bounds.py`: **42 passed, 6 skipped**.
+
 #### Regression after the corrections
 
 | Suite | Result |
 |---|---|
-| `pytest -rs tests` (full, at `6fde569`) | **1,669 passed, 38 skipped**, exit 0 (18 min 30 s). That is 1,656 at `6209bce` plus the 13 new lock tests, with the same 38 skips (the real ASR engine, YuNet and Silero model files, and the remove_silence evidence writer) |
-| Browser, `phase3_m6_clip_move.py` (locked-track refusals in the editor, then Unlock and edit) | **31/31**, 0 console errors (D: a clip on locked Dialogue is refused with its reason and nothing is saved; after Unlock, E's edits save) |
-| Browser, `phase3_m6_flow.py` (locked caption track, locked-track reorder refusal) | **53/53**, 0 console errors (including `locked_reorder_refused`, `reload_restores_tracks` and `caption_conflict_keep_mine_saves_b`) |
+| `pytest -q tests` (full, at `0662d44`) | **1,677 passed, 38 skipped**, exit 0. At `6fde569` it was 1,669 passed and 38 skipped; the 8 new lock tests account for the difference. The same 38 tests are skipped (the real ASR engine, the YuNet and Silero model files, and the remove_silence evidence writer) |
+| Browser, `phase3_m6_clip_move.py` at `0662d44` (locked-track refusals in the editor, then Unlock and edit) | **31/31**, 0 console errors (D: a clip on locked Dialogue is refused with its reason and nothing is saved; after Unlock, E's edits save) |
+| Browser, `phase3_m6_flow.py` at `0662d44` (locked caption track, locked-track reorder refusal) | **53/53**, 0 console errors (including `locked_reorder_refused`, `reload_restores_tracks` and `caption_conflict_keep_mine_saves_b`) |
 
 There is no frontend change, so `tsc`, oxlint, Vitest and the build are as reported for `fa152c1`. The browser suites overwrite tracked screenshots and result files; those were restored with `git checkout`.
 
@@ -6129,7 +6166,7 @@ There is no frontend change, so `tsc`, oxlint, Vitest and the build are as repor
 - `Testing123.mp4` was not processed;
 - no Reels & Shorts or Phase 4 work.
 
-**Review:** the S2 corrections are submitted for independent review. S3 has not been started.
+**Review:** the S2 corrections, including the final U8 correction, are submitted for final independent review. S3 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
