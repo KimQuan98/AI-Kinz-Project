@@ -231,3 +231,63 @@ def test_r13_a_loud_mix_stays_under_the_limiter_in_every_format(px, loudness):
         assert r["true_peak_dbtp"] is not None and r["true_peak_dbtp"] <= -1.0, (fmt, r)
         if loudness != "off":
             assert abs(r["integrated_lufs"] - float(loudness)) <= 1.0, (fmt, r)
+
+
+# S4-F3 (correction approved; clamping not approved): a loudness target on a mix that measures above 0 LUFS.
+# The renderer must give the mix enough headroom before the measurement the second pass uses, measure again,
+# and use those actual values. Loud, ordinary and quiet mixes, every R13 format, target −14 LUFS: ±1 LU and
+# true peak ≤ −1 dBTP (the R13 conditions, unchanged).
+F3_LEVELS = {
+    # name: (clips, clip gain dB)
+    "loud": (3, 6.0),
+    "ordinary": (1, -12.0),
+    "quiet": (1, -30.0),
+}
+
+
+@pytest.mark.parametrize("level", list(F3_LEVELS))
+def test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes(px, level):
+    n, gain = F3_LEVELS[level]
+    aud = [[tm.aitem(i, LOUD, 0, 0, 3_000_000, gain_db=gain)] for i in range(n)]
+    res, audio = {}, None
+    for fmt in R13_FORMATS:
+        v = [[tm.vitem(1, tm.A, 0, 0, 90)]] if render.FORMATS[fmt]["video"] else []
+        doc = validated(px, tm.mkdoc(v, aud, loudness="-14"))
+        out, st = tm.render_doc(px, doc, f"f3_{level}_{fmt}", {"format": fmt, "captions": "none"})
+        m = rl.ebur128(out)
+        res[fmt] = {"true_peak_dbtp": m["true_peak_dbtp"], "integrated_lufs": m["integrated_lufs"]}
+        audio = st["audio"]
+    first, used, pre = audio.get("first_measured"), audio.get("measured"), audio.get("pre_gain_db")
+    rl.record("R13", f"s4f3_{level}", {"clips": n, "clip_gain_db": gain, "target_lufs": -14.0,
+                                       "first_measured": first, "measured_for_second_pass": used,
+                                       "pre_gain_db": pre, "formats": res})
+    assert first is not None and used is not None and pre is not None, audio
+    assert -99.0 <= used["input_i"] <= 0.0 and -99.0 <= used["input_thresh"] <= 0.0, used
+    if level == "loud":
+        assert first["input_i"] > 0.0 and pre < 0.0, (first, pre)
+    else:
+        assert pre == 0.0 and first == used, (first, used, pre)
+    for fmt, r in res.items():
+        assert r["true_peak_dbtp"] is not None and r["true_peak_dbtp"] <= -1.0, (fmt, r)
+        assert abs(r["integrated_lufs"] + 14.0) <= 1.0, (fmt, r)
+
+
+def test_s4f3_headroom_gain_and_remeasurement_are_in_the_cache_keys(px):
+    """A loud mix: two measurements are cached (before and after the headroom gain); the same document is
+    reused as a whole; a louder clip gain gives another headroom gain and another mix key."""
+    def doc(gain):
+        aud = [[tm.aitem(i, LOUD, 0, 0, 3_000_000, gain_db=gain)] for i in range(3)]
+        return validated(px, tm.mkdoc([], aud, loudness="-14"))
+
+    before = set(px["cache"].glob("*.loud.json"))
+    _, s1 = tm.render_doc(px, doc(6.5), "f3_key_1", {"format": "wav", "captions": "none"})
+    new_measurements = set(px["cache"].glob("*.loud.json")) - before
+    _, s2 = tm.render_doc(px, doc(6.5), "f3_key_2", {"format": "wav", "captions": "none"})
+    _, s3 = tm.render_doc(px, doc(7.5), "f3_key_3", {"format": "wav", "captions": "none"})
+    a1, a2, a3 = s1["audio"], s2["audio"], s3["audio"]
+    rl.record("R13", "s4f3_cache", {"measurements_cached": len(new_measurements),
+                                    "runs": [{k: a.get(k) for k in ("key", "reused", "pre_gain_db")}
+                                             for a in (a1, a2, a3)]})
+    assert len(new_measurements) == 2, new_measurements
+    assert a2["reused"] and a2["key"] == a1["key"] and a2.get("pre_gain_db") == a1.get("pre_gain_db")
+    assert a3["key"] != a1["key"] and a3.get("pre_gain_db") != a1.get("pre_gain_db")
