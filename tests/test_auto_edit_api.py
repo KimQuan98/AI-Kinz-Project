@@ -556,3 +556,39 @@ def test_plan_preflight_is_a_read_with_the_same_answer(make_user, worker, clips,
     assert q(sid, "explode").status_code == 422
     assert other.get(f"/api/v2/sequences/{sid}/plan-preflight", base_url=BASE,
                      query_string={"goal": "remove_silences"}).status_code == 404
+
+
+def test_locked_track_refuses_the_plan_through_the_api(make_user, worker, clips):
+    """M8 S2 unit inventory U8: a locked dialogue track is refused through the API, not narrowed.
+
+    The planner and cutplan unit tests prove the rule; this drives it through the routes: the plan
+    job fails with the "locked" reason, no plan is stored, and the sequence and its media are unchanged.
+    (A track locked AFTER planning changes the revision, so apply then refuses with 409 conflict,
+    covered by test_plan_becomes_stale_when_the_sequence_changes_while_planning.)"""
+    u = make_user()
+    pid = project(u)
+    mid = upload(u, pid, clips["long_silence"])
+    before = sha(media_path(worker, mid))
+    s = u.post(f"/api/v2/projects/{pid}/sequences", base_url=BASE, json={"name": "Locked"}).get_json()
+    sid, tl = s["sequence"]["id"], s["timeline"]
+    for t in tl["tracks"]:
+        if t["id"] in ("t_v1", "t_a1"):
+            t["items"] = av(mid, 0, 20 * S)[t["id"]]
+        if t["id"] == "t_a1":
+            t["locked"] = True
+    r = u.put(f"/api/v2/sequences/{sid}/timeline", base_url=BASE,
+              json={"base_revision": 1, "timeline": tl, "reason": "manual"})
+    assert r.status_code == 200, r.get_json()
+    rev = r.get_json()["revision"]
+    doc = u.get(f"/api/v2/sequences/{sid}", base_url=BASE).get_json()["timeline"]
+    analyse(u, worker, mid)
+    r = u.post(f"/api/v2/sequences/{sid}/plans", base_url=BASE, json={"goal": "remove_silences", "base_revision": rev})
+    assert r.status_code == 202, r.get_json()
+    drain(worker, PLAN)
+    job = u.get(f"/api/v2/jobs/{r.get_json()['job_id']}", base_url=BASE).get_json()["job"]
+    assert job["status"] == "failed"
+    assert "Dialogue" in job["error_summary"] and "locked" in job["error_summary"]
+    assert u.get(f"/api/v2/sequences/{sid}/plans", base_url=BASE).get_json()["plans"] == []
+    after = u.get(f"/api/v2/sequences/{sid}", base_url=BASE).get_json()
+    assert after["sequence"]["revision"] == rev and after["timeline"] == doc
+    assert sha(media_path(worker, mid)) == before
