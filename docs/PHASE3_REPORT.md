@@ -5560,7 +5560,7 @@ The owner formally accepted M7 after the independent review of `96352a0`. **Acce
 
 **M8 (integration and testing) is in planning:** `docs/PHASE3_M8_PLAN.md` revision 6, on branch `m8/plan` from `96352a0` (revisions 1 `6fd7efb`, 2 `8bb3de7`, 3 `94ffbf6`, 4 `c02c0ac` and 5 `1d33250` were reviewed and corrected). **M8 implementation is not authorised.** Reels & Shorts and Phase 4 are not started.
 
-## M8: S1 security sweep (implemented, awaiting independent review)
+## M8: S1 security sweep (formally accepted 2026-12-11)
 
 The owner approved plan revision 6 (`841b1d3`) and Q1–Q16, and authorised M8. S1 is the first stage (§17). Implementation branch: `m8/impl`, made from `841b1d3`. `phase3/video-studio` stays at `96352a0` and `m8/plan` is unchanged.
 
@@ -5685,7 +5685,7 @@ The screenshots and result files these suites overwrite are tracked evidence fro
 
 **Review:** S1 is submitted for independent review. S2 has not been started.
 
-### S1 B13 correction (review of `3e1e777`, awaiting independent review)
+### S1 B13 correction (review of `3e1e777`, formally accepted 2026-12-11)
 
 The review accepted every part of S1 except B13. `test_malformed_bodies_never_500` counted any answer below 400 as readable (`r.status_code < 400 or readable_error(r)`) and compared the state only after a 4xx or 5xx (`r.status_code >= 400 and now != before`). So an invalid object body accepted with 200/201 could change the database and the test still passed. The reviewer's example was `create_project`: a non-string `name` went through `str()`, and an empty-list `kind` fell back to `"mixed"`. Plan §6.2 requires wrong types, missing fields, unknown fields (where refused) and invalid timelines to answer 400/422 with a readable error.
 
@@ -5764,7 +5764,7 @@ The tracked screenshots and result files these suites overwrite were restored af
 
 **B13 after the correction:** `test_route_specific_malformed_objects_are_refused_without_change`, `test_malformed_bodies_never_500` (corrected), `test_valid_and_empty_bodies_keep_their_behaviour` (37 controls), `test_non_object_bodies_are_refused_without_change`, `test_malformed_ids_never_500`, `test_oversized_bodies_are_refused` and `test_revision_bounds.py` all pass. B13 is submitted for independent review. S1 is not formally accepted, and S2 has not been started. The approved plan (`m8/plan`, `841b1d3`), `phase3/video-studio` (`96352a0`) and the M7 baseline are unchanged.
 
-## M8: S2 audits, scope labels, `remove_silence` and the unit inventory (implemented, awaiting independent review)
+## M8: S2 audits, scope labels, `remove_silence` and the unit inventory (formally accepted 2026-12-11)
 
 S1 was formally accepted on 2026-12-11, including the B13 correction (`852a784`, `074328f`, `879d26d`) and the changed M6 assertion in `test_captions_api.py`. The same decision authorised S2 under plan revision 6 (`841b1d3`). S2 is on `m8/impl`, starting from `879d26d`. Q4 = option A applies: **the ASR lock is not regenerated before 2026-12-25**, so S2 contains no re-lock.
 
@@ -6023,7 +6023,7 @@ The regression suites overwrite tracked screenshots and result files; those were
 
 **Review:** S2 is submitted for independent review. S3 has not been started.
 
-### S2 review corrections (reviews of `fa152c1` and `0df861f`, awaiting final independent review)
+### S2 review corrections (reviews of `fa152c1` and `0df861f`, formally accepted 2026-12-11)
 
 The review accepted most of S2, including:
 - the lock tool's committed-`HEAD` baseline, artifact identity and provenance checks, and the extra lock-header line;
@@ -6167,6 +6167,203 @@ There is no frontend change, so `tsc`, oxlint, Vitest and the build are as repor
 - no Reels & Shorts or Phase 4 work.
 
 **Review:** the S2 corrections, including the final U8 correction, are submitted for final independent review. S3 has not been started.
+
+**Accepted:** S2, with these corrections, was formally accepted on 2026-12-11 (range `0df861f..e716b5b`). The same decision authorised S3.
+
+## M8: S3 performance (implemented, awaiting independent review)
+
+S2 was formally accepted on 2026-12-11 (range `0df861f..e716b5b`: `96163f2`, `0662d44`, `e716b5b`). The same decision authorised S3 under plan revision 6 (`841b1d3`). S3 is on `m8/impl` after `e716b5b`. The owner's approvals that apply: Q15 (app performance marks), Q6 (the M5 shape is the gate; the 8-track shape is a diagnostic), Q16 (the P12 thresholds). The thresholds are the plan's §9.4 values, fixed in `tests/e2e/m8_perf.py` (`THRESHOLDS`, checked by `test_thresholds_are_the_plans`) before the first run, and not changed after it.
+
+### Commits
+
+| # | Commit | What |
+|---|---|---|
+| 22 | `8e665af` | Q15 performance marks, no behaviour change: `tl:clips-drawn` (once per sequence open, when the first clip is drawn) in `TimelinePanel.tsx`; `autosave:serialise:start`/`end` around the autosave body's `JSON.stringify` in `api.ts` |
+| 23 | `296a13e` | The harness, test tooling only: `tests/e2e/m8_perf_instrument.js` (probe), `tests/e2e/m8_perf.py` (P1–P11, G13), `tests/e2e/m8_perf_large_media.py` (P12), `tests/perfmem.py` (Windows process memory through ctypes, no psutil), `videolib.large()`; unit tests `tests/test_m8_perf_harness.py` and `tests/test_perfmem.py` (10) |
+| 25 | `10f76a9` | Failing-first check of the probe, test only: `tests/e2e/m8_perf_probe_check.py` (see *The first headed run*) |
+| 26 | `5d58929` | The probe and harness fix: wheels at the scroll limit are counted, not charged to a later change; the track scroll stays inside the overflow |
+| 27 | this commit | This section, the S1/S2 acceptance notes, and the results (`m8-perf-headed.json`, `m8-perf-headless.json`, `m8-perf-8track.json`, `m8-perf-large-media.json`, each with a screenshot; the first run's headed, 8-track and large-media files as `*-first-run.json`) |
+
+Number 24 is not used: the plan for S3 had a docs commit as 24, and the probe fix came in between.
+
+### Method (§9)
+
+- **Machine:** AMD Ryzen 7 7800X3D 8-Core Processor, 16 threads, 31.1 GB, AMD Radeon(TM) Graphics, Windows-11-10.0.26300-SP0, Windows scaling 96 dpi. **Browser:** Microsoft Edge 158.0.4370.61 (headed). Viewport 1600 × 1000, device scale factor 1. The display refreshes every 5.6 ms (the median idle frame interval), so frame times are well below the 33.4 ms threshold.
+- **Commit measured:** `5d58929` for all four result files, with no uncommitted frontend or harness change (`uncommitted_frontend_or_harness: false`). Probe SHA-256 `f51e826834f733e0279d8ef2b69182ad788a3476eaf5c524120796ab0320ee5a` in all four.
+- **Sequences (§9.1):** primary = M5's generator, unchanged (seed 5, 4 h, 1,000 V1 clips and 1,000 linked A1 clips, clip *k* at *k* × 14.4 s, 3–11 s long, over 4 videolib media); 8-track = the same 2,000 items over 4 video and 4 audio tracks (G13, not gated); large media = a 2 h 1080p30 file and a 10 min 2160p60 file, both with audio (P12).
+- **Runs (§9.2):** headed Edge is the gate; headless is recorded for comparison with M5. One warm-up run, then 3 runs; the median of the three per-run values is judged. Every raw sample is in the JSON. The window stayed visible and focused at the start and end of every run (`visible_start`, `visible_end`).
+- **Measurement (§9.3):** continuous inputs (wheel, drag moves): input-to-visual-update, from the event's `timeStamp` to the frame after the watched DOM value changed (MutationObserver, scroll and rAF fallback; the frame after = the next rAF plus one display frame). Discrete inputs: Event Timing and input-to-final-state, and the larger is judged. Every input was answered: **0 unanswered inputs, 0 discrete inputs without a visible change, 0 wheels at the scroll limit** (medians of `unanswered_inputs`, `discrete_without_visible_change`, `wheels_at_scroll_limit` in all three P1–P11 files).
+- **P1** is measured into the stored 60 s view (the view a sequence reopens in), which is the gated case; opening into the Zoom to Fit view is recorded as a diagnostic (the worst case, all 2,000 clips drawn). **P8** pools every autosave of the 3 runs and the soak, because one run makes only 2 autosaves. **P12** memory is the sampled `WorkingSetSize` of the real server process (the venv `python.exe` is a launcher; its Python child is the server), read every 250 ms with `K32GetProcessMemoryInfo` (§9.4.1).
+
+### Results: the gate (headed, primary sequence)
+
+| Row | Measure | Threshold (§9.4) | Run 1 / 2 / 3 | Median (judged) | Result |
+|---|---|---|---|---|---|
+| G1 | P1 open, first paint (60 s view) | ≤ 3,000 ms | 42.6 / 48.1 / 47.6 | 47.6 | **pass** |
+| G1 | P1 open, interactive (60 s view) | ≤ 5,000 ms | 59.3 / 66.6 / 69.9 | 66.6 | **pass** |
+| G2 | P2 scroll latency p95 (along time + through tracks) | ≤ 50 ms | 27.5 / 22.3 / 22.5 | 22.5 | **pass** |
+| G2 | P2 scroll latency max | ≤ 100 ms | 296.7 / 35.1 / 31.5 | 35.1 | **pass** |
+| G3 | P3 zoom steps p95 (Ctrl+wheel, = and −) | ≤ 50 ms | 21.8 / 31.4 / 26.9 | 26.9 | **pass** |
+| G3 | P3 Zoom to Fit | ≤ 500 ms | 88.8 / 95.5 / 80.8 | 88.8 | **pass** |
+| G4 | P4 frame interval p95 while scrolling | ≤ 33.4 ms | 5.7 / 5.7 / 5.7 | 5.7 | **pass** |
+| G5 | P5 longest task (scroll and zoom) | none ≥ 200 ms | 51 / 0 / 0 | 0 | **pass** |
+| G5 | P5 tasks ≥ 50 ms per run | ≤ 3 | 1 / 0 / 0 | 0 | **pass** |
+| G6 | P6 select + inspector p95 | ≤ 100 ms | 16 / 16 / 24 | 16 | **pass** |
+| G7 | P7 drag, drop, nudge, trim, undo, redo p95 | ≤ 100 ms | 24 / 24 / 24 | 24 | **pass** |
+| G10 | P10 DOM nodes at the 60 s view | ≤ 1,000 | 295 / 295 / 295 | 295 | **pass** |
+| G8 | P8 autosave serialisation, max of 205 saves (3 runs + soak) | ≤ 100 ms | pooled | 1.3 | **pass** |
+| G8 | P8 longest task from serialisation to 250 ms after the response | < 200 ms | pooled | 0 | **pass** |
+| G8 | P8 PUT round trip p95 | ≤ 1,500 ms | pooled | 162.7 | **pass** |
+| G9 | P9 JS heap after load (forced GC) | ≤ 300 MB | once | 6.6 MB | **pass** |
+| G9 | P9 growth over the 600 s soak (11.8 → 13.6 MB) | ≤ 50 MB and ≤ 20 % | once | 1.8 MB, 15.3 % | **pass** |
+| G11 | P11 soak: 200 cycles in 600 s, then one edit saved with Save | no error, no failed request, the edit saved | once | saved (`Saved · rev 210`), 0 console errors, 0 failed requests | **pass** |
+
+**All gated values pass.** Per-run values are listed so the medians can be checked. Run 1 had one task of 51 ms during the scroll and zoom steps; P5 allows up to 3 tasks of 50 ms or more per run and none of 200 ms or more.
+
+P2 in detail (the gated run):
+
+| Run | Along time (Shift+wheel, 60 × 400 px) | Through tracks |
+|---|---|---|
+| 1 | 60 wheels, p50 15.2 / p95 21.2 / max 27.2 ms | overflow 10 px, step 10 px: 40/40 answered, 0 at the limit, p50 25.7 / p95 28.2 / max 296.7 ms |
+| 2 | 60 wheels, p50 15.3 / p95 21.2 / max 35.1 ms | overflow 10 px, step 10 px: 40/40 answered, 0 at the limit, p50 19.9 / p95 22.3 / max 22.6 ms |
+| 3 | 60 wheels, p50 15.1 / p95 21.7 / max 31.5 ms | overflow 10 px, step 10 px: 40/40 answered, 0 at the limit, p50 20.0 / p95 22.5 / max 26.2 ms |
+
+In run 1, the first two track wheels took 112.5 and 296.7 ms. No long task was recorded; two long animation frames (64 ms, 276 ms) with no script attribution were. The median of the per-run maxima (the judged value) is 35.1 ms, but **one run's maximum was above the 100 ms threshold**. It is reported here rather than averaged away. The other 38 track wheels of that run took at most 28.2 ms.
+
+### The first headed run: a harness defect (fixed, test first)
+
+The first full run (at `296a13e`) measured **P2 p95 491.8 ms and max 617.0 ms: FAIL** headed, and 423.6 / 548.3 ms on the 8-track shape. Headless passed. The along-time wheels took about 20 ms in every run. The track wheels showed this pattern in all three headed runs: the first wheel answered in ~20 ms, then 19 latencies falling one wheel interval at a time (758, 726, 695 … 26 ms), then 19 unanswered.
+
+The cause was in the probe, not the app:
+- In the headed window the primary sequence's tracks overflow by only a few pixels (classic scrollbars take room; headless overflow is 0).
+- The harness sent 20 wheels down and 20 up of 100 px. Wheel 1 reached the bottom; wheels 2–20 could not move the scroller and changed nothing.
+- The probe kept those wheels pending and charged them all to the next change, which wheel 21 (the first one back up) made. Wheels 22–40 hit the top and stayed unanswered.
+
+Per §4.0 the defect got a failing test first. `tests/e2e/m8_perf_probe_check.py` (commit 25) loads the probe into a bare scroller with a non-passive wheel listener, as the timeline has, and checks clamped vertical and horizontal wheels and in-range wheels. Against the committed probe it failed, headless and headed (max 620.6 and 619.9 ms, and no at-limit count). After the fix (commit 26) it passes in both. The fix:
+- the probe checks each wheel against the watched scroller, as the app reads the direction (Shift+wheel scrolls along time by `deltaY || deltaX`); a wheel that cannot move it is counted in `at_limit` and never charged to a later change;
+- the harness drives the track scroll inside the real overflow: 40 wheels alternating down and up by min(100 px, overflow), recording both;
+- no threshold, scenario count or app code changed. All four measurements were then run again at `5d58929`; those are the results above. The first run's files are kept as `m8-perf-headed-first-run.json`, `m8-perf-8track-first-run.json` and `m8-perf-large-media-first-run.json` (the first run's headless file had no failure and was replaced).
+
+### Headless and the 8-track diagnostic (G13)
+
+| Measure (median) | Headed, primary (gate) | Headless, primary | Headed, 8 tracks (G13 diagnostic) |
+|---|---|---|---|
+| P1 first paint / ms | 47.6 | 42.2 | 42.8 |
+| P1 interactive / ms | 66.6 | 59.0 | 57.2 |
+| P2 p95 / ms | 22.5 | 21.0 | 22.1 |
+| P2 max / ms | 35.1 | 34.5 | 23.0 |
+| P3 steps p95 / ms | 26.9 | 26.5 | 27.3 |
+| P3 Zoom to Fit / ms | 88.8 | 91.1 | 61.7 |
+| P4 p95 / ms | 5.7 | 5.7 | 5.7 |
+| P5 longest task / ms | 0 | 0 | 0 |
+| P6 p95 / ms | 16 | 16.1 | 16 |
+| P7 p95 / ms | 24 | 24 | 24 |
+| P8 serialisation max / ms | 1.3 | 0.8 | 1.1 |
+| P8 PUT p95 / ms | 162.7 | 165.4 | 143.4 |
+| P9 heap after load / MB | 6.6 | 6.6 | 6.6 |
+| P10 DOM nodes, 60 s view | 295 | 296 | 375 |
+| P1 into the Zoom to Fit view, first paint / interactive (recorded) | 276.1 / 498.6 | 270.6 / 492.8 | 226.4 / 386.4 |
+| P10 DOM nodes after scrolling / at Zoom to Fit (recorded) | 406 / 19,096 | 406 / 19,096 | 540 / 19,176 |
+| P9 growth over the soak | 1.8 MB, 15.3 % | no soak (headless) | 1.5 MB, 12.6 % |
+| P11 soak | 200 cycles, saved | no soak | 199 cycles, saved |
+
+The 8-track shape (not gated) stays inside every threshold; it draws more DOM nodes at the 60 s view (375 against 295) because more track rows are visible.
+
+**Compared with M5 (headless, the same generator; M5 measured frame times and DOM nodes):**
+
+| Measure | M5 after (`m5-perf-after.json`) | M8 S3 headless |
+|---|---|---|
+| DOM nodes, 60 s in view | 269 | 296 |
+| DOM nodes after scrolling 60 × 400 px | 341 | 406 |
+| DOM nodes at Zoom to Fit | 19,089 | 19,096 |
+| Shift+wheel frame time p95 | 5.7 ms | 5.7 ms |
+
+The DOM counts grew slightly since M5 (M6 added caption and audio elements to the timeline); the frame times are the same.
+
+### P12: large media (G12)
+
+Files: 1920x1080 at 30 fps, 120 min, 3.2 GiB; 3840x2160 at 60 fps, 10 min, 1.4 GiB (both with audio, made by `videolib.large()`). Server: launcher pid 31304, server pid 23668, started fresh.
+
+| Measure | Threshold | Result |
+|---|---|---|
+| Peak sampled working set of the server process, upload + prepare (1936 samples, 250 ms) | ≤ 1,610,612,736 B (1.5 GiB) | 355,012,608 B (338.6 MiB): **pass** |
+| Seek p95 (see the source note below) | ≤ 500 ms | 52.6 ms (1080p 52.6, 2160p 27.0): **pass** |
+| JS heap after opening (forced GC) | within P9 (≤ 300 MB) | 9.2 MB: **pass** |
+| Recorded, not gated: OS lifetime peak working set | n/a | 790,425,600 B (753.8 MiB) |
+| Recorded, not gated: peak private bytes; peak FFmpeg working set | n/a | 1,522,450,432 B; 452,800,512 B (one FFmpeg process at a time) |
+| Recorded, not gated: upload / prepare time | n/a | 1080p 12.3 s / 406.6 s; 2160p 5.5 s / 88.1 s |
+
+The OS lifetime peak (753.8 MiB) is above the sampled peak, so the 250 ms sampling missed a short spike. §9.4.1 gates the sampled value; the lifetime peak is also below 1.5 GiB.
+
+**Seek source (a deviation for the reviewer).** §9.4 names the seek latency *on the proxy*. The harness records which element each click seeked, and the source was not always the proxy:
+
+| Run | File | Source seeked | Clicks measured | Seek p50 / p95 / max (ms) | Click to `seeked` p95 (ms) |
+|---|---|---|---|---|---|
+| first (`296a13e`) | long_1080p30_2h.mp4 | original file (`/file`) | 20/20 | 39.4 / 54.4 / 55.4 | 62.4 |
+| first (`296a13e`) | uhd_2160p60_10min.mp4 | original file (`/file`) | 19/20 | 197.1 / 330.6 / 330.6 | 338.1 |
+| gated (`5d58929`) | long_1080p30_2h.mp4 | original file (`/file`) | 20/20 | 37.6 / 52.6 / 63.2 | 59.7 |
+| gated (`5d58929`) | uhd_2160p60_10min.mp4 | proxy (`derivatives/proxy`) | 19/20 | 19.8 / 27.0 / 27.0 | 33.6 |
+
+Every file has a proxy (`prepare.py` makes one for every video), but Quick preview uses it only if the preparation statuses have arrived when it loads the clip. If the first draw comes before `usePrepareStatuses` returns, the slot loads `/file`, and `load()` sets the source again only when a different clip is loaded. A one-clip sequence therefore keeps the original file for the whole session. This is finding **S3-F2** below. In each run one click on the 2160p file was not measured: no seek to a new position within its window. It is left out, not counted as a pass. Every measured combination is within 500 ms. The slowest is the original 2160p60 file in the first run (p95 330.6 ms); the 1080p proxy was not measured in either run. **The reviewer may accept P12's seek result as measured, or ask for it to be measured again on the proxy after S3-F2 is fixed.**
+
+### Findings for the owner (not fixed in S3)
+
+**S3-F1: Quick preview seeks in an endless loop whenever it is paused on a video frame.** With the 4 h sequence open and nothing happening, the preview's video element fires 9056.6 `seeking` events per second and the page's main thread is 92.3 % busy (headed, 5 s after opening; 8594.4 /s and 92.7 % after the soak; headless 8646.4 /s, 92.1 %; 8-track 12273.6 /s). The cause is in `QuickPreview.tsx` (since `c41b8a5`, M5):
+- `load()` sets `el.onseeked`, which calls `sync()` while paused;
+- `sync()` sets `currentTime` to the wanted time again without checking whether the element is already there, which starts another seek.
+
+Every S3 number above was measured with this loop running: the timeline met its thresholds with the main thread already ~92 % busy. It also costs battery and CPU for any user with a paused preview.
+
+It is not fixed here. It changes accepted M5 behaviour in Quick preview, so §4.0 needs the owner's approval. The loop-seam exclusion is a different Quick Preview issue and is unchanged.
+
+Proposed fix, as a separate change with a failing test first: when paused, seek only if `|currentTime − want|` is more than about 1 ms (or: `onseeked` acts only on the not-ready → ready transition). Then measure P2–P7 and P12 again to show the effect.
+
+**S3-F2: Quick preview can keep the original file instead of the proxy** (see *Seek source* above). Also M5 code, also Quick preview, also for owner approval. Proposed fix: reload a slot's source when the clip's URL changes (the proxy becomes known), keeping the current time; a test that opens a sequence before the statuses arrive and expects the proxy.
+
+### Instrumentation overhead (X12)
+
+The same 60-step scroll was run with no probe armed: frame interval p50 / p95 / max 5.6 / 5.7 / 27.8 ms, long tasks none. With the probe armed (run medians): p95 5.7 ms, no long tasks. At this frame rate the probe's cost does not show in frame pacing. (Headless: 5.7 ms uninstrumented. 8-track: 5.7 ms.)
+
+### Errors and requests during the runs
+
+0 console errors and 0 failed requests (HTTP ≥ 400 or network errors) in all four files. Requests the browser cancelled (`net::ERR_ABORTED`) are listed apart: 34 headed, 34 headless, 29 8-track, 72 large media. In the P1–P11 files they are 7 distinct URLs: the 4 media files, 2 proxies and `/api/v2/capabilities`, which the browser cancels when the page navigates or the preview loads another range. The large-media file records only the count. They are not counted as failures.
+
+### Acceptance (S3 rows)
+
+| Row | Evidence | Status |
+|---|---|---|
+| G1–G11 | `m8-perf-headed.json` (gate), `m8-perf-headless.json` (comparison) | All pass. One P2 run maximum above 100 ms, reported above |
+| G12 | `m8-perf-large-media.json` | Memory and heap pass. Seek passes as measured, with the proxy deviation for the reviewer (S3-F2) |
+| G13 | `m8-perf-8track.json` | Diagnostic, within every threshold |
+| X12 | `overhead_uninstrumented_scroll` in each file | Recorded: no visible overhead in frame pacing |
+
+### Regression (§13.1)
+
+| Suite | Result |
+|---|---|
+| `pytest -q -rs tests` (full, at `5d58929`) | **1,687 passed, 38 skipped**, exit 0 (1,677 at the end of S2, plus the 10 harness unit tests in `test_m8_perf_harness.py` and `test_perfmem.py`). The same 38 tests are skipped (the real ASR engine, the YuNet and Silero model files, the remove_silence evidence writer) |
+| `tsc -b`, `oxlint --deny-warnings src`, `vite build` (at `5d58929`) | Pass; 0 lint warnings |
+| Vitest | **449 passed** (22 files) |
+| `tests/e2e/m8_perf_probe_check.py` | PASS headless and headed after commit 26; FAIL before it (commit 25) |
+| Browser, `phase3_m6_clip_move.py` (drag, drop, autosave) | **31/31**, 0 console errors |
+| Browser, `phase3_m6_flow.py` (timeline, tracks, save, reload) | **53/53**, 0 console errors |
+| Browser, `phase3_m6_timeline_scroll.py` (scrolling the timeline) | **10/10**, 0 console errors |
+| Browser, `phase3_m5_flow.py` (virtualised timeline, Quick preview, sequence open) | **23/23**, 0 console errors |
+
+The browser suites overwrite tracked screenshots and result files; those were restored with `git checkout`.
+
+**Not changed:**
+- no app behaviour: the only frontend change is the Q15 marks (`8e665af`);
+- no threshold;
+- the ASR lock: no re-lock before 2026-12-25 (Q4 A);
+- the Quick Preview loop-seam exclusion (S3-F1 and S3-F2 are separate, unfixed, for the owner);
+- `phase3/video-studio` (`96352a0`) and `m8/plan` (`841b1d3`);
+- no commit was amended, rebased or force-pushed;
+- `Testing123.mp4` was not processed;
+- no Reels & Shorts or Phase 4 work.
+
+**Review:** S3 is submitted for independent review. S4 has not been started.
+
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
