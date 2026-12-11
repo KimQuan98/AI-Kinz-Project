@@ -62,14 +62,23 @@ export async function signOut(retried = false): Promise<void> {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-async function request<T>(method: Method, url: string, body?: unknown, retried = false): Promise<T> {
+// perfMark (M8 S3, Q15): when given, `<perfMark>:start` and `<perfMark>:end` user-timing marks
+// bracket the JSON serialisation of the body, for the performance harness. Only the latest pair is
+// kept. Nothing else changes.
+async function request<T>(method: Method, url: string, body?: unknown, retried = false, perfMark?: string): Promise<T> {
   const headers: Record<string, string> = {}
   let payload: BodyInit | undefined
   if (method !== 'GET') headers['X-CSRFToken'] = csrfToken ?? (await fetchCsrf())
   if (body instanceof FormData) payload = body
   else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
+    if (perfMark) {
+      performance.clearMarks(`${perfMark}:start`)
+      performance.clearMarks(`${perfMark}:end`)
+      performance.mark(`${perfMark}:start`)
+    }
     payload = JSON.stringify(body)
+    if (perfMark) performance.mark(`${perfMark}:end`)
   }
   let r: Response
   try {
@@ -84,7 +93,7 @@ async function request<T>(method: Method, url: string, body?: unknown, retried =
   const data = (await r.json().catch(() => ({}))) as { error?: string }
   if (r.status === 400 && !retried && /CSRF/i.test(data.error ?? '')) {
     csrfToken = null
-    return request<T>(method, url, body, true)
+    return request<T>(method, url, body, true, perfMark)
   }
   if (!r.ok) throw new ApiError(r.status, data.error ?? `Request failed (${r.status})`, data as Record<string, unknown>)
   return data as T
@@ -269,7 +278,8 @@ export const api = {
     request<SequenceFull>('POST', `/api/v2/projects/${projectId}/sequences`, { name, ...(settings ? { settings } : {}) }),
   sequence: (id: string) => request<SequenceFull>('GET', `/api/v2/sequences/${id}`),
   saveTimeline: (id: string, body: SaveTimelineBody) =>
-    request<SaveResult>('PUT', `/api/v2/sequences/${id}/timeline`, body),
+    request<SaveResult>('PUT', `/api/v2/sequences/${id}/timeline`, body, false,
+      body.reason === 'autosave' ? 'autosave:serialise' : undefined),
   renameSequence: (id: string, name: string) =>
     request<{ sequence: SequenceSummary }>('PATCH', `/api/v2/sequences/${id}`, { name }),
   deleteSequence: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/sequences/${id}`),

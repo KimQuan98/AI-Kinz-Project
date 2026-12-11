@@ -212,6 +212,15 @@ export function TimelinePanel(props: {
     return () => ro.disconnect()
   }, [measureViewport])
   useLayoutEffect(() => { measureViewport() })
+  // M8 S3 (Q15): one user-timing mark, `tl:clips-drawn`, the first time this sequence's clips are in
+  // the DOM, for the performance harness (P1, open time). It changes nothing on screen.
+  const drawnFor = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (drawnFor.current === sequenceId || !scrollRef.current?.querySelector('.tl-clip')) return
+    drawnFor.current = sequenceId
+    performance.clearMarks('tl:clips-drawn')
+    performance.mark('tl:clips-drawn', { detail: { sequenceId } })
+  })
 
   // ── per-sequence view (zoom + scroll), restored after the first layout ──
   const [viewSid, setViewSid] = useState(sequenceId)
