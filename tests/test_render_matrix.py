@@ -370,6 +370,42 @@ def _progress(f, ref_a, ref_b, span):
     return out
 
 
+def _distance_order(f, ref_a, ref_b, span):
+    """Spatial order of the distance transition on the flat-to-ramp pair (owner request on Q-R3).
+
+    xfade's distance switches a pixel to B as soon as its A-B colour distance exceeds the remaining progress, and
+    shows the rest as a dissolve. Per 20 px block: D = its A-B distance (largest channel difference of the block
+    means of A and B; on this ramp D rises from left to right) and, per frame, "pure B" = within 8 levels of B.
+    On the far half of the ramp (D >= half the largest D) a dissolve cannot bring a block within 8 levels of B
+    inside the transition (xfade fade and dissolve on the same pair: no such block,
+    test_qr3_distance_order_check_rejects_a_dissolve), so a pure-B block there was switched by the distance
+    decision. The largest distances switch first, so the switched run grows from the right edge leftwards.
+    Checks: (a) in every frame no far block is pure B while a far block whose distance is larger by more than one
+    ramp step (one block column) is not; (b) the far half is fully switched by the last transition frame;
+    (c) the switching is a moving front: >= 2 frames show a partial switched set (neither none nor all), each in
+    distance order by (a). (a) alone would also hold for a cut, and (b) and (c) fail for a dissolve."""
+    ba, bb = rl.block_means(ref_a), rl.block_means(ref_b)
+    dist = np.abs(bb - ba).max(axis=2)
+    far = dist >= dist.max() / 2
+    step = (dist.max() - dist.min()) / (dist.shape[1] - 1)
+    d_far = dist[far]
+    cols = np.nonzero(far)[1]
+    pure = [(np.abs(rl.block_means(f[k]) - bb).max(axis=2) <= 8)[far] for k in span]
+    share = [float(p.mean()) for p in pure]
+    violations = [k for k, p in enumerate(pure)
+                  if p.any() and (~p).any() and d_far[~p].max() > d_far[p].min() + step]
+    partial = [k for k, v in enumerate(share) if 0.0 < v < 1.0]
+    rec = {"far_half_min_distance": round(float(d_far.min()), 1), "largest_distance": round(float(dist.max()), 1),
+           "ramp_step": round(float(step), 1), "far_switched_share_by_frame": [round(v, 3) for v in share],
+           "far_columns_fully_switched_by_frame": [
+               sorted(int(c) for c in set(cols) if p[cols == c].all()) for p in pure],
+           "order_violation_frames": violations, "partial_frames": partial}
+    checks = {"switched_blocks_in_distance_order": not violations,
+              "far_half_switched_by_last_frame": share[-1] == 1.0,
+              "moving_front_ge_2_partial_frames": len(partial) >= 2}
+    return rec, checks
+
+
 @pytest.mark.parametrize("ttype,fixture", [("zoomin", "flat"), ("zoomin", "bars_to_flat"),
                                            ("distance", "flat"), ("distance", "flat_to_ramp")])
 def test_qr3_proposal_zoomin_and_distance_progress(mx, ttype, fixture):
@@ -380,7 +416,8 @@ def test_qr3_proposal_zoomin_and_distance_progress(mx, ttype, fixture):
     before, pure B after, 40 frames; (2) ≥ 8 of 10 frames differ from both A and B; (3) the progress
     dA / (dA + dB) never falls by more than 0.05 and no single frame adds more than 0.35 of it (no cut);
     (4) zoomin on the bars: the centre bar widens over the zoom half (frames 0–4) to at least twice its width;
-    distance on the ramp: the share of 20 px blocks already pure B rises over ≥ 4 frames.
+    distance on the ramp: the share of 20 px blocks already pure B rises over ≥ 4 frames, and (5) the blocks that
+    the distance decision switched follow the ramp's distance order (_distance_order).
     The "flat" cases are the current R3 pair, measured for comparison; they are expected to fail (3) or (2)."""
     a_mid, b_mid = (BARS, KB) if fixture == "bars_to_flat" else (KA, RAMP) if fixture == "flat_to_ramp" else (KA, KB)
     f, st = _transition(mx, ttype, a_mid, b_mid, name=f"qr3_{ttype}_{fixture}")
@@ -409,12 +446,29 @@ def test_qr3_proposal_zoomin_and_distance_progress(mx, ttype, fixture):
         rec["pure_b_block_share"] = [round(v, 3) for v in pure_b]
         checks["pure_b_rises_over_ge_4_frames"] = _monotone(pure_b, tol=0.0) and \
             sum(1 for a, b in zip(pure_b, pure_b[1:]) if b > a) >= 4
+        order, order_checks = _distance_order(f, ref_a, ref_b, span)
+        rec["distance_order"] = order
+        checks.update(order_checks)
     rec["checks"] = checks
     save_png(f"m8-s4-qr3-{ttype}-{fixture}.png", np.concatenate([f[k] for k in span], axis=1))
     rl.record("QR3", f"{ttype}_{fixture}", rec)
     if fixture == "flat":
         return                                                          # the current pair: measured only
     assert all(checks.values()), {k: v for k, v in checks.items() if not v}
+
+
+@pytest.mark.parametrize("ttype", ["fade", "dissolve"])
+def test_qr3_distance_order_check_rejects_a_dissolve(mx, ttype):
+    """Control for _distance_order: xfade fade and dissolve on the same flat-to-ramp pair. Their aggregate pure-B
+    share also grows (from the low-distance left side), so only the spatial check can reject them."""
+    f, st = _transition(mx, ttype, KA, RAMP, name=f"qr3_order_control_{ttype}")
+    span = range(15, 25)
+    rec, checks = _distance_order(f, f[5], f[35], span)
+    pure_b = [float((np.abs(rl.block_means(f[k]) - rl.block_means(f[35])).max(axis=2) <= 8).mean()) for k in span]
+    rec.update(checks=checks, pure_b_block_share=[round(v, 3) for v in pure_b])
+    rl.record("QR3", f"distance_order_control_{ttype}", rec)
+    assert pure_b[-1] > pure_b[0], rec                  # the aggregate measure alone does not tell it apart
+    assert not all(checks.values()), rec                # the spatial order check does
 
 
 # ── R4 looks and effects (H4) ──────────────────────────────────────────────
