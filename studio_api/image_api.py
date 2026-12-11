@@ -28,7 +28,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from . import models, storage
 from . import api as core_api
-from .api import _media_dict, _media_row, _valid_id, db, err
+from .api import NOT_A_JSON_OBJECT, _media_dict, _media_row, _valid_id, db, err, json_object
 from .db import transaction, utcnow
 from .image import analysis, operations, pipeline, planner
 from .image.jobs import validate_export
@@ -106,7 +106,10 @@ def analyze_media(mid):
     if error:
         return error
     m, path = found
-    force = bool((request.get_json(silent=True) or {}).get("refresh"))
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
+    force = bool(body.get("refresh"))
     try:
         result = get_or_run_analysis(m["id"], current_owner_id(), path, force=force)
     except TimeoutError as exc:
@@ -175,7 +178,9 @@ def preview(mid):
         return error
     m, path = found
     owner = current_owner_id()
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
         plan = validate_plan(body.get("plan"), media_ok=media_checker(owner, m["project_id"]),
                              require_enabled=False)
@@ -232,7 +237,9 @@ def apply_edits(mid):
     src = _source_of(m, owner)
     if not src:
         return err("Only originals and edited versions can be edited.", 400)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
         plan = parse_plan(body, owner, m["project_id"])
     except PlanError as exc:
@@ -307,7 +314,10 @@ def rename_version(vid):
     v = _version_row(vid, owner)
     if not v:
         return err("Version not found.", 404)
-    label = (request.get_json(silent=True) or {}).get("label")
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
+    label = body.get("label")
     if not isinstance(label, str) or not 1 <= len(label.strip()) <= 120:
         return err("Label must be 1-120 characters.", 422)
     with transaction(db()):
@@ -341,8 +351,11 @@ def export_image(mid):
     src = _source_of(m, owner)
     if not src or not m["project_id"]:
         return err("Only originals and versions in a project can be exported.", 400)
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
-        opts = validate_export(request.get_json(silent=True) or {})
+        opts = validate_export(body)
     except ValueError as exc:
         return err(str(exc), 422)
     job_id = repo.create_job(db(), owner, "image.export", {"export": opts, "source_media_id": src[0]},

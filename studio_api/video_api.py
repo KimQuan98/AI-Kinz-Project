@@ -55,7 +55,8 @@ import re
 from flask import Blueprint, Response, jsonify, request, send_file
 
 from . import storage
-from .api import _emit_job, _media_row, _project_row, _removed_media_row, _valid_id, db, err
+from .api import (NOT_A_JSON_OBJECT, _emit_job, _media_row, _project_row, _removed_media_row, _valid_id, db, err,
+                  json_object)
 from .media_validation import MediaValidationError
 from .security import current_owner_id
 from .video import sequences as seqs
@@ -192,7 +193,9 @@ def create_sequence(pid):
         return err("Project not found.", 404)
     if p["kind"] not in SEQUENCE_PROJECT_KINDS:
         return err("Sequences belong to video projects.", 400)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
         name = _name(body.get("name"), "Sequence 1")
     except ValueError as exc:
@@ -262,8 +265,11 @@ def rename_sequence(sid):
     row = _sequence_or_404(sid)
     if not row:
         return err("Sequence not found.", 404)
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
-        name = _name((request.get_json(silent=True) or {}).get("name"))
+        name = _name(body.get("name"))
     except ValueError as exc:
         return err(str(exc), 422)
     seqs.rename(db(), current_owner_id(), sid, name)
@@ -285,8 +291,11 @@ def duplicate_sequence(sid):
     row = _sequence_or_404(sid)
     if not row:
         return err("Sequence not found.", 404)
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
-        name = _name((request.get_json(silent=True) or {}).get("name"), f"{row['name']} copy"[:120])
+        name = _name(body.get("name"), f"{row['name']} copy"[:120])
         doc, duration, _w = validate_timeline(json.loads(row["timeline_json"]),
                                               media_lookup(owner, row["project_id"]))
     except ValueError as exc:
@@ -322,7 +331,9 @@ def restore_revision(sid):
     row = _sequence_or_404(sid)
     if not row:
         return err("Sequence not found.", 404)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     rev, base = body.get("revision"), body.get("base_revision")
     if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (rev, base)):
         return err("revision and base_revision must be revision numbers.", 422)
@@ -607,7 +618,9 @@ def preview_plan(pid):
     row = _plan_or_404(pid)
     if not row:
         return err("Plan not found.", 404)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     try:
         res = plan_job.preview(db(), current_owner_id(), row, body.get("enabled"))
     except cutplan.PlanError as exc:
@@ -622,7 +635,9 @@ def apply_plan(pid):
     row = _plan_or_404(pid)
     if not row:
         return err("Plan not found.", 404)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     if body.get("confirm") is not True:
         return jsonify({"error": "Applying needs an explicit confirmation.", "code": "confirm_required"}), 422
     base = body.get("base_revision")
@@ -665,7 +680,9 @@ def plan_sequences(pid):
     row = _plan_or_404(pid)
     if not row:
         return err("Plan not found.", 404)
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     src = seqs.get(db(), owner, row["sequence_id"])
     try:
         made = plan_job.create_sequences(db(), owner, pid, body.get("suggestions"), src["name"])

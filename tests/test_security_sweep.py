@@ -659,12 +659,12 @@ BAD_BODIES = NON_OBJECT_BODIES + BAD_OBJECT_BODIES
 
 
 def reads_json_body(app, method: str, rule: str) -> bool:
-    """The view parses a JSON request body (directly or through video_api._json_body)."""
+    """The view parses a JSON request body (directly, or through api.json_object or video_api._json_body)."""
     import inspect
     for r in app.url_map.iter_rules():
         if r.rule == rule and method in r.methods:
             src = inspect.getsource(app.view_functions[r.endpoint])
-            return "get_json" in src or "_json_body(" in src
+            return any(k in src for k in ("get_json", "_json_body(", "json_object("))
     raise AssertionError(f"no such pair {method} {rule}")
 
 

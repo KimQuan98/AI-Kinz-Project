@@ -75,6 +75,23 @@ def err(message: str, status: int = 400):
     return jsonify({"ok": False, "error": message}), status
 
 
+NOT_A_JSON_OBJECT = "Expected a JSON object."
+
+
+def json_object():
+    """The request's JSON body if it is an object; {} when there is no body at all.
+
+    None when a body is present but is not a JSON object: invalid JSON, or an
+    array, null, string or number. The caller refuses it with 400 rather than
+    acting on defaults (M8 S1 F2: `get_json(silent=True) or {}` turned such
+    bodies into {} or crashed on .get() with a 500).
+    """
+    body = request.get_json(silent=True)
+    if body is None and not request.get_data():
+        return {}
+    return body if isinstance(body, dict) else None
+
+
 def _valid_id(v) -> bool:
     return isinstance(v, str) and bool(_HEX32.match(v))
 
@@ -194,7 +211,9 @@ def list_projects():
 @bp.post("/projects")
 def create_project():
     owner = current_owner_id()
-    body = request.get_json(silent=True) or {}
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
     name = str(body.get("name") or "").strip()
     kind = body.get("kind") or "mixed"
     if not 1 <= len(name) <= 200:
@@ -225,7 +244,10 @@ def rename_project(pid):
     owner = current_owner_id()
     if not _project_row(pid, owner):
         return err("Project not found.", 404)
-    name = str((request.get_json(silent=True) or {}).get("name") or "").strip()
+    body = json_object()
+    if body is None:
+        return err(NOT_A_JSON_OBJECT, 400)
+    name = str(body.get("name") or "").strip()
     if not 1 <= len(name) <= 200:
         return err("Project name must be 1–200 characters.")
     with transaction(db()):
