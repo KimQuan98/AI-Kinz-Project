@@ -1,4 +1,4 @@
-# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M8 S1)
+# AI Kinz: Security Model (Phases 1–3; Phase 3 up to M8 S2)
 
 AI Kinz is a **local-first** app. The server binds to `127.0.0.1` by default, and accounts are stored on this computer. Binding to localhost is not treated as protection on its own: every request is also checked for login, CSRF token and origin.
 
@@ -291,3 +291,4 @@ See `docs/PHASE1_REPORT.md` → "Remaining security risks" for the earlier list.
 | `/studio/<path>` answers 200 with the app shell for unknown paths, including traversal attempts | Low (no file outside the build folder is served) | Accepted exception (S1 review). Tested to return exactly `index.html`, or exactly the not-built page. |
 | Werkzeug development server; no login rate limit; minimum password length 6 | Low on localhost | Unchanged (PHASE1_REPORT §8). |
 | No backup is made before a migration, and the app has no backup feature | Data risk, not access | Recorded (Q14); no backup feature in M8. |
+| Open dependency advisories (M8 S2 audit, `docs/audits/m8-audit.json`): **filelock 4.2.11** in the optional ASR lock, 34 advisories (30 found by pip-audit, 4 only by the manual GitHub check), all about lock files another local account can reach; **rembg 2.0.88**, GHSA-jx9g-mfxq-7hgv, in the `rembg s` HTTP server, which AI Kinz never starts | Low on a single-user Windows machine; no AI Kinz code path found that reaches either | filelock: re-lock to 4.4.2 on or after 2026-12-25 (Q4 option A). rembg: the owner decides between upgrading the core pin to 2.0.91 and accepting. One row per advisory in `PHASE3_REPORT.md`, M8 S2. npm: 0 advisories. |

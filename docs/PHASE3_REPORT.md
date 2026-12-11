@@ -5764,6 +5764,265 @@ The tracked screenshots and result files these suites overwrite were restored af
 
 **B13 after the correction:** `test_route_specific_malformed_objects_are_refused_without_change`, `test_malformed_bodies_never_500` (corrected), `test_valid_and_empty_bodies_keep_their_behaviour` (37 controls), `test_non_object_bodies_are_refused_without_change`, `test_malformed_ids_never_500`, `test_oversized_bodies_are_refused` and `test_revision_bounds.py` all pass. B13 is submitted for independent review. S1 is not formally accepted, and S2 has not been started. The approved plan (`m8/plan`, `841b1d3`), `phase3/video-studio` (`96352a0`) and the M7 baseline are unchanged.
 
+## M8: S2 audits, scope labels, `remove_silence` and the unit inventory (implemented, awaiting independent review)
+
+S1 was formally accepted on 2026-12-11, including the B13 correction (`852a784`, `074328f`, `879d26d`) and the changed M6 assertion in `test_captions_api.py`. The same decision authorised S2 under plan revision 6 (`841b1d3`). S2 is on `m8/impl`, starting from `879d26d`. Q4 = option A applies: **the ASR lock is not regenerated before 2026-12-25**, so S2 contains no re-lock.
+
+### Commits
+
+| # | Commit | What |
+|---|---|---|
+| 1 | `ef58acd` | `tests/test_lock_asr_policy.py`, tests only, failing first: **16 failed, 2 passed** |
+| 2 | `f0438bf` | `tools/lock_asr.py`: the 14-day rule judged against the committed `HEAD` baseline (§12 step 2) |
+| 3 | `f31b53f` | `tests/test_scope_labels.py` (failing first: **3 failed, 25 passed**); the Vitest source scan; the browser scope scan |
+| 4 | `0474e26` | `capabilities.py`: `phase=4` on `text_to_video` and `image_to_image`; `subtitles` reports the libass check |
+| 5 | `4d89569` | `tests/test_remove_silence_regression.py`, tests only, failing first: **5 failed, 5 passed** |
+| 6 | `53337bc` | `remove_silence` fix 1: concat inputs in segment order (a new defect found by the test) |
+| 7 | `4f53a7d` | `remove_silence` fix 2 (Q3): pieces only around sound, overlaps merged, all-silent → copy |
+| 8 | `b16f10f` | `tools/run_audits.py` and `docs/audits/m8-audit.json` (the automated and manual audits, kept apart) |
+| 9 | `34afa12` | Unit inventory gap: a locked track refused through the Auto Edit API (new route test) |
+| 10 | `6209bce` | Test correction: the remove_silence silence parser now reads FFmpeg's real lines (see §4) |
+| 11 | this commit | This report, `SECURITY.md`, evidence files |
+
+### 1. The ASR lock's 14-day policy (J4, §12 step 2)
+
+**Failing first (`ef58acd`, against the old tool): 16 failed, 2 passed.** The 2 that passed are controls the old tool already got right: the exact legacy pair passes, and a different resolve fails. Every failure was behavioural: the old tool accepted something it must refuse, or it lacked the report field. Examples:
+- a working-copy report edited so that a young artifact looked locked was accepted;
+- a young wheel of an unchanged version (new file and hash) was accepted;
+- a young version installed first was accepted;
+- a future cutoff was accepted;
+- a later commit rewriting `baseline_commit` passed `--check`.
+
+**After the fix (`f0438bf`): 18/18 pass**, and `test_asr_lock.py` passes 5/5. The tests drive the tool through its command line (`main()`) in a throwaway git repository. Only these are replaced: the resolver, the installed set, PyPI's upload times and "today". The tool now implements:
+- (a) **the baseline is read from git.** The lock and report at `HEAD` are read with `git show`. The tool refuses to run if either differs from `HEAD`, is missing at `HEAD`, or git is unavailable;
+- (b) **a new artifact** is any change of version, file name or SHA-256. `pip freeze` no longer decides anything;
+- (c) **roots override** the frozen constraints;
+- (d) **a future `RELEASE_CUTOFF` is refused**, both when generating and with `--check`;
+- (e) **`AGE_EXCEPTIONS`:** exact entries only; a stale entry stops the tool; every entry used is recorded in the report and the lock header. The table is empty;
+- (g) **`baseline_commit` is generation provenance.** `--check` writes nothing. It verifies three things:
+  - the artifacts against a fresh resolve;
+  - that the lock and report were last changed in the same single-parent commit, whose parent is exactly `baseline_commit`;
+  - the age rule again, against the report at `baseline_commit`.
+  A report without `baseline_commit` is accepted only as `LEGACY_REPORT_BLOB = 16b5c19c0396770fb47d7af66f7e751bf096b08b`.
+
+**One addition beyond the plan text, for the reviewer.** Test 8 found it. When a regeneration moves no package, the lock text did not change, so only the report changed. The pair could then never be "last changed in the same commit", and "regenerate and commit together passes again" could not hold. The fix: the lock header now also records `Generated from the lock and report committed at <baseline_commit>`, so every generation changes both files. The legacy lock has no such line and still renders byte-identically. Generated files are written with LF, so line endings play no part.
+
+**The real repository:** `tools/lock_asr.py --check` prints "lock verified" (legacy report, real resolve against PyPI) and writes nothing.
+
+**The re-lock (§12 step 3) is not done.** `ROOTS` still pins `filelock==4.2.11`, and `RELEASE_CUTOFF` is still 2026-12-02. The audits below confirm the target is **`filelock==4.4.2`**: it is the highest patched version among the 34 advisories, and the lowest version that clears them all. It passes the 14-day rule from a cutoff of 2026-12-25 (uploaded 2026-12-10 00:55 UTC). Also recorded: `filelock 4.5.0` was uploaded 2026-12-10 at 23:09 UTC. It would also pass on 2026-12-25, but the plan's target is the lowest clearing version.
+
+### 2. The audits (J1–J4, §12), `docs/audits/m8-audit.json`
+
+**How they were run:**
+- `tools/run_audits.py` runs `pip-audit 2.10.1` from a separate audit environment (Q5), `%USERPROFILE%\.aikinz-audit\pip-audit-2.10.1`, made with `--setup`. Its `pip freeze` is in the JSON.
+- Nothing was installed into the application's `.venv`.
+- Run on 2026-12-11 at 02:59 UTC, at `4f53a7d`.
+- Every pip-audit run used both PyPI and OSV, and the two agree on every result.
+
+**Automated (the `npm` and `pip_audit` sections):**
+
+| Audit | Packages | Result |
+|---|---|---|
+| `npm audit --json`, whole tree / `--omit=dev` (npm 11.9.0, node v24.14.0) | 128 | **0 / 0** (J1) |
+| pip-audit, installed `.venv` (`--path` site-packages) | 91 | **30**, all `filelock 4.2.11`. Fixed in 4.2.12 (1) and 4.3.0 (29); the same 30 ids as plan §2.9 (J2) |
+| pip-audit, `requirements-ai.txt` (optional, not installed) | 99 resolved | **0** (J3) |
+| pip-audit, `requirements-asr.lock.txt --require-hashes --disable-pip` | 25 | **30**, the same `filelock` ids (J4) |
+
+**Method change for `requirements-ai.txt`, for the reviewer.** The file has unpinned specifiers (`torch>=2.3`, and others). The plan's `pip-audit -r requirements-ai.txt` resolves them by installing everything, several GB, into pip-audit's own temporary venv. Instead, it is resolved with `pip install --dry-run --ignore-installed --report` in the audit environment, which installs nothing. The 99 resolved pins (for example torch 2.15.0, transformers 5.27.0, diffusers 0.43.0, openai-whisper 20250625) are then audited with `--no-deps --disable-pip`. The command is recorded in the JSON.
+
+**Manual (the `manual_github_advisories` section, kept apart).** The published GitHub Security advisories were read through `GET /repos/<owner>/<repo>/security-advisories`. The date, method, each URL and "ran by" are recorded.
+- **Scope:** `filelock`, plus the 26 direct pins of `requirements.txt` and the ASR `ROOTS` that have a GitHub repository: 27 repositories, 0 errors. No re-lock was made, so no package moved.
+- **Not checked manually:** `Flask-SocketIO` and `python-socketio` (they moved to a self-hosted forge), `pydub` (no repository link), and 61 other installed packages. Each is listed by name.
+- Version ranges are compared with `packaging`. For each patched `filelock` version, the changelog entry is stored once.
+
+What the manual check found:
+- **filelock 4.2.11: 34 advisories.**
+  - **30 are pip-audit's.**
+  - **4 were found only by hand.** GHSA-wr33-425q-xc9r and GHSA-fc9f-wpf7-548x were already known to the plan. **Two are new since the plan:** GHSA-x9cq-qqfm-8972 / CVE-2026-144341 (fixed in 4.3.0; published 2026-11-22, but missing from the plan's list and from pip-audit) and GHSA-57mj-2m8m-5rrq / CVE-2026-144380 (fixed in 4.4.2; published 2026-12-10).
+  - pip-audit reports none of these 4. They are never described as detected by pip-audit, and pip-audit's result for `filelock` is not reported as complete.
+- **rembg 2.0.88: GHSA-jx9g-mfxq-7hgv**, medium, published 2026-12-09, fixed in 2.0.91. Found only by hand. **This is new.**
+- **fsspec** (GHSA-27vj-qcqg-25rc) and **PyJWT** (GHSA-ffqj-6fqr-9h24): the upstream ranges have no upper bound (`>= 0.9.0`, `>= 1.5.0`). But our versions are at or after the patched ones (fsspec 2026.9.0 ≥ 2026.6.0; PyJWT 2.15.1 ≥ 2.4.0). They are listed apart as `in_range_but_patched` and are not open rows.
+
+**The remaining advisories: one row each (§12 acceptance).** Severity is as the advisory gives it. Of the 35 rows, 6 are rated medium and 29 low.
+
+| # | Advisory | CVE | Severity (as given) | Package (locked/installed) | Fixed in | Found by | Reachable here, impact | Mitigation | Decision |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | GHSA-386w-3w6q-9c53 | CVE-2026-144405 | low | filelock 4.2.11 | 4.2.12 | pip-audit (PyPI, OSV) and manual | Not reached by any AI Kinz code path found: filelock is installed only with the optional ASR lock, used by huggingface_hub, and the ASR worker opens a local model folder (`local_files_only=True`). Impact if reached: another local account interfering with lock files | Single-user Windows machine; ASR optional; lock files only in the user's own folders | Upgrade: re-lock to filelock 4.4.2 on or after 2026-12-25 (Q4 option A); open until then |
+| 2 | GHSA-f65c-c2qh-wf3m | CVE-2026-144333 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 3 | GHSA-fmp2-7mgr-gp5h | CVE-2026-144334 | medium | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 4 | GHSA-cx2x-xp53-fq3w | CVE-2026-144335 | medium | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 5 | GHSA-qg3h-xpfc-449f | CVE-2026-144336 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 6 | GHSA-5qxg-3g64-7g62 | CVE-2026-144338 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 7 | GHSA-57mc-wxv7-332q | CVE-2026-144339 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 8 | GHSA-c7vg-7rqj-fjhq | CVE-2026-144340 | medium | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 9 | GHSA-x9cq-qqfm-8972 | CVE-2026-144341 | low | filelock 4.2.11 | 4.3.0 | **manual only** | As above | As above | As above |
+| 10 | GHSA-jcqr-c9r9-vgjh | CVE-2026-144342 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 11 | GHSA-jcf5-mpj4-xfg8 | CVE-2026-144349 | medium | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 12 | GHSA-gvhc-qmqx-22pq | CVE-2026-144350 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 13 | GHSA-69rv-9gxw-r2jh | CVE-2026-144351 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 14 | GHSA-v72p-9mx4-gh3c | CVE-2026-144352 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 15 | GHSA-hjx8-83j4-9x3q | CVE-2026-144353 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 16 | GHSA-gqj6-5294-r46r | CVE-2026-144381 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 17 | GHSA-7mx6-8qvh-pvc4 | CVE-2026-144382 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 18 | GHSA-8gxc-gmm5-cjc4 | CVE-2026-144383 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 19 | GHSA-h4mc-mqxc-5vrm | CVE-2026-144384 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 20 | GHSA-vggp-mrgc-7g8j | CVE-2026-144385 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 21 | GHSA-x3f4-g3q6-f985 | CVE-2026-144386 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 22 | GHSA-j77v-qg7h-37qr | CVE-2026-144387 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 23 | GHSA-8f2v-28m2-26xx | CVE-2026-144388 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 24 | GHSA-6hxh-7x44-pwfg | CVE-2026-144389 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 25 | GHSA-q5j8-xrw5-8mhf | CVE-2026-144391 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 26 | GHSA-f37p-fqrx-f498 | CVE-2026-144392 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 27 | GHSA-jw9g-h6rh-jp8v | CVE-2026-144393 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 28 | GHSA-fff3-xpx8-wvvv | CVE-2026-144394 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 29 | GHSA-22wc-j8c9-7gxg | CVE-2026-144395 | medium | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 30 | GHSA-6w8w-m5rc-xhvp | CVE-2026-144403 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 31 | GHSA-qhq2-c99f-cqjv | CVE-2026-144404 | low | filelock 4.2.11 | 4.3.0 | pip-audit (PyPI, OSV) and manual | As above | As above | As above |
+| 32 | GHSA-fc9f-wpf7-548x | none | low | filelock 4.2.11 | 4.3.3 | **manual only** | As above | As above | As above |
+| 33 | GHSA-wr33-425q-xc9r | none | low | filelock 4.2.11 | 4.4.2 | **manual only** | As above | As above | As above |
+| 34 | GHSA-57mj-2m8m-5rrq | CVE-2026-144380 | low | filelock 4.2.11 | 4.4.2 | **manual only** | As above | As above | As above |
+| 35 | GHSA-jx9g-mfxq-7hgv | none | medium | rembg 2.0.88 | 2.0.91 | **manual only** | Not reachable: the advisory is in the `rembg s` HTTP server's session cache; AI Kinz never starts `rembg s` and uses one shared U2Net session made under a lock (`processors.rembg_session`). Impact if reached: memory exhaustion (availability) | Not reachable; local-first app | **Owner to decide:** upgrade the core pin to rembg 2.0.91 (uploaded to PyPI 2026-12-09 18:32 UTC; core pins have no written age rule), or accept until a later upgrade |
+
+**The audit is not clean.** 35 advisories remain open, each with its source and decision above. The `filelock` rows stay open until the re-lock on or after 2026-12-25. The `rembg` row needs the owner's decision. Plan §12: the audits are re-run at S7, and the S7 result is the one judged.
+
+### 3. Scope labels (K1, K2, K3, K5, K6)
+
+**Failing first (`f31b53f`): 3 failed, 25 passed.**
+- `text_to_video` and `image_to_image` had `phase` None, not 4;
+- `subtitles` was "not_implemented", with "arrives in M7", although libass is present and M7 burns captions in.
+
+**After the fix (`0474e26`): 28/28.** The test covers:
+- all 23 ids, in the six groups of §2.10;
+- the id set equals exactly the 23;
+- `GET /api/v2/capabilities` serves the same ids;
+- only group A has phase 4;
+- every `missing` detail names what it needs;
+- no server route path contains "generat".
+
+**Changed accepted test, for the reviewer:** `tests/test_v2_api.py::test_capabilities_are_honest` (M6 S5, `847188c`) asserted the stale label itself (`subtitles == "not_implemented"`, with "M7" in the detail). It now asserts "available" or "missing", and no "arrives in M7". Its other assertions are unchanged.
+
+**One allowance beyond the plan's table, for the reviewer:** `transcription` may also be "untested". That is the S5 status for an installed engine whose package versions differ from the tested set. The plan's §2.10 lists only available/missing for it. K3's point, "never not_implemented", is asserted.
+
+**Vitest source scan** (`frontend/src/features/scopeLabels.test.ts`, 3 tests):
+- every occurrence of a §11 term, or of a not-built image feature, in `frontend/src` must be in a reviewed list, with its count and the reason it is not a control. 10 files are listed: help texts that say the app does not translate, code comments, the proxy keyframe interval, the in-session Undo tooltips, and the "Not built yet" ids. A new occurrence fails until someone reviews it;
+- the Generator prompt and Generate stay disabled, with no `onClick`;
+- `api.ts` has no generation path;
+- the not-built image cards contain no control.
+
+**Browser scan** (`tests/e2e/m8_s2_scope_scan.py`, Edge, port 5082): **14/14 checks, 0 matches over 927 enabled control names in 6 states, 0 console errors.**
+- **Video Studio:** every tab, with nothing selected, then with a video clip, an audio clip and a caption cue selected; plus every menu and dialog button.
+- **Image Studio:** its four tabs.
+- **927 enabled control names** were collected in 6 states. **0** matched a §11 or not-built term.
+- **Positive control:** an injected enabled "Add keyframe" button is caught, then removed. So a pass is not an empty scan.
+- **Generator:** prompt and Generate disabled.
+- **Model Center:** the three corrected rows show the badge the API reports (`m8-s2-model-center-generation.png`, `-video.png`).
+- 0 console errors. Every collected name, per state, is in `docs/screenshots/phase3/m8-s2-scope-scan.json`.
+
+Recorded, not a control: since `b8f0ac5` (S4 owner follow-up, accepted), **dragging** a clip onto another clip inserts it and shifts the later clips. That is drag behaviour, not an "insert-and-push edit mode" control, and no mode switch exists. `capture_screens`' `08-model-center.png` shows only the top of the page, without the capability table, so it was not regenerated.
+
+### 4. `remove_silence` (I1, Q3)
+
+**The test:** 1 kHz tone at −12 dBFS, digital silence, 30 fps frame-numbered video, H.264 + AAC.
+- **Speech cases (a)–(d)** must:
+  - match the padded-union duration per stream (video within `n` frames; audio within `n` frames plus one AAC frame);
+  - have no silence longer than `p` + 1 frame at the start or end, or `2p` + 1 frame inside;
+  - keep source frame numbers strictly increasing, each inside a kept piece.
+- **Copy cases (e), (f), (h)** must be SHA-256-identical copies.
+- **(g)** is recorded only.
+
+**Failing first (`4d89569`): 5 failed, 5 passed.**
+- **(a)–(d) all returned `False` and wrote nothing.** Cause: a **new defect, not in §2.8.** The concat graph listed every video piece before every audio piece (`[v0][v1]…[a0][a1]… concat=n=N:v=1:a=1`). Concat takes its inputs segment by segment. FFmpeg 9.0.2: "Media type mismatch … (video) and the 'Parsed_concat' filter input pad 1 (audio)", "Error linking filters". So every cut with two or more pieces failed. The old code always made a padding-only first piece for a file that starts with silence, so such a file was never cut.
+- **(e)** gave the 0.15 s, 5-frame padding-only output that §2.8 predicted (2,666 bytes).
+- **(f) and (h)** were copied. **(g)** returned `False`, with no file.
+
+**Fix 1 (`53337bc`), concat order only: 4 failed, 6 passed.** This makes each remaining defect visible on its own:
+- (b) passes;
+- (a) and (c) were 0.167 s too long: the padding-only first piece (§2.8 defect 1);
+- (d) was 4.9 s instead of 4.3 s: the 0.4 s padding-only piece, plus **0.2 s played twice**. This **proves §2.8's "possible defect 2"**, which is the plan's condition for including the merge in Q3.
+
+**Fix 2 (`4f53a7d`), Q3:**
+- pieces are built from the non-silent intervals: padded, clamped and merged;
+- a gap of 0.05 s or less is not counted as sound, the same limit as before;
+- an all-silent file keeps nothing, so the existing copy path 3 runs.
+
+**Result: 11/11** (after the test correction below).
+
+**Test correction (`6209bce`), for the reviewer.** In commits 5–7, the test's silence parser had a bug.
+- **What was wrong:** it kept every stderr line containing "silence_start". That also caught FFmpeg's `Input #0 … from '…\remove_silence0\…'` line, because the temporary path contains "silence". My first tightening, to `[silencedetect`, then matched nothing at all, because FFmpeg 9.0.2 prints `[Parsed_silencedetect_0 @ …]`.
+- **The effect:** the speech cases' edge and inner silence assertions were **vacuous** at `4f53a7d`.
+- **The fix:** the parser now takes FFmpeg's own lines. A guard test requires case (a)'s input to give exactly (0, 1.0), (2.5, 3.5) and (4.5, 6.0).
+- **What still stands:** the failing-first result (5 failed) and the fix-1 result (4 failed). Each of those failures was on the return value, a stream duration or the copy hash, which are checked before the silence assertions.
+- **Now that the assertions run, they pass on the fixed code:** (a) edges 0.15 s, inner 0.30 s; (b) inner 0.317 s (limit 0.333 s); (c) edges 0.15 s, inner 0.30 s; (d) edges 0.40 s (limit 0.433 s), inner 0.60 s (limit 0.833 s).
+
+| Case | Expected E | Output audio / video frames | Result |
+|---|---|---|---|
+| (a) silence at start, middle, end | 3.10 s | 3.100 s / 93 | cut, 2 pieces |
+| (b) tone from 0 to D | 4.30 s | 4.317 s / 129 | cut, 2 pieces |
+| (c) 0.3 s gap kept | 3.60 s | 3.600 s / 108 | cut, 2 pieces |
+| (d) p = 0.4, 0.6 s silence | 4.30 s | 4.300 s / 129 | cut, 1 merged piece |
+| (e) all silence | copy | SHA-256 equal | **behaviour change (Q3): copy instead of 0.15 s** |
+| (f) no audio | copy | SHA-256 equal | unchanged |
+| (h) no silence ≥ 0.5 s | copy | SHA-256 equal | unchanged |
+| (g) audio, no video | recorded | returns `False` | see below |
+
+**FFmpeg 9.0.2's lines, recorded** (`docs/audits/m8-s2-remove-silence.json`): a `silence_end` is reported at the end of the stream. For example, (a) gives `silence_start: 4.5` then `silence_end: 6`, and (e) gives `silence_start: 0` then `silence_end: 3`.
+
+**For the owner's decision, (g) audio without video.** It still returns `False`, as before S2. But since fix 1, FFmpeg gets further before it fails ("Stream specifier ':v' … matches no streams", after it has opened the output). So **a 0-byte output file is now left behind**, where before S2 no file was written. The plan says (g) is not changed without authorisation, so nothing was added for it. **Proposal:** remove the output file when FFmpeg fails (one line). That restores the old result. `remove_silence` has had no caller since `c99ef68`, so no user-visible flow is affected either way.
+
+### 5. Unit inventory (U1–U8, Section 7 unit layer)
+
+Counts are from `pytest --collect-only` and Vitest at this commit.
+
+| Row | Section 7 item | Tests (count) | Finding |
+|---|---|---|---|
+| U1 | Timeline maths | `test_video_timeline.py` (151, including **35** shared fixtures `01`–`35`: rounding at 29.97 fps, transitions, loops, the 4-hour and memory limits), `test_video_commands_fixtures.py` (11), `test_render_compiler.py` (36), Vitest `commands.test.ts` (80), `m5.test.ts` (12) | Covered. The plan said fixtures 01–30; there are 35 (loops added 15–35 in M6 S3) |
+| U2 | Frame snapping | `test_subtitles.py::test_frame_grid_snapping_30fps`, `_ntsc`, `test_short_cue_extended_on_the_frame_grid`, `test_round_trip_on_the_frame_grid_is_exact`; `test_cues_from_transcript.py::test_cues_snap_to_frames_and_stay_valid`, `test_snapping_moves_an_edge_by_at_most_half_a_frame`; `test_m6s3_loops.py::test_validator_snaps_loop_to_the_sample_grid`, `test_cutplan_pieces_share_boundaries_on_ntsc_grid`; Vitest `commands.test.ts` "moves linked clips together, on the frame grid", "works at 29.97 fps and stays on the frame grid" | Covered. **Correction to the plan's row:** `playheadDrag.test.ts` tests hit priority and drag thresholds, not frame snapping; `zoom.test.ts` tests zoom limits. The frontend frame-grid evidence is in `commands.test.ts` |
+| U3 | Trim bounds | Fixtures `04_handle_short`, `12_both_ends_too_short`, `14_out_past_media`; validator rejections "out before in", "out equals in", "out past media", "past 4 hours" in `test_video_timeline.py::test_rejected` | Covered |
+| U4 | Transforms | `test_render_compiler.py::test_contain_letterboxes_and_cover_crops`, `test_transform_x_is_a_fraction_of_the_output_width_as_in_m5`, `test_crop_then_rotate`; measured: `test_render_measured.py::test_crop_and_rotate`, `test_upper_track_is_on_top_with_transform_and_opacity` | Covered; H5 is extended in S4 |
+| U5 | Caption timing | `test_subtitles.py` (70: timing parse, limits, the frame grid), `test_captions_api.py` (19), `test_cues_from_transcript.py` (74); Vitest `m6s2.test.ts` (the 0.2 s minimum, the 4-hour limit, no overlap, frame-snapped add, split parts ≥ 0.2 s) | Covered. **Correction to the plan's row:** `cueChecks.test.ts` tests ticking captions for deletion, not timing; the frontend timing tests are in `m6s2.test.ts` |
+| U6 | Interpolation that exists | Transition progress: `test_render_compiler.py::test_xfade_offset_and_duration_follow_the_cut`, `test_odd_transition_lengths_split_left_shorter`, `test_audio_crossfade_extends_both_clips_and_fades_over_d`; measured `test_audio_crossfade_keeps_a_continuous_tone_level`. Fades: `test_audiograph.py::test_fades_follow_the_linear_gain`, Vitest `playback.test.ts` "gain combines clip and track dB with linear fades". Duck envelope: `test_m6s3_duck.py` (54, including `test_basic_ranges_and_ramps`, `test_overlapping_ramps_take_the_lower_gain`), `test_audiograph.py::test_ducking_follows_the_dialogue`, Vitest `m6s3.test.ts` `envelopeSteps`/`duckEnvelope` | Covered; no interpolation without a test was found. Keyframe animation: not applicable (§11) |
+| U7 | Project migrations | `test_migrations.py` (12, including `test_failed_migration_is_rolled_back`, `test_upgrade_from_phase1_database`, `test_0008_dismisses_the_older_attempts_of_deleted_renders`) | Covered. The plan said 10; there are 12 (10 functions, one parametrised) |
+| U8 | Locked tracks refuse edits | Editor: Vitest `commands.test.ts` "refuses to change a locked track", "split … skips unrelated clips on locked tracks". Auto Edit: `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`. **New in `34afa12`:** `test_auto_edit_api.py::test_locked_track_refuses_the_plan_through_the_api` | **Gap closed:** no test drove the rule through the routes. The new test passes: the plan job fails with "track 'Dialogue' is locked; unlock it to cut it", no plan is stored, and the revision, document and media are unchanged. **Recorded:** `PUT /timeline` saves whole documents and does not compare a locked track with the previous revision. Locking is enforced by the editor and by Auto Edit, which is what the row names. The browser part, K12, is S6 |
+
+### Acceptance (S2 rows)
+
+| Row | Status |
+|---|---|
+| I1 | Done: failing first, two fixes, 11/11 (after the parser correction). (g) is recorded; the 0-byte leftover is for the owner's decision |
+| J1 | npm: 0 / 0 |
+| J2 | Installed: 30 (filelock), each in its own row with its source |
+| J3 | `requirements-ai.txt`: 0 (resolved without installing; method change noted) |
+| J4 | Policy enforced and tested (18/18); the re-lock waits for 2026-12-25 (Q4 A); 34 `filelock` rows documented with their sources while the delay is in force |
+| K1, K3, K5, K6 | Done (28/28; Vitest scan; browser scan) |
+| K2 | Done for S2 (Vitest scan + browser scan) |
+| U1–U8 | Mapped; one gap closed (U8 API). U8's browser part (K12) is completed in S6 |
+
+### Regression (§13.1), at `6209bce` plus this commit's files
+
+| Suite | Result |
+|---|---|
+| `pytest -rs tests` (full, at `6209bce`) | **1,656 passed, 38 skipped**, exit 0 (19 min 19 s). S1 baseline: 1,599 passed, 37 skipped. Skips: the real ASR engine, YuNet and Silero model files (environment variables not set), and the evidence writer of `test_remove_silence_regression.py` (runs only with `AIKINZ_M8_EVIDENCE`) |
+| `tsc -b` | 0 errors |
+| `oxlint --deny-warnings` | exit 0 |
+| Vitest | 22 files, 449 passed |
+| `npm run build` | built; no tracked file changed |
+| `tools/lock_asr.py --check` | "lock verified"; nothing written |
+| Browser, `m8_s2_scope_scan.py` | 14/14, 0 console errors |
+| Browser, `capture_screens.py` | 14/14 (12 checks true, 2 uploads 201 as at baseline), 0 console errors |
+| Browser, `phase2_image_flow.py` | 11/11, 0 console errors |
+| Browser, `phase3_m4_flow.py` (Model Center) | 14/14, 0 console errors |
+| Browser, `m8_s1_signout.py` | 11/11, 0 console errors |
+
+The regression suites overwrite tracked screenshots and result files; those were restored with `git checkout`, so only the new `m8-s2-*` files are committed.
+
+**Not changed in S2:**
+- the ASR lock: no re-lock before 2026-12-25 (Q4 A);
+- the Quick Preview loop-seam race (not authorised; excluded);
+- `phase3/video-studio` (`96352a0`) and `m8/plan` (`841b1d3`);
+- no Reels & Shorts or Phase 4 work.
+
+**Review:** S2 is submitted for independent review. S3 has not been started.
+
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
 At the owner's request, the original v1 web app and the frozen PyQt6 desktop app were removed in their own commit after S1. This is not part of M6 and changes no M6 behaviour.
