@@ -579,7 +579,16 @@ class VideoProcessor:
             output_path,
         ]
         r2 = _run(cmd, timeout=600)
-        return r2.returncode == 0 and os.path.exists(output_path)
+        if r2.returncode != 0:
+            # A failed run (e.g. audio without video: there is no [0:v]) can
+            # leave an empty output behind; remove it so a failure leaves no
+            # file, as before S2.
+            try:
+                os.remove(output_path)
+            except OSError:
+                pass
+            return False
+        return os.path.exists(output_path)
 
     @staticmethod
     def auto_white_balance(input_path: str, output_path: str) -> bool:
