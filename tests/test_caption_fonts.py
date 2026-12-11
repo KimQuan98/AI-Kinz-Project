@@ -267,3 +267,71 @@ def test_ass_to_css_ratio_matches_the_font_metrics():
         meta = fonts.read_font((fonts.FONT_DIR / reg["file"]).read_bytes())
         predicted = meta["units_per_em"] / (meta["win_ascent"] + meta["win_descent"])
         assert abs(fam["ass_to_css"] / predicted - 1) < 0.01, (fam["family"], fam["ass_to_css"], predicted)
+
+
+# ── M8 S4 R11: the burn-in uses the same font files, and its fallback draws real glyphs (H13) ──────────────
+
+@pytest.fixture(scope="module")
+def burn_fx(tmp_path_factory):
+    import test_render_measured as tm
+    from PIL import Image
+    from studio_api.video import compiler, render
+    fx = tm.make_fixtures(tmp_path_factory.mktemp("m8s4fonts"))
+    blk = fx["dir"] / "black.png"
+    Image.new("RGB", (640, 360), (0, 0, 0)).save(blk)
+    fx["paths"]["0" * 32], fx["shas"]["0" * 32] = blk, render.file_sha256(blk)
+    fx["src"]["0" * 32] = compiler.Source("image", 640, 360)
+    return fx
+
+
+def _burn(fx, name, text, font, size=64):
+    """One cue burned in through the real render pipeline (640 × 360, white on black): (grey frame, work dir)."""
+    import renderlib as rl
+    import test_render_measured as tm
+    it = tm.vitem(1, "0" * 32, 0, 0, 10, fit="stretch")
+    cue = {"id": "q_1", "start_us": 0, "end_us": 333_333, "text": text}
+    st = tm.style(font=font, size=size, color="#FFFFFF", outline_px=0, position="middle")
+    out, _ = tm.render_doc(fx, tm.mkdoc([[it]], w=640, h=360, captions=[([cue], st)]), name,
+                           {"format": "mp4_h264", "captions": "burn"})
+    return rl.read_gray(out, 640, 360)[5], fx["dir"] / f"work_{name}"
+
+
+def _glyph_mask(g):
+    """The ink cropped to its bounding box, as a boolean array."""
+    import numpy as np
+    m = g > 128
+    ys, xs = np.nonzero(m)
+    return m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def test_burn_in_reads_the_caption_fonts_from_the_manifest_folder(burn_fx):
+    """The segment filter the renderer runs points libass at fonts.FONT_DIR: the folder whose files the manifest
+    hashes and /studio-assets/fonts/ serves (test_font_files_are_served_by_manifest_name_without_login)."""
+    from processors import _ffmpeg_filter_path
+    _, work = _burn(burn_fx, "fontsdir", "Hello", "Inter")
+    scripts = list(work.glob("seg*.filter"))
+    assert scripts, "no segment filter was written"
+    assert f"fontsdir={_ffmpeg_filter_path(str(fonts.FONT_DIR))}" in scripts[0].read_text(encoding="utf-8")
+    for f in manifest()["files"]:
+        assert hashlib.sha256((fonts.FONT_DIR / f["file"]).read_bytes()).hexdigest() == f["sha256"], f["file"]
+
+
+def test_burn_in_fallback_draws_the_noto_sans_sc_glyphs_not_tofu(burn_fx):
+    """Chinese text in an Inter caption: the writer switches to Noto Sans SC (a {\\fn} run) and libass draws the
+    same glyphs as a caption whose style font is Noto Sans SC (ink compared with ink). A hollow box (tofu) would
+    neither match them nor fill its inner half with strokes."""
+    import numpy as np
+    from PIL import Image
+    import renderlib as rl
+    g_fallback, _ = _burn(burn_fx, "fb_inter", "中文字幕", "Inter")
+    g_direct, _ = _burn(burn_fx, "fb_sc", "中文字幕", "Noto Sans SC")
+    a, b = _glyph_mask(g_fallback), _glyph_mask(g_direct)
+    if a.shape != b.shape:
+        b = np.array(Image.fromarray(b).resize((a.shape[1], a.shape[0])))
+    iou = float((a & b).sum() / max(1, (a | b).sum()))
+    h, w = a.shape
+    inner = float(a[h // 4:3 * h // 4, w // 8:7 * w // 8].mean())
+    rl.record("R11", "burn_in_fallback", {"iou_with_noto_sans_sc": round(iou, 3), "inner_ink_fraction": round(inner, 3),
+                                          "ink_box": [int(w), int(h)], "direct_box": list(_glyph_mask(g_direct).shape)})
+    assert iou >= 0.9, iou
+    assert inner > 0.1, inner
