@@ -541,16 +541,19 @@ class VideoProcessor:
             shutil.copy2(input_path, output_path)
             return True
 
-        # Build complex filter: trim each segment, then concat
-        v_parts, a_parts, lv, la = [], [], [], []
+        # Build complex filter: trim each segment, then concat. concat takes its
+        # inputs segment by segment ([v0][a0][v1][a1]...); listing every video
+        # piece before every audio piece fails to link for two or more pieces
+        # (M8 S2).
+        v_parts, a_parts, pairs = [], [], []
         for i, (s, e) in enumerate(keeps):
             v_parts.append(f"[0:v]trim={s:.3f}:{e:.3f},setpts=PTS-STARTPTS[v{i}]")
             a_parts.append(f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS[a{i}]")
-            lv.append(f"[v{i}]"); la.append(f"[a{i}]")
+            pairs.append(f"[v{i}][a{i}]")
 
         n = len(keeps)
         fc = (";".join(v_parts + a_parts) +
-              f";{''.join(lv)}{''.join(la)}concat=n={n}:v=1:a=1[vout][aout]")
+              f";{''.join(pairs)}concat=n={n}:v=1:a=1[vout][aout]")
 
         cmd = [
             FFMPEG, "-y", "-i", input_path,
