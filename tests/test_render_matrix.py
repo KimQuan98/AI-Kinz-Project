@@ -361,6 +361,56 @@ def test_r5_video_crop_at_an_odd_pixel_offset_keeps_the_picture_in_place(mx):
     assert abs(edge - want) <= 2, (edge, want, plan.chain)
 
 
+# S4-F2 (owner-approved): every crop compiler.geometry writes is exact, and segments cached with the old
+# crop graph are not reused.
+F2_CASES = {
+    # name: (crop, transform): the source crop, the crop to the visible part, and both
+    "source_crop": ({"l": 9 / 160, "t": 3 / 80, "r": 0.0, "b": 0.0}, None),
+    "visible_part": (None, {"scale": 1.0, "x": 0.3, "y": -0.2, "rotate": 0}),
+    "both": ({"l": 9 / 160, "t": 0.0, "r": 0.0, "b": 5 / 80}, {"scale": 1.5, "x": 0.35, "y": 0.1, "rotate": 90}),
+}
+
+
+@pytest.mark.parametrize("case", list(F2_CASES))
+def test_s4f2_every_generated_crop_is_exact(mx, case):
+    crop, tf = F2_CASES[case]
+    kw = {}
+    if crop:
+        kw["crop"] = crop
+    if tf:
+        kw["transform"] = tf
+    it = tm.vitem(1, MARKV, 0, 0, 10, **kw)
+    chain = list(compiler.geometry(it, mx["src"][MARKV], 640, 360).chain)
+    crops = [c for c in chain if c.startswith("crop=")]
+    rl.record("R5", f"s4f2_crop_filters_{case}", {"chain": chain})
+    assert len(crops) == (2 if case == "both" else 1), chain
+    assert all(c.endswith(":exact=1") for c in crops), chain
+
+
+def test_s4f2_segments_cached_with_the_old_crop_graph_are_rendered_again(mx, monkeypatch):
+    """Render with the crop graph as it was before S4-F2 (no exact=1) into the shared cache, then with the current
+    graph: no segment may be reused across the change, and the current graph is reused on a second render."""
+    real = compiler.geometry
+
+    def legacy(it, src, W, H):
+        g = real(it, src, W, H)
+        return compiler.Geometry(g.visible, tuple(c.replace(":exact=1", "") for c in g.chain), g.pad)
+
+    it = tm.vitem(1, MARKV, 0, 0, 12, crop={"l": 7 / 160, "t": 0.0, "r": 0.0, "b": 0.0})
+    doc = tm.mkdoc([[it]], w=640, h=360)
+    monkeypatch.setattr(compiler, "geometry", legacy)
+    _, old = tm.render_doc(mx, doc, "f2_cache_old")
+    monkeypatch.setattr(compiler, "geometry", real)
+    _, new = tm.render_doc(mx, doc, "f2_cache_new")
+    _, again = tm.render_doc(mx, doc, "f2_cache_again")
+    rl.record("R5", "s4f2_cache", {"old": {k: old[k] for k in ("reused", "rendered", "segment_keys")},
+                                   "new": {k: new[k] for k in ("reused", "rendered", "segment_keys")},
+                                   "again": {k: again[k] for k in ("reused", "rendered", "segment_keys")}})
+    assert new["reused"] == 0 and new["rendered"] >= 1, (old, new)
+    assert not set(old["segment_keys"]) & set(new["segment_keys"]), (old["segment_keys"], new["segment_keys"])
+    assert again["rendered"] == 0 and again["segment_keys"] == new["segment_keys"]
+
+
 @pytest.mark.parametrize("case", list(R5_CASES))
 def test_r5_marker_position_size_and_orientation(mx, case):
     tf, crop, want = R5_CASES[case]
