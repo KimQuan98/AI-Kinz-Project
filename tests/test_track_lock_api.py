@@ -7,11 +7,14 @@ this test the save route accepted any valid document, so a caller could change
 a locked track by sending a new document.
 
 The rule, against the stored (previous) revision: a track that is locked there
-must still be in the saved document with the same contents (items, or cues for
-a caption track). Refused saves answer 422 with code "track_locked" and write
-nothing. Kept: unlocking with the contents unchanged, then editing in a later
-save; renaming or hiding a locked track (the editor allows both); every edit on
-an unlocked track; and 409 for a stale base revision, as before.
+must still be in the saved document, and if it is still locked, with the same
+contents (items, or cues for a caption track). Refused saves answer 422 with
+code "track_locked" and write nothing. Kept: unlocking, then editing in a later
+save; unlocking and editing in one save (owner decision: the editor's autosave
+coalesces an Unlock and the next edit made within 1.5 s into one save, and undo
+across a lock or "keep mine" after a conflict send the same kind of document);
+renaming or hiding a locked track (the editor allows both); every edit on an
+unlocked track; and 409 for a stale base revision, as before.
 """
 from __future__ import annotations
 
@@ -92,14 +95,9 @@ def _remove_track(d, mid):
     d["tracks"] = [t for t in d["tracks"] if t["id"] != "t_v1"]
 
 
-def _edit_while_unlocking(d, mid):
-    track(d, "t_v1")["locked"] = False
-    track(d, "t_v1")["items"][0]["start_us"] = S
-
-
 EDITS = {"move a clip": _move_clip, "trim a clip": _trim_clip, "delete a clip": _delete_clip,
          "add a clip": _add_clip, "edit a cue": _edit_cue, "delete a cue": _delete_cue,
-         "remove the locked track": _remove_track, "edit while unlocking in the same save": _edit_while_unlocking}
+         "remove the locked track": _remove_track}
 
 
 @pytest.mark.parametrize("edit", list(EDITS))
@@ -127,6 +125,20 @@ def test_unlock_then_edit_in_a_later_save(locked_seq):
     r = save(u, sid, rev, doc)
     assert r.status_code == 200, r.get_json()
     assert track(current(u, sid)[1], "t_v1")["items"][0]["start_us"] == S
+
+
+def test_unlock_and_edit_in_one_save(locked_seq):
+    """An explicit unlock in the saved document lets that save change the track (owner decision)."""
+    u, sid, mid = locked_seq
+    rev, doc = current(u, sid)
+    for tid in ("t_v1", "t_c1"):
+        track(doc, tid)["locked"] = False
+    track(doc, "t_v1")["items"][0]["start_us"] = S
+    track(doc, "t_c1")["cues"][0]["text"] = "Changed"
+    r = save(u, sid, rev, doc)
+    assert r.status_code == 200, r.get_json()
+    after = current(u, sid)[1]
+    assert track(after, "t_v1")["items"][0]["start_us"] == S and track(after, "t_c1")["cues"][0]["text"] == "Changed"
 
 
 def test_edits_to_unlocked_tracks_still_save(locked_seq):
