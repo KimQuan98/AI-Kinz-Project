@@ -1,0 +1,2534 @@
+{
+ "meta": {
+  "date_utc": "2026-12-11T03:02:05+00:00",
+  "git_head": "4f53a7d97e850dcb39a2bb07480e4b08bee7bd00",
+  "machine": "Windows 11 AMD64",
+  "app_python": "3.12.10",
+  "pip_audit": "pip-audit 2.10.1",
+  "audit_environment": "%USERPROFILE%\\.aikinz-audit\\pip-audit-2.10.1",
+  "audit_environment_freeze": [
+   "boolean.py==5.0",
+   "CacheControl==0.15.0",
+   "certifi==2026.11.20",
+   "charset-normalizer==3.5.3",
+   "cyclonedx-python-lib==11.14.0",
+   "defusedxml==0.7.1",
+   "filelock==4.5.0",
+   "idna==3.22",
+   "license-expression==30.4.4",
+   "markdown-it-py==4.3.0",
+   "mdurl==0.1.2",
+   "msgpack==1.2.4",
+   "packageurl-python==0.17.6",
+   "packaging==26.4",
+   "pip-requirements-parser==32.0.1",
+   "pip_api==0.0.35",
+   "pip_audit==2.10.1",
+   "platformdirs==4.14.10",
+   "py-serializable==2.2.0",
+   "Pygments==2.21.0",
+   "pyparsing==3.3.3",
+   "requests==2.34.2",
+   "rich==15.0.0",
+   "sortedcontainers==2.4.0",
+   "tomli==2.5.0",
+   "tomli_w==1.2.0",
+   "typing_extensions==4.16.0",
+   "urllib3==2.8.0"
+  ],
+  "services": [
+   "pypi",
+   "osv"
+  ],
+  "installed_package_count": 91
+ },
+ "npm": {
+  "npm_version": "11.9.0",
+  "node_version": "v24.14.0",
+  "whole_tree": {
+   "command": "npm audit --json",
+   "exit_code": 0,
+   "vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+   },
+   "dependencies": {
+    "prod": 21,
+    "dev": 108,
+    "optional": 68,
+    "peer": 0,
+    "peerOptional": 0,
+    "total": 128
+   },
+   "advisories": {}
+  },
+  "omit_dev": {
+   "command": "npm audit --json --omit=dev",
+   "exit_code": 0,
+   "vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+   },
+   "dependencies": {
+    "prod": 21,
+    "dev": 108,
+    "optional": 68,
+    "peer": 0,
+    "peerOptional": 0,
+    "total": 128
+   },
+   "advisories": {}
+  }
+ },
+ "pip_audit": {
+  "installed": {
+   "pypi": {
+    "command": "pip-audit --path <.venv site-packages> -s pypi -f json --progress-spinner off",
+    "exit_code": 1,
+    "packages_audited": 91,
+    "skipped": [],
+    "advisory_count": 30,
+    "packages_with_advisories": [
+     {
+      "name": "filelock",
+      "version": "4.2.11",
+      "vulns": [
+       {
+        "id": "CVE-2026-144352",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-v72p-9mx4-gh3c"
+        ],
+        "description": "## Impact  Two `ReadWriteLock` callers can both acquire a write lock if the shared SQLite database advertises a write format that SQLite treats as read-only. Another account needs write access to the lock database.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The lock rejects an unsupported SQLite write format before granting a hold. [PR #979](https://github.com/tox-dev/filelock/pull/979)  ## Workaround  Restrict write access to the lock database and its directory to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-8CJFU5GI)."
+       },
+       {
+        "id": "CVE-2026-144336",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qg3h-xpfc-449f"
+        ],
+        "description": "## Impact  If another local account can create or modify a SQLite lock database, loading its schema can consume CPU past the acquisition timeout even when the lock is free. Both `ReadWriteLock` and `AsyncReadWriteLock` load the schema. Tests confirmed a finite timeout overrun.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The SQLite backend now applies tighter schema limits and checks progress more often. An existing database above those limits can raise `ValueError`. Use a dedicated lock database in a directory writable only by trusted accounts. [Fix in PR #1035](https://github.com/tox-dev/filelock/pull/1035)  ## Credits  OSS Scanner, `ANT-2026-DW94VV2H`."
+       },
+       {
+        "id": "CVE-2026-144404",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qhq2-c99f-cqjv"
+        ],
+        "description": "## Impact  On Windows, a process with read access to strict-lock claims can cause `StrictSoftFileLock.release()` to fail. A published claim can continue blocking later acquisitions after the reader closes its handle. The handle behavior was confirmed on Windows 11.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  The lock now retains the handles needed to withdraw its public claims. Release can still wait for Windows or report a cleanup failure. Restrict read access to participating accounts. On an affected version, the original holder can retry release after the reader closes its handle. [Fix in PR #989](https://github.com/tox-dev/filelock/pull/989).  ## Credits  OSS Scanner: ANT-2026-FZQZV3HB."
+       },
+       {
+        "id": "CVE-2026-144391",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-q5j8-xrw5-8mhf"
+        ],
+        "description": "## Impact  On POSIX, a new `StrictSoftFileLock` sentinel can inherit group or other write permission. An account with that access can change the sentinel so that a `SoftFileLock` client enters the protected section while the strict lock remains held. This affects applications sharing a path between strict and legacy soft locks.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now removes group and other write permission when creating strict sentinels and claims. Existing files retain their permissions. Use a private lock directory. If another account had write access to an existing sentinel, stop all clients and replace the sentinel before reusing the path. [Fix in PR #985](https://github.com/tox-dev/filelock/pull/985).  ## Credits  Reported by the filelock scanner: ANT-2026-IHP04UFY."
+       },
+       {
+        "id": "CVE-2026-144393",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jw9g-h6rh-jp8v"
+        ],
+        "description": "## Impact  On POSIX, `SoftReadWriteLock` can accept a protocol directory whose owner it trusts but whose permissions allow another account to write. In a shared sticky lock location, an account with control over such a directory can cause two processes to hold write locks concurrently without a compromise notification.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now checks the ownership and permissions of every protocol directory against the sticky lock parent and rejects unsafe trees. Use a private lock directory. If an unsafe tree already exists, stop all clients before removing it and letting filelock recreate it. [Fix in PR #988](https://github.com/tox-dev/filelock/pull/988).  ## Credits  OSS Scanner: ANT-2026-UHV8G0TA."
+       },
+       {
+        "id": "CVE-2026-144386",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-x3f4-g3q6-f985"
+        ],
+        "description": "## Impact  A `SoftReadWriteLock` heartbeat can overwrite the beginning of an unrelated file with holder-record data. This requires a shared directory where another account can rename entries and a filesystem that reuses inode numbers. The overwrite was confirmed on ext4.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The heartbeat verifies the holder token on the open descriptor before writing. A mismatch marks the hold as lost. The fix does not protect a lock directory that another account can replace. [PR #982](https://github.com/tox-dev/filelock/pull/982)  ## Workaround  Keep the lock and its records in a directory where only trusted accounts can rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-CC0VMGLC)."
+       },
+       {
+        "id": "CVE-2026-144385",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-vggp-mrgc-7g8j"
+        ],
+        "description": "## Impact  Two `ReadWriteLock` callers can both enter write critical sections if another account can modify their shared SQLite lock database. The overlap can occur when the database changes to write-ahead logging (WAL) while acquisition is waiting.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. After beginning the transaction, the lock checks SQLite's active journal mode and refuses a WAL transaction. [PR #980](https://github.com/tox-dev/filelock/pull/980)  ## Workaround  Restrict write access to the lock database and its directory to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-HQPO34NX)."
+       },
+       {
+        "id": "CVE-2026-144333",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f65c-c2qh-wf3m"
+        ],
+        "description": "## Impact  If another local account can write to a `StrictSoftFileLock` claims directory, a crowded directory can delay nonblocking and timed acquisitions and increase the caller's memory use. The effect concerns availability of that shared lock.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Acquisition now limits how many records it examines. A crowded directory can still cause a timeout or a `SoftFileLockProtocolError`; the `claims` inspection property still enumerates all public claims. Restrict write access to the claims directory and its parent. [Fix in PR #1040](https://github.com/tox-dev/filelock/pull/1040)  ## Credits  OSS security report, ANT-2026-Q3X5FCZO."
+       },
+       {
+        "id": "CVE-2026-144382",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-7mx6-8qvh-pvc4"
+        ],
+        "description": "## Impact  A Linux user namespace can report the same overflow UID for unrelated host accounts. When the namespace shares a sticky lock directory with the host, `SoftReadWriteLock` can accept another account's protocol tree as trusted and admit a reader while a writer holds the lock.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The ownership check rejects an ambiguous overflow UID instead of treating matching numeric IDs as proof of ownership. [PR #977](https://github.com/tox-dev/filelock/pull/977)  ## Workaround  Use a lock directory with a verified, mapped owner where untrusted accounts cannot supply or replace the protocol tree.  ## Credits  Reported by OSS Scanner (ANT-2026-50TKW02X)."
+       },
+       {
+        "id": "CVE-2026-144335",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-cx2x-xp53-fq3w"
+        ],
+        "description": "## Impact  On POSIX, an `AsyncReadWriteLock` constructor failure could prevent a forked child from resetting unrelated locks, including locks in private directories. The process had to retain the failed construction and then fork. A local account able to populate an optional lock path could cause the initial failure. Overlapping holds were demonstrated only when the child reused an active SQLite lock before exec, an unsupported operation.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The wrapper now registers for fork cleanup after construction succeeds. Keep optional lock paths in trusted directories. On the affected release, restart the process before forking after a retained constructor failure. Children must still exec or exit before using an inherited active SQLite lock. [Fix in PR #1031](https://github.com/tox-dev/filelock/pull/1031)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-M5X2RGHK`."
+       },
+       {
+        "id": "CVE-2026-144342",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcqr-c9r9-vgjh"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a shared strict-lock claims directory can delay a later `StrictSoftFileLock` acquisition beyond its timeout. This requires an aged private record left by an interrupted acquisition. The observed effect was a delayed acquisition.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Windows acquisitions now validate private records and leave them in place. Restrict read access through the directory and inherited file ACLs. Repeated interruptions can accumulate records and slow scans. Stop all users of the lock before manually cleaning up stale private records. [Fix in PR #1045](https://github.com/tox-dev/filelock/pull/1045)  ## Credits  Found during maintainer review of PR #989: `REVIEW-989-private-reclaim`."
+       },
+       {
+        "id": "CVE-2026-144350",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gvhc-qmqx-22pq"
+        ],
+        "description": "## Impact  On POSIX filesystems with atomic name exchange, `SoftFileLock` can misidentify an active recovery record as abandoned. If another local account can create markers in the shared sticky lock directory, racing recoveries can let two holders enter the same critical section.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Recovery leaves a break record in place while the process identified by its name is running. PID reuse can therefore delay cleanup. [PR #974](https://github.com/tox-dev/filelock/pull/974)  ## Workaround  Keep the lock in a directory writable only by trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-01PM0HYF)."
+       },
+       {
+        "id": "CVE-2026-144395",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-22wc-j8c9-7gxg"
+        ],
+        "description": "## Impact  On POSIX, another account with rename access in a shared, non-sticky lock directory can redirect a SQLite-backed `ReadWriteLock` operation to a file writable by the locking process. A cross-account overwrite was confirmed on Linux. The affected setup also required a victim-owned directory that the other account could previously read.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now creates the final database link inside a fresh owner-only directory, verifies its permissions and requires the link to exist when SQLite opens it. Upgrade every process sharing the database before resuming operations. Until then, keep its parent writable only by the locking account or use a sticky shared parent. [Fix in PR #1096](https://github.com/tox-dev/filelock/pull/1096).  ## Credits  OSS Scanner: ANT-2026-XYOWG885."
+       },
+       {
+        "id": "CVE-2026-144403",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6w8w-m5rc-xhvp"
+        ],
+        "description": "## Impact  On POSIX, a `StrictSoftFileLock` holder and a soft-lock client using the same path could both enter their critical sections if another account owned the sentinel in a shared sticky directory. This compromises mutual exclusion during a mixed-client migration. The report established overlapping holds.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Strict acquisition now refuses a sentinel owned by an untrusted account. Use a directory writable only by the participating account, or use strict clients consistently. Where a shared sticky directory is required, provision the sentinel under the locking account or directory owner before adding clients. [Fix in PR #992](https://github.com/tox-dev/filelock/pull/992)  ## Credits  OSS Scanner: ANT-2026-DYZMWIDJ (mixed strict/soft variant)."
+       },
+       {
+        "id": "CVE-2026-144353",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-hjx8-83j4-9x3q"
+        ],
+        "description": "## Impact  A `ReadWriteLock` database can retain an untrusted SQLite journal after its directory changes from shared to private. Opening the database can delete an unrelated file that the locking account has permission to read and remove. Changing directory permissions does not remove existing journals.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. When SQLite side files are present, the lock opens the database through a private hard link. [PR #976](https://github.com/tox-dev/filelock/pull/976)  ## Workaround  Before upgrading, use a fresh private lock directory and database. Coordinate the move with all participants while no lock is held.  ## Credits  Reported by OSS Scanner (ANT-2026-J39GB53S)."
+       },
+       {
+        "id": "CVE-2026-144340",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-c7vg-7rqj-fjhq"
+        ],
+        "description": "## Impact  Concurrent `AsyncSoftReadWriteLock` waits could occupy every worker in the default executor and delay the release of an unrelated private lock in the same process. This requires enough simultaneous waits and a workload that uses lock paths another account can influence, such as a group-writable, non-sticky directory.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Each soft reader/writer wrapper now has a worker of its own by default. If the application supplies a shared executor, keep a worker available for releases. Limit concurrent waits and keep lock directories private or use appropriately protected sticky directories. [Fix in PR #1073](https://github.com/tox-dev/filelock/pull/1073)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-O69ASZD0`."
+       },
+       {
+        "id": "CVE-2026-144394",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fff3-xpx8-wvvv"
+        ],
+        "description": "## Impact  On Linux, two processes can both hold a `SoftReadWriteLock` write lock after its protocol directory is removed while a lock instance remains alive. This requires another account able to replace directories in the shared location and filesystem reuse of a previously trusted inode number. The overlap was confirmed on ext4, without a compromise notification.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now checks ownership and permissions each time it opens a protocol directory. Keep the lock tree in place while lock instances are in use. If the tree must be removed, stop the processes that used it before resuming lock operations. [Fix in PR #988](https://github.com/tox-dev/filelock/pull/988).  ## Credits  OSS Scanner: ANT-2026-STIBT5PU."
+       },
+       {
+        "id": "CVE-2026-144349",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcf5-mpj4-xfg8"
+        ],
+        "description": "## Impact  On POSIX, `ReadWriteLock` can remove empty directories from an unrelated directory owned by the locking account. This requires a shared parent without the sticky bit where another local account can rename directories. The confirmed impact is confined to empty directories.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Cleanup verifies that it removed a link to the lock database before removing directories. An interrupted acquisition can leave an empty directory behind without blocking future acquisitions. [PR #973](https://github.com/tox-dev/filelock/pull/973)  ## Workaround  Use a parent directory where untrusted accounts cannot rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-KHP4PR98)."
+       },
+       {
+        "id": "CVE-2026-144387",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-j77v-qg7h-37qr"
+        ],
+        "description": "## Impact  An account with write access to a `SoftReadWriteLock` generation directory can keep an acquisition scanning beyond its timeout and consume CPU. The overrun was confirmed during write acquisition.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. Each generation scan now has a work limit so acquisition can check its deadline between scans. A scan already in progress can still delay the timeout. [PR #981](https://github.com/tox-dev/filelock/pull/981)  ## Workaround  Restrict write access to the lock's generation directory and its parent to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-9RZ0TW4O)."
+       },
+       {
+        "id": "CVE-2026-144405",
+        "fix_versions": [
+         "4.2.12"
+        ],
+        "aliases": [
+         "GHSA-386w-3w6q-9c53"
+        ],
+        "description": "## Summary  On Unix, `FileLock` locks a regular file that already exists at the lock path, including one another local account created. Under a sticky directory such as `/tmp` that account owns the file and may remove it while a process holds the lock. The next process to acquire the lock creates and locks a new file at the same path, so two processes hold the same exclusive lock.  [oss-security-shopify](https://github.com/oss-security-shopify) reported this through private vulnerability reporting as `GHSA-386w-3w6q-9c53`, received on 17 November 2026.  ## Affected area  Acquisition of the native Unix lock, `UnixFileLock`, which `FileLock` names where `fcntl` is available.  ## Attacker-controlled input  Another local account must be able to create the lock file before the victim does, in a sticky directory both can write, and must know or guess the lock path. It does not need access to the resource the lock protects, and it does not need to win a race: it removes the file at any time during a hold.  ## Affected code  In 4.2.11, [`_open_lock_file`](https://github.com/tox-dev/filelock/blob/554c37b565dba0e0a5a92e4064cefc057a309da4/src/filelock/_unix.py#L127-L152) opens an existing file when the exclusive create fails, and [`_finalize_locked_fd`](https://github.com/tox-dev/filelock/blob/554c37b565dba0e0a5a92e4064cefc057a309da4/src/filelock/_unix.py#L178-L185) records the hold after checking only that the file still has a link.  ## Mechanism  1. The attacker creates the lock file with mode `0666` in a sticky directory. 2. The victim's exclusive create fails with `EEXIST`, or with `EACCES` where the kernel protects files in sticky directories ([`fs.protected_regular`](https://www.kernel.org/doc/html/latest/admin-guide/sysctl/fs.html#protected-regular)). Both paths reach `_open_existing_lock_file`, which opens the attacker's file without `O_CREAT`. [#317](https://github.com/tox-dev/filelock/pull/317) added the `EACCES` path in 3.13.2. 3. The victim takes [`flock`](https://man7.org/linux/man-pages/man2/flock.2.html) on that file. `_finalize_locked_fd` sees `st_nlink == 1` and records the hold. Nothing compares `st_uid` with the caller's user ID. 4. The attacker unlinks the file. The sticky bit lets a file's owner remove it ([`unlink(2)`](https://man7.org/linux/man-pages/man2/unlink.2.html), `EPERM`). The victim's `flock` stays on the unlinked inode. 5. A second process creates a new file at the path with `O_CREAT | O_EXCL`, takes `flock` on the new inode and enters the protected section while the first is still in it.  Out of scope: a lock file the caller created, which other accounts cannot remove under a sticky directory; a directory without the sticky bit that other accounts can write, where any of them can remove any file ([the directory boundary](https://py-filelock.readthedocs.io/en/latest/concepts.html#the-directory-boundary)); Windows; the soft locks, which already refuse a coordination directory of another account.  ## Reproduction and evidence  Run on Linux 7.3.3 (Fedora 45) in a user namespace that maps three user IDs: 1001 as the attacker and 1002 for both victim processes. Each victim holds the lock for 4 seconds and waits at most 2 seconds for it.  Control, 4.2.11, the attacker leaves the file in place. The second process times out:  ```text lock file: owner uid 1001, mode 666 directory: mode 1777 first entered 10:57:44 filelock._error.Timeout: The file lock '/mnt/shared/app.lock' could not be acquired. second exit status: 1 first left 10:57:48 ```  4.2.11 (commit `554c37b5`), the attacker removes the file 1.5 seconds into the first hold. Both processes are inside from 10:47:01 to 10:47:04:  ```text lock file: owner uid 1001, mode 666 directory: mode 1777 first entered 10:47:00 uid 1001 removed the lock file second entered 10:47:01 first left 10:47:04 second left 10:47:05 second exit status: 0 ```  3.13.1, the release before #317, refuses the file, so the first process never holds it:  ```text PermissionError: [Errno 13] Permission denied: '/mnt/shared/app.lock' ```  With the fix (commit `4536f7da`), the first process is refused:  ```text PermissionError: [Errno 13] lock file belongs to uid 1001, not to this process's account or the directory's owner: '/mnt/shared/app.lock' ```  ## Attack sequence  ```mermaid sequenceDiagram     participant A as Attacker (uid 1001)     participant P as /tmp/app.lock     participant V1 as Victim process 1     participant V2 as Victim process 2     A->>P: create file, mode 0666     V1->>+P: open existing file, flock inode 1     P-->>V1: lock held     rect rgb(255, 214, 214)     A->>P: unlink (owner under sticky directory)     V2->>+P: O_CREAT | O_EXCL creates inode 2, flock     P-->>V2: lock held while process 1 still holds inode 1     end     deactivate P     deactivate P     rect rgb(216, 243, 220)     V1->>P: fixed: fstat shows another owner     P-->>V1: PermissionError, no hold     end ```  ## Reproducer files  Written for this advisory; the report's cross-account steps were not run by the reporter. Install the release to test into a directory, then run from the directory holding both files. It needs `unshare` with subordinate user IDs and no root:  ```text uv pip install --target site \"filelock==4.2.11\" unshare --map-auto --map-root-user --setgroups allow -m sh run.sh \"$PWD/site\" \"$PWD/holder.py\" unlink ```  Pass `control` in place of `unlink` to leave the file in place.  **`holder.py`**  ```python import sys import time  from filelock import FileLock  with FileLock(sys.argv[2], timeout=float(sys.argv[3])):     print(sys.argv[1], \"entered\", time.strftime(\"%X\"), flush=True)     time.sleep(4) print(sys.argv[1], \"left\", time.strftime(\"%X\"), flush=True) ```  **`run.sh`**  ```sh # usage: unshare --map-auto --map-root-user --setgroups allow -m sh run.sh <site-dir with filelock> <holder.py> control|unlink set -u mount -t tmpfs tmpfs /mnt cp -r \"$1\" /mnt/site; cp \"$2\" /mnt/holder.py; chmod -R a+rX /mnt mkdir /mnt/shared; chmod 1777 /mnt/shared lock=/mnt/shared/app.lock as() { uid=$1; shift; setpriv --reuid \"$uid\" --regid \"$uid\" --clear-groups \"$@\"; } hold() { as 1002 env PYTHONPATH=/mnt/site PYTHONDONTWRITEBYTECODE=1 python3 /mnt/holder.py \"$1\" \"$lock\" 2; } as 1001 sh -c \"umask 000; : > $lock\" stat -c 'lock file: owner uid %u, mode %a' \"$lock\"; stat -c 'directory: mode %a' /mnt/shared hold first & sleep 1.5 if [ \"$3\" = unlink ]; then as 1001 rm \"$lock\" && echo \"uid 1001 removed the lock file\"; fi hold second; echo \"second exit status: $?\" wait ```  ## Impact  Two cooperating processes run the protected section at the same time, so whatever the application guards with the lock can be written twice or left inconsistent. The attacker gains no access to that resource and no code execution. What the overlap costs depends on the application and is not established here.  Reproducibility: moderate. The steps are deterministic and need no race, but they need a second local account and a lock path in a sticky directory that the attacker creates first.  Real-world exposure: niche. Most applications keep locks in a directory only their own account writes. A lock at a fixed path in `/tmp` on a host with other local accounts is the exposed setup, and the documentation named `/tmp` as a suitable sticky directory.  Severity: 2.5 (Low), `CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:N`.  - `AV:L`: the attacker needs a local account on the host. - `AC:H`: the attack depends on conditions the attacker does not control. The application must keep its lock at a predictable path in a shared sticky directory, and the attacker must create the file before any victim does. - `PR:L`: an unprivileged account suffices. - `UI:N`: no user action is needed. - `S:U`: the effect stays within the application using the lock. - `C:N`: nothing is disclosed. - `I:L`: the overlap can corrupt what the lock guards, but the attacker does not choose what is written. The evidence does not show more, so the lower value applies. - `A:N`: before this flaw the same attacker could already delay victims by holding the lock.  ## Versions tested  Reproduced on 3.13.2, 3.20.3, 4.0.0 and 4.2.11. Not reproduced on 3.13.1, which raises `PermissionError`. Releases between those tested were not run.  [PR #968](https://github.com/tox-dev/filelock/pull/968) makes `UnixFileLock` raise `PermissionError` for a lock file under a sticky directory that belongs to neither the caller's account nor the directory's owner. The check runs on the opened file once the lock is taken, and it is the rule `StrictSoftFileLock` and `SoftReadWriteLock` already apply to their coordination directories.  ## Known mitigation  Keep the lock file in a directory that only the accounts using the lock can write. Where the lock has to live in a shared sticky directory, have the directory's owner create the file before any other account can.  ## Affected release  - [x] 4.2.11 - [x] 4.0.0 - [x] 3.20.3 - [x] 3.13.2 - [ ] 3.13.1  ## Credits  [oss-security-shopify](https://github.com/oss-security-shopify), `GHSA-386w-3w6q-9c53`."
+       },
+       {
+        "id": "CVE-2026-144383",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8gxc-gmm5-cjc4"
+        ],
+        "description": "## Impact  An async lock can lose mutual exclusion after executor submission raises during release. A thread pool may already have queued the release. If the application reuses the same lock instance, that release can run during a later hold and allow another process to enter. On Linux, a local account sharing the application’s process and thread quota could trigger the submission failure.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Async exclusive and reader/writer locks now cancel a queued backend call when submission fails, or settle its result if it already started. Isolate the application’s thread allowance from untrusted accounts. On an affected version, stop work that depends on the lock and restart the process after a submission failure. [Fix in PR #986](https://github.com/tox-dev/filelock/pull/986).  ## Credits  Reported in the filelock scan as ANT-2026-BZ7APGNK."
+       },
+       {
+        "id": "CVE-2026-144384",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-h4mc-mqxc-5vrm"
+        ],
+        "description": "## Impact  On Linux, a soft lock can mistake a live holder for a stale one when the locking processes see a `/proc` mount from a different PID namespace. If the same numeric PID identifies an unrelated process in that namespace, changes to that process can allow two holders into the protected section at the same time.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade all processes sharing the lock to 4.3.0 or later. Configure each process’s `/proc` mount to match its PID namespace.  Filelock now uses PID-based liveness checks when the mount cannot supply a reliable process start token. In that configuration, PID reuse can leave a dead holder’s marker in place until its configured lifetime expires or an operator verifies that the lock is abandoned and clears it. [Fix in PR #983](https://github.com/tox-dev/filelock/pull/983).  ## Credits  OSS Scanner: ANT-2026-3MQM64BY."
+       },
+       {
+        "id": "CVE-2026-144389",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6hxh-7x44-pwfg"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a stale soft-lock marker can delay recovery beyond the caller’s acquisition timeout. This affects `SoftFileLock`, `MarkerSoftFileLock` and `SoftFileLease` when another process holds a read-handle opportunistic lock on the stale marker.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now bounds the wait for the stale-marker rename and treats a canceled rename as contention. A single attempt, including a nonblocking one, can still spend roughly half a second in that rename. Restrict read access to the marker through its parent directory’s ACL. [Fix in PR #984](https://github.com/tox-dev/filelock/pull/984).  ## Credits  Reported by the filelock scanner: ANT-2026-82MUV4ZM."
+       },
+       {
+        "id": "CVE-2026-144392",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f37p-fqrx-f498"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to an idle `StrictSoftFileLock` sentinel can delay acquisition beyond the requested timeout. A Windows opportunistic lock (oplock) on the sentinel can keep the caller’s thread waiting inside the operating system, including during a nonblocking acquisition.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now opens the sentinel without waiting for an outstanding oplock break, letting the caller handle contention, cancellation and timeouts. Restrict sentinel read access to participating accounts. This fix covers opening the sentinel during acquisition. [Fix in PR #987](https://github.com/tox-dev/filelock/pull/987).  ## Credits  Reported in the filelock scan as ANT-2026-9GI58YA1."
+       },
+       {
+        "id": "CVE-2026-144351",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-69rv-9gxw-r2jh"
+        ],
+        "description": "## Impact  During stale-marker recovery, `SoftFileLock` can admit two holders if another account can create entries in a shared sticky lock directory. This requires a POSIX filesystem that supports atomic name exchange. An affected caller can enter a critical section while its peer still holds the lock.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Recovery keeps foreign-owned records away from the public lock path. [PR #975](https://github.com/tox-dev/filelock/pull/975)  ## Workaround  Keep the lock in a directory writable only by trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-5VU02NND)."
+       },
+       {
+        "id": "CVE-2026-144339",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-57mc-wxv7-332q"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a native lock file can delay a nonblocking or short-timeout `FileLock` acquisition. With `AsyncFileLock(run_in_executor=False)`, the delay also blocks unrelated tasks on the event loop. The default executor keeps the loop responsive but an acquisition can still miss its own deadline on the affected release.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The acquisition loop now treats an oplock conflict as contention immediately. Nonblocking calls can raise `Timeout` even if the file becomes available shortly afterward. Restrict lock-file read access to trusted accounts and retain the default async executor. [Fix in PR #1033](https://github.com/tox-dev/filelock/pull/1033)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-F0PRXOX0`."
+       },
+       {
+        "id": "CVE-2026-144334",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fmp2-7mgr-gp5h"
+        ],
+        "description": "## Impact  On Windows, a local account allowed to create drive-root directories can influence the owner identity recorded by `SoftFileLock` and `MarkerSoftFileLock`, including for locks in a private directory. If the holder dies, later processes can mistake the dead owner's marker for a remote hold and leave the lock unavailable.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Windows now skips the Linux PID-namespace probe. Use the native Windows `FileLock` where suitable. For an existing stranded marker, verify that the holder has exited before using `break_lock()`. A finite lifetime can also expire a live holder. [Fix in PR #1036](https://github.com/tox-dev/filelock/pull/1036)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-K9PQD1EN`."
+       },
+       {
+        "id": "CVE-2026-144338",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-5qxg-3g64-7g62"
+        ],
+        "description": "## Impact  On POSIX, another account with write access to the parent directory of a SQLite lock database can make `ReadWriteLock` initialization and acquisition run past their requested timeout, even when the lock is free. `AsyncReadWriteLock` constructs the same backend on the event-loop thread, so a slow initialization can also delay other tasks.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Dead-holder cleanup now checks a 50 ms budget between directory entries and can resume on a later connection. An individual filesystem operation can exceed that budget, and unvisited links can remain. Keep the database in a directory writable only by trusted accounts. A sticky bit still permits new directory entries. [Fix in PR #1096](https://github.com/tox-dev/filelock/pull/1096)  ## Credits  November 18, 2026 filelock security review: ANT-2026-W2TXGKZX."
+       },
+       {
+        "id": "CVE-2026-144381",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gqj6-5294-r46r"
+        ],
+        "description": "## Impact  In a group-writable directory without the sticky bit, `StrictSoftFileLock` can mistake an unrelated directory owned by the locking account for its coordination directory. It can change that directory's permissions and create a claims directory inside it, disrupting access for other users.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The lock checks the claims directory and its entries before changing permissions. [PR #978](https://github.com/tox-dev/filelock/pull/978)  ## Workaround  Use a trusted parent directory where other accounts cannot rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-8ERL4V7J)."
+       },
+       {
+        "id": "CVE-2026-144388",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8f2v-28m2-26xx"
+        ],
+        "description": "## Impact  On Unix, temporary-directory exhaustion during filelock import can disable a safeguard in `StrictSoftFileLock` publication. A local account with rename access to entries in a shared, non-sticky lock directory can gain read access to a file on the same filesystem. The confirmed case involved a world-readable file whose enclosing directory prevented access.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  An environmental failure during the capability check now preserves the runtime’s advertised support for linking without following symlinks. Filelock can refuse acquisition if the runtime cannot honor that option. Use a lock directory whose entries and ancestors other accounts cannot rename, and restrict read permission on sensitive files. [Fix in PR #990](https://github.com/tox-dev/filelock/pull/990).  ## Credits  OSS Scanner: ANT-2026-E88H6SCI."
+       }
+      ]
+     }
+    ],
+    "stderr_tail": []
+   },
+   "osv": {
+    "command": "pip-audit --path <.venv site-packages> -s osv -f json --progress-spinner off",
+    "exit_code": 1,
+    "packages_audited": 91,
+    "skipped": [],
+    "advisory_count": 30,
+    "packages_with_advisories": [
+     {
+      "name": "filelock",
+      "version": "4.2.11",
+      "vulns": [
+       {
+        "id": "CVE-2026-144395",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-22wc-j8c9-7gxg"
+        ],
+        "description": "filelock: ReadWriteLock can overwrite victim-owned files through a directory swap"
+       },
+       {
+        "id": "CVE-2026-144405",
+        "fix_versions": [
+         "4.2.12"
+        ],
+        "aliases": [
+         "GHSA-386w-3w6q-9c53"
+        ],
+        "description": "FileLock on Unix lets two processes hold one lock after another user removes the lock file"
+       },
+       {
+        "id": "CVE-2026-144339",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-57mc-wxv7-332q"
+        ],
+        "description": "filelock: Read-handle oplock stalls unrelated async tasks on Windows"
+       },
+       {
+        "id": "CVE-2026-144338",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-5qxg-3g64-7g62"
+        ],
+        "description": "filelock: Shared-directory entries delay read-write locks beyond timeout"
+       },
+       {
+        "id": "CVE-2026-144351",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-69rv-9gxw-r2jh"
+        ],
+        "description": "filelock: SoftFileLock recovery can admit two holders through a foreign-owned record"
+       },
+       {
+        "id": "CVE-2026-144389",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6hxh-7x44-pwfg"
+        ],
+        "description": "filelock: Windows read-handle oplock holds stale soft-lock recovery past timeout"
+       },
+       {
+        "id": "CVE-2026-144403",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6w8w-m5rc-xhvp"
+        ],
+        "description": "filelock: Mixed strict and soft locks can overlap after foreign sentinel removal"
+       },
+       {
+        "id": "CVE-2026-144382",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-7mx6-8qvh-pvc4"
+        ],
+        "description": "filelock: Linux overflow UID can admit attacker-owned lock trees"
+       },
+       {
+        "id": "CVE-2026-144388",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8f2v-28m2-26xx"
+        ],
+        "description": "filelock: Temporary-directory exhaustion can expose files through strict lock publication"
+       },
+       {
+        "id": "CVE-2026-144383",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8gxc-gmm5-cjc4"
+        ],
+        "description": "filelock: Failed async release can unlock under a later holder"
+       },
+       {
+        "id": "CVE-2026-144340",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-c7vg-7rqj-fjhq"
+        ],
+        "description": "filelock: Untrusted lock waits can stall release of private async locks"
+       },
+       {
+        "id": "CVE-2026-144335",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-cx2x-xp53-fq3w"
+        ],
+        "description": "filelock: Failed async lock construction disables fork resets for other locks"
+       },
+       {
+        "id": "CVE-2026-144392",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f37p-fqrx-f498"
+        ],
+        "description": "filelock: Read-only oplock can hold strict lock acquisition past its timeout"
+       },
+       {
+        "id": "CVE-2026-144333",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f65c-c2qh-wf3m"
+        ],
+        "description": "filelock: Planted claims delay bounded StrictSoftFileLock acquires"
+       },
+       {
+        "id": "CVE-2026-144394",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fff3-xpx8-wvvv"
+        ],
+        "description": "filelock: SoftReadWriteLock admits overlapping writers after directory inode reuse"
+       },
+       {
+        "id": "CVE-2026-144334",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fmp2-7mgr-gp5h"
+        ],
+        "description": "filelock: Planted Windows path prevents private soft-lock recovery"
+       },
+       {
+        "id": "CVE-2026-144381",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gqj6-5294-r46r"
+        ],
+        "description": "filelock: Strict soft lock can chmod unrelated directory"
+       },
+       {
+        "id": "CVE-2026-144350",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gvhc-qmqx-22pq"
+        ],
+        "description": "filelock: SoftFileLock recovery can admit two holders through a live break name"
+       },
+       {
+        "id": "CVE-2026-144384",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-h4mc-mqxc-5vrm"
+        ],
+        "description": "filelock: Soft locks admit overlapping holders with a foreign procfs mount"
+       },
+       {
+        "id": "CVE-2026-144353",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-hjx8-83j4-9x3q"
+        ],
+        "description": "filelock: ReadWriteLock can delete a private file from a leftover SQLite journal"
+       },
+       {
+        "id": "CVE-2026-144387",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-j77v-qg7h-37qr"
+        ],
+        "description": "filelock: SoftReadWriteLock timeout overrun on growing generation log"
+       },
+       {
+        "id": "CVE-2026-144349",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcf5-mpj4-xfg8"
+        ],
+        "description": "filelock: ReadWriteLock can remove unrelated empty directories"
+       },
+       {
+        "id": "CVE-2026-144342",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcqr-c9r9-vgjh"
+        ],
+        "description": "filelock: Read-only local account can stall strict lock acquisition on Windows"
+       },
+       {
+        "id": "CVE-2026-144393",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jw9g-h6rh-jp8v"
+        ],
+        "description": "filelock: SoftReadWriteLock admits overlapping writers through a moved writable tree"
+       },
+       {
+        "id": "CVE-2026-144391",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-q5j8-xrw5-8mhf"
+        ],
+        "description": "filelock: Writable strict sentinel can admit a soft lock beside its holder"
+       },
+       {
+        "id": "CVE-2026-144336",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qg3h-xpfc-449f"
+        ],
+        "description": "filelock: Crafted lock database delays free ReadWriteLock acquisition"
+       },
+       {
+        "id": "CVE-2026-144404",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qhq2-c99f-cqjv"
+        ],
+        "description": "filelock: Read-only handles can strand strict lock claims on Windows"
+       },
+       {
+        "id": "CVE-2026-144352",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-v72p-9mx4-gh3c"
+        ],
+        "description": "filelock: ReadWriteLock write holds overlap on read-only SQLite header"
+       },
+       {
+        "id": "CVE-2026-144385",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-vggp-mrgc-7g8j"
+        ],
+        "description": "filelock: ReadWriteLock write holds overlap after WAL header race"
+       },
+       {
+        "id": "CVE-2026-144386",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-x3f4-g3q6-f985"
+        ],
+        "description": "filelock: SoftReadWriteLock heartbeat overwrites victim-owned files after inode reuse"
+       }
+      ]
+     }
+    ],
+    "stderr_tail": []
+   }
+  },
+  "requirements_ai": {
+   "resolution": {
+    "command": "pip install --dry-run --ignore-installed --disable-pip-version-check --quiet --report <report> -r requirements-ai.txt",
+    "exit_code": 0,
+    "resolved": [
+     "Flask-Login==0.6.3",
+     "Flask-SocketIO==5.7.2",
+     "Flask-WTF==1.3.0",
+     "Flask==3.1.3",
+     "ImageIO==2.38.2",
+     "Jinja2==3.1.6",
+     "MarkupSafe==3.0.4",
+     "PyJWT==2.15.1",
+     "PyMatting==1.1.16",
+     "PyYAML==6.0.4",
+     "Pygments==2.21.0",
+     "WTForms==3.3.2",
+     "Werkzeug==3.1.9",
+     "accelerate==1.16.0",
+     "annotated-doc==0.0.7",
+     "annotated-types==0.8.0",
+     "anyio==4.16.0",
+     "attrs==26.1.0",
+     "bidict==0.24.1",
+     "blinker==1.9.0",
+     "certifi==2026.11.20",
+     "charset-normalizer==3.5.3",
+     "click==8.5.1",
+     "colorama==0.4.6",
+     "diffusers==0.43.0",
+     "einops==0.8.2",
+     "ffmpeg-python==0.2.0",
+     "filelock==4.5.0",
+     "flatbuffers==25.12.19",
+     "fsspec==2026.9.0",
+     "future==1.0.0",
+     "h11==0.16.0",
+     "hf-xet==1.8.2",
+     "httpcore2==2.18.1",
+     "httpx2==2.18.1",
+     "huggingface_hub==2.7.0",
+     "idna==3.22",
+     "imageio-ffmpeg==0.8.2",
+     "importlib_metadata==10.2.0",
+     "itsdangerous==2.2.0",
+     "jiter==0.19.0",
+     "jsonschema-specifications==2025.9.1",
+     "jsonschema==4.26.0",
+     "kernels==0.19.1",
+     "lazy-importer==0.1.0",
+     "lazy-loader==0.6",
+     "llvmlite==0.50.0",
+     "markdown-it-py==4.3.0",
+     "mdurl==0.1.2",
+     "more-itertools==11.2.1",
+     "mpmath==1.3.0",
+     "networkx==3.7",
+     "numba==0.68.1",
+     "numpy==2.5.5",
+     "onnxruntime==1.32.0",
+     "openai-whisper==20250625",
+     "openai==3.61.0",
+     "opencv-python==5.1.0.95",
+     "packaging==26.4",
+     "pillow==13.0.0",
+     "platformdirs==4.14.10",
+     "pooch==1.9.0",
+     "protobuf==7.37.0",
+     "psutil==7.2.2",
+     "pydantic==2.14.4",
+     "pydantic_core==2.50.5",
+     "pydub==0.25.1",
+     "python-engineio==4.15.2",
+     "python-socketio==5.18.1",
+     "referencing==0.37.0",
+     "regex==2026.11.15",
+     "rembg==2.0.88",
+     "requests==2.34.2",
+     "rich==15.0.0",
+     "rpds-py==2026.9.1",
+     "safetensors==0.8.0",
+     "scikit-image==0.26.0",
+     "scipy==1.18.1",
+     "setuptools==84.2.1",
+     "shellingham==1.5.4",
+     "simple-websocket==1.1.0",
+     "sniffio==1.3.1",
+     "spandrel==0.4.2",
+     "sympy==1.14.0",
+     "tifffile==2026.11.26",
+     "tiktoken==0.14.0",
+     "tokenizers==0.23.3",
+     "tomlkit==0.15.3",
+     "torch==2.15.0",
+     "torchvision==0.29.2",
+     "tqdm==4.70.1",
+     "transformers==5.27.0",
+     "truststore==0.10.5",
+     "typer==0.29.3",
+     "typing-inspection==0.4.5",
+     "typing_extensions==4.16.0",
+     "urllib3==2.8.0",
+     "wsproto==1.3.2",
+     "zipp==4.1.2"
+    ]
+   },
+   "pypi": {
+    "command": "pip-audit -r <resolved requirements-ai.txt pins> --no-deps --disable-pip -s pypi -f json --progress-spinner off",
+    "exit_code": 0,
+    "packages_audited": 99,
+    "skipped": [],
+    "advisory_count": 0,
+    "packages_with_advisories": [],
+    "stderr_tail": []
+   },
+   "osv": {
+    "command": "pip-audit -r <resolved requirements-ai.txt pins> --no-deps --disable-pip -s osv -f json --progress-spinner off",
+    "exit_code": 0,
+    "packages_audited": 99,
+    "skipped": [],
+    "advisory_count": 0,
+    "packages_with_advisories": [],
+    "stderr_tail": []
+   }
+  },
+  "asr_lock": {
+   "pypi": {
+    "command": "pip-audit -r requirements-asr.lock.txt --require-hashes --disable-pip -s pypi -f json --progress-spinner off",
+    "exit_code": 1,
+    "packages_audited": 25,
+    "skipped": [],
+    "advisory_count": 30,
+    "packages_with_advisories": [
+     {
+      "name": "filelock",
+      "version": "4.2.11",
+      "vulns": [
+       {
+        "id": "CVE-2026-144352",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-v72p-9mx4-gh3c"
+        ],
+        "description": "## Impact  Two `ReadWriteLock` callers can both acquire a write lock if the shared SQLite database advertises a write format that SQLite treats as read-only. Another account needs write access to the lock database.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The lock rejects an unsupported SQLite write format before granting a hold. [PR #979](https://github.com/tox-dev/filelock/pull/979)  ## Workaround  Restrict write access to the lock database and its directory to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-8CJFU5GI)."
+       },
+       {
+        "id": "CVE-2026-144336",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qg3h-xpfc-449f"
+        ],
+        "description": "## Impact  If another local account can create or modify a SQLite lock database, loading its schema can consume CPU past the acquisition timeout even when the lock is free. Both `ReadWriteLock` and `AsyncReadWriteLock` load the schema. Tests confirmed a finite timeout overrun.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The SQLite backend now applies tighter schema limits and checks progress more often. An existing database above those limits can raise `ValueError`. Use a dedicated lock database in a directory writable only by trusted accounts. [Fix in PR #1035](https://github.com/tox-dev/filelock/pull/1035)  ## Credits  OSS Scanner, `ANT-2026-DW94VV2H`."
+       },
+       {
+        "id": "CVE-2026-144404",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qhq2-c99f-cqjv"
+        ],
+        "description": "## Impact  On Windows, a process with read access to strict-lock claims can cause `StrictSoftFileLock.release()` to fail. A published claim can continue blocking later acquisitions after the reader closes its handle. The handle behavior was confirmed on Windows 11.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  The lock now retains the handles needed to withdraw its public claims. Release can still wait for Windows or report a cleanup failure. Restrict read access to participating accounts. On an affected version, the original holder can retry release after the reader closes its handle. [Fix in PR #989](https://github.com/tox-dev/filelock/pull/989).  ## Credits  OSS Scanner: ANT-2026-FZQZV3HB."
+       },
+       {
+        "id": "CVE-2026-144391",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-q5j8-xrw5-8mhf"
+        ],
+        "description": "## Impact  On POSIX, a new `StrictSoftFileLock` sentinel can inherit group or other write permission. An account with that access can change the sentinel so that a `SoftFileLock` client enters the protected section while the strict lock remains held. This affects applications sharing a path between strict and legacy soft locks.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now removes group and other write permission when creating strict sentinels and claims. Existing files retain their permissions. Use a private lock directory. If another account had write access to an existing sentinel, stop all clients and replace the sentinel before reusing the path. [Fix in PR #985](https://github.com/tox-dev/filelock/pull/985).  ## Credits  Reported by the filelock scanner: ANT-2026-IHP04UFY."
+       },
+       {
+        "id": "CVE-2026-144393",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jw9g-h6rh-jp8v"
+        ],
+        "description": "## Impact  On POSIX, `SoftReadWriteLock` can accept a protocol directory whose owner it trusts but whose permissions allow another account to write. In a shared sticky lock location, an account with control over such a directory can cause two processes to hold write locks concurrently without a compromise notification.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now checks the ownership and permissions of every protocol directory against the sticky lock parent and rejects unsafe trees. Use a private lock directory. If an unsafe tree already exists, stop all clients before removing it and letting filelock recreate it. [Fix in PR #988](https://github.com/tox-dev/filelock/pull/988).  ## Credits  OSS Scanner: ANT-2026-UHV8G0TA."
+       },
+       {
+        "id": "CVE-2026-144386",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-x3f4-g3q6-f985"
+        ],
+        "description": "## Impact  A `SoftReadWriteLock` heartbeat can overwrite the beginning of an unrelated file with holder-record data. This requires a shared directory where another account can rename entries and a filesystem that reuses inode numbers. The overwrite was confirmed on ext4.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The heartbeat verifies the holder token on the open descriptor before writing. A mismatch marks the hold as lost. The fix does not protect a lock directory that another account can replace. [PR #982](https://github.com/tox-dev/filelock/pull/982)  ## Workaround  Keep the lock and its records in a directory where only trusted accounts can rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-CC0VMGLC)."
+       },
+       {
+        "id": "CVE-2026-144385",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-vggp-mrgc-7g8j"
+        ],
+        "description": "## Impact  Two `ReadWriteLock` callers can both enter write critical sections if another account can modify their shared SQLite lock database. The overlap can occur when the database changes to write-ahead logging (WAL) while acquisition is waiting.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. After beginning the transaction, the lock checks SQLite's active journal mode and refuses a WAL transaction. [PR #980](https://github.com/tox-dev/filelock/pull/980)  ## Workaround  Restrict write access to the lock database and its directory to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-HQPO34NX)."
+       },
+       {
+        "id": "CVE-2026-144333",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f65c-c2qh-wf3m"
+        ],
+        "description": "## Impact  If another local account can write to a `StrictSoftFileLock` claims directory, a crowded directory can delay nonblocking and timed acquisitions and increase the caller's memory use. The effect concerns availability of that shared lock.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Acquisition now limits how many records it examines. A crowded directory can still cause a timeout or a `SoftFileLockProtocolError`; the `claims` inspection property still enumerates all public claims. Restrict write access to the claims directory and its parent. [Fix in PR #1040](https://github.com/tox-dev/filelock/pull/1040)  ## Credits  OSS security report, ANT-2026-Q3X5FCZO."
+       },
+       {
+        "id": "CVE-2026-144382",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-7mx6-8qvh-pvc4"
+        ],
+        "description": "## Impact  A Linux user namespace can report the same overflow UID for unrelated host accounts. When the namespace shares a sticky lock directory with the host, `SoftReadWriteLock` can accept another account's protocol tree as trusted and admit a reader while a writer holds the lock.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The ownership check rejects an ambiguous overflow UID instead of treating matching numeric IDs as proof of ownership. [PR #977](https://github.com/tox-dev/filelock/pull/977)  ## Workaround  Use a lock directory with a verified, mapped owner where untrusted accounts cannot supply or replace the protocol tree.  ## Credits  Reported by OSS Scanner (ANT-2026-50TKW02X)."
+       },
+       {
+        "id": "CVE-2026-144335",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-cx2x-xp53-fq3w"
+        ],
+        "description": "## Impact  On POSIX, an `AsyncReadWriteLock` constructor failure could prevent a forked child from resetting unrelated locks, including locks in private directories. The process had to retain the failed construction and then fork. A local account able to populate an optional lock path could cause the initial failure. Overlapping holds were demonstrated only when the child reused an active SQLite lock before exec, an unsupported operation.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The wrapper now registers for fork cleanup after construction succeeds. Keep optional lock paths in trusted directories. On the affected release, restart the process before forking after a retained constructor failure. Children must still exec or exit before using an inherited active SQLite lock. [Fix in PR #1031](https://github.com/tox-dev/filelock/pull/1031)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-M5X2RGHK`."
+       },
+       {
+        "id": "CVE-2026-144342",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcqr-c9r9-vgjh"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a shared strict-lock claims directory can delay a later `StrictSoftFileLock` acquisition beyond its timeout. This requires an aged private record left by an interrupted acquisition. The observed effect was a delayed acquisition.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Windows acquisitions now validate private records and leave them in place. Restrict read access through the directory and inherited file ACLs. Repeated interruptions can accumulate records and slow scans. Stop all users of the lock before manually cleaning up stale private records. [Fix in PR #1045](https://github.com/tox-dev/filelock/pull/1045)  ## Credits  Found during maintainer review of PR #989: `REVIEW-989-private-reclaim`."
+       },
+       {
+        "id": "CVE-2026-144350",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gvhc-qmqx-22pq"
+        ],
+        "description": "## Impact  On POSIX filesystems with atomic name exchange, `SoftFileLock` can misidentify an active recovery record as abandoned. If another local account can create markers in the shared sticky lock directory, racing recoveries can let two holders enter the same critical section.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Recovery leaves a break record in place while the process identified by its name is running. PID reuse can therefore delay cleanup. [PR #974](https://github.com/tox-dev/filelock/pull/974)  ## Workaround  Keep the lock in a directory writable only by trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-01PM0HYF)."
+       },
+       {
+        "id": "CVE-2026-144395",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-22wc-j8c9-7gxg"
+        ],
+        "description": "## Impact  On POSIX, another account with rename access in a shared, non-sticky lock directory can redirect a SQLite-backed `ReadWriteLock` operation to a file writable by the locking process. A cross-account overwrite was confirmed on Linux. The affected setup also required a victim-owned directory that the other account could previously read.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now creates the final database link inside a fresh owner-only directory, verifies its permissions and requires the link to exist when SQLite opens it. Upgrade every process sharing the database before resuming operations. Until then, keep its parent writable only by the locking account or use a sticky shared parent. [Fix in PR #1096](https://github.com/tox-dev/filelock/pull/1096).  ## Credits  OSS Scanner: ANT-2026-XYOWG885."
+       },
+       {
+        "id": "CVE-2026-144403",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6w8w-m5rc-xhvp"
+        ],
+        "description": "## Impact  On POSIX, a `StrictSoftFileLock` holder and a soft-lock client using the same path could both enter their critical sections if another account owned the sentinel in a shared sticky directory. This compromises mutual exclusion during a mixed-client migration. The report established overlapping holds.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Strict acquisition now refuses a sentinel owned by an untrusted account. Use a directory writable only by the participating account, or use strict clients consistently. Where a shared sticky directory is required, provision the sentinel under the locking account or directory owner before adding clients. [Fix in PR #992](https://github.com/tox-dev/filelock/pull/992)  ## Credits  OSS Scanner: ANT-2026-DYZMWIDJ (mixed strict/soft variant)."
+       },
+       {
+        "id": "CVE-2026-144353",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-hjx8-83j4-9x3q"
+        ],
+        "description": "## Impact  A `ReadWriteLock` database can retain an untrusted SQLite journal after its directory changes from shared to private. Opening the database can delete an unrelated file that the locking account has permission to read and remove. Changing directory permissions does not remove existing journals.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. When SQLite side files are present, the lock opens the database through a private hard link. [PR #976](https://github.com/tox-dev/filelock/pull/976)  ## Workaround  Before upgrading, use a fresh private lock directory and database. Coordinate the move with all participants while no lock is held.  ## Credits  Reported by OSS Scanner (ANT-2026-J39GB53S)."
+       },
+       {
+        "id": "CVE-2026-144340",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-c7vg-7rqj-fjhq"
+        ],
+        "description": "## Impact  Concurrent `AsyncSoftReadWriteLock` waits could occupy every worker in the default executor and delay the release of an unrelated private lock in the same process. This requires enough simultaneous waits and a workload that uses lock paths another account can influence, such as a group-writable, non-sticky directory.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Each soft reader/writer wrapper now has a worker of its own by default. If the application supplies a shared executor, keep a worker available for releases. Limit concurrent waits and keep lock directories private or use appropriately protected sticky directories. [Fix in PR #1073](https://github.com/tox-dev/filelock/pull/1073)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-O69ASZD0`."
+       },
+       {
+        "id": "CVE-2026-144394",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fff3-xpx8-wvvv"
+        ],
+        "description": "## Impact  On Linux, two processes can both hold a `SoftReadWriteLock` write lock after its protocol directory is removed while a lock instance remains alive. This requires another account able to replace directories in the shared location and filesystem reuse of a previously trusted inode number. The overlap was confirmed on ext4, without a compromise notification.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now checks ownership and permissions each time it opens a protocol directory. Keep the lock tree in place while lock instances are in use. If the tree must be removed, stop the processes that used it before resuming lock operations. [Fix in PR #988](https://github.com/tox-dev/filelock/pull/988).  ## Credits  OSS Scanner: ANT-2026-STIBT5PU."
+       },
+       {
+        "id": "CVE-2026-144349",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcf5-mpj4-xfg8"
+        ],
+        "description": "## Impact  On POSIX, `ReadWriteLock` can remove empty directories from an unrelated directory owned by the locking account. This requires a shared parent without the sticky bit where another local account can rename directories. The confirmed impact is confined to empty directories.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Cleanup verifies that it removed a link to the lock database before removing directories. An interrupted acquisition can leave an empty directory behind without blocking future acquisitions. [PR #973](https://github.com/tox-dev/filelock/pull/973)  ## Workaround  Use a parent directory where untrusted accounts cannot rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-KHP4PR98)."
+       },
+       {
+        "id": "CVE-2026-144387",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-j77v-qg7h-37qr"
+        ],
+        "description": "## Impact  An account with write access to a `SoftReadWriteLock` generation directory can keep an acquisition scanning beyond its timeout and consume CPU. The overrun was confirmed during write acquisition.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. Each generation scan now has a work limit so acquisition can check its deadline between scans. A scan already in progress can still delay the timeout. [PR #981](https://github.com/tox-dev/filelock/pull/981)  ## Workaround  Restrict write access to the lock's generation directory and its parent to trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-9RZ0TW4O)."
+       },
+       {
+        "id": "CVE-2026-144405",
+        "fix_versions": [
+         "4.2.12"
+        ],
+        "aliases": [
+         "GHSA-386w-3w6q-9c53"
+        ],
+        "description": "## Summary  On Unix, `FileLock` locks a regular file that already exists at the lock path, including one another local account created. Under a sticky directory such as `/tmp` that account owns the file and may remove it while a process holds the lock. The next process to acquire the lock creates and locks a new file at the same path, so two processes hold the same exclusive lock.  [oss-security-shopify](https://github.com/oss-security-shopify) reported this through private vulnerability reporting as `GHSA-386w-3w6q-9c53`, received on 17 November 2026.  ## Affected area  Acquisition of the native Unix lock, `UnixFileLock`, which `FileLock` names where `fcntl` is available.  ## Attacker-controlled input  Another local account must be able to create the lock file before the victim does, in a sticky directory both can write, and must know or guess the lock path. It does not need access to the resource the lock protects, and it does not need to win a race: it removes the file at any time during a hold.  ## Affected code  In 4.2.11, [`_open_lock_file`](https://github.com/tox-dev/filelock/blob/554c37b565dba0e0a5a92e4064cefc057a309da4/src/filelock/_unix.py#L127-L152) opens an existing file when the exclusive create fails, and [`_finalize_locked_fd`](https://github.com/tox-dev/filelock/blob/554c37b565dba0e0a5a92e4064cefc057a309da4/src/filelock/_unix.py#L178-L185) records the hold after checking only that the file still has a link.  ## Mechanism  1. The attacker creates the lock file with mode `0666` in a sticky directory. 2. The victim's exclusive create fails with `EEXIST`, or with `EACCES` where the kernel protects files in sticky directories ([`fs.protected_regular`](https://www.kernel.org/doc/html/latest/admin-guide/sysctl/fs.html#protected-regular)). Both paths reach `_open_existing_lock_file`, which opens the attacker's file without `O_CREAT`. [#317](https://github.com/tox-dev/filelock/pull/317) added the `EACCES` path in 3.13.2. 3. The victim takes [`flock`](https://man7.org/linux/man-pages/man2/flock.2.html) on that file. `_finalize_locked_fd` sees `st_nlink == 1` and records the hold. Nothing compares `st_uid` with the caller's user ID. 4. The attacker unlinks the file. The sticky bit lets a file's owner remove it ([`unlink(2)`](https://man7.org/linux/man-pages/man2/unlink.2.html), `EPERM`). The victim's `flock` stays on the unlinked inode. 5. A second process creates a new file at the path with `O_CREAT | O_EXCL`, takes `flock` on the new inode and enters the protected section while the first is still in it.  Out of scope: a lock file the caller created, which other accounts cannot remove under a sticky directory; a directory without the sticky bit that other accounts can write, where any of them can remove any file ([the directory boundary](https://py-filelock.readthedocs.io/en/latest/concepts.html#the-directory-boundary)); Windows; the soft locks, which already refuse a coordination directory of another account.  ## Reproduction and evidence  Run on Linux 7.3.3 (Fedora 45) in a user namespace that maps three user IDs: 1001 as the attacker and 1002 for both victim processes. Each victim holds the lock for 4 seconds and waits at most 2 seconds for it.  Control, 4.2.11, the attacker leaves the file in place. The second process times out:  ```text lock file: owner uid 1001, mode 666 directory: mode 1777 first entered 10:57:44 filelock._error.Timeout: The file lock '/mnt/shared/app.lock' could not be acquired. second exit status: 1 first left 10:57:48 ```  4.2.11 (commit `554c37b5`), the attacker removes the file 1.5 seconds into the first hold. Both processes are inside from 10:47:01 to 10:47:04:  ```text lock file: owner uid 1001, mode 666 directory: mode 1777 first entered 10:47:00 uid 1001 removed the lock file second entered 10:47:01 first left 10:47:04 second left 10:47:05 second exit status: 0 ```  3.13.1, the release before #317, refuses the file, so the first process never holds it:  ```text PermissionError: [Errno 13] Permission denied: '/mnt/shared/app.lock' ```  With the fix (commit `4536f7da`), the first process is refused:  ```text PermissionError: [Errno 13] lock file belongs to uid 1001, not to this process's account or the directory's owner: '/mnt/shared/app.lock' ```  ## Attack sequence  ```mermaid sequenceDiagram     participant A as Attacker (uid 1001)     participant P as /tmp/app.lock     participant V1 as Victim process 1     participant V2 as Victim process 2     A->>P: create file, mode 0666     V1->>+P: open existing file, flock inode 1     P-->>V1: lock held     rect rgb(255, 214, 214)     A->>P: unlink (owner under sticky directory)     V2->>+P: O_CREAT | O_EXCL creates inode 2, flock     P-->>V2: lock held while process 1 still holds inode 1     end     deactivate P     deactivate P     rect rgb(216, 243, 220)     V1->>P: fixed: fstat shows another owner     P-->>V1: PermissionError, no hold     end ```  ## Reproducer files  Written for this advisory; the report's cross-account steps were not run by the reporter. Install the release to test into a directory, then run from the directory holding both files. It needs `unshare` with subordinate user IDs and no root:  ```text uv pip install --target site \"filelock==4.2.11\" unshare --map-auto --map-root-user --setgroups allow -m sh run.sh \"$PWD/site\" \"$PWD/holder.py\" unlink ```  Pass `control` in place of `unlink` to leave the file in place.  **`holder.py`**  ```python import sys import time  from filelock import FileLock  with FileLock(sys.argv[2], timeout=float(sys.argv[3])):     print(sys.argv[1], \"entered\", time.strftime(\"%X\"), flush=True)     time.sleep(4) print(sys.argv[1], \"left\", time.strftime(\"%X\"), flush=True) ```  **`run.sh`**  ```sh # usage: unshare --map-auto --map-root-user --setgroups allow -m sh run.sh <site-dir with filelock> <holder.py> control|unlink set -u mount -t tmpfs tmpfs /mnt cp -r \"$1\" /mnt/site; cp \"$2\" /mnt/holder.py; chmod -R a+rX /mnt mkdir /mnt/shared; chmod 1777 /mnt/shared lock=/mnt/shared/app.lock as() { uid=$1; shift; setpriv --reuid \"$uid\" --regid \"$uid\" --clear-groups \"$@\"; } hold() { as 1002 env PYTHONPATH=/mnt/site PYTHONDONTWRITEBYTECODE=1 python3 /mnt/holder.py \"$1\" \"$lock\" 2; } as 1001 sh -c \"umask 000; : > $lock\" stat -c 'lock file: owner uid %u, mode %a' \"$lock\"; stat -c 'directory: mode %a' /mnt/shared hold first & sleep 1.5 if [ \"$3\" = unlink ]; then as 1001 rm \"$lock\" && echo \"uid 1001 removed the lock file\"; fi hold second; echo \"second exit status: $?\" wait ```  ## Impact  Two cooperating processes run the protected section at the same time, so whatever the application guards with the lock can be written twice or left inconsistent. The attacker gains no access to that resource and no code execution. What the overlap costs depends on the application and is not established here.  Reproducibility: moderate. The steps are deterministic and need no race, but they need a second local account and a lock path in a sticky directory that the attacker creates first.  Real-world exposure: niche. Most applications keep locks in a directory only their own account writes. A lock at a fixed path in `/tmp` on a host with other local accounts is the exposed setup, and the documentation named `/tmp` as a suitable sticky directory.  Severity: 2.5 (Low), `CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:N`.  - `AV:L`: the attacker needs a local account on the host. - `AC:H`: the attack depends on conditions the attacker does not control. The application must keep its lock at a predictable path in a shared sticky directory, and the attacker must create the file before any victim does. - `PR:L`: an unprivileged account suffices. - `UI:N`: no user action is needed. - `S:U`: the effect stays within the application using the lock. - `C:N`: nothing is disclosed. - `I:L`: the overlap can corrupt what the lock guards, but the attacker does not choose what is written. The evidence does not show more, so the lower value applies. - `A:N`: before this flaw the same attacker could already delay victims by holding the lock.  ## Versions tested  Reproduced on 3.13.2, 3.20.3, 4.0.0 and 4.2.11. Not reproduced on 3.13.1, which raises `PermissionError`. Releases between those tested were not run.  [PR #968](https://github.com/tox-dev/filelock/pull/968) makes `UnixFileLock` raise `PermissionError` for a lock file under a sticky directory that belongs to neither the caller's account nor the directory's owner. The check runs on the opened file once the lock is taken, and it is the rule `StrictSoftFileLock` and `SoftReadWriteLock` already apply to their coordination directories.  ## Known mitigation  Keep the lock file in a directory that only the accounts using the lock can write. Where the lock has to live in a shared sticky directory, have the directory's owner create the file before any other account can.  ## Affected release  - [x] 4.2.11 - [x] 4.0.0 - [x] 3.20.3 - [x] 3.13.2 - [ ] 3.13.1  ## Credits  [oss-security-shopify](https://github.com/oss-security-shopify), `GHSA-386w-3w6q-9c53`."
+       },
+       {
+        "id": "CVE-2026-144383",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8gxc-gmm5-cjc4"
+        ],
+        "description": "## Impact  An async lock can lose mutual exclusion after executor submission raises during release. A thread pool may already have queued the release. If the application reuses the same lock instance, that release can run during a later hold and allow another process to enter. On Linux, a local account sharing the application’s process and thread quota could trigger the submission failure.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Async exclusive and reader/writer locks now cancel a queued backend call when submission fails, or settle its result if it already started. Isolate the application’s thread allowance from untrusted accounts. On an affected version, stop work that depends on the lock and restart the process after a submission failure. [Fix in PR #986](https://github.com/tox-dev/filelock/pull/986).  ## Credits  Reported in the filelock scan as ANT-2026-BZ7APGNK."
+       },
+       {
+        "id": "CVE-2026-144384",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-h4mc-mqxc-5vrm"
+        ],
+        "description": "## Impact  On Linux, a soft lock can mistake a live holder for a stale one when the locking processes see a `/proc` mount from a different PID namespace. If the same numeric PID identifies an unrelated process in that namespace, changes to that process can allow two holders into the protected section at the same time.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade all processes sharing the lock to 4.3.0 or later. Configure each process’s `/proc` mount to match its PID namespace.  Filelock now uses PID-based liveness checks when the mount cannot supply a reliable process start token. In that configuration, PID reuse can leave a dead holder’s marker in place until its configured lifetime expires or an operator verifies that the lock is abandoned and clears it. [Fix in PR #983](https://github.com/tox-dev/filelock/pull/983).  ## Credits  OSS Scanner: ANT-2026-3MQM64BY."
+       },
+       {
+        "id": "CVE-2026-144389",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6hxh-7x44-pwfg"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a stale soft-lock marker can delay recovery beyond the caller’s acquisition timeout. This affects `SoftFileLock`, `MarkerSoftFileLock` and `SoftFileLease` when another process holds a read-handle opportunistic lock on the stale marker.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now bounds the wait for the stale-marker rename and treats a canceled rename as contention. A single attempt, including a nonblocking one, can still spend roughly half a second in that rename. Restrict read access to the marker through its parent directory’s ACL. [Fix in PR #984](https://github.com/tox-dev/filelock/pull/984).  ## Credits  Reported by the filelock scanner: ANT-2026-82MUV4ZM."
+       },
+       {
+        "id": "CVE-2026-144392",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f37p-fqrx-f498"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to an idle `StrictSoftFileLock` sentinel can delay acquisition beyond the requested timeout. A Windows opportunistic lock (oplock) on the sentinel can keep the caller’s thread waiting inside the operating system, including during a nonblocking acquisition.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  Filelock now opens the sentinel without waiting for an outstanding oplock break, letting the caller handle contention, cancellation and timeouts. Restrict sentinel read access to participating accounts. This fix covers opening the sentinel during acquisition. [Fix in PR #987](https://github.com/tox-dev/filelock/pull/987).  ## Credits  Reported in the filelock scan as ANT-2026-9GI58YA1."
+       },
+       {
+        "id": "CVE-2026-144351",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-69rv-9gxw-r2jh"
+        ],
+        "description": "## Impact  During stale-marker recovery, `SoftFileLock` can admit two holders if another account can create entries in a shared sticky lock directory. This requires a POSIX filesystem that supports atomic name exchange. An affected caller can enter a critical section while its peer still holds the lock.  ## Affected versions and fix  Versions 4.2.1 through 4.2.12 are affected. Upgrade to filelock `4.3.0` or later. Recovery keeps foreign-owned records away from the public lock path. [PR #975](https://github.com/tox-dev/filelock/pull/975)  ## Workaround  Keep the lock in a directory writable only by trusted participants.  ## Credits  Reported by OSS Scanner (ANT-2026-5VU02NND)."
+       },
+       {
+        "id": "CVE-2026-144339",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-57mc-wxv7-332q"
+        ],
+        "description": "## Impact  On Windows, a local account with read access to a native lock file can delay a nonblocking or short-timeout `FileLock` acquisition. With `AsyncFileLock(run_in_executor=False)`, the delay also blocks unrelated tasks on the event loop. The default executor keeps the loop responsive but an acquisition can still miss its own deadline on the affected release.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  The acquisition loop now treats an oplock conflict as contention immediately. Nonblocking calls can raise `Timeout` even if the file becomes available shortly afterward. Restrict lock-file read access to trusted accounts and retain the default async executor. [Fix in PR #1033](https://github.com/tox-dev/filelock/pull/1033)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-F0PRXOX0`."
+       },
+       {
+        "id": "CVE-2026-144334",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fmp2-7mgr-gp5h"
+        ],
+        "description": "## Impact  On Windows, a local account allowed to create drive-root directories can influence the owner identity recorded by `SoftFileLock` and `MarkerSoftFileLock`, including for locks in a private directory. If the holder dies, later processes can mistake the dead owner's marker for a remote hold and leave the lock unavailable.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Windows now skips the Linux PID-namespace probe. Use the native Windows `FileLock` where suitable. For an existing stranded marker, verify that the holder has exited before using `break_lock()`. A finite lifetime can also expire a live holder. [Fix in PR #1036](https://github.com/tox-dev/filelock/pull/1036)  ## Credits  Scan `filelock-20261116-009`; finding `ANT-2026-K9PQD1EN`."
+       },
+       {
+        "id": "CVE-2026-144338",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-5qxg-3g64-7g62"
+        ],
+        "description": "## Impact  On POSIX, another account with write access to the parent directory of a SQLite lock database can make `ReadWriteLock` initialization and acquisition run past their requested timeout, even when the lock is free. `AsyncReadWriteLock` constructs the same backend on the event-loop thread, so a slow initialization can also delay other tasks.  ## Affected versions and mitigation  Confirmed affected: `= 4.2.12`. Upgrade to `4.3.0`.  Dead-holder cleanup now checks a 50 ms budget between directory entries and can resume on a later connection. An individual filesystem operation can exceed that budget, and unvisited links can remain. Keep the database in a directory writable only by trusted accounts. A sticky bit still permits new directory entries. [Fix in PR #1096](https://github.com/tox-dev/filelock/pull/1096)  ## Credits  November 18, 2026 filelock security review: ANT-2026-W2TXGKZX."
+       },
+       {
+        "id": "CVE-2026-144381",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gqj6-5294-r46r"
+        ],
+        "description": "## Impact  In a group-writable directory without the sticky bit, `StrictSoftFileLock` can mistake an unrelated directory owned by the locking account for its coordination directory. It can change that directory's permissions and create a claims directory inside it, disrupting access for other users.  ## Affected versions and fix  The confirmed affected version is 4.2.12. Upgrade to filelock `4.3.0` or later. The lock checks the claims directory and its entries before changing permissions. [PR #978](https://github.com/tox-dev/filelock/pull/978)  ## Workaround  Use a trusted parent directory where other accounts cannot rename entries.  ## Credits  Reported by OSS Scanner (ANT-2026-8ERL4V7J)."
+       },
+       {
+        "id": "CVE-2026-144388",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8f2v-28m2-26xx"
+        ],
+        "description": "## Impact  On Unix, temporary-directory exhaustion during filelock import can disable a safeguard in `StrictSoftFileLock` publication. A local account with rename access to entries in a shared, non-sticky lock directory can gain read access to a file on the same filesystem. The confirmed case involved a world-readable file whose enclosing directory prevented access.  ## Affected version and mitigation  The confirmed affected release is filelock 4.2.12. Upgrade to 4.3.0 or later.  An environmental failure during the capability check now preserves the runtime’s advertised support for linking without following symlinks. Filelock can refuse acquisition if the runtime cannot honor that option. Use a lock directory whose entries and ancestors other accounts cannot rename, and restrict read permission on sensitive files. [Fix in PR #990](https://github.com/tox-dev/filelock/pull/990).  ## Credits  OSS Scanner: ANT-2026-E88H6SCI."
+       }
+      ]
+     }
+    ],
+    "stderr_tail": []
+   },
+   "osv": {
+    "command": "pip-audit -r requirements-asr.lock.txt --require-hashes --disable-pip -s osv -f json --progress-spinner off",
+    "exit_code": 1,
+    "packages_audited": 25,
+    "skipped": [],
+    "advisory_count": 30,
+    "packages_with_advisories": [
+     {
+      "name": "filelock",
+      "version": "4.2.11",
+      "vulns": [
+       {
+        "id": "CVE-2026-144395",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-22wc-j8c9-7gxg"
+        ],
+        "description": "filelock: ReadWriteLock can overwrite victim-owned files through a directory swap"
+       },
+       {
+        "id": "CVE-2026-144405",
+        "fix_versions": [
+         "4.2.12"
+        ],
+        "aliases": [
+         "GHSA-386w-3w6q-9c53"
+        ],
+        "description": "FileLock on Unix lets two processes hold one lock after another user removes the lock file"
+       },
+       {
+        "id": "CVE-2026-144339",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-57mc-wxv7-332q"
+        ],
+        "description": "filelock: Read-handle oplock stalls unrelated async tasks on Windows"
+       },
+       {
+        "id": "CVE-2026-144338",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-5qxg-3g64-7g62"
+        ],
+        "description": "filelock: Shared-directory entries delay read-write locks beyond timeout"
+       },
+       {
+        "id": "CVE-2026-144351",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-69rv-9gxw-r2jh"
+        ],
+        "description": "filelock: SoftFileLock recovery can admit two holders through a foreign-owned record"
+       },
+       {
+        "id": "CVE-2026-144389",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6hxh-7x44-pwfg"
+        ],
+        "description": "filelock: Windows read-handle oplock holds stale soft-lock recovery past timeout"
+       },
+       {
+        "id": "CVE-2026-144403",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-6w8w-m5rc-xhvp"
+        ],
+        "description": "filelock: Mixed strict and soft locks can overlap after foreign sentinel removal"
+       },
+       {
+        "id": "CVE-2026-144382",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-7mx6-8qvh-pvc4"
+        ],
+        "description": "filelock: Linux overflow UID can admit attacker-owned lock trees"
+       },
+       {
+        "id": "CVE-2026-144388",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8f2v-28m2-26xx"
+        ],
+        "description": "filelock: Temporary-directory exhaustion can expose files through strict lock publication"
+       },
+       {
+        "id": "CVE-2026-144383",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-8gxc-gmm5-cjc4"
+        ],
+        "description": "filelock: Failed async release can unlock under a later holder"
+       },
+       {
+        "id": "CVE-2026-144340",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-c7vg-7rqj-fjhq"
+        ],
+        "description": "filelock: Untrusted lock waits can stall release of private async locks"
+       },
+       {
+        "id": "CVE-2026-144335",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-cx2x-xp53-fq3w"
+        ],
+        "description": "filelock: Failed async lock construction disables fork resets for other locks"
+       },
+       {
+        "id": "CVE-2026-144392",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f37p-fqrx-f498"
+        ],
+        "description": "filelock: Read-only oplock can hold strict lock acquisition past its timeout"
+       },
+       {
+        "id": "CVE-2026-144333",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-f65c-c2qh-wf3m"
+        ],
+        "description": "filelock: Planted claims delay bounded StrictSoftFileLock acquires"
+       },
+       {
+        "id": "CVE-2026-144394",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fff3-xpx8-wvvv"
+        ],
+        "description": "filelock: SoftReadWriteLock admits overlapping writers after directory inode reuse"
+       },
+       {
+        "id": "CVE-2026-144334",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-fmp2-7mgr-gp5h"
+        ],
+        "description": "filelock: Planted Windows path prevents private soft-lock recovery"
+       },
+       {
+        "id": "CVE-2026-144381",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gqj6-5294-r46r"
+        ],
+        "description": "filelock: Strict soft lock can chmod unrelated directory"
+       },
+       {
+        "id": "CVE-2026-144350",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-gvhc-qmqx-22pq"
+        ],
+        "description": "filelock: SoftFileLock recovery can admit two holders through a live break name"
+       },
+       {
+        "id": "CVE-2026-144384",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-h4mc-mqxc-5vrm"
+        ],
+        "description": "filelock: Soft locks admit overlapping holders with a foreign procfs mount"
+       },
+       {
+        "id": "CVE-2026-144353",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-hjx8-83j4-9x3q"
+        ],
+        "description": "filelock: ReadWriteLock can delete a private file from a leftover SQLite journal"
+       },
+       {
+        "id": "CVE-2026-144387",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-j77v-qg7h-37qr"
+        ],
+        "description": "filelock: SoftReadWriteLock timeout overrun on growing generation log"
+       },
+       {
+        "id": "CVE-2026-144349",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcf5-mpj4-xfg8"
+        ],
+        "description": "filelock: ReadWriteLock can remove unrelated empty directories"
+       },
+       {
+        "id": "CVE-2026-144342",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jcqr-c9r9-vgjh"
+        ],
+        "description": "filelock: Read-only local account can stall strict lock acquisition on Windows"
+       },
+       {
+        "id": "CVE-2026-144393",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-jw9g-h6rh-jp8v"
+        ],
+        "description": "filelock: SoftReadWriteLock admits overlapping writers through a moved writable tree"
+       },
+       {
+        "id": "CVE-2026-144391",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-q5j8-xrw5-8mhf"
+        ],
+        "description": "filelock: Writable strict sentinel can admit a soft lock beside its holder"
+       },
+       {
+        "id": "CVE-2026-144336",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qg3h-xpfc-449f"
+        ],
+        "description": "filelock: Crafted lock database delays free ReadWriteLock acquisition"
+       },
+       {
+        "id": "CVE-2026-144404",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-qhq2-c99f-cqjv"
+        ],
+        "description": "filelock: Read-only handles can strand strict lock claims on Windows"
+       },
+       {
+        "id": "CVE-2026-144352",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-v72p-9mx4-gh3c"
+        ],
+        "description": "filelock: ReadWriteLock write holds overlap on read-only SQLite header"
+       },
+       {
+        "id": "CVE-2026-144385",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-vggp-mrgc-7g8j"
+        ],
+        "description": "filelock: ReadWriteLock write holds overlap after WAL header race"
+       },
+       {
+        "id": "CVE-2026-144386",
+        "fix_versions": [
+         "4.3.0"
+        ],
+        "aliases": [
+         "GHSA-x3f4-g3q6-f985"
+        ],
+        "description": "filelock: SoftReadWriteLock heartbeat overwrites victim-owned files after inode reuse"
+       }
+      ]
+     }
+    ],
+    "stderr_tail": []
+   }
+  }
+ },
+ "manual_github_advisories": {
+  "date_utc": "2026-12-11T03:03:52+00:00",
+  "ran_by": "Claude (AI assistant) through tools/run_audits.py, unauthenticated GitHub REST API; the output was then read by hand for the report",
+  "method": "GET /repos/<owner>/<repo>/security-advisories (published); the repository comes from the package's PyPI project URLs; ranges compared with packaging.specifiers",
+  "checked": [
+   {
+    "package": "av",
+    "scope": "ASR ROOTS",
+    "pinned": "19.0.2",
+    "asr_locked": "19.0.2",
+    "installed": "19.0.2",
+    "repository": "PyAV-Org/PyAV",
+    "api_url": "https://api.github.com/repos/PyAV-Org/PyAV/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "ctranslate2",
+    "scope": "ASR ROOTS",
+    "pinned": "4.9.0",
+    "asr_locked": "4.9.0",
+    "installed": "4.9.0",
+    "repository": "OpenNMT/CTranslate2",
+    "api_url": "https://api.github.com/repos/OpenNMT/CTranslate2/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "faster-whisper",
+    "scope": "ASR ROOTS",
+    "pinned": "1.2.1",
+    "asr_locked": "1.2.1",
+    "installed": "1.2.1",
+    "repository": "SYSTRAN/faster-whisper",
+    "api_url": "https://api.github.com/repos/SYSTRAN/faster-whisper/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "ffmpeg-python",
+    "scope": "requirements.txt",
+    "pinned": "0.2.0",
+    "asr_locked": null,
+    "installed": "0.2.0",
+    "repository": "kkroening/ffmpeg-python",
+    "api_url": "https://api.github.com/repos/kkroening/ffmpeg-python/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "filelock",
+    "scope": "ASR ROOTS",
+    "pinned": "4.2.11",
+    "asr_locked": "4.2.11",
+    "installed": "4.2.11",
+    "repository": "tox-dev/filelock",
+    "api_url": "https://api.github.com/repos/tox-dev/filelock/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 54,
+    "affecting": [
+     {
+      "ghsa_id": "GHSA-wr33-425q-xc9r",
+      "cve_id": null,
+      "severity": "low",
+      "summary": "SoftReadWriteLock deletes files in a directory another account renames to its path",
+      "affected_range": ">= 4.0.0, <= 4.4.1",
+      "patched_versions": "4.4.2",
+      "published_at": "2026-12-10T01:24:50Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-wr33-425q-xc9r",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.4.2']"
+     },
+     {
+      "ghsa_id": "GHSA-fc9f-wpf7-548x",
+      "cve_id": null,
+      "severity": "low",
+      "summary": "Denied lock file create tells another account whether a symlinked path exists",
+      "affected_range": ">= 3.20.4, <= 4.3.2",
+      "patched_versions": "4.3.3",
+      "published_at": "2026-12-10T01:24:51Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-fc9f-wpf7-548x",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.3']"
+     },
+     {
+      "ghsa_id": "GHSA-jcqr-c9r9-vgjh",
+      "cve_id": "CVE-2026-144342",
+      "severity": "low",
+      "summary": "Read-only local account can stall strict lock acquisition on Windows",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:48Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-jcqr-c9r9-vgjh",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-x9cq-qqfm-8972",
+      "cve_id": "CVE-2026-144341",
+      "severity": "low",
+      "summary": "Readable database oplock delays async cancellation on Windows",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:52Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-x9cq-qqfm-8972",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-fmp2-7mgr-gp5h",
+      "cve_id": "CVE-2026-144334",
+      "severity": "medium",
+      "summary": "Planted Windows path prevents private soft-lock recovery",
+      "affected_range": ">= 4.1.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:55Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-fmp2-7mgr-gp5h",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-57mc-wxv7-332q",
+      "cve_id": "CVE-2026-144339",
+      "severity": "low",
+      "summary": "Read-handle oplock stalls unrelated async tasks on Windows",
+      "affected_range": "<= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:59Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-57mc-wxv7-332q",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-c7vg-7rqj-fjhq",
+      "cve_id": "CVE-2026-144340",
+      "severity": "medium",
+      "summary": "Untrusted lock waits can stall release of private async locks",
+      "affected_range": ">= 3.27.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:20:03Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-c7vg-7rqj-fjhq",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-5qxg-3g64-7g62",
+      "cve_id": "CVE-2026-144338",
+      "severity": "low",
+      "summary": "Shared-directory entries delay read-write locks beyond timeout",
+      "affected_range": ">= 4.1.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:20:06Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-5qxg-3g64-7g62",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-f65c-c2qh-wf3m",
+      "cve_id": "CVE-2026-144333",
+      "severity": "low",
+      "summary": "Planted claims delay bounded StrictSoftFileLock acquires",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:20:10Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-f65c-c2qh-wf3m",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-qg3h-xpfc-449f",
+      "cve_id": "CVE-2026-144336",
+      "severity": "low",
+      "summary": "Crafted lock database delays free ReadWriteLock acquisition",
+      "affected_range": ">= 3.20.4, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:20:14Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-qg3h-xpfc-449f",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-57mj-2m8m-5rrq",
+      "cve_id": "CVE-2026-144380",
+      "severity": "low",
+      "summary": "Planted recovery names delay nonblocking soft lock acquisition",
+      "affected_range": ">= 4.2.1, <= 4.4.1",
+      "patched_versions": "4.4.2",
+      "published_at": "2026-12-10T01:24:50Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-57mj-2m8m-5rrq",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.4.2']"
+     },
+     {
+      "ghsa_id": "GHSA-cx2x-xp53-fq3w",
+      "cve_id": "CVE-2026-144335",
+      "severity": "medium",
+      "summary": "Failed async lock construction disables fork resets for other locks",
+      "affected_range": ">= 4.1.2, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:20:18Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-cx2x-xp53-fq3w",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-6w8w-m5rc-xhvp",
+      "cve_id": "CVE-2026-144403",
+      "severity": "low",
+      "summary": "Mixed strict and soft locks can overlap after foreign sentinel removal",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:24Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-6w8w-m5rc-xhvp",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-22wc-j8c9-7gxg",
+      "cve_id": "CVE-2026-144395",
+      "severity": "medium",
+      "summary": "ReadWriteLock can overwrite victim-owned files through a directory swap",
+      "affected_range": ">= 4.1.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:27Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-22wc-j8c9-7gxg",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-8f2v-28m2-26xx",
+      "cve_id": "CVE-2026-144388",
+      "severity": "low",
+      "summary": "Temporary-directory exhaustion can expose files through strict lock publication",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:31Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-8f2v-28m2-26xx",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-qhq2-c99f-cqjv",
+      "cve_id": "CVE-2026-144404",
+      "severity": "low",
+      "summary": "Read-only handles can strand strict lock claims on Windows",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:09Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-qhq2-c99f-cqjv",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-fff3-xpx8-wvvv",
+      "cve_id": "CVE-2026-144394",
+      "severity": "low",
+      "summary": "SoftReadWriteLock admits overlapping writers after directory inode reuse",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:35Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-fff3-xpx8-wvvv",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-jw9g-h6rh-jp8v",
+      "cve_id": "CVE-2026-144393",
+      "severity": "low",
+      "summary": "SoftReadWriteLock admits overlapping writers through a moved writable tree",
+      "affected_range": ">= 4.0.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:39Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-jw9g-h6rh-jp8v",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-f37p-fqrx-f498",
+      "cve_id": "CVE-2026-144392",
+      "severity": "low",
+      "summary": "Read-only oplock can hold strict lock acquisition past its timeout",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:42Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-f37p-fqrx-f498",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-8gxc-gmm5-cjc4",
+      "cve_id": "CVE-2026-144383",
+      "severity": "low",
+      "summary": "Failed async release can unlock under a later holder",
+      "affected_range": ">= 3.15.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:46Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-8gxc-gmm5-cjc4",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-q5j8-xrw5-8mhf",
+      "cve_id": "CVE-2026-144391",
+      "severity": "low",
+      "summary": "Writable strict sentinel can admit a soft lock beside its holder",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:49Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-q5j8-xrw5-8mhf",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-6hxh-7x44-pwfg",
+      "cve_id": "CVE-2026-144389",
+      "severity": "low",
+      "summary": "Windows read-handle oplock holds stale soft-lock recovery past timeout",
+      "affected_range": ">= 3.29.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:53Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-6hxh-7x44-pwfg",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-h4mc-mqxc-5vrm",
+      "cve_id": "CVE-2026-144384",
+      "severity": "low",
+      "summary": "Soft locks admit overlapping holders with a foreign procfs mount",
+      "affected_range": ">= 3.30.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:18:57Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-h4mc-mqxc-5vrm",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-x3f4-g3q6-f985",
+      "cve_id": "CVE-2026-144386",
+      "severity": "low",
+      "summary": "SoftReadWriteLock heartbeat overwrites victim-owned files after inode reuse",
+      "affected_range": ">= 4.0.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:01Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-x3f4-g3q6-f985",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-j77v-qg7h-37qr",
+      "cve_id": "CVE-2026-144387",
+      "severity": "low",
+      "summary": "SoftReadWriteLock timeout overrun on growing generation log",
+      "affected_range": ">= 4.0.0, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:05Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-j77v-qg7h-37qr",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-vggp-mrgc-7g8j",
+      "cve_id": "CVE-2026-144385",
+      "severity": "low",
+      "summary": "ReadWriteLock write holds overlap after WAL header race",
+      "affected_range": ">= 3.20.4, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:08Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-vggp-mrgc-7g8j",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-v72p-9mx4-gh3c",
+      "cve_id": "CVE-2026-144352",
+      "severity": "low",
+      "summary": "ReadWriteLock write holds overlap on read-only SQLite header",
+      "affected_range": ">= 3.20.4, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:12Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-v72p-9mx4-gh3c",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-gqj6-5294-r46r",
+      "cve_id": "CVE-2026-144381",
+      "severity": "low",
+      "summary": "Strict soft lock can chmod unrelated directory",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:16Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-gqj6-5294-r46r",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-7mx6-8qvh-pvc4",
+      "cve_id": "CVE-2026-144382",
+      "severity": "low",
+      "summary": "Linux overflow UID can admit attacker-owned lock trees",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:20Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-7mx6-8qvh-pvc4",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-hjx8-83j4-9x3q",
+      "cve_id": "CVE-2026-144353",
+      "severity": "low",
+      "summary": "ReadWriteLock can delete a private file from a leftover SQLite journal",
+      "affected_range": ">= 3.20.4, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:23Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-hjx8-83j4-9x3q",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-69rv-9gxw-r2jh",
+      "cve_id": "CVE-2026-144351",
+      "severity": "low",
+      "summary": "SoftFileLock recovery can admit two holders through a foreign-owned record",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:27Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-69rv-9gxw-r2jh",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-gvhc-qmqx-22pq",
+      "cve_id": "CVE-2026-144350",
+      "severity": "low",
+      "summary": "SoftFileLock recovery can admit two holders through a live break name",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:30Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-gvhc-qmqx-22pq",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-jcf5-mpj4-xfg8",
+      "cve_id": "CVE-2026-144349",
+      "severity": "medium",
+      "summary": "ReadWriteLock can remove unrelated empty directories",
+      "affected_range": ">= 4.2.1, <= 4.2.12",
+      "patched_versions": "4.3.0",
+      "published_at": "2026-11-22T02:19:34Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-jcf5-mpj4-xfg8",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.3.0']"
+     },
+     {
+      "ghsa_id": "GHSA-386w-3w6q-9c53",
+      "cve_id": "CVE-2026-144405",
+      "severity": "low",
+      "summary": "FileLock on Unix lets two processes hold one lock after another user removes the lock file",
+      "affected_range": ">= 3.13.2, <= 4.2.11",
+      "patched_versions": "4.2.12",
+      "published_at": "2026-11-18T01:22:05Z",
+      "url": "https://github.com/tox-dev/filelock/security/advisories/GHSA-386w-3w6q-9c53",
+      "affects": {
+       "pinned": true,
+       "asr_locked": true,
+       "installed": true
+      },
+      "changelog": "changelog_entries['4.2.12']"
+     }
+    ],
+    "in_range_but_patched": [],
+    "changelog_entries": {
+     "4.4.2": "4.4.2 (2026-12-10)\n********************\n\n.. _release-4-4-2-fixed:\n\nFixed\n=====\n\n- A soft lock no longer names a holder for a marker with another hard link. The :class:`~filelock.Timeout` message and\n  ``pid`` of :class:`~filelock.SoftFileLock`, :class:`~filelock.MarkerSoftFileLock` and :class:`~filelock.SoftFileLease`\n  leave such a marker out, and :class:`~filelock.StrictSoftFileLock` describes it in ``lock_path_occupant`` without its\n  content and raises :class:`~filelock.SoftFileLockProtocolError` for it instead of waiting, as it does for a directory\n  at the lock path. Where hard links to other accounts' files are allowed, another account could link one of your files\n  to the lock path and have its second line quoted as the holder's host name (:pr:`1178`) by :user:`gaborbernat`.\n- Acquiring a closed or fork-invalidated :class:`~filelock.ReadWriteLock` leaves a missing parent directory absent. If a\n  file replaces the parent directory, acquisition still raises :exc:`sqlite3.ProgrammingError` for a closed lock or\n  :exc:`RuntimeError` for a fork-invalidated lock (:pr:`1186`) by :user:`arod19`, Gemini and :user:`gaborbernat`.\n- Where a soft lock's directory is not private to you, because another account owns it or its group or others can write\n  it, the :class:`~filelock.Timeout` message and :attr:`~filelock.StrictSoftFileLock.lock_path_occupant` no longer quote\n  the PID and host of a marker recorded on another host. They give the marker's path and say why it is not quoted.\n  Another account that can write the directory could rename one of your files to the lock path and have its second line\n  quoted as the holder's host name. A marker recorded on this host, a lock in a private directory, ``pid`` and Windows\n  are unchanged (:pr:`1188`) by :user:`gaborbernat`.\n\n.. _release-4-4-2-security:\n\nSecurity\n========\n\n- :class:`~filelock.SoftReadWriteLock` and :class:`~filelock.AsyncSoftReadWriteLock` refuse a directory renamed to\n  ``<path>.rw`` whose generation records the lock did not write. Under a parent without the sticky bit, another account\n  could rename one of the locking account's directories there, and the next acquire deleted all but 64 of its files with\n  20-digit names. Acquisition now raises :class:`~filelock.SoftFileLockProtocolError` before it creates or removes\n  anything there, and a lock in use stops removing records once the directory holding them is swapped for another\n  (:pr:`1180`) by :user:`gaborbernat`.\n- Soft locks recovering from a stale marker look at no more than 64 leftover recovery names beside it per poll, and\n  recover the rest over later polls. Another account that fills a shared lock directory with such names can no longer\n  make ``acquire(blocking=False)`` or a short ``timeout`` take seconds before raising :class:`~filelock.Timeout`\n  (:pr:`1179`) by :user:`gaborbernat`.",
+     "4.3.3": "4.3.3 (2026-12-04)\n********************\n\n.. _release-4-3-3-fixed:\n\nFixed\n=====\n\n- An async lock acquired in a task that has since finished, such as with ``asyncio.run(lock.acquire())``, is released\n  again when the lock is garbage collected while held. Self-deadlock detection kept a strong reference to that task,\n  whose result references the lock, so the lock was never finalized and stayed held until the process exited\n  (:pr:`1150`) by :user:`vinilpolepalli`.\n- On POSIX, if an exhausted disk quota prevents :class:`~filelock.SoftFileLock` from removing a failed marker, cleanup\n  tries to leave a one-byte record, as it already does for a full filesystem. On filesystems with atomic exchange, a\n  later caller can reclaim it once space is available (:pr:`1147`) by :user:`darrenhuai` and :user:`gaborbernat`.\n- Singleton locks and :class:`~filelock.SoftFileLease` singletons accept the same bound method passed again as\n  ``on_acquired`` or ``on_compromise``, instead of treating each attribute access as a different callback. A built-in\n  bound method, such as ``records.append``, still has to be the same saved object (:pr:`1139`) by :user:`feiiiiii5`,\n  :user:`gaborbernat` and :user:`LemonCondor`.\n\n.. _release-4-3-3-security:\n\nSecurity\n========\n\n- On Unix, when creating the lock file is denied, :class:`~filelock.FileLock` no longer follows a symlink at the lock\n  path to decide whether the file exists. Another account that swaps one in can no longer learn from how ``acquire()``\n  fails whether the symlink's target exists for the locking account. Such a symlink now fails with ``ELOOP`` whatever it\n  points to (:pr:`1144`) by :user:`gaborbernat`.\n\n.. _release-4-3-3-performance:\n\nPerformance\n===========\n\n- Importing filelock no longer slows every audited call in the process, such as ``id()``: the fork-safety audit hook is\n  installed on first lock use instead of at import (:pr:`1152`) by :user:`gaborbernat`.",
+     "4.3.0": "4.3.0 (2026-11-22)\n********************\n\n.. _release-4-3-0-added:\n\nAdded\n=====\n\n- On Windows, :meth:`~filelock.StrictSoftFileLock.release_with_timeout` limits the caller's wait for release. If it\n  raises :class:`~filelock.ReleasePendingError`, call :meth:`~filelock.ReleasePendingError.wait` on the exception from\n  any thread for the result. On POSIX, release is synchronous (:pr:`1107`) by :user:`gaborbernat`. (:pr:`1100`)\n\n.. _release-4-3-0-fixed:\n\nFixed\n=====\n\n- :func:`~filelock.lock_descriptor` raises :class:`TypeError` unless ``blocking`` is a :class:`bool` (:pr:`969`) by\n  :user:`feiiiiii5` and :user:`gaborbernat`.\n- On POSIX filesystems with atomic exchange, :class:`~filelock.SoftFileLock` restores a live marker after an interrupted\n  exchange and removes its own unfinished marker during cleanup (:pr:`1080`) by :user:`gaborbernat`. (:pr:`993`)\n- Unix soft fallback markers exclude group and other writes even on filesystems without atomic exchange (:pr:`1057`) by\n  :user:`gaborbernat`. (:pr:`994`)\n- ``SoftFileLock``, ``MarkerSoftFileLock`` and ``SoftFileLease`` remove empty markers after a signal interrupts marker\n  creation or stale-marker replacement (:pr:`1049`) by :user:`gaborbernat`. (:pr:`996`)\n- Unix locks select the soft fallback per resolved path, including after a directory change. The lock keeps its Unix\n  type and supports ``pid``, ``is_lock_held_by_us``, ``break_lock()`` and ``lifetime`` during fallback (:pr:`1057`) by\n  :user:`gaborbernat`. (:pr:`1000`)\n- On POSIX, :class:`~filelock.ReadWriteLock` and :class:`~filelock.AsyncReadWriteLock` raise :class:`RuntimeError` in\n  detected subinterpreters, including ``InterpreterPoolExecutor`` workers and mod_wsgi or uWSGI subinterpreters. Use the\n  main interpreter or a separate process. Detection on embedded CPython 3.11 requires ``_xxsubinterpreters`` or\n  ``ctypes`` access to the interpreter C API (:pr:`1106`) by :user:`gaborbernat`. (:pr:`1003`)\n- On Windows, :class:`~filelock.SoftFileLock` treats a symlink as an occupied marker and leaves its target untouched\n  (:pr:`1049`) by :user:`gaborbernat`. (:pr:`1009`)\n- :class:`~filelock.SoftFileLock` and :class:`~filelock.SoftFileLease` clean up markers and descriptors across\n  interrupted acquires and releases. POSIX unlink errors propagate, with a retry after close on filesystems that require\n  it. Retry :meth:`~filelock.BaseFileLock.release` if a timeout interrupts restoration of a displaced marker\n  (:pr:`1062`) by :user:`gaborbernat`. (:pr:`1014`)\n- A singleton shared by relative and absolute paths refuses acquisition if a directory change redirects its stored lock\n  path (:pr:`1098`) by :user:`gaborbernat`. (:pr:`1018`)\n- ``ReadWriteLock`` raises ``RuntimeError`` if a directory change redirects a singleton's cached database path\n  (:pr:`1058`) by :user:`gaborbernat`. (:pr:`1019`)\n- :class:`~filelock.SoftFileLock`, :class:`~filelock.MarkerSoftFileLock` and :class:`~filelock.SoftFileLease` remove\n  their pending recovery marker even if another process replaces the break name during rollback (:pr:`1082`) by\n  :user:`gaborbernat`. (:pr:`1025`)\n- Single-threaded SQLite read and write lock waits allow Python signal handlers to run. Waiting writers keep their place\n  ahead of new readers (:pr:`1105`) by :user:`gaborbernat`. (:pr:`1027`)\n- On POSIX, :class:`~filelock.SoftFileLock` tries to leave a one-byte recovery record if a full filesystem prevents\n  marker cleanup. With atomic exchange, a later caller can reclaim it when space is available (:pr:`1101`) by\n  :user:`Yshuro` and :user:`gaborbernat`. (:pr:`1029`)\n- Windows soft-lock recovery no longer reads ``proc/self/ns/pid`` from the drive root when identifying a marker's host\n  (:pr:`1036`) by :user:`gaborbernat`.\n- On Unix filesystems without ``flock``, waiters can reclaim an interrupted acquire's recovery marker after two seconds\n  if atomic exchange and space for the marker are available (:pr:`1057`) by :user:`gaborbernat`. (:pr:`1046`)\n- ``SoftReadWriteLock`` recreates a missing generation directory during read or write acquisition, even if a holder\n  record survives (:pr:`1103`) by :user:`gaborbernat`. (:pr:`1102`)\n- On POSIX, soft locks close the inspection descriptor if opening an existing marker is interrupted (:pr:`1113`) by\n  :user:`gaborbernat`. (:pr:`1111`)\n- Unix locks can use the soft fallback when the directory denies the temporary probe and atomic exchange is unavailable.\n  If native locking works there, new lock files exclude group and other writes by default. Set ``mode=0o660`` for group\n  sharing. The probe removes its temporary name before testing and closes its descriptor on interruption (:pr:`1115`) by\n  :user:`gaborbernat`. (:pr:`1112`)\n- :class:`ReadWriteLock <filelock.ReadWriteLock>` prevents database redirection in shared, non-sticky directories by\n  placing its hard link in a fresh private directory. Cleanup recognizes older link layouts (:pr:`1096`) by\n  :user:`gaborbernat`.\n- :class:`~filelock.AsyncFileLock`, :class:`~filelock.AsyncReadWriteLock` and :class:`~filelock.AsyncSoftReadWriteLock`\n  discard executor calls whose submission failed. A queued release can no longer drop a later task's lock (:pr:`986`) by\n  :user:`gaborbernat`.\n- :class:`~filelock.SoftReadWriteLock` scans up to 256 orphan holder records and 256 temporary files per sweep, resuming\n  where it stopped. Each listing removes up to 256 obsolete generations. The lock raises a protocol error above 65,536\n  generation entries (:pr:`1097`) by :user:`gaborbernat`.\n- :class:`~filelock.SoftReadWriteLock` uses fixed-size fingerprints to bound memory use per holder record during cleanup\n  (:pr:`1097`) by :user:`gaborbernat`.\n- :class:`~filelock.StrictSoftFileLock` backs off above 1,024 public claims and raises\n  :class:`~filelock.SoftFileLockProtocolError` above 16,380 directory entries before publication. Sentinel cleanup\n  counts only the lock's own records (:pr:`1040`) by :user:`gaborbernat`.\n- :class:`~filelock.StrictSoftFileLock` creates sentinels and claims without group or other write permissions. Run\n  ``chmod go-w`` on older writable sentinels. On Linux, a contender waits if ``fs.protected_hardlinks`` prevents it from\n  probing another account's claim (:pr:`985`) by :user:`gaborbernat`.\n- :class:`~filelock.Timeout` and :attr:`~filelock.StrictSoftFileLock.lock_path_occupant` now escape control characters\n  and other bytes outside printable non-space ASCII in recorded hostnames (:pr:`1090`) by :user:`radhika1314` and\n  :user:`gaborbernat`.\n- A :class:`~filelock.SoftReadWriteLock` heartbeat checks the holder token before writing. If another file replaces the\n  record and reuses its inode, the lock reports a lost hold (:pr:`982`) by :user:`gaborbernat`.\n- A :class:`~filelock.SoftReadWriteLock` waiter paused past ``stale_threshold`` gets a fresh token so cleanup of its old\n  record cannot remove the new hold (:pr:`1097`) by :user:`gaborbernat`.\n- A failed acquire rolls back its own nesting level. Releasing that level from a hook or signal handler raises\n  :exc:`RuntimeError`. Balanced nested holds still work. Retrying an interrupted release on a shared instance affects\n  only the original hold. An indefinite acquire raises :exc:`RuntimeError` if a signal handler returns holding the same\n  path through another instance (:pr:`1060`) by :user:`gaborbernat`.\n- A forked child with its parent's numeric PID in another Linux PID namespace preserves the parent's locks and private\n  SQLite database link (:pr:`1075`) by :user:`gaborbernat`.\n- After an ambiguous Unix unlock error, :class:`~filelock.FileLock` rejects reentrant acquires until an explicit\n  ``release()`` retry resolves the hold (:pr:`1098`) by :user:`gaborbernat`.\n- Async reader/writer wrappers sharing a lock serve waiting writers in arrival order, ahead of new readers. Returning\n  writers rejoin at the back (:pr:`1073`) by :user:`gaborbernat`.\n- At interpreter exit, :class:`~filelock.SoftReadWriteLock` keeps holds owned by live daemon threads.\n  :class:`~filelock.AsyncSoftReadWriteLock` keeps holds whose event loops are still running (:pr:`1048`) by\n  :user:`gaborbernat`.\n- Canceling an :class:`~filelock.AsyncFileLock` release still decrements the lock counter after the active transition\n  finishes (:pr:`1051`) by :user:`gaborbernat`.\n- Closing an async reader/writer wrapper stops its contended acquires on the next poll, even if another singleton\n  wrapper is waiting (:pr:`1073`) by :user:`gaborbernat`.\n- Closing an async reader/writer wrapper wakes tasks waiting on that wrapper even if another singleton wrapper holds the\n  lock (:pr:`1073`) by :user:`gaborbernat`.\n- During shutdown, another thread's ``release(force=True)`` preserves the main thread's thread-local hold, including\n  during ``atexit`` callbacks (:pr:`1098`) by :user:`gaborbernat`.\n- If an async reader/writer acquire succeeds during close, it waits for close to finish. A successful close releases the\n  hold and the acquire raises the closed error. If close fails while the lock is held, the task receives the hold\n  (:pr:`1073`) by :user:`gaborbernat`.\n- In a sticky Unix directory such as ``/tmp``, :class:`~filelock.ReadWriteLock` raises :class:`PermissionError` unless\n  the caller or directory owner owns the database (:pr:`970`) by :user:`radhika1314` and :user:`gaborbernat`.\n- In sticky directories, locks reject files and protocol directories whose ownership is ambiguous because Linux reports\n  the overflow UID (:pr:`977`) by :user:`gaborbernat`.\n- Linux accounts without ``CAP_FOWNER`` can use their own native, strict soft and soft reader/writer locks in sticky\n  directories even with an overflow UID or unreadable procfs. This includes OverlayFS containers. Use a private\n  directory if ownership cannot be verified (:pr:`1099`) by :user:`gaborbernat`.\n- Linux soft locks ignore a mounted-over boot ID and compare process start times, preserving live markers across mounts\n  (:pr:`1063`) by :user:`gaborbernat`.\n- On Linux, :class:`~filelock.ReadWriteLock` and :class:`~filelock.AsyncReadWriteLock` honor the acquire timeout without\n  busy-waiting on a leased database. Nonblocking acquires return promptly (:pr:`1059`) by :user:`gaborbernat`.\n- On Linux, :class:`~filelock.SoftFileLock`, :class:`~filelock.MarkerSoftFileLock` and :class:`~filelock.SoftFileLease`\n  use only the PID to check liveness when the holder or contender sees another PID namespace's ``/proc``. This preserves\n  live markers (:pr:`983`) by :user:`gaborbernat`.\n- On Linux, a soft lock held by a worker thread no longer admits another holder when the main thread exits inside a time\n  namespace (:pr:`1054`) by :user:`gaborbernat`.\n- On POSIX and Windows, :class:`~filelock.ReadWriteLock` opens its database through a private hard link if a\n  ``-journal``, ``-wal`` or ``-shm`` file already exists, preventing replay of a leftover journal (:pr:`976`) by\n  :user:`gaborbernat`.\n- On POSIX systems with atomic name exchange, :class:`~filelock.SoftFileLock` preserves the live holder's marker when\n  recovery encounters another account's record in a sticky directory (:pr:`975`) by :user:`gaborbernat`.\n- On POSIX systems with atomic name exchange, :class:`~filelock.SoftFileLock` waits for a live stale-lock breaker before\n  recovering its marker (:pr:`974`) by :user:`gaborbernat`.\n- On POSIX, :class:`StrictSoftFileLock <filelock.StrictSoftFileLock>` rejects another account's compatibility sentinel\n  in a sticky directory, preserving exclusion with :class:`SoftFileLock <filelock.SoftFileLock>` (:pr:`992`) by\n  :user:`gaborbernat`.\n- On POSIX, :class:`~filelock.ReadWriteLock` and :class:`~filelock.AsyncReadWriteLock` preserve mutual exclusion if\n  their private link disappears before SQLite opens it. Linux cleanup preserves peer links when procfs cannot identify\n  their PID namespace (:pr:`1096`) by :user:`gaborbernat`.\n- On POSIX, :class:`~filelock.ReadWriteLock` and :class:`~filelock.AsyncReadWriteLock` remove dead holders' empty link\n  directories after verifying the link belongs to the current database (:pr:`973`) by :user:`gaborbernat`.\n- On POSIX, :class:`~filelock.SoftFileLease` now reports a missing marker when another hard link keeps its old inode\n  alive (:pr:`1069`) by :user:`gaborbernat`.\n- On POSIX, :class:`~filelock.SoftFileLease` records claim loss detected during release in ``compromise``. Only the\n  heartbeat thread calls ``on_compromise`` (:pr:`1069`) by :user:`gaborbernat`.\n- On Windows, :class:`~filelock.ReadWriteLock` rejects junctions in its private database alias path and prevents\n  directory renames until SQLite opens the database (:pr:`1079`) by :user:`gaborbernat`.\n- On Windows, :class:`~filelock.SoftFileLock` rechecks its acquire deadline after each half-second attempt to rename a\n  stale marker held by a reader's oplock (:pr:`984`) by :user:`gaborbernat`.\n- On Windows, :class:`~filelock.StrictSoftFileLock` honors its acquire timeout when an oplock blocks the sentinel. On\n  Linux, a sentinel lease counts as contention after a short grace period, including for ``blocking=False`` (:pr:`987`)\n  by :user:`gaborbernat`.\n- On Windows, :class:`~filelock.StrictSoftFileLock` honors the acquire timeout while pinning directories, publishing\n  claims or withdrawing after a lost race. A worker finishes delayed withdrawal. Interrupted publication can leave\n  private records requiring manual removal. Release waits for Windows to close both public claims (:pr:`989`) by\n  :user:`gaborbernat`.\n- On macOS and systems with ``CLOCK_BOOTTIME``, :class:`~filelock.SoftReadWriteLock` includes system sleep when checking\n  waiter leases and renews expired tokens before entry (:pr:`1097`) by :user:`gaborbernat`.\n- Outside Windows, ``StrictSoftFileLock`` rejects a directory with unrelated entries at a protocol path and preserves\n  its permissions and contents (:pr:`978`) by :user:`gaborbernat`.\n- Under a sticky parent, :class:`~filelock.SoftReadWriteLock` rejects a ``<path>.rw`` tree, ``gen`` or ``holders``\n  writable by other accounts and rechecks subdirectory ownership on open. Remove unsafe trees so the lock can recreate\n  them privately (:pr:`988`) by :user:`gaborbernat`.\n- ``AsyncReadWriteLock`` can close after the default executor shuts down. Closing either async reader/writer lock again\n  after a canceled close waits for its worker to exit (:pr:`1110`) by :user:`gaborbernat`.\n- ``AsyncSoftReadWriteLock`` uses a private worker by default, so a blocked acquire cannot delay unrelated releases.\n  Awaiting ``close()`` joins the worker (:pr:`1073`) by :user:`gaborbernat`.\n- ``ReadWriteLock`` and ``AsyncReadWriteLock`` reject an acquire if SQLite switches to WAL mode after the header check\n  (:pr:`980`) by :user:`gaborbernat`.\n- ``ReadWriteLock`` and ``AsyncReadWriteLock`` reject unsupported SQLite file-format versions that could undermine write\n  locking (:pr:`979`) by :user:`gaborbernat`.\n- ``ReadWriteLock`` and ``AsyncReadWriteLock`` reject write locks on read-only SQLite connections (:pr:`1095`) by\n  :user:`gaborbernat`.\n- ``SoftFileLease`` and ``AsyncSoftFileLease`` reject reentrant acquisition after the heartbeat detects a lost claim.\n  Release the lost hold before acquiring again (:pr:`1098`) by :user:`gaborbernat`.\n- ``SoftReadWriteLock`` and ``AsyncSoftReadWriteLock`` limit generation scans during acquire. Release raises a protocol\n  error if it cannot withdraw the holder before its stale threshold (:pr:`981`) by :user:`gaborbernat`.\n- ``SoftReadWriteLock`` and ``AsyncSoftReadWriteLock`` preserve active readers when a delayed writer tries to reuse the\n  first generation. Acquires retry if the log resets before publication (:pr:`1074`) by :user:`gaborbernat`.\n\n.. _release-4-3-0-documentation:\n\nDocumentation\n=============\n\n- A forked child closes the inherited :class:`~filelock.FileLock` descriptor. Daemons must create and acquire a new lock\n  after forking (:pr:`1053`) by :user:`gaborbernat`. (:pr:`1028`)\n- Explain how to reacquire a Windows :class:`~filelock.SoftFileLock` when marker deletion is still pending after release\n  (:pr:`1108`) by :user:`gaborbernat`. (:pr:`1086`)\n- Document how to recover a soft lock when a process reuses the PID of a dead breaker (:pr:`1094`) by\n  :user:`gaborbernat`.\n- The API reference now documents lock policy types, acquisition proxies, reader/writer settings and asyncio lock\n  contexts (:pr:`1122`) by :user:`gaborbernat`.\n\n.. _release-4-3-0-security:\n\nSecurity\n========\n\n- ``ReadWriteLock`` and ``AsyncReadWriteLock`` limit SQLite schema loading. Acquiring a database with a large schema can\n  raise ``ValueError`` (:pr:`1035`) by :user:`gaborbernat`.\n- :class:`~filelock.ReadWriteLock` and :class:`~filelock.AsyncReadWriteLock` limit the directory entries scanned for\n  dead holders when opening a connection (:pr:`1096`) by :user:`gaborbernat`.\n- A failed ``AsyncReadWriteLock`` construction no longer prevents a forked child from resetting other locks (:pr:`1031`)\n  by :user:`gaborbernat`.\n- Canceling an :class:`~filelock.AsyncReadWriteLock` acquire on Windows now ends its wait for a database oplock\n  (:pr:`1059`) by :user:`gaborbernat`.\n- On Unix, acquiring a lock with an ``on_acquired`` callback raises :class:`PermissionError` when the lock file has\n  another hard link and another account can write its directory. Without a callback, or in a directory only the caller\n  can write, hard-linked lock names still share the same native lock (:pr:`1118`) by :user:`radhika1314` and\n  :user:`gaborbernat`.\n- On Windows, :class:`~filelock.StrictSoftFileLock` skips abandoned private records to avoid waiting on reader oplocks.\n  For manual cleanup, see :ref:`how-to:Use fail-closed soft locks` (:pr:`1045`) by :user:`gaborbernat`.\n- On Windows, ``FileLock`` treats a pending oplock break as contention until the acquire deadline.\n  ``acquire(blocking=False)`` raises ``Timeout`` immediately (:pr:`1033`) by :user:`gaborbernat`.\n- Strict locks publish hard links without following symlinks even when the filesystem capability probe cannot run\n  (:pr:`990`) by :user:`gaborbernat`.\n\n.. _release-4-3-0-performance:\n\nPerformance\n===========\n\n- :class:`~filelock.SoftReadWriteLock` reuses the generation directory handle to reduce ownership checks during write\n  acquisition and release (:pr:`1114`) by :user:`gaborbernat`.\n- Reduce the cost of reentrant acquire and release (:pr:`1116`) by :user:`gaborbernat`.\n- Speed up stale lock recovery for :class:`~filelock.SoftFileLock` in directories with many unrelated files (:pr:`1092`)\n  by :user:`gaborbernat`.\n- ``SoftReadWriteLock`` backs off for up to 10 ms when a peer publishes first during withdrawal, reducing filesystem\n  traffic (:pr:`1091`) by :user:`gaborbernat`.",
+     "4.2.12": "4.2.12 (2026-11-18)\n*********************\n\n.. _release-4-2-12-fixed:\n\nFixed\n=====\n\n- :class:`~filelock.UnixFileLock` refuses, with ``PermissionError``, a lock file that another account owns under a\n  sticky parent such as ``/tmp``. Its owner could remove it during a hold, after which a second process locked a new\n  file at the same path and both held the lock. A file owned by the directory's owner, such as ``root`` in ``/tmp``, is\n  still accepted (:pr:`968`) by :user:`gaborbernat`."
+    }
+   },
+   {
+    "package": "Flask",
+    "scope": "requirements.txt",
+    "pinned": "3.1.3",
+    "asr_locked": null,
+    "installed": "3.1.3",
+    "repository": "pallets/flask",
+    "api_url": "https://api.github.com/repos/pallets/flask/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 3,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "Flask-Login",
+    "scope": "requirements.txt",
+    "pinned": "0.6.3",
+    "asr_locked": null,
+    "installed": "0.6.3",
+    "repository": "maxcountryman/flask-login",
+    "api_url": "https://api.github.com/repos/maxcountryman/flask-login/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "Flask-WTF",
+    "scope": "requirements.txt",
+    "pinned": "1.3.0",
+    "asr_locked": null,
+    "installed": "1.3.0",
+    "repository": "pallets-eco/flask-wtf",
+    "api_url": "https://api.github.com/repos/pallets-eco/flask-wtf/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "fsspec",
+    "scope": "ASR ROOTS",
+    "pinned": "2026.9.0",
+    "asr_locked": "2026.9.0",
+    "installed": "2026.9.0",
+    "repository": "fsspec/filesystem_spec",
+    "api_url": "https://api.github.com/repos/fsspec/filesystem_spec/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 1,
+    "affecting": [],
+    "in_range_but_patched": [
+     {
+      "ghsa_id": "GHSA-27vj-qcqg-25rc",
+      "cve_id": "CVE-2026-104851",
+      "severity": "high",
+      "summary": "Server-Side Template Injection in ReferenceFileSystem leads to Remote Code Execution",
+      "affected_range": ">= 0.9.0",
+      "patched_versions": ">= 2026.6.0",
+      "url": "https://github.com/fsspec/filesystem_spec/security/advisories/GHSA-27vj-qcqg-25rc",
+      "versions": {
+       "pinned": "2026.9.0",
+       "asr_locked": "2026.9.0",
+       "installed": "2026.9.0"
+      }
+     }
+    ]
+   },
+   {
+    "package": "hf-xet",
+    "scope": "ASR ROOTS",
+    "pinned": "1.8.0",
+    "asr_locked": "1.8.0",
+    "installed": "1.8.0",
+    "repository": "huggingface/xet-core",
+    "api_url": "https://api.github.com/repos/huggingface/xet-core/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "huggingface_hub",
+    "scope": "ASR ROOTS",
+    "pinned": "2.4.0",
+    "asr_locked": "2.4.0",
+    "installed": "2.4.0",
+    "repository": "huggingface/huggingface_hub",
+    "api_url": "https://api.github.com/repos/huggingface/huggingface_hub/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "imageio-ffmpeg",
+    "scope": "requirements.txt",
+    "pinned": "0.8.2",
+    "asr_locked": null,
+    "installed": "0.8.2",
+    "repository": "imageio/imageio-ffmpeg",
+    "api_url": "https://api.github.com/repos/imageio/imageio-ffmpeg/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "numpy",
+    "scope": "requirements.txt",
+    "pinned": "2.5.5",
+    "asr_locked": "2.5.5",
+    "installed": "2.5.5",
+    "repository": "numpy/numpy",
+    "api_url": "https://api.github.com/repos/numpy/numpy/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "onnxruntime",
+    "scope": "requirements.txt",
+    "pinned": "1.32.0",
+    "asr_locked": "1.32.0",
+    "installed": "1.32.0",
+    "repository": "microsoft/onnxruntime",
+    "api_url": "https://api.github.com/repos/microsoft/onnxruntime/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "openai",
+    "scope": "requirements.txt",
+    "pinned": "3.61.0",
+    "asr_locked": null,
+    "installed": "3.61.0",
+    "repository": "openai/openai-python",
+    "api_url": "https://api.github.com/repos/openai/openai-python/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "opencv-python",
+    "scope": "requirements.txt",
+    "pinned": "5.1.0.95",
+    "asr_locked": null,
+    "installed": "5.1.0.95",
+    "repository": "opencv/opencv-python",
+    "api_url": "https://api.github.com/repos/opencv/opencv-python/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "pillow",
+    "scope": "requirements.txt",
+    "pinned": "13.0.0",
+    "asr_locked": null,
+    "installed": "13.0.0",
+    "repository": "python-pillow/Pillow",
+    "api_url": "https://api.github.com/repos/python-pillow/Pillow/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 63,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "PyJWT",
+    "scope": "requirements.txt",
+    "pinned": "2.15.1",
+    "asr_locked": null,
+    "installed": "2.15.1",
+    "repository": "jpadilla/pyjwt",
+    "api_url": "https://api.github.com/repos/jpadilla/pyjwt/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 23,
+    "affecting": [],
+    "in_range_but_patched": [
+     {
+      "ghsa_id": "GHSA-ffqj-6fqr-9h24",
+      "cve_id": "CVE-2022-29217",
+      "severity": "high",
+      "summary": "Key confusion through non-blocklisted public key formats",
+      "affected_range": ">= 1.5.0",
+      "patched_versions": "2.4.0",
+      "url": "https://github.com/jpadilla/pyjwt/security/advisories/GHSA-ffqj-6fqr-9h24",
+      "versions": {
+       "pinned": "2.15.1",
+       "asr_locked": null,
+       "installed": "2.15.1"
+      }
+     }
+    ]
+   },
+   {
+    "package": "PyYAML",
+    "scope": "ASR ROOTS",
+    "pinned": "6.0.3",
+    "asr_locked": "6.0.3",
+    "installed": "6.0.3",
+    "repository": "yaml/pyyaml",
+    "api_url": "https://api.github.com/repos/yaml/pyyaml/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "regex",
+    "scope": "requirements.txt",
+    "pinned": "2026.11.15",
+    "asr_locked": "2026.11.15",
+    "installed": "2026.11.15",
+    "repository": "mrabarnett/mrab-regex",
+    "api_url": "https://api.github.com/repos/mrabarnett/mrab-regex/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "rembg",
+    "scope": "requirements.txt",
+    "pinned": "2.0.88",
+    "asr_locked": null,
+    "installed": "2.0.88",
+    "repository": "danielgatis/rembg",
+    "api_url": "https://api.github.com/repos/danielgatis/rembg/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 6,
+    "affecting": [
+     {
+      "ghsa_id": "GHSA-jx9g-mfxq-7hgv",
+      "cve_id": null,
+      "severity": "medium",
+      "summary": "rembg s session cache allows uncapped concurrent ONNX model loads",
+      "affected_range": "< 2.0.91",
+      "patched_versions": "2.0.91",
+      "published_at": "2026-12-09T18:37:40Z",
+      "url": "https://github.com/danielgatis/rembg/security/advisories/GHSA-jx9g-mfxq-7hgv",
+      "affects": {
+       "pinned": true,
+       "asr_locked": false,
+       "installed": true
+      },
+      "changelog": "changelog_entries['2.0.91']"
+     }
+    ],
+    "in_range_but_patched": [],
+    "changelog_entries": {
+     "2.0.91": "not read automatically (danielgatis/rembg)"
+    }
+   },
+   {
+    "package": "requests",
+    "scope": "requirements.txt",
+    "pinned": "2.34.2",
+    "asr_locked": null,
+    "installed": "2.34.2",
+    "repository": "psf/requests",
+    "api_url": "https://api.github.com/repos/psf/requests/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 4,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "scipy",
+    "scope": "requirements.txt",
+    "pinned": "1.18.1",
+    "asr_locked": null,
+    "installed": "1.18.1",
+    "repository": "scipy/scipy",
+    "api_url": "https://api.github.com/repos/scipy/scipy/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "simple-websocket",
+    "scope": "requirements.txt",
+    "pinned": "1.1.0",
+    "asr_locked": null,
+    "installed": "1.1.0",
+    "repository": "miguelgrinberg/simple-websocket",
+    "api_url": "https://api.github.com/repos/miguelgrinberg/simple-websocket/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "tokenizers",
+    "scope": "ASR ROOTS",
+    "pinned": "0.23.3",
+    "asr_locked": "0.23.3",
+    "installed": "0.23.3",
+    "repository": "huggingface/tokenizers",
+    "api_url": "https://api.github.com/repos/huggingface/tokenizers/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "Werkzeug",
+    "scope": "requirements.txt",
+    "pinned": "3.1.9",
+    "asr_locked": null,
+    "installed": "3.1.9",
+    "repository": "pallets/werkzeug",
+    "api_url": "https://api.github.com/repos/pallets/werkzeug/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 10,
+    "affecting": [],
+    "in_range_but_patched": []
+   },
+   {
+    "package": "WTForms",
+    "scope": "requirements.txt",
+    "pinned": "3.3.2",
+    "asr_locked": null,
+    "installed": "3.3.2",
+    "repository": "pallets-eco/wtforms",
+    "api_url": "https://api.github.com/repos/pallets-eco/wtforms/security-advisories?per_page=100&state=published",
+    "rate_limit_remaining": null,
+    "advisories_published": 0,
+    "affecting": [],
+    "in_range_but_patched": []
+   }
+  ],
+  "no_github_repository": [
+   {
+    "package": "Flask-SocketIO",
+    "scope": "requirements.txt",
+    "pinned": "5.7.2",
+    "asr_locked": null,
+    "installed": "5.7.2",
+    "repository": null
+   },
+   {
+    "package": "pydub",
+    "scope": "requirements.txt",
+    "pinned": "0.25.1",
+    "asr_locked": null,
+    "installed": "0.25.1",
+    "repository": null
+   },
+   {
+    "package": "python-socketio",
+    "scope": "requirements.txt",
+    "pinned": "5.18.1",
+    "asr_locked": null,
+    "installed": "5.18.1",
+    "repository": null
+   }
+  ],
+  "not_checked_manually": [
+   "altgraph",
+   "annotated-types",
+   "anyio",
+   "attrs",
+   "bidict",
+   "blinker",
+   "certifi",
+   "charset-normalizer",
+   "click",
+   "colorama",
+   "flatbuffers",
+   "future",
+   "greenlet",
+   "h11",
+   "httpcore2",
+   "httpx2",
+   "idna",
+   "imageio",
+   "iniconfig",
+   "itsdangerous",
+   "jinja2",
+   "jiter",
+   "jsonschema",
+   "jsonschema-specifications",
+   "lazy-loader",
+   "llvmlite",
+   "markupsafe",
+   "networkx",
+   "numba",
+   "packaging",
+   "pefile",
+   "pip",
+   "platformdirs",
+   "playwright",
+   "pluggy",
+   "pooch",
+   "protobuf",
+   "pydantic",
+   "pydantic-core",
+   "pygments",
+   "pyinstaller",
+   "pyinstaller-hooks-contrib",
+   "pymatting",
+   "pyqt6",
+   "pyqt6-qt6",
+   "pyqt6-sip",
+   "pytest",
+   "python-engineio",
+   "pywin32-ctypes",
+   "referencing",
+   "rpds-py",
+   "scikit-image",
+   "setuptools",
+   "sniffio",
+   "tifffile",
+   "tqdm",
+   "truststore",
+   "typing-extensions",
+   "typing-inspection",
+   "urllib3",
+   "wsproto"
+  ]
+ }
+}
