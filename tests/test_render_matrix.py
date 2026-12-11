@@ -326,15 +326,18 @@ def _distance_order(f, ref_a, ref_b, span):
 
     xfade's distance switches a pixel to B as soon as its A-B colour distance exceeds the remaining progress, and
     shows the rest as a dissolve. Per 20 px block: D = its A-B distance (largest channel difference of the block
-    means of A and B; on this ramp D rises from left to right) and, per frame, "pure B" = within 8 levels of B.
-    On the far half of the ramp (D >= half the largest D) a dissolve cannot bring a block within 8 levels of B
-    inside the transition (xfade fade and dissolve on the same pair: test_r3_distance_order_control_rejects_a_dissolve),
-    so a pure-B block there was switched by the distance decision. The largest distances switch first, so the
-    switched run grows from the right edge leftwards.
+    means of A and B; D increases from left to right on this ramp) and, per frame, "pure B" (near B) = the block
+    mean is within 8 levels of B's. The far half is the blocks with D >= half the largest D.
+    A near-B block by itself does not prove that xfade switched it by the distance threshold: a dissolve also
+    brings some far blocks near B late in the transition (the dissolve control measures 0.07 of the far half at
+    transition frame 9). The distance transition is identified only by the three checks together.
     Checks: (a) in every frame no far block is pure B while a far block whose distance is larger by more than one
     ramp step (one block column) is not; (b) the far half is fully switched by the last transition frame;
     (c) the switching is a moving front: >= 2 frames show a partial switched set (neither none nor all), each in
-    distance order by (a). (a) alone would also hold for a cut, and (b) and (c) fail for a dissolve."""
+    distance order by (a). xfade switches the largest distances first, so the switched front expands from the
+    right edge towards the left, from larger to smaller distance. (a) also holds for a fade (no far block near
+    B) and for a cut, which (b) and (c) reject; (a) rejects near-B blocks not ordered by distance (a dissolve).
+    The controls: test_r3_distance_order_control_rejects_a_dissolve."""
     ba, bb = rl.block_means(ref_a), rl.block_means(ref_b)
     dist = np.abs(bb - ba).max(axis=2)
     far = dist >= dist.max() / 2
@@ -452,8 +455,9 @@ def test_r3_diagnostic_flat_pair_zoomin_and_distance(mx, ttype):
 @pytest.mark.parametrize("ttype", ["fade", "dissolve"])
 def test_r3_distance_order_control_rejects_a_dissolve(mx, ttype):
     """§10.1.1 distance, check 5 (test validity): xfade fade and dissolve on the same flat-to-ramp pair. Their
-    aggregate pure-B share also grows (from the low-distance left side), so only the spatial check can reject
-    them."""
+    aggregate pure-B share also grows (from the low-distance left side), so only check 4 can reject them, and
+    each control is asserted per check: dissolve fails (a), the distance order; fade passes (a) and fails (b),
+    the final far-half switch, and (c), the moving front."""
     f, st = _transition(mx, ttype, KA, RAMP, name=f"qr3_order_control_{ttype}")
     span = range(15, 25)
     rec, checks = _distance_order(f, f[5], f[35], span)
@@ -461,7 +465,13 @@ def test_r3_distance_order_control_rejects_a_dissolve(mx, ttype):
     rec.update(checks=checks, pure_b_block_share=[round(v, 3) for v in pure_b])
     rl.record("R3_diagnostic", f"distance_order_control_{ttype}", rec)
     assert pure_b[-1] > pure_b[0], rec                  # the aggregate measure alone does not tell it apart
-    assert not all(checks.values()), rec                # the spatial order check does
+    assert not all(checks.values()), rec                # check 4 does
+    if ttype == "dissolve":
+        assert checks["switched_blocks_in_distance_order"] is False, rec
+    else:                                               # fade
+        assert checks["switched_blocks_in_distance_order"] is True, rec
+        assert checks["far_half_switched_by_last_frame"] is False, rec
+        assert checks["moving_front_ge_2_partial_frames"] is False, rec
 
 
 # ── R4 looks and effects (H4) ──────────────────────────────────────────────
