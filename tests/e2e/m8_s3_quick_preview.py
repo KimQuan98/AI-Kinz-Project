@@ -12,6 +12,17 @@ Not part of pytest.
          the shown element to in + playhead, to 1 ms, and the seek completes; idle again afterwards;
        - playback is unchanged: while playing, the shown picture and the clip's audio element play and advance
          with the clock; after Pause the picture is placed at the paused playhead.
+  B. S3-F2, the preview copy that becomes available while Quick preview is open (preparing is off at upload; the
+     app's prepare job is started through the API while the sequence stays open, the same clip under the playhead):
+       - paused (a 20 s file, clip source 3-13 s, playhead moved to about 4 s): the shown element starts on the
+         original file (/file), then switches to the proxy URL that the derivatives API reports, seeked to
+         in + playhead (1 ms) with that frame shown; still paused, playhead unchanged, the same two picture
+         elements (Quick preview not remounted), the old element hidden;
+       - playing (a 60 s file, clip source 0-60 s, Play pressed before the prepare job): the switch happens while
+         playing; afterwards still playing, the shown proxy element plays and follows the clock (0.3 s), the
+         clip's audio element plays and follows the clock (0.15 s);
+       - proxy already available (the paused sequence opened again): the shown element ends on the proxy at the
+         playhead's source time; Play then follows the clock. Whether /file was requested first is recorded.
 
 Media currentTime assignments are counted by wrapping the HTMLMediaElement.prototype currentTime setter in an init
 script (audio elements of the preview are not in the document); seeking/seeked events of the picture elements by a
@@ -90,6 +101,8 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="aikinz_m8qp_"))
     clip_a = make_video(tmp / "paused.mp4", 20)
+    clip_b = make_video(tmp / "late.mp4", 20)
+    clip_c = make_video(tmp / "live.mp4", 60)
     env = {**os.environ, "AIKINZ_PORT": str(PORT), "AIKINZ_DATA_DIR": str(tmp / "data"),
            "AIKINZ_USERS_DB": str(tmp / "users.db"), "AIKINZ_UPLOAD_DIR": str(tmp / "uploads"),
            "AIKINZ_OUTPUT_DIR": str(tmp / "output"), "AIKINZ_GEN_DIR": str(tmp / "gen"),
@@ -114,10 +127,12 @@ def main() -> int:
                                     data={"name": "QP", "kind": "video"}).json()["project"]["id"]
             page.goto(f"{BASE}/studio/video?project={pid}")
             page.wait_for_selector(".dropzone")
-            page.set_input_files("input[type=file]", [str(clip_a)])
-            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 1", timeout=60000)
+            page.set_input_files("input[type=file]", [str(clip_a), str(clip_b), str(clip_c)])
+            page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 3", timeout=60000)
             media = {m["filename"]: m for m in page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]}
-            MA = media["paused.mp4"]["id"]
+            MA, MB, MC = (media[n]["id"] for n in ("paused.mp4", "late.mp4", "live.mp4"))
+            requests = []
+            page.on("request", lambda q: requests.append(q.url))
 
             def new_sequence(name, mid, a, b):
                 s = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": name}).json()
@@ -241,6 +256,111 @@ def main() -> int:
             page.wait_for_timeout(1000)
             notes["A_idle_after_pause"] = rest = idle(3000)
             chk["A_idle_after_pause_no_seek"] = rest["seeking"] == 0 and rest["video_sets"] == 0 and rest["audio_sets"] == 0
+
+            # ═══ B. S3-F2: the proxy becomes available while Quick preview is open ═══
+            def proxy_url(mid):
+                d = page.request.get(f"{BASE}/api/v2/projects/{pid}/derivatives").json()["media"].get(mid) or {}
+                return ((d.get("derivatives") or {}).get("proxy") or {}).get("url")
+
+            def prepare(mid):
+                r = page.request.post(f"{BASE}/api/v2/media/{mid}/prepare", headers=hdr)
+                assert r.ok, r.text()[:300]
+                for _ in range(360):
+                    u = proxy_url(mid)
+                    if u:
+                        return u
+                    page.wait_for_timeout(500)
+                raise RuntimeError("the proxy was not made")
+
+            def shows_src(url, timeout=30000):
+                try:
+                    page.wait_for_function(f"() => ({SHOWN})()?.src === {json.dumps(url)}", timeout=timeout, polling=50)
+                    return True
+                except Exception:  # noqa: BLE001
+                    return False
+
+            tag = "() => document.querySelectorAll('.qp-frame video').forEach((v, i) => { v.__qpTag = 'el' + i })"
+            tags = "() => [...document.querySelectorAll('.qp-frame video')].map((v) => v.__qpTag || null)"
+            in_b = 3.0
+            chk["B_original_has_no_proxy_yet"] = proxy_url(MB) is None
+            sid_b = new_sequence("Late proxy", MB, in_b, in_b + 10)
+            open_seq(sid_b)
+            ruler_click(0.1)
+            page.wait_for_timeout(150)
+            ph_b = playhead_us()
+            want_b = in_b + ph_b / S
+            chk["B_paused_starts_on_original_file"] = shown_at(want_b, 20000) and (page.evaluate(SHOWN) or {}).get(
+                "src") == f"/api/v2/media/{MB}/file"
+            page.evaluate(tag)
+            notes["B_paused_before"] = {"playhead_us": ph_b, "want_s": round(want_b, 6), "shown": page.evaluate(SHOWN)}
+            purl = prepare(MB)
+            notes["B_proxy_url"] = purl
+            switched = shows_src(purl)
+            chk["B_paused_switches_to_proxy"] = switched
+            chk["B_paused_proxy_seeked_to_source_time"] = switched and shown_at(want_b)
+            notes["B_paused_after"] = {"playhead_us": playhead_us(), "shown": page.evaluate(SHOWN),
+                                       "elements": page.evaluate(tags), "pictures": page.evaluate(
+                                           "() => window.__aikinzAudio().pictures")}
+            pics = notes["B_paused_after"]["pictures"]
+            chk["B_paused_state_kept"] = (page.get_by_role("button", name="Play", exact=True).count() == 1
+                                          and abs(playhead_us() - ph_b) < 1
+                                          and notes["B_paused_after"]["elements"] == ["el0", "el1"]
+                                          and sum(1 for x in pics if x["visible"]) == 1
+                                          and all(x["paused"] for x in pics))
+            page.screenshot(path=str(OUT / "m8-s3-qp-proxy-switch.png"))
+            page.wait_for_timeout(1000)
+            notes["B_idle_after_switch"] = rest = idle(2000)
+            chk["B_idle_after_switch_no_seek"] = rest["seeking"] == 0 and rest["video_sets"] == 0
+
+            # playing while the proxy arrives
+            sid_c = new_sequence("Proxy while playing", MC, 0, 60)
+            open_seq(sid_c)
+            shown_at(0.0, 20000)
+            page.get_by_role("button", name="Play", exact=True).click()
+            page.wait_for_timeout(1000)
+            notes["B_playing_before"] = page.evaluate(SHOWN)
+            chk["B_playing_starts_on_original_file"] = (notes["B_playing_before"] or {}).get("src") == f"/api/v2/media/{MC}/file"
+            purl_c = prepare(MC)
+            switched = shows_src(purl_c)
+            chk["B_playing_switches_to_proxy"] = switched
+            page.wait_for_timeout(1000)
+            samples = page.evaluate(f"""async () => {{
+                const out = []
+                for (let i = 0; i < 3; i++) {{
+                  const p = window.__aikinzAudio(), v = ({SHOWN})()
+                  out.push({{ clock: p.clock_us, pic: v, audio: p.clips?.c_a ? {{ time: p.clips.c_a.time, paused: p.clips.c_a.paused, src: p.clips.c_a.src }} : null }})
+                  await new Promise((r) => setTimeout(r, 500))
+                }}
+                return out }}""")
+            notes["B_playing_after"] = samples
+            still_playing = page.get_by_role("button", name="Pause", exact=True).count() == 1
+            chk["B_playing_state_kept"] = still_playing
+            chk["B_playing_proxy_follows_clock"] = switched and all(
+                s["pic"] and s["pic"]["src"] == purl_c and not s["pic"]["paused"]
+                and abs(s["pic"]["time"] - s["clock"] / S) <= 0.3 for s in samples)
+            chk["B_playing_audio_follows_clock"] = all(
+                s["audio"] and not s["audio"]["paused"] and abs(s["audio"]["time"] - s["clock"] / S) <= 0.15 for s in samples)
+            if still_playing:
+                page.get_by_role("button", name="Pause", exact=True).click()
+            page.wait_for_timeout(300)
+
+            # proxy already available
+            n_req = len(requests)
+            open_seq(sid_b)
+            page.wait_for_timeout(500)
+            ph = playhead_us()
+            want = in_b + ph / S
+            chk["B_available_shows_proxy_at_source_time"] = shows_src(purl, 20000) and shown_at(want)
+            notes["B_available"] = {"playhead_us": ph, "shown": page.evaluate(SHOWN),
+                                    "original_file_requested": any(f"/api/v2/media/{MB}/file" in u for u in requests[n_req:])}
+            page.get_by_role("button", name="Play", exact=True).click()
+            page.wait_for_timeout(1200)
+            smp = page.evaluate(f"() => ({{ clock: window.__aikinzAudio().clock_us, pic: ({SHOWN})() }})")
+            notes["B_available_playing"] = smp
+            chk["B_available_plays_proxy"] = (smp["pic"] and smp["pic"]["src"] == purl and not smp["pic"]["paused"]
+                                              and abs(smp["pic"]["time"] - (in_b + smp["clock"] / S)) <= 0.3)
+            page.get_by_role("button", name="Pause", exact=True).click()
+            page.wait_for_timeout(300)
             browser.close()
     finally:
         server.terminate()
