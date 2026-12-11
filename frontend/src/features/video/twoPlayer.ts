@@ -18,6 +18,18 @@ export const PREROLL_US = 200_000
 
 export interface Cut { at: number; item: VideoItem | null }
 
+/** While playing, the shown picture is re-seeked only when it drifts more than this from the clock. */
+export const PICTURE_TOLERANCE_S = 0.3
+/** While paused, the shown picture is seeked when it is further than this from the playhead's source time
+ *  (well under one frame at 240 fps). Re-seeking an element that is already there restarts the seek, and
+ *  its seeked event draws the paused frame again: an endless loop (M8 S3-F1). */
+export const PAUSED_SEEK_EPS_S = 0.001
+
+/** Whether the shown picture element must be seeked to `wantS` (source seconds) at this moment. */
+export function pictureNeedsSeek(currentS: number, wantS: number, playing: boolean): boolean {
+  return Math.abs(currentS - wantS) > (playing ? PICTURE_TOLERANCE_S : PAUSED_SEEK_EPS_S)
+}
+
 /** The next time after t at which the picture changes clip (or ends). */
 export function nextCut(doc: Timeline, t: number): Cut | null {
   const now = pictureAt(doc, t)?.item.id ?? null

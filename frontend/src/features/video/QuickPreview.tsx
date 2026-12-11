@@ -7,14 +7,13 @@ import { audioGraph, level, newMeter, pruneBuses, setAudioProbe, setMasterGain, 
 import { type DuckResult, stepAt } from './duck'
 import * as loops from './loops'
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
-import { type Slot, decide, nextCut, objectPositionX } from './twoPlayer'
+import { type Slot, decide, nextCut, objectPositionX, pictureNeedsSeek } from './twoPlayer'
 import { timecode } from './time'
 import { shortcutHint as hint } from './keymap'
 import { CaptionOverlay } from './CaptionOverlay'
 import { captionTracks } from './captionCommands'
 import { useCaptionFonts } from './captionFonts'
 
-const PICTURE_TOLERANCE_S = 0.3        // re-seek the picture when it drifts more than this while playing
 const AUDIO_TOLERANCE_S = 0.15
 const REPORT_MS = 40                    // how often the playhead is reported while playing
 
@@ -175,9 +174,8 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
     const v = r.visible !== null ? els[r.visible] : null
     if (v && cur && !r.late && slots.current[r.visible!].itemId === cur.id) {
       const want = sourceTime(cur, t)
-      if (!isPlaying || Math.abs(v.currentTime - want) > PICTURE_TOLERANCE_S) {
-        if (v.readyState >= 1) v.currentTime = want
-      }
+      // paused: only when it is not already there (its seeked event calls this again)
+      if (pictureNeedsSeek(v.currentTime, want, isPlaying) && v.readyState >= 1) v.currentTime = want
       v.playbackRate = cur.speed * latest.current.rate
       v.style.objectFit = cur.fit === 'stretch' ? 'fill' : cur.fit
       const box = frameRef.current
