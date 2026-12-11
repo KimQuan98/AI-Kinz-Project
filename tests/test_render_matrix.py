@@ -878,6 +878,47 @@ def test_r8_every_editor_language_keeps_a_subtitle_language_tag(mx, fmt):
     assert all(checks.values()), {"failed": [k for k, v in checks.items() if not v], "got": got, "want": want}
 
 
+# Custom codes ("Other…", any tag timeline.valid_language accepts). render.container_language maps the primary
+# subtag through the menu table when it is a menu language (so zh-HK, en-GB, es-419, pt-PT, fr-CA and yue-HK are
+# mapped like zh, en, es, pt, fr and yue) and otherwise passes the lower-cased primary subtag on unchanged. What each
+# container then keeps is FFmpeg 9.0.2's behaviour, measured here; None = no language tag at all (raw mdhd 0x7FFF):
+#   MP4: any 3-letter code is written as given (ISO 639-2/B codes such as fre, ger, dut included, although the
+#        mdhd field is defined as ISO 639-2/T); a 2-letter code outside the menu gets no tag;
+#   MOV: only codes in FFmpeg's QuickTime table are kept (ita, rus, dut, ger); other 3-letter codes (fil, haw, nld,
+#        fre) and every 2-letter code outside the menu get no tag;
+#   WebM: unchanged, the primary subtag as given (2 or 3 letters); script and region are not kept.
+CUSTOM = ["sw", "it", "fil", "haw", "nld", "ita", "rus", "dut", "fre", "ger", "zh-HK", "en-GB", "es-419", "pt-PT",
+          "fr-CA", "yue-HK", "sr-Latn-RS"]
+CUSTOM_MP4 = {"sw": None, "it": None, "fil": "fil", "haw": "haw", "nld": "nld", "ita": "ita", "rus": "rus",
+              "dut": "dut", "fre": "fre", "ger": "ger", "zh-HK": "zho", "en-GB": "eng", "es-419": "spa",
+              "pt-PT": "por", "fr-CA": "fra", "yue-HK": "yue", "sr-Latn-RS": None}
+CUSTOM_MOV = dict(CUSTOM_MP4, fil=None, haw=None, nld=None, fre=None, **{"zh-HK": "chi", "yue-HK": "chi"})
+
+
+@pytest.mark.parametrize("fmt", ["mp4_h264", "mp4_h265", "mov_prores", "webm_vp9"])
+def test_r8_custom_language_codes_in_each_container(mx, fmt):
+    assert all(timeline.valid_language(c) for c in CUSTOM)
+    v = tm.vitem(1, CT, 0, 0, 10, fps=tm.NTSC, src_fps=tm.NTSC)
+    cue = {"id": "q_1", "start_us": 0, "end_us": 300_000, "text": "Hi"}
+    doc = tm.mkdoc([[v]], [], fps=tm.NTSC, captions=[([dict(cue)], tm.style()) for _ in CUSTOM])
+    for t, code in zip([t for t in doc["tracks"] if t["kind"] == "caption"], CUSTOM):
+        t["language"] = code
+    out, _ = tm.render_doc(mx, doc, f"r8_custom_lang_{fmt}", {"format": fmt, "captions": "soft"})
+    got = [s["lang"] for s in rl.streams(out) if s["kind"] == "subtitle"]
+    if fmt == "webm_vp9":
+        want = [c.split("-")[0].lower() for c in CUSTOM]
+    else:
+        want = [(CUSTOM_MOV if fmt == "mov_prores" else CUSTOM_MP4)[c] for c in CUSTOM]
+    raw = mdhd_languages(out)[-len(CUSTOM):] if out.suffix in (".mp4", ".mov") else None
+    untagged = [c for c, g in zip(CUSTOM, got) if g in (None, "", "und")]
+    rl.record("R8", f"custom_subtitle_languages_{fmt}", {"codes": CUSTOM, "tags": got, "expected": want,
+                                                         "mdhd": raw, "untagged": untagged})
+    assert len(got) == len(CUSTOM), got
+    assert got == want, {"got": dict(zip(CUSTOM, got)), "want": dict(zip(CUSTOM, want))}
+    if raw is not None:                                 # untagged = the container's "unspecified" value
+        assert all((r == 0x7FFF) == (w is None) for r, w in zip(raw, want)), raw
+
+
 @pytest.mark.parametrize("fmt", [f for f in render.FORMATS if not render.FORMATS[f]["video"]])
 def test_r8_audio_only_formats(mx, fmt):
     out, st = tm.render_doc(mx, audio_doc(), f"r8_{fmt}", {"format": fmt, "captions": "none"})
