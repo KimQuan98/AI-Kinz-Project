@@ -1,0 +1,255 @@
+{
+ "browser": "Microsoft Edge 158.0.4370.61 (headless)",
+ "console_errors": [],
+ "checks": {
+  "R11_fetched_fonts_have_the_manifest_hash_and_the_libass_bytes": true,
+  "R11_document_fonts_families_equal_the_manifest": true,
+  "R10_preview_matches_the_burn_in_at_three_sizes": true,
+  "R11_overlay_fallback_is_a_visible_glyph_not_tofu": true,
+  "R11_overlay_fallback_agrees_with_the_burn_in": true,
+  "R12_overlay_inside_the_safe_margins": true,
+  "R12_burn_in_inside_the_safe_margins": true,
+  "R12_same_line_count": true,
+  "no_console_errors": true
+ },
+ "notes": {
+  "R11_fonts": {
+   "files": 24,
+   "families": [
+    "Inter",
+    "Lato",
+    "Merriweather",
+    "Montserrat",
+    "Noto Sans",
+    "Noto Sans SC",
+    "Nunito Sans",
+    "Open Sans",
+    "Oswald",
+    "Playfair Display",
+    "Poppins",
+    "Roboto"
+   ],
+   "faces_in_document_fonts": 24,
+   "mismatched": []
+  },
+  "R10_export": {
+   "job": "1d83e4854443471cbbd1e627033ea679",
+   "revision": 2,
+   "settings": {
+    "format": "mp4_h264",
+    "captions": "burn"
+   },
+   "size_bytes": 22595
+  },
+  "R10": {
+   "burn_in_ink_rel": [
+    0.3008,
+    0.7042,
+    0.1651,
+    0.0472
+   ],
+   "preview": {
+    "1400x900": {
+     "frame_px": [
+      488,
+      275
+     ],
+     "ink_rel": [
+      0.3002,
+      0.7055,
+      0.166,
+      0.0509
+     ],
+     "dx": 0.0006,
+     "dy": 0.0013,
+     "d_width": 0.0009,
+     "d_height": 0.0037
+    },
+    "1600x1000": {
+     "frame_px": [
+      700,
+      393
+     ],
+     "ink_rel": [
+      0.3014,
+      0.701,
+      0.1657,
+      0.0483
+     ],
+     "dx": 0.0006,
+     "dy": 0.0031,
+     "d_width": 0.0006,
+     "d_height": 0.0011
+    },
+    "2200x1400": {
+     "frame_px": [
+      1342,
+      793
+     ],
+     "ink_rel": [
+      0.301,
+      0.7043,
+      0.1744,
+      0.0492
+     ],
+     "dx": 0.0003,
+     "dy": 0.0001,
+     "d_width": 0.0093,
+     "d_height": 0.002
+    }
+   },
+   "tolerance": {
+    "x": 0.006,
+    "y": 0.008
+   }
+  },
+  "R11_fallback": {
+   "runs": [
+    {
+     "text": "\u4e2d\u6587\u5b57\u5e55",
+     "family": "\"AIKinz Caption Noto Sans SC\""
+    }
+   ],
+   "noto_sans_sc_loaded": true,
+   "overlay_box": [
+    63,
+    15
+   ],
+   "burn_box": [
+    172,
+    41
+   ],
+   "iou_overlay_vs_burn_in": 0.702,
+   "overlay_inner_ink_fraction": 0.57
+  },
+  "R12": {
+   "style": {
+    "bold": false,
+    "box": false,
+    "box_color": "#000000",
+    "box_opacity": 0.6,
+    "color": "#FFFFFF",
+    "font": "Inter",
+    "margin_v": 60,
+    "max_chars_per_line": 42,
+    "outline": "#000000",
+    "outline_px": 3,
+    "position": "bottom",
+    "size": 54
+   },
+   "text_lines": [
+    "This long caption checks the vertical",
+    "frame: two lines, inside the safe margins"
+   ],
+   "chars_per_line": [
+    37,
+    41
+   ],
+   "preview": {
+    "frame_px": [
+     222,
+     393
+    ],
+    "ink_box": [
+     24,
+     348,
+     197,
+     378
+    ],
+    "ink_rel": [
+     0.1081,
+     0.8855,
+     0.8874,
+     0.9618
+    ],
+    "lines": 2,
+    "inside": true
+   },
+   "burn_in": {
+    "frame_px": [
+     1080,
+     1920
+    ],
+    "ink_box": [
+     114,
+     1762,
+     964,
+     1859
+    ],
+    "ink_rel": [
+     0.1056,
+     0.9177,
+     0.8926,
+     0.9682
+    ],
+    "lines": 2,
+    "inside": true
+   },
+   "safe_area_rel": {
+    "x": [
+     0.05,
+     0.95
+    ],
+    "y_bottom_max": 0.9688
+   },
+   "export": {
+    "job": "5cfb5f5456d34d4d95ed838b0b949dec",
+    "revision": 2,
+    "settings": {
+     "format": "mp4_h264",
+     "captions": "burn"
+    },
+    "size_bytes": 24377
+   },
+   "preview_vs_burn_in_by_window": {
+    "1400x900": {
+     "frame_px": [
+      156,
+      275
+     ],
+     "ink_box": [
+      18,
+      234,
+      138,
+      262
+     ],
+     "dx": 0.0009,
+     "dy": 0.0412,
+     "lines": 2
+    },
+    "1600x1000": {
+     "frame_px": [
+      222,
+      393
+     ],
+     "ink_box": [
+      24,
+      348,
+      197,
+      378
+     ],
+     "dx": 0.0013,
+     "dy": 0.0193,
+     "lines": 2
+    },
+    "2200x1400": {
+     "frame_px": [
+      446,
+      793
+     ],
+     "ink_box": [
+      48,
+      726,
+      397,
+      767
+     ],
+     "dx": 0.0002,
+     "dy": 0.0016,
+     "lines": 2
+    }
+   }
+  }
+ },
+ "passed": 9,
+ "total": 9
+}
