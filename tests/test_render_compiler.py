@@ -211,7 +211,7 @@ def test_offscreen_clips_are_invisible_and_partly_visible_ones_are_padded():
 def test_crop_then_rotate():
     g = compiler.geometry(vitem(1, crop={"l": 0.25, "t": 0, "r": 0.25, "b": 0}, fit="stretch",
                                 transform={"scale": 1, "x": 0, "y": 0, "rotate": 90}), SRC[M1], 640, 360)
-    assert g.chain[0] == "crop=960:1080:480:0" and g.chain[1] == "transpose=clock"
+    assert g.chain[0] == "crop=960:1080:480:0:exact=1" and g.chain[1] == "transpose=clock"   # exact: S4-F2
 
 
 @pytest.mark.parametrize("res,size", [("sequence", (1920, 1080)), (2160, (3840, 2160)), (720, (1280, 720)),

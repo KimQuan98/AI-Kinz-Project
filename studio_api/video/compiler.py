@@ -289,7 +289,7 @@ def geometry(it: dict, src: Source, W: int, H: int) -> Geometry:
     cw = max(2, sw0 - cx - int(round(sw0 * cr["r"])))
     ch = max(2, sh0 - cy - int(round(sh0 * cr["b"])))
     if (cw, ch) != (sw0, sh0):
-        chain.append(f"crop={cw}:{ch}:{cx}:{cy}")
+        chain.append(f"crop={cw}:{ch}:{cx}:{cy}:exact=1")
     tf = it.get("transform") or {"scale": 1.0, "x": 0.0, "y": 0.0, "rotate": 0}
     rot = int(tf.get("rotate", 0))
     if rot == 90:
@@ -318,7 +318,7 @@ def geometry(it: dict, src: Source, W: int, H: int) -> Geometry:
     rx0, ry0 = int(math.floor(vx0 / ux)), int(math.floor(vy0 / uy))
     rx1, ry1 = min(rw, int(math.ceil(vx1 / ux))), min(rh, int(math.ceil(vy1 / uy)))
     if (rx0, ry0, rx1, ry1) != (0, 0, rw, rh):
-        chain.append(f"crop={max(1, rx1 - rx0)}:{max(1, ry1 - ry0)}:{rx0}:{ry0}")
+        chain.append(f"crop={max(1, rx1 - rx0)}:{max(1, ry1 - ry0)}:{rx0}:{ry0}:exact=1")
     ow, oh = min(W, _even(vx1 - vx0)), min(H, _even(vy1 - vy0))
     px = min(W - ow, max(0, int(round(max(X, 0.0) / 2.0)) * 2))
     py = min(H - oh, max(0, int(round(max(Y, 0.0) / 2.0)) * 2))
