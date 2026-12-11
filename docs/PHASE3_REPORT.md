@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): tests and evidence done; three renderer findings (S4-F1 to S4-F3) and two plan-criteria questions (Q-R3, Q-R4) awaiting the owner** (section "M8: S4 render correctness and parity"). S5–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 corrected (failing-first tests in earlier commits); the revised Q-R3 proposal and the Q-R4 neutral control await independent review** (sections "M8: S4 render correctness and parity" and "M8: S4 owner decisions"). S5–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -6519,7 +6519,7 @@ The browser suites overwrite tracked screenshots and result files. Those were re
 
 **Accepted:** S3, with corrections S3-F1 and S3-F2, was formally accepted on 2026-12-11 (range `eec0002..2e4976a`). No additional S3 correction was required. The same decision authorised S4.
 
-## M8: S4 render correctness and parity (tests and evidence done; three renderer findings and two plan-criteria questions awaiting the owner)
+## M8: S4 render correctness and parity (reviewed: not accepted; S4-F1 to S4-F3 corrected, the revised Q-R3/Q-R4 proposals await review; see the next M8 section)
 
 S3 was formally accepted on 2026-12-11 (range `eec0002..2e4976a`: S3-F1, S3-F2, the headed P1–P11 gate, the P12 measurements, the P12 click harness fix, the S3 regression and documentation). The same decision authorised S4 under plan revision 6 (`841b1d3`). S4 is on `m8/impl` after `2e4976a`.
 
@@ -6595,7 +6595,7 @@ S4 follows §4.0. The tests came first. **No renderer code was changed.** Where 
 - **Proposed amendment:** for these five types, replace "≥ 8 of 10 differ" with "the share of B rises monotonically across the 10 frames and at least 4 frames differ from both". For `radial`, replace the centre-vs-corners measure with an angular one (the B share in the four quadrants rises in sweep order). The other 16 types keep the plan's criteria.
 
 **Q-R4. A tolerance of 1 level is below the cost of FFmpeg's `colorbalance` filter in the renderer's colour path.**
-- `vintage`, `warm` and `cool` use `colorbalance`, which works in RGB. Both paths apply the same filter text from `processors.COLOR_PRESETS`, but they convert the RGB result back to YUV differently. The renderer goes through `format=yuva420p` and the overlay onto the base frame; `processors.color_filter` goes straight into the encoder. A neutral `colorbalance` (all zero) already differs by 1 level between the two paths, and the three looks differ by 3.0.
+- `vintage`, `warm` and `cool` use `colorbalance`, which works in RGB. Both paths apply the same filter text from `processors.COLOR_PRESETS`, but they convert the RGB result back to YUV differently. The renderer goes through `format=yuva420p` and the overlay onto the base frame; `processors.color_filter` goes straight into the encoder. A neutral `colorbalance` (all zero) already differs by 1 level between the two paths, and the three looks differ by 3.0. *(Corrected later: the automated neutral control measures 3.0, not 1 level. See "M8: S4 owner decisions".)*
 - The other four looks and all six limits match exactly (0.0). The order test shows the order is followed (the orders differ by 18 levels). Its 3.0 and 2.0 error is the same `warm` cause.
 - **Proposed amendment:** set the R4 tolerance for looks that use `colorbalance` from a measured neutral `colorbalance` round trip on the same path, plus 2 levels of rounding (3 levels on this machine), instead of from the identity run. Alternatively, the owner may treat the 3-level difference as a renderer defect. The fix would then make the renderer's conversion after `colorbalance` match the reference's, which changes the colours of accepted exports by up to 3 levels.
 
@@ -6651,6 +6651,191 @@ The browser suites overwrite tracked screenshots and result files. These were re
 - no Reels & Shorts or Phase 4 work.
 
 **Review:** the S4 evidence and regression results are submitted for independent review, with S4-F1 to S4-F3 and Q-R3 and Q-R4 for the owner. S5 has not been started.
+
+## M8: S4 owner decisions, corrections S4-F1 to S4-F3, and the revised R3/R4 proposals (awaiting independent review; S4 not accepted)
+
+The owner reviewed `2e4976a..a5cdc2c`. It was accepted for review as a test and evidence stage, but **S4 is not formally accepted**. The owner's decisions:
+- **S4-F1** (subtitle language): approved with conditions;
+- **S4-F2** (odd-offset crop): approved;
+- **S4-F3** (loudness above 0 LUFS): correction approved, clamping not approved;
+- **Q-R3** (transition criteria) and **Q-R4** (colour tolerance): not approved as proposed. A revised technical proposal (Q-R3) and an automated control with its measured results (Q-R4) were asked for.
+
+`m8/plan` stays at `841b1d3`. No plan criterion or tolerance was changed.
+
+### Commits (after `a5cdc2c`)
+
+| # | Commit | What |
+|---|---|---|
+| 39 | `f9d75e0` | S4-F1 failing-first test (tests only) |
+| 40 | `dac37da` | S4-F1 fix: `render.container_language`, used by `render.mux` |
+| 41 | `ef47859` | S4-F2 failing-first tests: exact crops, cache invalidation (tests only) |
+| 42 | `8872b3b` | S4-F2 fix: `:exact=1` on both crops in `compiler.geometry`; the M7 test `test_crop_then_rotate` text updated |
+| 43 | `e7ef4bc` | S4-F3 failing-first tests: loud, ordinary and quiet mixes, cache keys (tests only) |
+| 44 | `6061c0e` | S4-F3 fix: headroom gain and a second measurement (`render.render_audio`, `audiograph.build`) |
+| 45 | `b2f25c0` | Q-R3 revised-proposal measurements and the Q-R4 neutral `colorbalance` control (tests only) |
+| 46 | this commit | This section, the updated evidence (`m8-render-evidence.json`, `e2e-m8-parity-results.json`) and the `m8-s4-qr3-*.png` images |
+
+Each fix has its failing-first test in an earlier, separate commit. Each test was seen to fail before its fix was written.
+
+### S4-F1: MP4 and MOV keep the soft-subtitle language
+
+**Fix.** `render.mux` writes the language through `render.container_language(lang, ext)`:
+- **MP4:** the ISO 639-2/T code. ISO/IEC 14496-12 defines the `mdhd` language as ISO 639-2/T, and the bundled FFmpeg writes any 3-letter code.
+- **MOV:** a QuickTime language code. FFmpeg 9.0.2 keeps only the codes in its QuickTime table and drops the rest. Probed with the bundled binary: `fra`, `ger`, `may` and `chi` are kept; `fre`, `deu`, `msa`, `zho` and `yue` are dropped.
+- **WebM:** unchanged.
+
+The table comes from the editor's Language menu (`frontend/src/features/video/captionLanguages.ts`, 17 languages). The test reads that file, so a language added to the menu fails the test until it is added to the table.
+
+**Measured, all 17 menu languages × 4 formats** (one file per format, 17 soft-subtitle tracks; `test_r8_every_editor_language_keeps_a_subtitle_language_tag`):
+
+| Menu language | MP4 H.264 / H.265 | MOV ProRes (QuickTime code) | WebM (unchanged) |
+|---|---|---|---|
+| en | eng | eng (0) | en |
+| ms | msa | may (83) | ms |
+| zh-Hans | zho | chi (19) | zh |
+| zh-Hant | zho | chi (19) | zh |
+| yue | yue | chi (19) | yue |
+| ta | tam | tam (74) | ta |
+| id | ind | ind (81) | id |
+| th | tha | tha (22) | th |
+| vi | vie | vie (80) | vi |
+| ja | jpn | jpn (11) | ja |
+| ko | kor | kor (23) | ko |
+| hi | hin | hin (21) | hi |
+| ar | ara | ara (12) | ar |
+| es | spa | spa (6) | es |
+| fr | fra | fra (1) | fr |
+| de | deu | ger (2) | de |
+| pt-BR | por | por (8) | pt |
+
+No subtitle stream is untagged or `und` in any of the three MP4/MOV formats. WebM gives the same tags as before the fix.
+
+**What the containers cannot keep (not claimed as preserved):**
+- **Script.** MP4 and MOV store a 3-letter language only. In MP4, `zh-Hans` and `zh-Hant` are both `zho`. In MOV, both are `chi`, which FFmpeg 9.0.2 writes as QuickTime code 19. QuickTime defines 19 as Chinese (Traditional), so Apple software that reads the raw code labels a Simplified Chinese track as Traditional. `zho` is dropped in MOV, and I found no tag that FFmpeg writes as code 33 (Chinese, Simplified).
+- **Cantonese in MOV.** FFmpeg drops `yue`, so Cantonese is written as `chi` (Chinese, the ISO 639-2 macrolanguage that includes Cantonese). MP4 keeps `yue`.
+- **Region.** `pt-BR` is `por` in both.
+- **WebM** (unchanged) already received only the primary subtag (`render_job._soft_subs`), so it also writes `zh` for both scripts. The bundled FFmpeg would keep a full tag such as `zh-Hans` in WebM. That would be a change to accepted WebM behaviour, so it is not made. It is listed as a possible later item.
+- **Custom codes ("Other…").** The approval covers the menu languages. For any other code, the primary subtag is passed on as before: a 3-letter code is kept by MP4, and by MOV only if it is in FFmpeg's QuickTime table. A 2-letter code that is not in the menu (for example `sw`) is still dropped by MP4 and MOV, as before S4. This is left open for the owner.
+
+### S4-F2: exact crops
+
+**Fix.** Both crop filters that `compiler.geometry` writes now end in `:exact=1`: the source crop, and the crop to the visible part.
+
+**Measured:**
+- **The odd-offset crop:** the edge is at 299.9 px against 300.9 expected (1.0 px; it was 306.8 px).
+- **The vertical preset in cover:** the edge is at 540 px (it was 551).
+- **Every generated crop is exact:** the source crop, the visible-part crop, and both together (`test_s4f2_every_generated_crop_is_exact`).
+- **Cache:** rendering with the pre-fix graph and then with the current graph gives different segment keys (`dc9d1abb…` then `1c018da8…`). The current graph is rendered (0 reused), and a second render of it is fully reused (1 reused, 0 rendered) (`test_s4f2_segments_cached_with_the_old_crop_graph_are_rendered_again`). The key contains the filter script, so `COMPILER_VERSION` is unchanged.
+- **Changed M7 test (disclosed):** `test_crop_then_rotate` compared the exact crop text. Its expected string now ends in `:exact=1`. What it checks (crop before rotate) is unchanged.
+- **M7 render regression:** see the regression table below.
+
+### S4-F3: a loudness target on a mix that measures above 0 LUFS
+
+**Fix (no clamping).**
+- `render.render_audio` runs `loudnorm`'s first pass as before. If `input_i` or `input_thresh` is above `loudnorm`'s accepted range (above 0), the mix gets a headroom gain of (target − `input_i`) dB. This is a float `volume` before `loudnorm`, so nothing clips.
+- The mix is then **measured again** with the gain in place, and the second pass uses those actual values. If they were still out of range, the render would stop with a loudness error.
+- `audiograph.build` takes `pre_gain_db` and adds the filter only when it is not 0. The graph and every cache key of a mix in range are therefore unchanged.
+- The gain is part of the filter script, so the second measurement (`.loud.json`) and the final mix each have their own cache key.
+- The limiter is unchanged.
+- The job's audio stats now also report `first_measured` and `pre_gain_db`.
+
+**Measured (target −14 LUFS; WAV, M4A, MP3, WebM/Opus; conditions unchanged: ±1 LU, true peak ≤ −1 dBTP):**
+
+| Mix | First pass | Headroom gain | Measurement used by the second pass | Output (WAV / M4A / MP3 / WebM) | True peak |
+|---|---|---|---|---|---|
+| Loud: 3 clips at +6 dB | +7.72 LUFS (TP +14.63) | −21.72 dB | −13.98 LUFS (TP −7.09) | −14.0 / −14.0 / −14.2 / −14.0 | −7.1 / −7.1 / −7.4 / −7.1 dBTP |
+| Ordinary: 1 clip at −12 dB | −19.81 LUFS | none | the same single measurement | −14.0 / −14.0 / −14.2 / −14.0 | −7.1 / −7.1 / −7.4 / −7.1 dBTP |
+| Quiet: 1 clip at −30 dB | −37.81 LUFS | none | the same single measurement | −14.0 / −14.0 / −14.2 / −14.0 | −7.1 / −7.1 / −7.4 / −7.1 dBTP |
+
+**Cache:** a loud mix caches two measurements. The same document is reused as a whole (the same key and gain). A clip gain 1 dB louder gives another gain (−23.22 dB instead of −22.22) and another mix key (`test_s4f3_headroom_gain_and_remeasurement_are_in_the_cache_keys`).
+
+**R13:** `test_r13_a_loud_mix_stays_under_the_limiter_in_every_format[-14]` now passes. With loudness off, the results are as before (true peak −1.9 / −1.8 / −2.1 / −1.7 dBTP).
+
+### Q-R3: revised proposal (not yet a plan amendment)
+
+The R3 test `test_r3_every_transition_between_two_flat_colours` is unchanged and still fails for the five types. The proposal is measured by new tests (`test_qr3_proposal_*`), which are labelled as proposal measurements and are not the plan gate. Tolerances are R3's own: 0.05 B share (the 8-level "differs" tolerance divided by 160) and `rl.differs` at 8 levels in 20 px blocks. The ten transition frames of each case are in `m8-s4-qr3-*.png`.
+
+**Why the five types fail on two flat colours (from xfade's definitions, confirmed by the measurements):**
+- **circleopen and circleclose:** the edge is `smoothstep(r/z + (progress − 0.5) × 3)`. In 10 frames the edge is inside the frame only for about the middle two thirds, and its soft ends stay within 8 levels. xfade's own definition, evaluated on the same pair, predicts exactly frames 3–7 (5 of 10) as differing from both, and that is what is measured.
+- **zoomin:** the first half zooms into A and the second half crossfades. A zoom into a flat colour cannot be seen, so frames 0–5 equal A (measured progress 0.0 for 6 frames).
+- **distance:** a pixel becomes B as soon as its A-B colour distance is more than the remaining progress. On a flat pair every pixel has the same distance, so the whole frame switches in one frame (measured progress 0.50 → 1.00).
+- **radial:** a clock sweep. Centre vs corners does not describe it, but it passes "≥ 8 of 10".
+
+**Proposed criteria and the measured results:**
+
+| Type | Pair | Proposed checks (all in addition to pure A before, pure B after, 40 frames) | Measured | Result |
+|---|---|---|---|---|
+| circleopen | flat A/B (kept) | B share ordered by radius in every frame (6 rings by r / half-diagonal); each ring rises; the rings reach 0.5 in radius order over ≥ 3 frames; every frame equals xfade's definition within the 8-level block tolerance; the frames that differ from both are exactly those the definition predicts. **Replaces "≥ 8 of 10" for the circles only, for the reason above** | Ring half-frames 4, 5, 5, 6, 6, 7; largest block error against the definition 4.39; differing frames 3–7, predicted 3–7 | Pass |
+| circleclose | flat A/B (kept) | As circleopen, outer rings first | Ring half-frames 7, 6, 6, 5, 5, 4; largest error 4.12; differing frames 3–7, predicted 3–7 | Pass |
+| radial | flat A/B (kept) | **≥ 8 of 10 kept.** 8 sectors of 45°, clockwise from 12 o'clock (sector 0 = 12:00 to 1:30): each sector's share rises; in every frame the share does not rise from one sector to the next in sweep order; the sectors reach 0.5 in sweep order over ≥ 4 frames. Replaces centre vs corners | 8 of 10; sector half-frames 3, 4, 5, 6, 7, 8, 9, (10 = last sector reaches 0.5 only in the first frame after the transition) | Pass |
+| zoomin | **A = the colour bars**, B flat | **≥ 8 of 10 kept.** Progress dA / (dA + dB) never falls by more than 0.05 and no frame adds more than 0.35; the green bar left of the centre widens over frames 0–4 to at least twice its width | 9 of 10; progress 0.00, 0.15, 0.38, 0.36, 0.40, 0.56, 0.58, 0.65, 0.77, 0.92 (largest step 0.23); bar width 40, 44, 60, 110, 146 px | Pass |
+| zoomin | flat A/B (today's pair, for comparison) | The same | 4 of 10; progress 0 for 6 frames | Fails (as it should) |
+| distance | A flat, **B = a ramp from A's colour to B's** | **≥ 8 of 10 kept.** The same progress checks; the share of 20 px blocks already pure B rises over ≥ 4 frames | 8 of 10; progress 0.00 to 0.99, largest step 0.20; pure-B blocks 0.06 (frames 0–5), 0.25, 0.50, 0.79, 1.00 | Pass |
+| distance | flat A/B (today's pair, for comparison) | The same | 5 of 10; one step of 0.50 | Fails (as it should) |
+
+**What the owner is asked to decide (formal amendment of R3):**
+1. **zoomin and distance:** keep "≥ 8 of 10" and change their pair: textured A for zoomin, a ramp B for distance. Add the progress checks, so an abrupt or mostly static transition fails, as both flat-pair cases show.
+2. **radial:** keep "≥ 8 of 10" and replace centre vs corners with the sweep checks above (order clockwise from 12 o'clock, tolerance 0.05, spread ≥ 4 frames).
+3. **circleopen and circleclose:** keep the flat pair. Replace "≥ 8 of 10" by "the differing frames equal those of xfade's definition, evaluated in the test", plus the ring checks. The definition itself allows only 5 visibly mixed frames in 10. The threshold cannot be reached by any correct rendering of these two types at this length, so this is a documented technical reason, not a convenience.
+
+The other 16 types keep the plan's criteria unchanged.
+
+### Q-R4: the neutral `colorbalance` control and the proposed tolerance (not yet a plan amendment)
+
+**The control** (`test_qr4_neutral_colorbalance_round_trip_control`):
+- A neutral `colorbalance=rs=0:gs=0:bs=0` is put in place of a look in `processors.COLOR_PRESETS`. Both paths read that table: `processors.color_filter` (the reference) and the renderer.
+- So the same bars go through the same two paths, and the only difference left is each path's own conversion around `colorbalance`.
+- It also runs each `colorbalance` look with only its `colorbalance` part zeroed (vintage keeps its `eq` part).
+- The values are recorded in `m8-render-evidence.json` (`R4.qr4_neutral_colorbalance_control`).
+
+| Measure | Value |
+|---|---|
+| Neutral `colorbalance` round trip (largest channel error over the 8 bars) | **3.0** |
+| vintage / warm / cool with only their `colorbalance` zeroed | 3.0 / 3.0 / 3.0 |
+| vintage / warm / cool, the looks themselves | 3.0 / 3.0 / 3.0 |
+| Effect order test (involves warm) | 3.0 and 2.0; the two orders differ by 18 |
+| Plan tolerance (identity noise 0 + 0 + 1) | 1.0 |
+| **Proposed tolerance, neutral error + 2 levels** | **5.0**; all three looks and the order test would be within it |
+
+**Correction to the S4 submission:** S4 said that a neutral `colorbalance` "already differs by 1 level". The automated control on the same bars and paths measures **3.0**. The 1-level figure came from a manual check that I cannot reproduce as the same measure, so it is withdrawn. The new value strengthens the finding: the whole 3.0 error of the three looks is the round trip itself, because the looks with their `colorbalance` zeroed give the same 3.0.
+
+**Note for the decision:** the looks' error equals the neutral error exactly. The plan's own rule for R4 adds 1 level (rounding) to the measured noise. "Neutral error + 1" (4.0) would therefore also pass and is stricter than the proposed "+ 2" (5.0). The amendment would apply only to vintage, warm and cool, and to the order test's error (which uses warm). The other four looks (0.0), the six limits (0.0) and the order check itself (18 levels apart) are unchanged. Nothing is applied until the amendment is reviewed and approved.
+
+### Evidence and results at `b2f25c0`
+
+`python tests/m8_render_evidence.py` gives **151 passed, 9 failed** in 66.7 s:
+- matrix 59/68 in 46.4 s;
+- parity 10/10 in 13.2 s;
+- caption fonts 82/82 in 1.5 s.
+
+The 9 failures are exactly the plan-threshold tests that wait for the owner's decisions: R3 `circleopen`, `circleclose`, `radial`, `zoomin` and `distance` (Q-R3), and R4 `vintage`, `warm`, `cool` and the order test (Q-R4). S4-F1, S4-F2 and S4-F3 have no failing test left.
+
+### Full regression at `b2f25c0` (the code under review)
+
+| Check | Result |
+|---|---|
+| Full pytest (`pytest tests`) | **1760 passed, 9 failed, 38 skipped** (16 min 59 s). The 9 failures are the same 9 plan-threshold tests listed above, and only those |
+| Evidence run (`tests/m8_render_evidence.py`) | 151 passed, 9 failed (the same 9) |
+| Frontend: Vitest | 457/457 |
+| Frontend: `tsc -b`, `oxlint --deny-warnings src`, `vite build` | clean / 0 warnings / built |
+| Browser: `phase3_m8_parity.py` (R10–R12) | 9/9; `e2e-m8-parity-results.json` updated (only the job ids changed) |
+| Browser: `phase3_m6_caption_position.py` | 41/41, 0 console errors |
+| Browser: `phase3_m7_render_flow.py` | 53/53, 0 console errors |
+| Browser: `phase3_m6_flow.py` | 53/53, 0 console errors |
+
+The M6 and M7 browser suites overwrite tracked screenshots and result files. They were restored with `git checkout`. Only the M8 evidence is committed.
+
+**Not changed:**
+- `m8/plan` (`841b1d3`): no plan criterion or tolerance changed;
+- `phase3/video-studio` (`96352a0`): nothing merged into it;
+- the ASR lock: no re-lock before 2026-12-25;
+- the Quick Preview audio loop-seam race (still excluded);
+- `Testing123.mp4` was not processed;
+- no Reels & Shorts or Phase 4 work;
+- no commit was amended, rebased or force-pushed;
+- the WebM subtitle language, the limiter, and the audio graph and cache keys of every mix in range.
+
+**Review:** corrections S4-F1 to S4-F3, the revised Q-R3 proposal and the Q-R4 control are submitted for independent review. S4 is not accepted. S5 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
