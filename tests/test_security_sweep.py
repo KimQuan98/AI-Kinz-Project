@@ -702,7 +702,8 @@ NON_OBJECT_BODIES = [("raw", "this is not json"), ("raw", "{"), ("json", []), ("
 # JSON objects of the wrong shape.
 BAD_OBJECT_BODIES = [("json", {"name": 5, "label": [], "revision": "x", "base_revision": [], "timeline": 7,
                                "plan": 3, "settings": 1, "format": 9, "goal": 1, "params": [], "range": "x",
-                               "text": 4, "media_id": {}, "ids": "x", "kind": [], "unknown_field": 1}),
+                               "text": 4, "media_id": {}, "ids": "x", "kind": [], "unknown_field": 1,
+                               "refresh": "x", "enabled": 5, "confirm": "x", "suggestions": 5, "job_ids": 5}),
                      ("json", {"revision": 10 ** 30, "base_revision": -1}), ("json", {"plan": {"version": 1, "steps": 5}}),
                      ("json", {"timeline": {"tracks": "x"}, "base_revision": 1})]
 BAD_BODIES = NON_OBJECT_BODIES + BAD_OBJECT_BODIES
@@ -780,6 +781,16 @@ def valid_controls(w):
         ("POST", "/api/v2/plans/<pid>/apply", EMPTY, 422),
         ("POST", "/api/v2/plans/<pid>/sequences", {"suggestions": []}, 409),
         ("POST", "/api/v2/plans/<pid>/sequences", EMPTY, 409),
+        # B13 controls: the documented optional fields keep their defaults, and a well-typed
+        # id that names nothing is still a 404 (not the new 400 for a wrong type).
+        ("POST", "/api/v2/projects", {"name": "Only a name"}, 201),
+        ("POST", "/api/v2/projects", {"name": "Null kind", "kind": None}, 201),
+        ("POST", "/api/v2/media/<mid>/analyze", {"refresh": False}, 200),
+        ("POST", "/api/v2/projects/<pid>/sequences", {}, 201),
+        ("POST", "/api/v2/projects/<pid>/sequences", {"name": None}, 201),
+        ("POST", "/api/v2/sequences/<sid>/duplicate", {}, 201),
+        ("POST", "/api/v2/sequences/<sid>/duplicate", {"name": None}, 201),
+        ("POST", "/api/v2/sequences/<sid>/captions/parse", {"media_id": "0" * 32}, 404),
     ]
 
 
@@ -818,13 +829,297 @@ def test_non_object_bodies_are_refused_without_change(world, app):
     assert wrong == [], "\n".join(map(repr, wrong))
 
 
-def test_malformed_bodies_never_500(world, app):
-    """Last in the module: a malformed body that a view accepts may change A's objects.
-    Every authenticated POST/PUT/PATCH pair, every malformed body: never 500, a readable
-    answer, and a refused request changes nothing."""
+# ── B13: route-specific malformed objects (§6.2) ──────────────────────────
+#
+# Each case is one well-formed request with ONE field broken: a wrong type, a
+# missing required field, an unknown field where the route's schema is closed,
+# or an invalid timeline structure. Every case must be refused with 400/422 and
+# a readable error, and must not create or change any row, job or file.
+
+DROP = object()   # remove the field from the base body
+
+
+def _with(base: dict, **changes) -> dict:
+    out = dict(base)
+    for k, v in changes.items():
+        if v is DROP:
+            out.pop(k, None)
+        else:
+            out[k] = v
+    return out
+
+
+def _timeline_with(w, mutate) -> dict:
+    t = json.loads(json.dumps(w["timeline"]))
+    mutate(t)
+    return t
+
+
+def _short_form_plan(w) -> str:
+    """A proposed short-form plan of A's sequence, so /plans/<pid>/sequences reaches its
+    body validation (the world's remove_silences plan is refused first by its state, 409)."""
+    a, ids = w["a"], w["ids"]
+    if "plan_short" not in ids:
+        r = call(a.c, "POST", f"/api/v2/sequences/{ids['sid']}/plans", a.h(),
+                 {"goal": "short_form", "params": {"window_s": 15, "count": 1}, "base_revision": ids["rev"]})
+        assert r.status_code in (200, 202), r.get_data(as_text=True)[:300]
+        drain()
+        plans = a.c.get(f"/api/v2/sequences/{ids['sid']}/plans", base_url=BASE).get_json()["plans"]
+        short = [p for p in plans if p.get("goal") == "short_form" and p.get("status") == "proposed"]
+        assert short, plans
+        ids["plan_short"] = short[0]["id"]
+    return ids["plan_short"]
+
+
+def malformed_object_cases(w):
+    """(method, rule, label, body, url_override): the route-specific B13 cases."""
+    ids, rev, t = w["ids"], w["ids"]["rev"], w["timeline"]
+    audio_track = next(tr["id"] for tr in t["tracks"] if tr["kind"] == "audio")
+    cases = []
+
+    def add(m, rule, base, label, body, url=None):
+        cases.append((m, rule, label, body, url))
+
+    # settings (closed schema)
+    S = ("PUT", "/api/v2/settings")
+    add(*S, None, "language wrong type", {"language": 5})
+    add(*S, None, "reduce_motion wrong type", {"reduce_motion": "yes"})
+    add(*S, None, "default_project_kind wrong type", {"default_project_kind": []})
+    add(*S, None, "unknown setting", {"unknown_setting": True})
+    add(*S, None, "language unhashable", {"language": []})
+
+    # projects
+    P = ("POST", "/api/v2/projects")
+    base = {"name": "Typed", "kind": "image"}
+    add(*P, base, "name missing", _with(base, name=DROP))
+    for v in (5, 1.5, True, ["x"], {"a": 1}):
+        add(*P, base, f"name {type(v).__name__}", _with(base, name=v))
+    for v in ([], {}, 0, False, 5, ""):
+        add(*P, base, f"kind {v!r}", _with(base, kind=v))
+    add(*P, base, "kind unknown value", _with(base, kind="podcast"))
+
+    R = ("PATCH", "/api/v2/projects/<pid>")
+    add(*R, None, "name missing", {})
+    for v in (5, True, ["Vid"], {"a": 1}):
+        add(*R, None, f"name {type(v).__name__}", {"name": v})
+
+    # sequences
+    C = ("POST", "/api/v2/projects/<pid>/sequences")
+    for v in (5, True, ["x"], {"a": 1}):
+        add(*C, None, f"name {type(v).__name__}", {"name": v})
+    add(*C, None, "settings wrong type", {"settings": "x"})
+    add(*C, None, "settings.fps wrong type", {"settings": {"fps": "x"}})
+    add(*C, None, "settings.width wrong type", {"settings": {"width": "1920"}})
+    add(*C, None, "settings unknown key", {"settings": {"unknown_key": 1}})
+
+    N = ("PATCH", "/api/v2/sequences/<sid>")
+    add(*N, None, "name missing", {})
+    for v in (5, True, ["Main"], {"a": 1}):
+        add(*N, None, f"name {type(v).__name__}", {"name": v})
+
+    D = ("POST", "/api/v2/sequences/<sid>/duplicate")
+    for v in (5, True, ["x"], {"a": 1}):
+        add(*D, None, f"name {type(v).__name__}", {"name": v})
+
+    # image media
+    A = ("POST", "/api/v2/media/<mid>/analyze")
+    for v in ("yes", 1, [], {}):
+        add(*A, None, f"refresh {v!r}", {"refresh": v})
+
+    E = ("POST", "/api/v2/media/<mid>/edits")
+    add(*E, None, "plan missing", {})
+    add(*E, None, "plan wrong type", {"plan": 3})
+    add(*E, None, "plan.steps wrong type", {"plan": {"version": 1, "steps": 5}})
+    add(*E, None, "step params wrong type", {"plan": {"version": 1, "steps": [{"op": "exposure",
+                                                                               "params": {"ev": "x"}}]}})
+    add(*E, None, "label wrong type", {"plan": IMG_PLAN, "label": 5})
+
+    V = ("POST", "/api/v2/media/<mid>/preview")
+    add(*V, None, "plan missing", {})
+    add(*V, None, "plan wrong type", {"plan": 3})
+    add(*V, None, "plan.steps wrong type", {"plan": {"version": 1, "steps": "x"}})
+
+    X = ("POST", "/api/v2/media/<mid>/export")
+    for k, v in (("format", 9), ("format", []), ("quality", "90"), ("quality", True), ("max_long_side", "100"),
+                 ("strip_metadata", "no"), ("unknown_option", 1)):
+        add(*X, None, f"{k} {v!r}", {"format": "png", k: v})
+
+    L = ("PATCH", "/api/v2/versions/<vid>")
+    add(*L, None, "label missing", {})
+    for v in (5, True, ["x"], {"a": 1}):
+        add(*L, None, f"label {type(v).__name__}", {"label": v})
+
+    # video media (empty-object routes)
+    for rule in ("/api/v2/media/<mid>/extract-audio", "/api/v2/media/<mid>/stabilize"):
+        add("POST", rule, None, "unknown field", {"unknown_field": 1})
+
+    T = ("POST", "/api/v2/media/<mid>/transcribe")
+    tb = body_for(*T, w)
+    for k in ("engine", "model", "language", "quality", "vad_filter"):
+        add(*T, tb, f"{k} missing", _with(tb, **{k: DROP}))
+    for k, v in (("engine", 5), ("engine", []), ("model", 5), ("language", 5), ("language", {}),
+                 ("quality", []), ("vad_filter", "true"),
+                 ("quiet_speech", "yes"), ("unknown_field", 1)):
+        add(*T, tb, f"{k} {v!r}", _with(tb, **{k: v}))
+    add(*T, tb, "sequence_id wrong type", _with(tb, sequence_id=5, caption_track_id=ids["track_id"]))
+    add(*T, tb, "caption_track_id without sequence_id", _with(tb, caption_track_id=ids["track_id"]))
+
+    # sequences: timeline, revisions, plans, captions, render
+    TL = ("PUT", "/api/v2/sequences/<sid>/timeline")
+    tlb = {"base_revision": rev, "timeline": t}
+    add(*TL, tlb, "timeline missing", _with(tlb, timeline=DROP))
+    add(*TL, tlb, "base_revision missing", _with(tlb, base_revision=DROP))
+    for v in ("1", 1.0, True, [rev], 0):
+        add(*TL, tlb, f"base_revision {v!r}", _with(tlb, base_revision=v))
+    add(*TL, tlb, "reason wrong type", _with(tlb, reason=5))
+    add(*TL, tlb, "reason unhashable", _with(tlb, reason=[]))
+    add(*TL, tlb, "label wrong type", _with(tlb, label=5))
+    add(*TL, tlb, "timeline wrong type", _with(tlb, timeline=7))
+    add(*TL, tlb, "tracks wrong type", _with(tlb, timeline=_timeline_with(w, lambda d: d.update(tracks="x"))))
+    add(*TL, tlb, "tracks missing", _with(tlb, timeline=_timeline_with(w, lambda d: d.pop("tracks"))))
+    add(*TL, tlb, "settings missing", _with(tlb, timeline=_timeline_with(w, lambda d: d.pop("settings"))))
+    add(*TL, tlb, "unknown timeline key", _with(tlb, timeline=_timeline_with(w, lambda d: d.update(extra=1))))
+    add(*TL, tlb, "fps wrong type", _with(tlb, timeline=_timeline_with(
+        w, lambda d: d["settings"].update(fps="30"))))
+    add(*TL, tlb, "items wrong type", _with(tlb, timeline=_timeline_with(
+        w, lambda d: d["tracks"][0].update(items="x"))))
+    add(*TL, tlb, "clip start_us wrong type", _with(tlb, timeline=_timeline_with(
+        w, lambda d: d["tracks"][0]["items"][0].update(start_us="0"))))
+    add(*TL, tlb, "clip media_id wrong type", _with(tlb, timeline=_timeline_with(
+        w, lambda d: d["tracks"][0]["items"][0].update(media_id=5))))
+    add(*TL, tlb, "clip out before in", _with(tlb, timeline=_timeline_with(
+        w, lambda d: d["tracks"][0]["items"][0].update(out_us=0))))
+    add(*TL, tlb, "cue text wrong type", _with(tlb, timeline=_timeline_with(
+        w, lambda d: next(x for x in d["tracks"] if x["kind"] == "caption")["cues"][0].update(text=5))))
+
+    RS = ("POST", "/api/v2/sequences/<sid>/restore")
+    rsb = {"revision": 1, "base_revision": rev}
+    for k in ("revision", "base_revision"):
+        add(*RS, rsb, f"{k} missing", _with(rsb, **{k: DROP}))
+        for v in ("1", 1.0, True, [1]):
+            add(*RS, rsb, f"{k} {v!r}", _with(rsb, **{k: v}))
+
+    PL = ("POST", "/api/v2/sequences/<sid>/plans")
+    plb = body_for(*PL, w)
+    add(*PL, plb, "goal missing", _with(plb, goal=DROP))
+    add(*PL, plb, "base_revision missing", _with(plb, base_revision=DROP))
+    add(*PL, plb, "goal wrong type", _with(plb, goal=1))
+    add(*PL, plb, "goal unhashable", _with(plb, goal=[]))
+    add(*PL, plb, "params wrong type", _with(plb, params=[]))
+    add(*PL, plb, "unknown parameter", _with(plb, params={"unknown_param": 1}))
+    add(*PL, plb, "base_revision wrong type", _with(plb, base_revision=str(rev)))
+
+    PV = ("POST", "/api/v2/sequences/<sid>/preview")
+    add(*PV, None, "revision missing", {})
+    for v in ("1", 1.0, True):
+        add(*PV, None, f"revision {v!r}", {"revision": v})
+    add(*PV, None, "range wrong type", {"revision": rev, "range": "x"})
+    add(*PV, None, "range values wrong type", {"revision": rev, "range": {"in_us": "0", "out_us": 100_000}})
+    add(*PV, None, "unknown field", {"revision": rev, "unknown_field": 1})
+
+    RN = ("POST", "/api/v2/sequences/<sid>/render")
+    rnb = body_for(*RN, w)
+    add(*RN, rnb, "revision missing", _with(rnb, revision=DROP))
+    add(*RN, rnb, "settings missing", _with(rnb, settings=DROP))
+    add(*RN, rnb, "revision wrong type", _with(rnb, revision=str(rev)))
+    add(*RN, rnb, "settings wrong type", _with(rnb, settings="x"))
+    add(*RN, rnb, "format wrong type", _with(rnb, settings={"format": 9, "captions": "none"}))
+    for k, v in (("format", []), ("quality", []), ("resolution", {}), ("captions", []), ("loudness", [])):
+        add(*RN, rnb, f"settings.{k} {v!r}", _with(rnb, settings={"format": "mp4_h264", "captions": "none", k: v}))
+    add(*RN, rnb, "unknown setting", _with(rnb, settings={"format": "mp4_h264", "captions": "none", "x": 1}))
+    add(*RN, rnb, "unknown field", _with(rnb, unknown_field=1))
+
+    RD = ("POST", "/api/v2/sequences/<sid>/renders/delete")
+    add(*RD, None, "job_ids missing", {})
+    add(*RD, None, "job_ids wrong type", {"job_ids": "x"})
+    add(*RD, None, "job_ids items wrong type", {"job_ids": [5]})
+    add(*RD, None, "unknown field", {"job_ids": [ids["jid"]], "unknown_field": 1})
+
+    CP = ("POST", "/api/v2/sequences/<sid>/captions/parse")
+    add(*CP, None, "media_id missing", {})
+    for v in (5, [], {"a": 1}, True):
+        add(*CP, None, f"media_id {type(v).__name__}", {"media_id": v})
+    add(*CP, None, "unknown field", {"media_id": ids["mid"], "unknown_field": 1})
+
+    FT = ("POST", "/api/v2/sequences/<sid>/captions/from-transcript")
+    ftb = {"base_revision": rev, "audio_track_id": audio_track, "caption_track_id": ids["track_id"],
+           "media_id": ids["mid"], "rules": None}
+    for k in ("base_revision", "audio_track_id", "caption_track_id", "media_id", "rules"):
+        add(*FT, ftb, f"{k} missing", _with(ftb, **{k: DROP}))
+    for k, v in (("base_revision", "1"), ("audio_track_id", 5), ("caption_track_id", []), ("media_id", {}),
+                 ("range", "x"), ("range", [5, 1]), ("transcript_id", 5), ("unknown_field", 1)):
+        add(*FT, ftb, f"{k} {v!r}", _with(ftb, **{k: v}))
+
+    # cut plans
+    PP = ("POST", "/api/v2/plans/<pid>/preview")
+    add(*PP, None, "enabled missing", {})
+    for v in ("all", [5], {}, True):
+        add(*PP, None, f"enabled {v!r}", {"enabled": v})
+
+    PA = ("POST", "/api/v2/plans/<pid>/apply")
+    pab = {"confirm": True, "base_revision": rev, "enabled": ["op_missing"]}
+    add(*PA, pab, "confirm missing", _with(pab, confirm=DROP))
+    add(*PA, pab, "confirm wrong type", _with(pab, confirm="true"))
+    add(*PA, pab, "base_revision missing", _with(pab, base_revision=DROP))
+    add(*PA, pab, "base_revision wrong type", _with(pab, base_revision=str(rev)))
+    for v in ("all", [5], {}, True):
+        add(*PA, pab, f"enabled {v!r}", _with(pab, enabled=v))
+
+    PS = ("POST", "/api/v2/plans/<pid>/sequences")
+    short = _short_form_plan(w)
+    for label, body in (("suggestions missing", {}), ("suggestions wrong type", {"suggestions": "x"}),
+                        ("suggestions items wrong type", {"suggestions": [5]}),
+                        ("suggestions empty", {"suggestions": []})):
+        add(*PS, None, label, body, f"/api/v2/plans/{short}/sequences")
+    return cases
+
+
+def test_route_specific_malformed_objects_are_refused_without_change(world, app):
+    """B13 (§6.2): every authenticated route that reads a JSON body refuses a JSON object
+    with a wrong field type, a missing required field, an unknown field where its schema is
+    closed, or an invalid timeline structure: 400/422 with a readable error, and no row,
+    job or file is created or changed. Each case is snapshotted on its own."""
     a, ids = world["a"], world["ids"]
+    cases = malformed_object_cases(world)
+    covered = {(m, rule) for m, rule, *_ in cases}
+    missing = set(body_routes(app)) - covered
+    assert missing == set(), f"body routes without route-specific cases: {sorted(missing)}"
     wrong = []
-    before = snapshot()
+    for m, rule, label, body, url in cases:
+        url = url or concrete(rule, ids, image=rule in IMAGE_ROUTES)
+        before = snapshot()
+        r = safe_call(a.c, m, url, a.h(), data=json.dumps(body), content_type="application/json")
+        changed = snapshot() != before
+        if r.status_code not in (400, 422) or not readable_error(r) or changed:
+            wrong.append((m, rule, label, r.status_code, "changed" if changed else "",
+                          r.get_data(as_text=True)[:90]))
+    assert wrong == [], f"{len(wrong)} of {len(cases)} cases:\n" + "\n".join(map(repr, wrong))
+
+
+# The only generic-bag answers below 400 from a handler that reads a JSON body. Each of
+# these handlers has an open schema (unknown fields are ignored) and only optional fields,
+# and the body has none of its fields, so the request is the same as an empty one; the
+# field-level checks of these routes are in malformed_object_cases. Key: (method, rule,
+# index in BAD_OBJECT_BODIES).
+GENERIC_BAG_ACCEPTED = {
+    ("POST", "/api/v2/media/<mid>/analyze", i): "options {refresh}; unknown fields ignored" for i in (1, 2, 3)
+} | {
+    ("POST", "/api/v2/projects/<pid>/sequences", i): "optional {name, settings}; unknown fields ignored"
+    for i in (1, 2, 3)
+} | {
+    ("POST", "/api/v2/sequences/<sid>/duplicate", i): "optional {name}; unknown fields ignored" for i in (1, 2, 3)
+}
+
+
+def test_malformed_bodies_never_500(world, app):
+    """Last in the module. Every authenticated POST/PUT/PATCH pair, every malformed body:
+    never 500; a refusal (4xx) is readable and changes nothing; and a handler that reads a
+    JSON body accepts a malformed body only where GENERIC_BAG_ACCEPTED says why (B13, S1
+    review: a 2xx answer is no longer counted as readable, and every answer is snapshotted).
+    Handlers that read no body ignore it, as before."""
+    a, ids = world["a"], world["ids"]
+    reads_body = set(body_routes(app))
+    wrong = []
     for m, rule, auth, _ in CLASSIFICATION:
         if auth != API or m not in ("POST", "PUT", "PATCH") or rule == "/api/v2/projects/<pid>/media":
             continue
@@ -833,13 +1128,20 @@ def test_malformed_bodies_never_500(world, app):
         url = concrete(rule, ids, image=rule in IMAGE_ROUTES)
         for kind, body in BAD_BODIES:
             data = body if kind == "raw" else json.dumps(body)
+            before = snapshot()
             r = safe_call(a.c, m, url, a.h(), data=data, content_type="application/json")
-            readable = r.status_code < 400 or readable_error(r)
-            now = snapshot()
-            changed = r.status_code >= 400 and now != before
-            before = now
-            if r.status_code >= 500 or not readable or changed:
-                wrong.append((m, rule, kind, str(body)[:40], r.status_code, "changed" if changed else ""))
+            changed = snapshot() != before
+            index = next((i for i, (_, b) in enumerate(BAD_OBJECT_BODIES) if b is body), None)
+            if r.status_code >= 500:
+                problem = "500"
+            elif r.status_code >= 400:
+                problem = "unreadable" if not readable_error(r) else "changed" if changed else ""
+            elif (m, rule) in reads_body and (m, rule, index) not in GENERIC_BAG_ACCEPTED:
+                problem = "accepted" + (" and changed" if changed else "")
+            else:
+                problem = ""
+            if problem:
+                wrong.append((m, rule, kind, str(body)[:40], r.status_code, problem))
     r = safe_call(a.c, "POST", f"/api/v2/projects/{ids['pid_image']}/media", a.h(), data={},
                   content_type="multipart/form-data")
     if r.status_code >= 500 or r.status_code < 400:
