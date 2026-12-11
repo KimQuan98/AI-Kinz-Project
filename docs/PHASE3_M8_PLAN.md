@@ -1,15 +1,15 @@
 # Phase 3 / M8: Integration and Testing — implementation plan and test strategy
 
-Status: **revision 6, for review. Planning only: M8 implementation is NOT authorised.**
+Status: **revision 7, for review. It amends the S4 render criteria R3 and R4 only (§10.1, §10.1.1, §10.1.2), as decided by the owner on 2026-12-11 (Q-R3 and Q-R4).** Revision 6 (`841b1d3`) is the approved plan under which M8 is implemented on branch `m8/impl`. Everything outside R3 and R4 is unchanged from revision 6.
 
-- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`; revision 3 is `94ffbf6`; revision 4 is `c02c0ac`; revision 5 is `1d33250`.
+- **Basis:** M7 was formally accepted by the owner after the independent review of `96352a0` (accepted HEAD `96352a0829480ffead3aff02734e92a660853cda`, branch `phase3/video-studio`). This plan is on branch `m8/plan`, made from that commit. Revision 1 is `6fd7efb`; revision 2 is `8bb3de7`; revision 3 is `94ffbf6`; revision 4 is `c02c0ac`; revision 5 is `1d33250`; revision 6 is `841b1d3`.
 - **Authority, in this order:**
   1. `PHASE3_PLAN.md` §10, the M8 row and the release gates approved after M3;
   2. **Section 7 of the original implementation brief**, `AI_Kinz_Studio_Claude_Implementation_Brief_v3_Reels_Shorts.pdf`, page 28 ("Testing, release gates and product boundaries"), and Section 8, page 29 (the Phase 3 / Phase 4 boundary). Every applicable Section 7 requirement is traced in §15.2;
-  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H), the Revision 3 review (items 1–8), the Revision 4 review (items 1–4), the Revision 5 clarification (`baseline_commit` and `--check`) and the Revision 6 review (the generation commit, and the legacy report blob).
+  3. the owner's M8 planning brief of 2026-12-10 (items A–K), the Revision 2 review (items A–H), the Revision 3 review (items 1–8), the Revision 4 review (items 1–4), the Revision 5 clarification (`baseline_commit` and `--check`), the Revision 6 review (the generation commit, and the legacy report blob) and the owner's S4 decisions of 2026-12-11 on Q-R3 and Q-R4 (revision 7).
   Where these differ from the repository (the old UI and the desktop app were removed on 2026-12-03), the plan says so and asks (§16).
-- **What this commit changes:** this document, and the M8 status lines in `PHASE3_PLAN.md` and `PHASE3_REPORT.md`, which now name revision 6. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
-- **Implementation** starts only after this plan is independently reviewed and formally approved by the owner. Reels & Shorts and Phase 4 stay outside M8.
+- **What this commit changes (revision 7):** this document only: the R3 and R4 rows of §10.1, the new §10.1.1 (R3) and §10.1.2 (R4), the checklist rows H3 and H4 (reworded, no row added or removed), the status lines above and the revision entry (change log). `PHASE3_PLAN.md` and `PHASE3_REPORT.md` on this branch are not changed; the live M8 status is in `PHASE3_REPORT.md` on `m8/impl`. **No application code, test or dependency is changed. Nothing was installed.** The original PDF and the accepted M7 baseline are unchanged.
+- **Implementation** of M8 was authorised on revision 6 and continues on `m8/impl`. The R3/R4 criteria of revision 7 were approved by the owner on 2026-12-11; this text is submitted for independent review of its accuracy. S4 is not accepted, and S5 does not start before S4 is formally accepted. Reels & Shorts and Phase 4 stay outside M8.
 
 **What M8 is:**
 - proof, in a real browser, that the parts built in M1–M7 work together, including after a reload and on a project saved earlier;
@@ -918,8 +918,8 @@ All fixtures are generated. Measurements use decoded frames and samples.
 |---|---|---|---|
 | R1 | Compositing | 3 video tracks: opaque bottom, 50 % middle, positioned top | Each region equals the alpha-blend within ±3 (8-bit) |
 | R2 | Track stacking | Different orders; a hidden middle track; a muted track | The top track wins; a hidden track adds nothing |
-| R3 | Transitions, every type | Each of the 21 `TRANSITIONS`, 10 frames, between two flat colours | Pure A before and pure B after; ≥ 8 of 10 frames differ from both; frame count unchanged; direction-sensitive measures for wipes and slides, centre vs. corners for circles and radial |
-| R4 | Looks and effects | Each of the 7 `LOOKS` on colour bars; brightness, contrast and saturation at their limits; two effects in both orders | Each look's signature matches `processors.color_filter` on the same frame, within a tolerance set from that reference run; effect order follows the document |
+| R3 | Transitions, every type | Each of the 21 `TRANSITIONS`, 10 frames. Two flat colours for 19 types; **zoomin**: colour bars to a flat colour; **distance**: a flat colour to a ramp (revision 7, §10.1.1) | Pure A before and pure B after; frame count unchanged. 16 types unchanged: ≥ 8 of 10 frames differ from both, direction-sensitive measures for wipes and slides. **circleopen, circleclose, radial, zoomin, distance:** the shape-specific checks of §10.1.1 (revision 7) |
+| R4 | Looks and effects | Each of the 7 `LOOKS` on colour bars; brightness, contrast and saturation at their limits; two effects in both orders | Each look's signature matches `processors.color_filter` on the same frame, within a tolerance set from that reference run; effect order follows the document. **The three `colorbalance` looks (vintage, warm, cool) and the warm effect-order comparisons use the tolerance of §10.1.2 (revision 7)**; everything else unchanged |
 | R5 | Transform, crop, position | A marker scaled 0.5 at (0.25, 0.75), rotated 90 and 180, cropped | Centre within 2 px, size within 2 px, orientation correct |
 | R6 | Frame accuracy | A 4-hour sparse sequence, a range near the end | Exact frame numbers at 3:59:50 |
 | R7 | A/V sync | Flash and beep at the start, middle and end; after a 1.5× speed change | ≤ 1 frame |
@@ -929,6 +929,71 @@ All fixtures are generated. Measurements use decoded frames and samples.
 | R11 | Fonts | The browser loads the caption fonts from `/studio-assets/fonts/`: the files it receives have the manifest SHA-256 (fetched and hashed in the page); the families in `document.fonts` equal the manifest's; the burn-in uses the same files (`test_caption_fonts.py`); a cue with characters outside the style font is rendered with the fallback chain in both the overlay (a visible glyph, not tofu, by pixel check) and the burn-in | All equal |
 | R12 | Narrow captions | A 1080 × 1920 sequence (the existing vertical preset) with a long cue. **The test uses the existing M6 line-breaking and wrapping behaviour, as accepted:** the preview overlay's wrapping and libass's wrapping in the burn-in. **It introduces no new renderer-level wrapping feature.** A mismatch it finds is reported as a defect against the existing behaviour (§4.0), not met with a new feature | The wrapped text stays inside the safe margins in the overlay and the burn-in (measured boxes); the line count is the same in both |
 | R13 | Audio levels and clipping | A loud mix (3 clips at +6 dB) through the existing limiter | The true peak ≤ the limiter ceiling (as `test_audiograph.py`), in the WAV and in each lossy format's decode; loudness as set |
+
+### 10.1.1 R3 criteria (revision 7, owner decision on Q-R3, 2026-12-11)
+
+**Why.** Five types could not meet the revision 6 criteria for reasons in xfade's own definitions, not in the renderer (measured in S4, `test_render_matrix.py`):
+- **circleopen, circleclose:** the edge is `smoothstep(r + (progress − 0.5) × 3)`. In 10 frames only 5 frames are visibly mixed, so "≥ 8 of 10 frames differ from both" cannot be met by any correct rendering;
+- **radial:** a clockwise sweep. Centre vs. corners does not describe it;
+- **zoomin:** the first half zooms into A, which cannot be seen on a flat colour (6 frames equal A);
+- **distance:** a pixel switches to B when its A–B colour distance exceeds the remaining progress. On two flat colours every pixel has the same distance, so the whole frame switches in one frame (progress 0.50 → 1.00).
+
+**Common to all 21 types (unchanged).**
+- The document: clip A, 20 frames, on one track; clip B from frame 20, 20 frames, with a 10-frame `transition_in` of the type. The output has **40 frames**. The transition frames are output frames 15–24, called k = 0–9; xfade's progress at frame k is p_k = 1 − k/10.
+- Fixtures: generated 320 × 180, 30 fps, tagged BT.709. Flat A = RGB (200, 60, 40); flat B = RGB (40, 80, 200).
+- **Pure A before:** frames 0–14 do not differ from the A reference at 3 levels. **Pure B after:** frames 25–39 do not differ from the B reference at 3 levels.
+- **"Differs" at t levels:** some 20 × 20 px block's mean differs from the reference's by more than t in a channel (8 levels where no t is named). "Pure B" for a block: its mean is within 8 levels of the B reference's in every channel.
+- **B share** of a pixel on the flat pair: (200 − R) / (200 − 40), R its red value. Share tolerance **0.05** (8 levels / 160). A series "rises" when no step falls by more than 0.05.
+- References: the 16 unchanged types use separate renders of A and B alone (as in revision 6). The five amended types use frames 5 and 35 of the same render, so the A reference of zoomin is the colour bars.
+
+**The 16 other types: unchanged** (≥ 8 of 10 frames differ from both; for wipes and slides the direction measure: the part that shows B first leads by ≥ 0.3 and never trails by more than 0.05).
+
+**circleopen and circleclose** (flat pair). "≥ 8 of 10" and centre vs. corners are **replaced** by:
+1. **Rings:** r = distance from the frame centre / half the diagonal; 6 rings of width 1/6 (r ≥ 5/6 in ring 5). In every frame the rings' mean B share is ordered by radius within 0.05: falling outwards for circleopen, rising outwards for circleclose.
+2. Each ring's share rises over the 10 frames.
+3. The frame at which each ring first reaches 0.5 (10 if never) is in radius order (circleopen: inner rings first; circleclose: outer rings first), and these frames span **≥ 3 frames**.
+4. **The definition:** each frame k equals xfade's definition evaluated in the test, B share m = 1 − smoothstep(0, 1, r + (p_k − 0.5) × 3) for circleopen and smoothstep(0, 1, r + (0.5 − p_k) × 3) for circleclose, model frame = A + m × (B − A), within **8 levels** in every 20 px block mean.
+5. The frames that differ from both A and B are **exactly** the frames for which the model frames differ from both.
+- Measured (S4): ring half-frames 4, 5, 5, 6, 6, 7 (circleopen) and 7, 6, 6, 5, 5, 4 (circleclose); largest block error 4.39 and 4.12; differing frames 3–7, as predicted.
+
+**radial** (flat pair). **"≥ 8 of 10 frames differ from both" is kept.** Centre vs. corners is **replaced** by an eight-sector clockwise sweep:
+1. θ = angle about the frame centre (pixel centres), measured **clockwise from 12 o'clock**; 8 sectors of 45°, sector 0 = [0°, 45°) (12:00 to 1:30), numbered in sweep order.
+2. Each sector's mean B share rises over the frames.
+3. In every frame the share does not rise from one sector to the next in sweep order (tolerance 0.05).
+4. The frame at which each sector first reaches 0.5 (10 if never) is in sweep order, and these frames span **≥ 4 frames**.
+- Measured (S4): 8 of 10; sector half-frames 3–10.
+
+**zoomin.** **"≥ 8 of 10" is kept.** The pair is changed: **A = colour bars** (8 vertical bars of 40 px: RGB (191, 191, 191), (191, 191, 0), (0, 191, 191), (0, 191, 0), (191, 0, 191), (191, 0, 0), (0, 0, 191), (64, 64, 64)), **B = flat B**.
+1. ≥ 8 of 10 transition frames differ from both A and B.
+2. **Progress** P_k = dA / (dA + dB), d = the mean absolute difference over the whole frame from the A or B reference. With steps = the differences of (0, P_0 … P_9, 1): no step below −0.05 (progress never falls) and **no step above 0.35** (no cut).
+3. **Centre-bar expansion:** on row y = 90, the width of the green bar left of the centre (bar 3, x 120–160 in A; pixels within 40 levels of (0, 191, 0) in every channel) over transition frames 0–4 never shrinks, and the last is **≥ 2 ×** the first.
+- Measured (S4): 9 of 10; largest step 0.23; bar width 40, 44, 60, 110, 146 px.
+
+**distance.** **"≥ 8 of 10" is kept.** The pair is changed: **A = flat A, B = a horizontal ramp** from A's colour at x = 0 to B's colour at x = 319 (linear, rounded to 8 bits), so the A–B distance rises from left to right.
+1. ≥ 8 of 10 transition frames differ from both.
+2. Progress as for zoomin: never falls by more than 0.05, **no step above 0.35**.
+3. **Four-frame progression:** the share of 20 px blocks that are pure B never falls and rises in **≥ 4** frame-to-frame steps.
+4. **Spatial order** (owner requirement): D = each block's A–B distance (the largest channel difference of the A and B reference block means). The **far half** is the blocks with D ≥ half the largest D. There a dissolve cannot bring a block within 8 levels of B inside the transition, so a pure-B block there was switched by the distance decision. xfade switches the largest distances first, so on this ramp the switched blocks grow from the right edge (largest distance) leftwards. The checks:
+   a. **Distance order:** in no frame is a far block pure B while another far block with a distance larger by more than one ramp step (one block column, (largest D − smallest D) / 15) is not;
+   b. the far half is fully switched by transition frame 9;
+   c. **a moving front:** ≥ 2 frames show a partial switched far set (neither none nor all), each in distance order by (a). Without (b) and (c), (a) would also hold for a single cut.
+5. **Control (test validity):** xfade `fade` and `dissolve` on the same pair must fail check 4, although their aggregate pure-B share also rises.
+- Measured (S4, `6ed98b3`): 8 of 10; largest step 0.20; pure-B share 0.06 (frames 0–5), 0.25, 0.50, 0.79, 1.00; far columns switched {14, 15} → {11–15} → {8–15} → {8–15} at frames 6–9; no order violation. Controls: fade switches no far block, dissolve 0.07 of it at frame 9; both fail check 4.
+- **Diagnostic, not gated:** zoomin and distance on the original flat pair stay measured as evidence of why that pair is unsuitable (S4: zoomin 4 of 10, progress 0 for 6 frames; distance 5 of 10, one 0.50 step).
+
+### 10.1.2 R4 tolerance for the `colorbalance` looks (revision 7, owner decision on Q-R4, 2026-12-11)
+
+**Why.** vintage, warm and cool use `colorbalance`, which works in RGB. The renderer and `processors.color_filter` apply the same filter text but convert its RGB result back to YUV differently. A neutral `colorbalance` (all zero) on the same bars through the same two paths already differs by 3.0 levels, and the three looks' whole error is that round trip: with only their `colorbalance` zeroed they give the same 3.0 (S4).
+
+**Unchanged.**
+- The bars fixture, the signature (the mean colour of the inner part of each of the 8 bars: x from 8 to 32 px inside each bar, y 20–160) and both paths.
+- **T_plan** = reference noise + render noise + 1, each noise being how far a path moves the untouched bars. It applies to cinematic, bw, vivid and fade, and to the six limits (brightness −1 and 1, contrast 0 and 3, saturation 0 and 3).
+- The **effect-order separation check:** the two orders differ by more than 3 × T_plan.
+
+**New.**
+- **Neutral control:** `processors.COLOR_PRESETS["warm"]` is temporarily replaced by `colorbalance=rs=0:gs=0:bs=0`. The same bars are run through `processors.color_filter` and the renderer in the same run. **E_neutral** = the largest channel difference between the two signatures. It is recorded in the evidence (`R4.qr4_neutral_colorbalance_control`), with each `colorbalance` look's error with only its `colorbalance` zeroed.
+- **T_cb = E_neutral + 1 level.** It applies **only** to vintage, warm and cool, and to the two warm effect-order reference comparisons (grey then warm, and warm then grey, each against its `-vf` reference chain). At FFmpeg 9.0.2, E_neutral = 3.0, so T_cb = 4.0.
+- "Neutral + 2" (5.0) is not used.
 
 ### 10.2 Output integrity by format kind (R8)
 
@@ -1213,8 +1278,8 @@ Revision 1 had **60 rows**; revision 1's report said 69, which was wrong (the ex
 | G13 | Many layers: the 8-track variant measured with P1–P11 and reported (diagnostic unless Q6 decides it gates) | `m8-perf-8track.json` | S3 |
 | H1 | R1 compositing | `test_render_matrix.py` / `test_render_measured.py` | S4 |
 | H2 | R2 track stacking | same | S4 |
-| H3 | R3 all 21 transitions | same | S4 |
-| H4 | R4 all 7 looks and effect order | same | S4 |
+| H3 | R3 all 21 transitions (§10.1, §10.1.1 for circleopen, circleclose, radial, zoomin, distance) | same | S4 |
+| H4 | R4 all 7 looks, six limits and effect order (§10.1, §10.1.2 for the `colorbalance` looks) | same | S4 |
 | H5 | R5 transform, crop, position | same | S4 |
 | H6 | R6 frame accuracy late in 4 h | same | S4 |
 | H7 | R7 A/V sync | same | S4 |
@@ -1452,7 +1517,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
   - **`baseline_commit` and `--check`**, §12 step 2(g): `baseline_commit` records the `HEAD` from which the baseline lock and report were read for a generation. It is kept unchanged in the generated report after commit. `--check` writes nothing, never recomputes it, and passes at the new `HEAD`. It still verifies every package's version, file name and SHA-256, checks that `baseline_commit` is a strict ancestor of the report's commit, and re-applies the age policy against the report at `baseline_commit`. A later regeneration records its own new baseline commit. A report without the field is accepted only as the exact legacy report, by its blob id.
   - **A seventh failing-first test**, §12 step 2(f) 7: a throwaway git repository; baseline commit, generate, commit, `--check` passes at the new `HEAD` and keeps `baseline_commit`; tampering with the provenance, the artifacts or the age fails; a later update records the new baseline commit.
   - Checklist J4 and risk X15 now name the provenance rule. The checklist stays at **102 rows**.
-- **Revision 6** (this one): the corrections from the review of revision 5 (`1d33250`):
+- **Revision 6** (`841b1d3`): the corrections from the review of revision 5 (`1d33250`):
   1. **The generation commit is explicit** (§12 step 2(g) point 2, step 3(iv)). Revision 5's rule, that `baseline_commit` be a strict ancestor of the report's commit, could be bypassed: a later commit that rewrote only the report's `baseline_commit` to the generation commit made the changed artifact look unchanged. Now:
      - the lock and report are committed together, in one ordinary single-parent commit whose parent is exactly `baseline_commit`;
      - `--check` requires the latest commit changing the lock and the latest changing the report to be the same commit, with exactly one parent, equal to `baseline_commit`;
@@ -1460,3 +1525,7 @@ Each stage is pushed with its results for independent review. **M8 is accepted o
      - failing-first test 8 commits the review's counterexample (`C2` rewrites only the report to `baseline_commit = C1`) and its variants, and shows `--check` failing. Test 7 keeps the two generations: the second, from `C1`, records `C1` and passes after its pair is committed together.
   2. **The legacy report blob is pinned:** `LEGACY_REPORT_BLOB = 16b5c19c0396770fb47d7af66f7e751bf096b08b`, the blob of `tests/fixtures/asr_lock_report.json` at `96352a0` (confirmed on this machine). Test 9 accepts that exact report without `baseline_commit` and rejects any different report without it.
   - Checklist J4 and risk X15 reworded. The checklist stays at **102 rows**.
+- **Revision 7** (this one): the S4 amendment of R3 and R4, decided by the owner on 2026-12-11 after the S4 review (Q-R3 partly approved, then completed by the distance spatial-order check; Q-R4 approved with the stricter formula):
+  1. **R3** (§10.1.1): circleopen and circleclose compared with xfade's definition, with ring order and progression, instead of "≥ 8 of 10"; radial keeps "≥ 8 of 10" with an eight-sector clockwise sweep instead of centre vs. corners; zoomin keeps "≥ 8 of 10" on colour bars to a flat colour, with progress and centre-bar expansion; distance keeps "≥ 8 of 10" on a flat colour to a ramp, with progress, four-frame progression and a spatial distance-order check, plus a dissolve control. The flat-pair zoomin and distance cases stay as diagnostics. The 16 other types are unchanged.
+  2. **R4** (§10.1.2): T_cb = measured neutral `colorbalance` error + 1 level, for vintage, warm, cool and the warm effect-order comparisons only; the neutral control is part of the automated evidence. The other four looks, the six limits and the order separation keep T_plan.
+  - Checklist H3 and H4 reworded. The checklist stays at **102 rows**.
