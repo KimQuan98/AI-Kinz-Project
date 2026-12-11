@@ -663,6 +663,29 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
 
 # ── mux and output checks ──────────────────────────────────────────────────
 
+# S4-F1: the soft-subtitle language as each container stores it. The keys are the primary subtags of the
+# editor's Language menu (frontend captionLanguages.ts); render_job._soft_subs passes the primary subtag.
+# MP4 (ISO/IEC 14496-12 mdhd) takes an ISO 639-2/T code. MOV takes a QuickTime language code: the bundled
+# FFmpeg 9.0.2 keeps only the codes of its QuickTime table (fra, ger, may, chi) and drops the rest, so
+# Cantonese is written as Chinese ("chi") there. Neither container stores a script or region:
+# zh-Hans and zh-Hant give the same tag, and "chi" in MOV is QuickTime code 19 (Chinese, Traditional).
+# Any other 3-letter code is passed through (MP4 keeps it; MOV keeps it only if FFmpeg's table has it).
+# WebM keeps the subtag as given.
+SUB_LANG_MP4 = {"en": "eng", "ms": "msa", "zh": "zho", "yue": "yue", "ta": "tam", "id": "ind", "th": "tha",
+                "vi": "vie", "ja": "jpn", "ko": "kor", "hi": "hin", "ar": "ara", "es": "spa", "fr": "fra",
+                "de": "deu", "pt": "por"}
+SUB_LANG_MOV = dict(SUB_LANG_MP4, ms="may", zh="chi", yue="chi", de="ger")
+
+
+def container_language(lang: str, ext: str) -> str:
+    """The language tag to write for a soft-subtitle track in a container with this extension."""
+    primary = (lang or "").split("-")[0].lower()
+    table = {".mp4": SUB_LANG_MP4, ".mov": SUB_LANG_MOV}.get(ext)
+    if table is None:
+        return lang
+    return table.get(primary, primary)
+
+
 def mux(run: Run, fmt: str, video: Optional[Path], audio: Optional[Path], subs: List[Tuple[Path, str]],
         out: Path, duration_s: float) -> Path:
     """Video (stream copy) + audio (encoded once) + soft subtitles → the output file."""
@@ -682,7 +705,7 @@ def mux(run: Run, fmt: str, video: Optional[Path], audio: Optional[Path], subs: 
     for j, (sp, lang) in enumerate(subs):
         args += ["-i", str(sp)]
         maps += ["-map", f"{n}:s:0"]
-        sub_meta += [f"-metadata:s:s:{j}", f"language={lang}"]
+        sub_meta += [f"-metadata:s:s:{j}", f"language={container_language(lang, spec['ext'])}"]
         n += 1
     codecs: List[str] = []
     if video is not None:
