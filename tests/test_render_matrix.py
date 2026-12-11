@@ -27,6 +27,7 @@ evidence script (tests/m8_render_evidence.py) runs this file and writes them, wi
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from fractions import Fraction
 from pathlib import Path
@@ -487,6 +488,66 @@ def test_r8_video_formats(mx, fmt):
                           "subtitle_lang": subs[0]["lang"] if subs else None, "av_offsets_ms":
                           [round((y - x) * 1000, 2) for x, y in zip(flashes, beeps)]})
     assert all(checks.values()), {k: v for k, v in checks.items() if not v}
+
+
+# S4-F1 (owner-approved with conditions): the soft-subtitle language of every language in the editor's
+# Language menu, in every video format with subtitles. The menu is read from the editor's own list
+# (frontend captionLanguages.ts), so a language added there must be added to the tables below.
+# MP4 stores ISO 639-2/T codes (ISO/IEC 14496-12 mdhd). The bundled FFmpeg writes any 3-letter code there.
+# MOV stores QuickTime language codes: FFmpeg 9.0.2 keeps only codes in its QuickTime table (fra, ger, may,
+# chi; it drops fre, deu, msa, zho and yue), so MOV has its own column. Neither container records a script
+# or region: zh-Hans and zh-Hant give the same tag, and pt-BR gives "por" (documented in the report).
+# WebM is unchanged: it keeps the primary subtag as before (render_job._soft_subs).
+LANG_TS = Path(__file__).resolve().parents[1] / "frontend" / "src" / "features" / "video" / "captionLanguages.ts"
+LANG_MP4 = {"en": "eng", "ms": "msa", "zh-Hans": "zho", "zh-Hant": "zho", "yue": "yue", "ta": "tam", "id": "ind",
+            "th": "tha", "vi": "vie", "ja": "jpn", "ko": "kor", "hi": "hin", "ar": "ara", "es": "spa", "fr": "fra",
+            "de": "deu", "pt-BR": "por"}
+LANG_MOV = dict(LANG_MP4, ms="may", de="ger", yue="chi", **{"zh-Hans": "chi", "zh-Hant": "chi"})
+
+
+def editor_languages():
+    text = LANG_TS.read_text(encoding="utf-8")
+    block = text[text.index("export const LANGUAGES"):]
+    block = block[block.index("= ["):block.index("\n]")]
+    return re.findall(r"code: '([^']+)'", block)
+
+
+def mdhd_languages(path: Path):
+    """Each track's raw mdhd language field, in file order (MOV: a QuickTime code below 0x400)."""
+    d = path.read_bytes()
+    out, i = [], d.find(b"mdhd")
+    while i >= 0:
+        o = i + 4 + 4 + (28 if d[i + 4] == 1 else 16)
+        out.append(int.from_bytes(d[o:o + 2], "big"))
+        i = d.find(b"mdhd", i + 4)
+    return out
+
+
+@pytest.mark.parametrize("fmt", ["mp4_h264", "mp4_h265", "mov_prores", "webm_vp9"])
+def test_r8_every_editor_language_keeps_a_subtitle_language_tag(mx, fmt):
+    langs = editor_languages()
+    v = tm.vitem(1, CT, 0, 0, 10, fps=tm.NTSC, src_fps=tm.NTSC)
+    cue = {"id": "q_1", "start_us": 0, "end_us": 300_000, "text": "Hi"}
+    doc = tm.mkdoc([[v]], [], fps=tm.NTSC, captions=[([dict(cue)], tm.style()) for _ in langs])
+    for t, code in zip([t for t in doc["tracks"] if t["kind"] == "caption"], langs):
+        t["language"] = code
+    out, _ = tm.render_doc(mx, doc, f"r8_lang_{fmt}", {"format": fmt, "captions": "soft"})
+    got = [s["lang"] for s in rl.streams(out) if s["kind"] == "subtitle"]
+    if fmt == "webm_vp9":
+        want = [re.match(r"[A-Za-z]{2,3}", c).group(0).lower() for c in langs]
+    else:
+        table = LANG_MOV if fmt == "mov_prores" else LANG_MP4
+        want = [table.get(c) for c in langs]
+    checks = {
+        "menu_has_17_languages": len(langs) == 17 and all(c in LANG_MP4 for c in langs),
+        "one_subtitle_stream_per_track": len(got) == len(langs),
+        "no_absent_or_und_tag": all(g not in (None, "", "und") for g in got),
+        "tags_as_expected": got == want,
+    }
+    rl.record("R8", f"subtitle_languages_{fmt}", {"checks": checks, "languages": langs, "tags": got,
+                                                  "expected": want, "mdhd": mdhd_languages(out)
+                                                  if out.suffix in (".mp4", ".mov") else None})
+    assert all(checks.values()), {"failed": [k for k, v in checks.items() if not v], "got": got, "want": want}
 
 
 @pytest.mark.parametrize("fmt", [f for f in render.FORMATS if not render.FORMATS[f]["video"]])
