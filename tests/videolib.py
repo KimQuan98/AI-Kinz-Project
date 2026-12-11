@@ -254,3 +254,28 @@ def build(name: str, d: Path) -> Path:
     out = d / f"{name}.mp4"
     res = fn(out)
     return Path(res) if res else out
+
+
+def large(out: Path, size: str, fps: int, minutes: int, video_mbps: float, segment_s: int = 60) -> Path:
+    """A long generated source with audio for the M8 large-media test (P12, PHASE3_M8_PLAN.md §9.1):
+    one `segment_s` segment of testsrc2 (a moving pattern and a frame counter) with a 440 Hz tone,
+    encoded at a fixed bitrate with a keyframe every 2 s, then repeated `minutes` × 60 / segment_s
+    times with the concat demuxer (stream copy). A real file of that length, size and frame rate,
+    built in minutes instead of hours. Kept and reused when it already exists."""
+    if out.exists():
+        return out
+    seg = out.with_name(out.stem + ".segment.mp4")
+    rate = f"{video_mbps}M"
+    ff("-f", "lavfi", "-i", f"testsrc2=s={size}:r={fps}:d={segment_s}",
+       "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:d={segment_s}",
+       "-c:v", "libx264", "-preset", "ultrafast", "-b:v", rate, "-maxrate", rate, "-bufsize", rate,
+       "-g", str(2 * fps), "-pix_fmt", "yuv420p", "-r", str(fps),
+       "-c:a", "aac", "-b:a", "128k", "-shortest", str(seg))
+    lst = out.with_name(out.stem + ".concat.txt")
+    lst.write_text("".join(f"file '{seg.name}'\n" for _ in range(minutes * 60 // segment_s)), encoding="utf-8")
+    tmp = out.with_name(out.stem + ".part.mp4")
+    ff("-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(tmp))
+    tmp.replace(out)
+    seg.unlink()
+    lst.unlink()
+    return out
