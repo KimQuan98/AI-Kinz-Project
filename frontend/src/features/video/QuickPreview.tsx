@@ -7,7 +7,7 @@ import { audioGraph, level, newMeter, pruneBuses, setAudioProbe, setMasterGain, 
 import { type DuckResult, stepAt } from './duck'
 import * as loops from './loops'
 import { audioAt, gainAt, pictureAt, sourceTime } from './playback'
-import { type Slot, decide, nextCut, objectPositionX, pictureNeedsSeek } from './twoPlayer'
+import { LOOKAHEAD_US, type Slot, decide, nextCut, objectPositionX, pictureNeedsSeek } from './twoPlayer'
 import { timecode } from './time'
 import { shortcutHint as hint } from './keymap'
 import { CaptionOverlay } from './CaptionOverlay'
@@ -106,7 +106,7 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   }, [])
   const hasCaptions = captionTracks(doc).some((t) => !t.hidden && t.cues.length > 0)
   const imgRef = useRef<HTMLImageElement>(null)
-  const slots = useRef<[Slot, Slot]>([{ itemId: null, mediaId: null, ready: false }, { itemId: null, mediaId: null, ready: false }])
+  const slots = useRef<[Slot, Slot]>([{ itemId: null, mediaId: null, ready: false, src: null }, { itemId: null, mediaId: null, ready: false, src: null }])
   const activeSlot = useRef<0 | 1>(0)
   const late = useRef({ swaps: 0, lateSwaps: 0, since: 0, totalMs: 0, maxMs: 0 })
   const pool = useRef(new Map<string, Voice>())
@@ -119,6 +119,10 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const audioUrl: Url = (mid) => (media.get(mid)?.media_type === 'video' ? url(mid) : (media.get(mid)?.url ?? `/api/v2/media/${mid}/file`))
   const urlRef = useRef({ url, audioUrl })
   useEffect(() => { urlRef.current = { url, audioUrl } })
+  // The picture sources in use: when one changes (the preview copy became available), a paused preview
+  // draws again, so the clip under the playhead is loaded from the new URL (decide() compares each slot's src).
+  const pictureSrcs = [...new Set(doc.tracks.flatMap((t) => (t.kind === 'video' ? t.items.map((i) => i.media_id) : [])))]
+    .map(url).join('|')
   const end = sequenceEnd(doc)
 
   // Load a clip into one picture element, paused at a source time; it is
@@ -126,11 +130,11 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const load = (slot: 0 | 1, item: { id: string; media_id: string }, sourceS: number) => {
     const el = (slot === 0 ? videoA : videoB).current
     if (!el) return
-    slots.current[slot] = { itemId: item.id, mediaId: item.media_id, ready: false }
     const src = urlRef.current.url(item.media_id)
+    slots.current[slot] = { itemId: item.id, mediaId: item.media_id, ready: false, src }
     if (!el.paused) el.pause()
     el.onseeked = () => {
-      if (slots.current[slot].itemId !== item.id) return
+      if (slots.current[slot].itemId !== item.id || slots.current[slot].src !== src) return
       slots.current[slot] = { ...slots.current[slot], ready: true }
       if (!latest.current.playing) syncRef.current(latest.current.playheadUs, false)
     }
@@ -148,7 +152,8 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
     const pic = pictureAt(d, t)
     const m = pic ? media.get(pic.item.media_id) : null
     const cur = pic && m?.media_type !== 'image' ? pic.item : null
-    const r = decide(slots.current, activeSlot.current, cur, isPlaying ? nextCut(d, t) : null, t)
+    const r = decide(slots.current, activeSlot.current, cur, isPlaying ? nextCut(d, t) : null, t, LOOKAHEAD_US,
+      (mid) => urlRef.current.url(mid))
     if (r.load) load(r.load.slot, r.load.item, r.load.sourceS)
     if (r.swapped) late.current.swaps += 1
     // A late swap = a cut where the next clip was not ready and the last frame was held
@@ -306,10 +311,10 @@ export function QuickPreview({ doc, media, prep, playheadUs, playing, rate = 1, 
   const syncRef = useRef(sync)
   useEffect(() => { syncRef.current = sync })
 
-  // Paused: show the frame at the playhead whenever it or the edit changes.
+  // Paused: show the frame at the playhead whenever it, the edit or a picture source changes.
   useEffect(() => {
     if (!playing) syncRef.current(playheadUs, false)
-  }, [playheadUs, playing, doc])
+  }, [playheadUs, playing, doc, pictureSrcs])
 
   // Playing: one clock (performance.now) drives the playhead and the media.
   useEffect(() => {

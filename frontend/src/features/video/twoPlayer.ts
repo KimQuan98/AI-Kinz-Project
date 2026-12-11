@@ -48,7 +48,8 @@ export function nextCut(doc: Timeline, t: number): Cut | null {
   return null
 }
 
-export interface Slot { itemId: string | null; mediaId: string | null; ready: boolean }
+/** One picture element: the clip it holds, from which source URL, and whether its seek has completed. */
+export interface Slot { itemId: string | null; mediaId: string | null; ready: boolean; src?: string | null }
 
 export interface Decision {
   active: 0 | 1                     // the element that shows (or will show) the current clip
@@ -65,23 +66,29 @@ export function prerollSource(item: VideoItem, at: number): number {
 }
 
 /** One step of the A/B rule. `cur` is the clip under the playhead (null for
- *  no picture or a still image), `next` the coming cut. */
+ *  no picture or a still image), `next` the coming cut. With `srcOf` (the
+ *  source URL a media item plays from now), an element holds a clip only when
+ *  it was loaded from that URL: when the preview copy arrives after a clip was
+ *  loaded from the original file, the clip is loaded again from the new URL
+ *  into the idle element while the old one keeps its frame, then swapped in,
+ *  as at a cut (M8 S3-F2). */
 export function decide(slots: readonly [Slot, Slot], active: 0 | 1, cur: VideoItem | null, next: Cut | null,
-  t: number, lookahead = LOOKAHEAD_US): Decision {
+  t: number, lookahead = LOOKAHEAD_US, srcOf?: (mediaId: string) => string): Decision {
   const idle: 0 | 1 = active === 0 ? 1 : 0
+  const holds = (i: 0 | 1, it: VideoItem) => slots[i].itemId === it.id && (!srcOf || slots[i].src === srcOf(it.media_id))
   if (!cur) {
-    const pre = next?.item && next.at - t <= lookahead && slots[idle].itemId !== next.item.id
+    const pre = next?.item && next.at - t <= lookahead && !holds(idle, next.item)
       ? { slot: idle, item: next.item, sourceS: prerollSource(next.item, next.at) } : null
     return { active, visible: null, load: pre, late: false, swapped: false, preroll: null }
   }
-  if (slots[active].itemId === cur.id) {
-    const pre = next?.item && next.at - t <= lookahead && slots[idle].itemId !== next.item.id
+  if (holds(active, cur)) {
+    const pre = next?.item && next.at - t <= lookahead && !holds(idle, next.item)
       ? { slot: idle, item: next.item, sourceS: prerollSource(next.item, next.at) } : null
-    const roll = next?.item && next.at - t <= PREROLL_US && slots[idle].itemId === next.item.id && slots[idle].ready
+    const roll = next?.item && next.at - t <= PREROLL_US && holds(idle, next.item) && slots[idle].ready
       ? idle : null
     return { active, visible: active, load: pre, late: false, swapped: false, preroll: roll }
   }
-  if (slots[idle].itemId === cur.id) {
+  if (holds(idle, cur)) {
     if (slots[idle].ready) return { active: idle, visible: idle, load: null, late: false, swapped: true, preroll: null }
     return { active, visible: slots[active].itemId ? active : null, load: null, late: true, swapped: false, preroll: null }
   }
