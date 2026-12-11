@@ -14,7 +14,9 @@ Generated cases, for every applicable pair:
     own GET of the same URL is not 404, so the ids are real;
   * a GET leaves the database and files unchanged;
   * malformed ids and parameters → 400 or 404, never 500;
-  * malformed and oversized bodies → 4xx with a readable error, never 500;
+  * malformed and oversized bodies → 4xx with a readable error, never 500; a handler that
+    reads a JSON body refuses a non-object body with 400/422 and changes nothing (F2);
+    well-formed and empty bodies keep their answers;
   * path containment on every file-serving rule (§6.3), and storage.resolve_media;
   * jobs (§6.4): another user cannot read, list, cancel or retry a job.
 
@@ -170,7 +172,8 @@ def app_pairs(app) -> set:
 # ── the inventory ─────────────────────────────────────────────────────────
 
 def test_inventory_matches_the_classification_table(app):
-    rules = {r.rule for r in app.url_map.iter_rules()}
+    rules = list(app.url_map.iter_rules())   # Rule objects: 76 distinct paths, some with a GET
+                                            # rule and a separate POST rule
     pairs = app_pairs(app)
     table = {(m, r) for m, r, _, _ in CLASSIFICATION}
     assert len(CLASSIFICATION) == len(table), "duplicate rows in the table"
@@ -643,12 +646,37 @@ def test_resolve_media_refuses_every_traversal_form():
 
 # ── malformed and oversized bodies ────────────────────────────────────────
 
-BAD_BODIES = [("raw", "this is not json"), ("raw", "{"), ("json", []), ("json", None), ("json", "text"),
-              ("json", 7), ("json", {"name": 5, "label": [], "revision": "x", "base_revision": [], "timeline": 7,
-                                     "plan": 3, "settings": 1, "format": 9, "goal": 1, "params": [], "range": "x",
-                                     "text": 4, "media_id": {}, "ids": "x", "kind": [], "unknown_field": 1}),
-              ("json", {"revision": 10 ** 30, "base_revision": -1}), ("json", {"plan": {"version": 1, "steps": 5}}),
-              ("json", {"timeline": {"tracks": "x"}, "base_revision": 1})]
+# Top-level values that are not a JSON object, and bodies that are not JSON.
+NON_OBJECT_BODIES = [("raw", "this is not json"), ("raw", "{"), ("json", []), ("json", None), ("json", "text"),
+                     ("json", 7)]
+# JSON objects of the wrong shape.
+BAD_OBJECT_BODIES = [("json", {"name": 5, "label": [], "revision": "x", "base_revision": [], "timeline": 7,
+                               "plan": 3, "settings": 1, "format": 9, "goal": 1, "params": [], "range": "x",
+                               "text": 4, "media_id": {}, "ids": "x", "kind": [], "unknown_field": 1}),
+                     ("json", {"revision": 10 ** 30, "base_revision": -1}), ("json", {"plan": {"version": 1, "steps": 5}}),
+                     ("json", {"timeline": {"tracks": "x"}, "base_revision": 1})]
+BAD_BODIES = NON_OBJECT_BODIES + BAD_OBJECT_BODIES
+
+
+def reads_json_body(app, method: str, rule: str) -> bool:
+    """The view parses a JSON request body (directly or through video_api._json_body)."""
+    import inspect
+    for r in app.url_map.iter_rules():
+        if r.rule == rule and method in r.methods:
+            src = inspect.getsource(app.view_functions[r.endpoint])
+            return "get_json" in src or "_json_body(" in src
+    raise AssertionError(f"no such pair {method} {rule}")
+
+
+def body_routes(app):
+    """(method, rule) of every authenticated API pair that reads a JSON body (no model downloads)."""
+    return [(m, rule) for m, rule, auth, _ in CLASSIFICATION
+            if auth == API and m in ("POST", "PUT", "PATCH") and "/models/" not in rule
+            and reads_json_body(app, m, rule)]
+
+
+def readable_error(r) -> bool:
+    return r.is_json and isinstance(r.get_json(), dict) and bool(r.get_json().get("error"))
 
 
 def test_oversized_bodies_are_refused(world, app, monkeypatch):
@@ -665,10 +693,88 @@ def test_oversized_bodies_are_refused(world, app, monkeypatch):
     assert r.status_code == 413, r.status_code
 
 
-def test_malformed_bodies_never_500(world):
-    """Last in the module: a malformed body that a view accepts may change A's objects."""
+EMPTY = object()   # a request with no body at all (how the Studio calls these routes without options)
+
+
+def valid_controls(w):
+    """(method, rule, body, status): well-formed requests to handlers that read a JSON body,
+    with their answers at 8e61744, before the F2 fix. Destructive ones stop at validation."""
+    rev = w["ids"]["rev"]
+    return [
+        ("POST", "/api/v2/projects", {"name": "Ctl", "kind": "image"}, 201),
+        ("POST", "/api/v2/projects", EMPTY, 400),
+        ("PATCH", "/api/v2/projects/<pid>", {"name": "Vid"}, 200),
+        ("PATCH", "/api/v2/projects/<pid>", EMPTY, 400),
+        ("POST", "/api/v2/media/<mid>/analyze", {}, 200),
+        ("POST", "/api/v2/media/<mid>/analyze", EMPTY, 200),
+        ("POST", "/api/v2/media/<mid>/analyze", {"refresh": True}, 200),
+        ("POST", "/api/v2/media/<mid>/edits", {"plan": IMG_PLAN}, 202),
+        ("POST", "/api/v2/media/<mid>/edits", EMPTY, 422),
+        ("POST", "/api/v2/media/<mid>/preview", {"plan": IMG_PLAN}, 200),
+        ("POST", "/api/v2/media/<mid>/preview", EMPTY, 422),
+        ("PATCH", "/api/v2/versions/<vid>", {"label": "Ctl"}, 200),
+        ("PATCH", "/api/v2/versions/<vid>", EMPTY, 422),
+        ("POST", "/api/v2/media/<mid>/export", {"format": "png"}, 202),
+        ("POST", "/api/v2/media/<mid>/export", EMPTY, 202),
+        ("POST", "/api/v2/projects/<pid>/sequences", {"name": "Ctl"}, 201),
+        ("POST", "/api/v2/projects/<pid>/sequences", EMPTY, 201),
+        ("PATCH", "/api/v2/sequences/<sid>", {"name": "Main"}, 200),
+        ("PATCH", "/api/v2/sequences/<sid>", EMPTY, 422),
+        ("POST", "/api/v2/sequences/<sid>/duplicate", {"name": "Copy"}, 201),
+        ("POST", "/api/v2/sequences/<sid>/duplicate", EMPTY, 201),
+        ("POST", "/api/v2/sequences/<sid>/restore", {"revision": rev, "base_revision": rev + 1000}, 409),
+        ("POST", "/api/v2/sequences/<sid>/restore", EMPTY, 422),
+        ("POST", "/api/v2/plans/<pid>/preview", {}, 422),
+        ("POST", "/api/v2/plans/<pid>/preview", EMPTY, 422),
+        ("POST", "/api/v2/plans/<pid>/apply", {"base_revision": rev}, 422),
+        ("POST", "/api/v2/plans/<pid>/apply", EMPTY, 422),
+        ("POST", "/api/v2/plans/<pid>/sequences", {"suggestions": []}, 409),
+        ("POST", "/api/v2/plans/<pid>/sequences", EMPTY, 409),
+    ]
+
+
+def test_valid_and_empty_bodies_keep_their_behaviour(world):
+    """F2 control: well-formed object bodies, and requests with no body, answer as before the fix."""
+    a, ids = world["a"], world["ids"]
+    got = []
+    for m, rule, body, want in valid_controls(world):
+        url = concrete(rule, ids, image=rule in IMAGE_ROUTES)
+        r = safe_call(a.c, m, url, a.h()) if body is EMPTY else safe_call(a.c, m, url, a.h(), body)
+        if r.status_code != want:
+            got.append((m, rule, "no body" if body is EMPTY else json.dumps(body)[:50], want, r.status_code,
+                        r.get_data(as_text=True)[:120]))
+    assert got == [], "\n".join(map(repr, got))
+
+
+def test_non_object_bodies_are_refused_without_change(world, app):
+    """F2: a handler that reads a JSON body refuses a body that is not a JSON object
+    (invalid JSON, an array, null, a string or a number) with 400/422 and a readable error,
+    and nothing in the database or the data folder changes. Replacing such a body with {}
+    would let an invalid state-changing request succeed with default values."""
+    a, ids = world["a"], world["ids"]
+    routes = body_routes(app)
+    assert len(routes) >= 25, routes
+    wrong = []
+    for m, rule in routes:
+        url = concrete(rule, ids, image=rule in IMAGE_ROUTES)
+        for kind, body in NON_OBJECT_BODIES:
+            before = snapshot()
+            data = body if kind == "raw" else json.dumps(body)
+            r = safe_call(a.c, m, url, a.h(), data=data, content_type="application/json")
+            changed = snapshot() != before
+            if r.status_code not in (400, 422) or not readable_error(r) or changed:
+                wrong.append((m, rule, kind, str(body)[:20], r.status_code, "changed" if changed else "",
+                              r.get_data(as_text=True)[:80]))
+    assert wrong == [], "\n".join(map(repr, wrong))
+
+
+def test_malformed_bodies_never_500(world, app):
+    """Last in the module: a malformed body that a view accepts may change A's objects.
+    Every authenticated POST/PUT/PATCH pair, every malformed body: never 500, a readable
+    answer, and a refused request changes nothing."""
     a, ids = world["a"], world["ids"]
     wrong = []
+    before = snapshot()
     for m, rule, auth, _ in CLASSIFICATION:
         if auth != API or m not in ("POST", "PUT", "PATCH") or rule == "/api/v2/projects/<pid>/media":
             continue
@@ -678,10 +784,12 @@ def test_malformed_bodies_never_500(world):
         for kind, body in BAD_BODIES:
             data = body if kind == "raw" else json.dumps(body)
             r = safe_call(a.c, m, url, a.h(), data=data, content_type="application/json")
-            readable = r.is_json and isinstance(r.get_json(), dict) and (r.get_json().get("error")
-                                                                         or r.status_code < 400)
-            if r.status_code >= 500 or not readable:
-                wrong.append((m, rule, kind, str(body)[:40], r.status_code))
+            readable = r.status_code < 400 or readable_error(r)
+            now = snapshot()
+            changed = r.status_code >= 400 and now != before
+            before = now
+            if r.status_code >= 500 or not readable or changed:
+                wrong.append((m, rule, kind, str(body)[:40], r.status_code, "changed" if changed else ""))
     r = safe_call(a.c, "POST", f"/api/v2/projects/{ids['pid_image']}/media", a.h(), data={},
                   content_type="multipart/form-data")
     if r.status_code >= 500 or r.status_code < 400:
