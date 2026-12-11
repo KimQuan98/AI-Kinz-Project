@@ -226,9 +226,10 @@ def get_sequence(sid):
 
 
 def _locked_track_change(old: dict, new: dict):
-    """U8 (M8 S2): a track locked in the stored revision keeps its contents (items, or cues for a
-    caption track) and is not removed. Unlocking it, renaming or hiding it is allowed, as in the
-    editor; it can be edited in a later save once it is unlocked. → (message, path) or None."""
+    """U8 (M8 S2): a track locked in the stored revision is not removed, and while it stays locked
+    its contents (items, or cues for a caption track) do not change. Renaming or hiding it is
+    allowed, as in the editor. A document that unlocks it may change it in the same save (owner
+    decision: the editor's autosave coalesces an Unlock and the next edit). → (message, path) or None."""
     new_tracks = {t["id"]: (i, t) for i, t in enumerate(new["tracks"])}
     for t in old.get("tracks", []):
         if not t.get("locked"):
@@ -238,7 +239,7 @@ def _locked_track_change(old: dict, new: dict):
         if hit is None:
             return f"track '{t['name']}' is locked, so it cannot be removed; unlock it first", "tracks"
         i, nt = hit
-        if nt["kind"] != t["kind"] or nt.get(key, []) != t.get(key, []):
+        if nt["locked"] and (nt["kind"] != t["kind"] or nt.get(key, []) != t.get(key, [])):
             return (f"track '{t['name']}' is locked; unlock it and save before editing it",
                     f"tracks[{i}].{key}")
     return None
