@@ -5,6 +5,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../app/appContext'
+import { signOut } from '../services/api'
 
 const NAV = [
   { group: 'Workspace', items: [
@@ -89,7 +90,7 @@ function TopBar() {
           {open && (
             <div className="menu-pop" role="menu">
               <div className="menu-head"><span className="small muted">Signed in as</span> <strong>{me?.username}</strong></div>
-              <a role="menuitem" href="/logout"><LogOut size={15} /> Sign out</a>
+              <button type="button" role="menuitem" className="menu-item" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
             </div>
           )}
         </div>

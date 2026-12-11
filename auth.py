@@ -132,7 +132,9 @@ def register():
     return render_template("register.html", error=error, success=success)
 
 
-@auth_bp.route("/logout")
+# POST only, CSRF-protected (M8 S1): a GET sign-out could be triggered by any
+# cross-site link or image, since SameSite=Lax sends the cookie on top-level GETs.
+@auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()

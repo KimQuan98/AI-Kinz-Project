@@ -4,7 +4,7 @@ import { useApp } from '../../app/appContext'
 import { ErrorState, LoadingRows, UnavailableNotice } from '../../components/states'
 import { Card, PageHeading, Switch } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
-import { api } from '../../services/api'
+import { api, signOut } from '../../services/api'
 import type { Settings } from '../../types/api'
 
 export default function SettingsPage() {
@@ -103,7 +103,7 @@ export default function SettingsPage() {
             <span id="account" />
             <div className="set-row">
               <div><strong>{me?.username}</strong><p>Signed in on this computer.</p></div>
-              <a className="btn" href="/logout">Sign out</a>
+              <button type="button" className="btn" onClick={() => void signOut()}>Sign out</button>
             </div>
           </Card>
         </div>

@@ -39,6 +39,27 @@ export function redirectToLogin(): void {
   window.location.assign(`/login?next=${encodeURIComponent(next)}`)
 }
 
+/**
+ * Sign out with a CSRF-protected POST (M8 S1): /logout no longer accepts GET,
+ * so a cross-site link or image cannot end the session.
+ */
+export async function signOut(retried = false): Promise<void> {
+  const token = csrfToken ?? (await fetchCsrf())
+  let r: Response
+  try {
+    r = await fetch('/logout', { method: 'POST', headers: { 'X-CSRFToken': token }, credentials: 'same-origin' })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the local AI Kinz server. Is it running?')
+  }
+  if (r.status === 400 && !retried) {
+    csrfToken = null
+    return signOut(true)
+  }
+  if (!r.ok) throw new ApiError(r.status, `Sign out failed (${r.status})`)
+  csrfToken = null
+  window.location.assign('/login')
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 async function request<T>(method: Method, url: string, body?: unknown, retried = false): Promise<T> {
