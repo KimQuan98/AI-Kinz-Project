@@ -20,6 +20,9 @@ sequence holding a video clip, its linked sound and a caption cue:
     (text detection/OCR, text removal, object removal/inpainting, generative
     fill, background generation);
   * Generator: the prompt and Generate are disabled (K1);
+  * Model Center: the subtitles, text_to_video and image_to_image rows show
+    the badge the API reports (subtitles current, no "arrives in M7"; the two
+    generation rows "Not implemented · Phase 4"), with screenshots;
   * a positive control: an injected enabled "Add keyframe" button is caught
     (then removed), so a pass is not an empty scan;
   * 0 browser console errors.
@@ -243,6 +246,31 @@ def main() -> int:
             chk["generator_prompt_disabled"] = page.locator("#gen-prompt").is_disabled()
             gen = page.get_by_role("button", name=re.compile(r"Generate"))
             chk["generator_generate_disabled"] = gen.count() == 1 and gen.is_disabled()
+
+            # ── Model Center: the corrected rows as the owner sees them ──
+            api_caps = {c["id"]: c for c in page.request.get(f"{BASE}/api/v2/capabilities").json()["capabilities"]}
+            badge = {"available": "Available", "missing": "Not installed", "not_implemented": "Not implemented",
+                     "disabled": "Disabled", "untested": "Untested combination"}
+            page.goto(f"{BASE}/studio/models")
+            page.wait_for_selector("table.table tbody tr")
+            rows = {}
+            for cid in ("subtitles", "text_to_video", "image_to_image"):
+                c = api_caps[cid]
+                row = page.locator("table.table tbody tr", has=page.locator("strong", has_text=c["name"]))
+                cells = [row.locator("td").nth(i).inner_text().strip() for i in range(3)] if row.count() == 1 else []
+                rows[cid] = cells
+                want = badge[c["status"]] + (f" · Phase {c['phase']}" if c["status"] != "available" and c["phase"] else "")
+                chk[f"model_center_{cid}_badge"] = bool(cells) and cells[1] == want
+            results["model_center_rows"] = rows
+            chk["model_center_subtitles_current"] = bool(rows["subtitles"]) and "arrives in M7" not in rows["subtitles"][2]
+            chk["model_center_phase4_labels"] = all(rows[c] and rows[c][1] == "Not implemented · Phase 4"
+                                                    for c in ("text_to_video", "image_to_image"))
+            page.get_by_role("tab", name="Generation").click()
+            page.wait_for_timeout(300)
+            page.locator("table.table").screenshot(path=str(OUT / "m8-s2-model-center-generation.png"))
+            page.get_by_role("tab", name="Video").click()
+            page.wait_for_timeout(300)
+            page.locator("table.table").screenshot(path=str(OUT / "m8-s2-model-center-video.png"))
             browser.close()
     finally:
         server.terminate()

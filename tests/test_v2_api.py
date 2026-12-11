@@ -115,10 +115,11 @@ def test_capabilities_are_honest(make_user):
     assert caps["dalle3"]["status"] == "disabled" and caps["kling"]["status"] == "disabled"
     assert {c["status"] for c in caps.values()} <= {"available", "untested", "missing", "disabled", "not_implemented"}
     assert "cpu_threads" in body["hardware"]
-    # M6 S5 capability corrections (PHASE3_M6_PLAN.md §2.7): M4 analysis is built; burn-in and Ken Burns are not
-    # built in the Studio; the old openai-whisper entry is replaced by the transcription report.
+    # M6 S5 capability corrections (PHASE3_M6_PLAN.md §2.7): M4 analysis is built; Ken Burns is not built in the
+    # Studio; the old openai-whisper entry is replaced by the transcription report.
+    # M8 S2: M7 built caption burn-in, so `subtitles` reports the libass check (tests/test_scope_labels.py).
     assert caps["video_analysis"]["status"] == "available"
-    assert caps["subtitles"]["status"] == "not_implemented" and "M7" in caps["subtitles"]["detail"]
+    assert caps["subtitles"]["status"] in ("available", "missing") and "arrives in M7" not in caps["subtitles"]["detail"]
     assert caps["ken_burns"]["status"] == "not_implemented" and caps["ken_burns"]["phase"] == 4
     assert "whisper" not in caps and "transcription" in caps
     assert not any("original app" in c["detail"] or "desktop" in c["detail"] for c in caps.values())

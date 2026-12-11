@@ -117,9 +117,14 @@ def _compute() -> dict:
              "available" if ok_probe else "missing",
              "Available." if ok_probe else
              "Not installed. Not required: media details are read with FFmpeg instead."),
-        _cap("subtitles", "Caption burn-in into an exported video (libass)", "video", "not_implemented",
-             ("FFmpeg's libass subtitles filter is present. " if has_ass else "FFmpeg lacks libass. ")
-             + "Exporting a video, with or without burned-in captions, arrives in M7.", phase=3),
+        # M7 burns caption tracks into rendered previews and exports with FFmpeg's
+        # libass `subtitles` filter, so this is the real check (M8 S2).
+        _cap("subtitles", "Caption burn-in into an exported video (libass)", "video",
+             "available" if has_ass else "missing",
+             "FFmpeg's libass subtitles filter is present: Export and the Rendered preview burn caption "
+             "tracks into the video." if has_ass else
+             "FFmpeg lacks the libass subtitles filter, which burning captions into an exported video needs. "
+             "Use an FFmpeg build with libass (the bundled imageio-ffmpeg build has it).", phase=3),
         _captions_cap(),
         _transcription_cap(),
         _cap("bg_removal", "Background removal and replacement (rembg / U2Net)", "image",
@@ -149,9 +154,9 @@ def _compute() -> dict:
         _cap("kling", "Kling image-to-video (cloud)", "generation", "disabled",
              "Disabled until API keys can be stored securely (Phase 4).", phase=4),
         _cap("text_to_video", "Text-to-video", "generation", "not_implemented",
-             "No provider is implemented yet."),
+             "No provider is implemented yet. Generating in the Studio arrives in Phase 4.", phase=4),
         _cap("image_to_image", "Image-to-image", "generation", "not_implemented",
-             "No provider is implemented yet."),
+             "No provider is implemented yet. Generating in the Studio arrives in Phase 4.", phase=4),
         _cap("image_analysis", "Image analysis (exposure, colour cast, contrast, sharpness, noise)",
              "analysis", "available",
              "Measured with OpenCV/NumPy: CIELAB tone statistics, gray-edge colour-cast estimate, "
