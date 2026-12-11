@@ -227,10 +227,20 @@ def get_sequence(sid):
 
 def _locked_track_change(old: dict, new: dict):
     """U8 (M8 S2): a track locked in the stored revision is not removed, and while it stays locked
-    its contents (items, or cues for a caption track) do not change. Renaming or hiding it is
-    allowed, as in the editor. A document that unlocks it may change it in the same save (owner
-    decision: the editor's autosave coalesces an Unlock and the next edit). → (message, path) or None."""
+    its contents (items, or cues for a caption track) do not change, a caption track keeps its
+    style (track position included) and language, and it keeps its place among the tracks of its
+    kind: it does not move and no track moves past it (commands.ts moveTrack). Order is compared
+    among the tracks in both documents, so adding a track or deleting an unlocked one is not a
+    move. Renaming or hiding it is allowed, as in the editor. A document that unlocks it may change
+    it in the same save (owner decision: the editor's autosave coalesces an Unlock and the next
+    edit). → (message, path) or None."""
     new_tracks = {t["id"]: (i, t) for i, t in enumerate(new["tracks"])}
+    common = {t["id"] for t in old.get("tracks", [])} & new_tracks.keys()
+
+    def before(doc, tid, kind):
+        ids = [t["id"] for t in doc["tracks"] if t["kind"] == kind and t["id"] in common]
+        return set(ids[:ids.index(tid)])
+
     for t in old.get("tracks", []):
         if not t.get("locked"):
             continue
@@ -239,9 +249,19 @@ def _locked_track_change(old: dict, new: dict):
         if hit is None:
             return f"track '{t['name']}' is locked, so it cannot be removed; unlock it first", "tracks"
         i, nt = hit
-        if nt["locked"] and (nt["kind"] != t["kind"] or nt.get(key, []) != t.get(key, [])):
+        if not nt["locked"]:
+            continue
+        if nt["kind"] != t["kind"] or nt.get(key, []) != t.get(key, []):
             return (f"track '{t['name']}' is locked; unlock it and save before editing it",
                     f"tracks[{i}].{key}")
+        if t["kind"] == "caption":
+            for field, what in (("style", "style or position"), ("language", "language")):
+                if nt.get(field) != t.get(field):
+                    return (f"track '{t['name']}' is locked, so its caption {what} cannot change; unlock it first",
+                            f"tracks[{i}].{field}")
+        if before(old, t["id"], t["kind"]) != before(new, t["id"], t["kind"]):
+            return (f"track '{t['name']}' is locked, so it cannot be moved and no track can move past it; "
+                    "unlock it first", f"tracks[{i}]")
     return None
 
 
