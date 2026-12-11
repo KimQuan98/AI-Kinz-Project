@@ -15,7 +15,8 @@ Two kinds of case:
     function's existing copy rules (no audio; no silence detected; no piece
     left). (e), all silence, is the one behaviour change (Q3): today it
     writes a 0.15 s padding-only file.
-  (g), audio without video, is recorded only: nothing is expected or changed.
+  (g), audio without video, is outside what the function handles: it must
+    fail as it did before S2, returning False and leaving no output file.
 
 FFmpeg's silence_start / silence_end lines for every input are recorded.
 Set AIKINZ_M8_EVIDENCE=<file.json> to write them, with each case's result.
@@ -225,10 +226,14 @@ def test_cases_without_speech_to_cut_are_identical_copies(run_case, name):
         f"not an identical copy ({out.stat().st_size if out.exists() else 0} bytes vs {src.stat().st_size})"
 
 
-def test_audio_without_video_is_recorded_only(run_case):
-    """(g): outside what the function handles; the result is recorded, nothing is expected."""
+def test_audio_without_video_fails_and_leaves_no_output(run_case):
+    """(g): outside what the function handles. It fails as before S2: returns False and
+    leaves no output file (S2 review: the empty file FFmpeg leaves is removed)."""
     src, out, rv, err = run_case("g_audio_no_video")
     assert "g_audio_no_video" in EVIDENCE
+    assert err is None, err
+    assert rv is False, f"returned {rv!r}"
+    assert not out.exists(), f"output left behind ({out.stat().st_size} bytes)"
 
 
 def test_zz_write_evidence():
