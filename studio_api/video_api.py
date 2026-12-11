@@ -225,6 +225,25 @@ def get_sequence(sid):
     return jsonify(_full(row))
 
 
+def _locked_track_change(old: dict, new: dict):
+    """U8 (M8 S2): a track locked in the stored revision keeps its contents (items, or cues for a
+    caption track) and is not removed. Unlocking it, renaming or hiding it is allowed, as in the
+    editor; it can be edited in a later save once it is unlocked. → (message, path) or None."""
+    new_tracks = {t["id"]: (i, t) for i, t in enumerate(new["tracks"])}
+    for t in old.get("tracks", []):
+        if not t.get("locked"):
+            continue
+        key = "cues" if t["kind"] == "caption" else "items"
+        hit = new_tracks.get(t["id"])
+        if hit is None:
+            return f"track '{t['name']}' is locked, so it cannot be removed; unlock it first", "tracks"
+        i, nt = hit
+        if nt["kind"] != t["kind"] or nt.get(key, []) != t.get(key, []):
+            return (f"track '{t['name']}' is locked; unlock it and save before editing it",
+                    f"tracks[{i}].{key}")
+    return None
+
+
 @bp.put("/sequences/<sid>/timeline")
 def save_timeline(sid):
     owner = current_owner_id()
@@ -250,6 +269,11 @@ def save_timeline(sid):
             body.get("timeline"), media_lookup(owner, row["project_id"], _used_media(owner, sid)))
     except TimelineError as exc:
         return jsonify({"error": exc.message, "path": exc.path}), 422
+    # A stale base is left to seqs.save, which answers it with 409 as before.
+    if base == row["revision"]:
+        locked = _locked_track_change(json.loads(row["timeline_json"]), doc)
+        if locked:
+            return jsonify({"error": locked[0], "path": locked[1], "code": "track_locked"}), 422
     try:
         rev = seqs.save(db(), owner, sid, base, doc, duration, reason,
                         label.strip() if isinstance(label, str) and label.strip() else None)
