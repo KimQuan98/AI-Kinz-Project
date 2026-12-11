@@ -99,6 +99,10 @@ def resolve_media(relpath: str, owner_id, project_id: Optional[str] = None) -> P
     """Turn a stored relpath back into a path, enforcing owner/project containment."""
     if not relpath or relpath.startswith(("/", "\\")) or ":" in relpath:
         raise PathOutsideOwnerError("invalid stored path")
+    # Every segment must be a plain name: no "..", no trailing dot or space,
+    # no stream or device name (M8 S1 F4: "x.png." opened x.png on Windows).
+    if any(unsafe_segment(seg) for seg in relpath.split("/")):
+        raise PathOutsideOwnerError("invalid stored path")
     full = config.data_dir() / relpath
     base = project_dir(owner_id, project_id) if project_id else owner_dir(owner_id)
     return ensure_within(full, base)
