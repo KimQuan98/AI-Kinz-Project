@@ -5,44 +5,44 @@
   "python": "3.12.10",
   "os": "Windows-11-10.0.26300-SP0",
   "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
-  "commit": "b2f25c08fa43a7866a4688407cbf83540a4063fb",
+  "commit": "8260c98476fe6dced02e08bc16d540db06053de6",
   "tracked_changes_uncommitted": true
  },
- "exit_code": 1,
- "run_time_s": 66.7,
+ "exit_code": 0,
+ "run_time_s": 63.6,
  "per_file": {
   "tests/test_render_matrix.py": {
-   "passed": 59,
-   "failed": 9,
-   "seconds": 46.4
+   "passed": 69,
+   "failed": 0,
+   "seconds": 42.1
   },
   "tests/test_render_parity.py": {
    "passed": 10,
    "failed": 0,
-   "seconds": 13.2
+   "seconds": 13.3
   },
   "tests/test_caption_fonts.py": {
    "passed": 82,
    "failed": 0,
-   "seconds": 1.5
+   "seconds": 1.6
   }
  },
  "tests": {
   "tests/test_render_matrix.py::test_r1_three_tracks_blend_as_alpha_within_3": {
    "outcome": "passed",
-   "seconds": 1.53
+   "seconds": 1.51
   },
   "tests/test_render_matrix.py::test_r2_top_track_wins_and_a_hidden_middle_track_adds_nothing": {
    "outcome": "passed",
-   "seconds": 1.79
+   "seconds": 1.78
   },
   "tests/test_render_matrix.py::test_r2_a_muted_audio_track_adds_nothing": {
    "outcome": "passed",
-   "seconds": 0.74
+   "seconds": 0.76
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fade]": {
    "outcome": "passed",
-   "seconds": 0.88
+   "seconds": 0.87
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fadeblack]": {
    "outcome": "passed",
@@ -50,139 +50,119 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fadewhite]": {
    "outcome": "passed",
-   "seconds": 0.83
+   "seconds": 0.8
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[dissolve]": {
    "outcome": "passed",
-   "seconds": 0.86
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipeleft]": {
    "outcome": "passed",
-   "seconds": 0.87
+   "seconds": 0.82
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wiperight]": {
    "outcome": "passed",
-   "seconds": 0.85
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipeup]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.83
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipedown]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.83
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideleft]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideright]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.83
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideup]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.86
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slidedown]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[circleopen]": {
-   "outcome": "failed",
-   "seconds": 0.81,
-   "failure": "tests\\test_render_matrix.py:242: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.49
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[circleclose]": {
-   "outcome": "failed",
-   "seconds": 0.8,
-   "failure": "tests\\test_render_matrix.py:242: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.49
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[radial]": {
-   "outcome": "failed",
-   "seconds": 0.82,
-   "failure": "tests\\test_render_matrix.py:243: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.43
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[smoothleft]": {
    "outcome": "passed",
-   "seconds": 0.83
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[smoothright]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[pixelize]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.84
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[zoomin]": {
-   "outcome": "failed",
-   "seconds": 0.82,
-   "failure": "tests\\test_render_matrix.py:242: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.44
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[distance]": {
-   "outcome": "failed",
-   "seconds": 0.82,
-   "failure": "tests\\test_render_matrix.py:242: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.48
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[hblur]": {
    "outcome": "passed",
-   "seconds": 0.85
+   "seconds": 0.89
   },
-  "tests/test_render_matrix.py::test_qr3_proposal_circles_ring_profile_and_definition[circleopen]": {
+  "tests/test_render_matrix.py::test_r3_diagnostic_flat_pair_zoomin_and_distance[zoomin]": {
    "outcome": "passed",
-   "seconds": 0.4
+   "seconds": 0.44
   },
-  "tests/test_render_matrix.py::test_qr3_proposal_circles_ring_profile_and_definition[circleclose]": {
+  "tests/test_render_matrix.py::test_r3_diagnostic_flat_pair_zoomin_and_distance[distance]": {
    "outcome": "passed",
-   "seconds": 0.41
+   "seconds": 0.46
   },
-  "tests/test_render_matrix.py::test_qr3_proposal_radial_clockwise_sweep": {
+  "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[fade]": {
    "outcome": "passed",
-   "seconds": 0.33
+   "seconds": 0.36
   },
-  "tests/test_render_matrix.py::test_qr3_proposal_zoomin_and_distance_progress[zoomin-flat]": {
-   "outcome": "passed",
-   "seconds": 0.34
-  },
-  "tests/test_render_matrix.py::test_qr3_proposal_zoomin_and_distance_progress[zoomin-bars_to_flat]": {
-   "outcome": "passed",
-   "seconds": 0.42
-  },
-  "tests/test_render_matrix.py::test_qr3_proposal_zoomin_and_distance_progress[distance-flat]": {
+  "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[dissolve]": {
    "outcome": "passed",
    "seconds": 0.34
-  },
-  "tests/test_render_matrix.py::test_qr3_proposal_zoomin_and_distance_progress[distance-flat_to_ramp]": {
-   "outcome": "passed",
-   "seconds": 0.45
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[cinematic]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.37
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[vintage]": {
-   "outcome": "failed",
-   "seconds": 0.4,
-   "failure": "tests\\test_render_matrix.py:469: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.38
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[bw]": {
    "outcome": "passed",
-   "seconds": 0.39
+   "seconds": 0.36
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[warm]": {
-   "outcome": "failed",
-   "seconds": 0.39,
-   "failure": "tests\\test_render_matrix.py:469: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.38
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[cool]": {
-   "outcome": "failed",
-   "seconds": 0.41,
-   "failure": "tests\\test_render_matrix.py:469: AssertionError"
+   "outcome": "passed",
+   "seconds": 0.39
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[vivid]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.37
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[fade]": {
    "outcome": "passed",
@@ -190,7 +170,7 @@
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[brightness--1.0]": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.35
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[brightness-1.0]": {
    "outcome": "passed",
@@ -206,24 +186,23 @@
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[saturation-0.0]": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.46
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[saturation-3.0]": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.39
   },
   "tests/test_render_matrix.py::test_r4_two_effects_follow_the_document_order": {
-   "outcome": "failed",
-   "seconds": 0.8,
-   "failure": "tests\\test_render_matrix.py:499: AssertionError"
-  },
-  "tests/test_render_matrix.py::test_qr4_neutral_colorbalance_round_trip_control": {
    "outcome": "passed",
-   "seconds": 2.41
+   "seconds": 0.76
+  },
+  "tests/test_render_matrix.py::test_r4_neutral_colorbalance_control_is_in_the_evidence": {
+   "outcome": "passed",
+   "seconds": 0.0
   },
   "tests/test_render_matrix.py::test_r5_video_crop_at_an_odd_pixel_offset_keeps_the_picture_in_place": {
    "outcome": "passed",
-   "seconds": 0.27
+   "seconds": 0.28
   },
   "tests/test_render_matrix.py::test_s4f2_every_generated_crop_is_exact[source_crop]": {
    "outcome": "passed",
@@ -239,59 +218,75 @@
   },
   "tests/test_render_matrix.py::test_s4f2_segments_cached_with_the_old_crop_graph_are_rendered_again": {
    "outcome": "passed",
-   "seconds": 0.73
+   "seconds": 0.71
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[scale_0.5]": {
    "outcome": "passed",
-   "seconds": 0.31
+   "seconds": 0.34
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[rotate_90]": {
    "outcome": "passed",
-   "seconds": 0.31
+   "seconds": 0.32
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[rotate_180]": {
    "outcome": "passed",
-   "seconds": 0.3
+   "seconds": 0.33
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[crop_left_half]": {
    "outcome": "passed",
-   "seconds": 0.3
+   "seconds": 0.32
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mp4_h264]": {
    "outcome": "passed",
-   "seconds": 0.66
+   "seconds": 0.71
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mp4_h265]": {
    "outcome": "passed",
-   "seconds": 0.69
+   "seconds": 0.72
   },
   "tests/test_render_matrix.py::test_r8_video_formats[webm_vp9]": {
    "outcome": "passed",
-   "seconds": 0.75
+   "seconds": 0.73
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mov_prores]": {
    "outcome": "passed",
-   "seconds": 0.56
+   "seconds": 0.57
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[mp4_h264]": {
    "outcome": "passed",
-   "seconds": 0.32
+   "seconds": 0.33
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[mp4_h265]": {
    "outcome": "passed",
-   "seconds": 0.32
+   "seconds": 0.33
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[mov_prores]": {
    "outcome": "passed",
-   "seconds": 0.29
+   "seconds": 0.3
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[webm_vp9]": {
    "outcome": "passed",
    "seconds": 0.34
   },
+  "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mp4_h264]": {
+   "outcome": "passed",
+   "seconds": 0.25
+  },
+  "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mp4_h265]": {
+   "outcome": "passed",
+   "seconds": 0.25
+  },
+  "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mov_prores]": {
+   "outcome": "passed",
+   "seconds": 0.25
+  },
+  "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[webm_vp9]": {
+   "outcome": "passed",
+   "seconds": 0.24
+  },
   "tests/test_render_matrix.py::test_r8_audio_only_formats[m4a]": {
    "outcome": "passed",
-   "seconds": 0.9
+   "seconds": 0.87
   },
   "tests/test_render_matrix.py::test_r8_audio_only_formats[wav]": {
    "outcome": "passed",
@@ -303,11 +298,11 @@
   },
   "tests/test_render_matrix.py::test_r8_gif": {
    "outcome": "passed",
-   "seconds": 4.14
+   "seconds": 4.04
   },
   "tests/test_render_matrix.py::test_r8_vertical_preset_with_a_landscape_source_in_cover": {
    "outcome": "passed",
-   "seconds": 2.0
+   "seconds": 1.91
   },
   "tests/test_render_parity.py::test_r6_exact_frames_at_3_59_50_of_a_4_hour_sequence[30]": {
    "outcome": "passed",
@@ -319,35 +314,35 @@
   },
   "tests/test_render_parity.py::test_r7_flash_and_beep_within_one_frame_at_start_middle_end_and_after_speed": {
    "outcome": "passed",
-   "seconds": 2.03
+   "seconds": 2.04
   },
   "tests/test_render_parity.py::test_r9_rendered_preview_and_mp4_export_agree": {
    "outcome": "passed",
-   "seconds": 2.1
+   "seconds": 2.08
   },
   "tests/test_render_parity.py::test_r13_a_loud_mix_stays_under_the_limiter_in_every_format[off]": {
    "outcome": "passed",
-   "seconds": 1.21
+   "seconds": 1.24
   },
   "tests/test_render_parity.py::test_r13_a_loud_mix_stays_under_the_limiter_in_every_format[-14]": {
    "outcome": "passed",
-   "seconds": 1.49
+   "seconds": 1.53
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[loud]": {
    "outcome": "passed",
-   "seconds": 0.85
+   "seconds": 0.84
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[ordinary]": {
    "outcome": "passed",
-   "seconds": 1.12
+   "seconds": 1.16
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[quiet]": {
    "outcome": "passed",
-   "seconds": 1.15
+   "seconds": 1.16
   },
   "tests/test_render_parity.py::test_s4f3_headroom_gain_and_remeasurement_are_in_the_cache_keys": {
    "outcome": "passed",
-   "seconds": 1.71
+   "seconds": 1.7
   },
   "tests/test_caption_fonts.py::test_manifest_lists_the_24_files_with_matching_hashes": {
    "outcome": "passed",
@@ -355,7 +350,7 @@
   },
   "tests/test_caption_fonts.py::test_every_family_has_its_own_regular_and_bold_static_file": {
    "outcome": "passed",
-   "seconds": 0.11
+   "seconds": 0.14
   },
   "tests/test_caption_fonts.py::test_new_fonts_come_from_pinned_official_sources": {
    "outcome": "passed",
@@ -611,7 +606,7 @@
   },
   "tests/test_caption_fonts.py::test_families_must_equal_the_allow_list": {
    "outcome": "passed",
-   "seconds": 0.14
+   "seconds": 0.13
   },
   "tests/test_caption_fonts.py::test_manifest_file_names_cannot_be_paths": {
    "outcome": "passed",
@@ -671,11 +666,11 @@
   },
   "tests/test_caption_fonts.py::test_burn_in_reads_the_caption_fonts_from_the_manifest_folder": {
    "outcome": "passed",
-   "seconds": 0.35
+   "seconds": 0.37
   },
   "tests/test_caption_fonts.py::test_burn_in_fallback_draws_the_noto_sans_sc_glyphs_not_tofu": {
    "outcome": "passed",
-   "seconds": 0.62
+   "seconds": 0.63
   }
  },
  "measured": {
@@ -718,8 +713,8 @@
   },
   "R3": {
    "fade": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -802,11 +797,17 @@
       "centre": 0.912,
       "corners": 0.912
      }
-    ]
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
    },
    "fadeblack": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -889,11 +890,17 @@
       "centre": 1.044,
       "corners": 1.044
      }
-    ]
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
    },
    "fadewhite": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -976,11 +983,17 @@
       "centre": 0.85,
       "corners": 0.85
      }
-    ]
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
    },
    "dissolve": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1063,11 +1076,17 @@
       "centre": 0.912,
       "corners": 0.909
      }
-    ]
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
    },
    "wipeleft": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1165,11 +1184,18 @@
       0.397,
       0.206
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "wiperight": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 10,
     "b_share_by_frame": [
      {
@@ -1267,11 +1293,18 @@
       0.391,
       0.195
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "wipeup": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1369,11 +1402,18 @@
       0.398,
       0.21
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "wipedown": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1471,11 +1511,18 @@
       0.386,
       0.187
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "slideleft": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1573,11 +1620,18 @@
       0.392,
       0.199
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "slideright": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1675,11 +1729,18 @@
       0.391,
       0.199
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "slideup": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 10,
     "b_share_by_frame": [
      {
@@ -1777,11 +1838,18 @@
       0.386,
       0.198
      ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
     }
    },
    "slidedown": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
     "frames_differing_from_both": 9,
     "b_share_by_frame": [
      {
@@ -1879,868 +1947,17 @@
       0.386,
       0.199
      ]
-    }
-   },
-   "circleopen": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 5,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.007,
-      "right": 0.007,
-      "top": 0.007,
-      "bottom": 0.007,
-      "centre": 0.019,
-      "corners": 0.006
-     },
-     {
-      "left": 0.028,
-      "right": 0.029,
-      "top": 0.029,
-      "bottom": 0.029,
-      "centre": 0.247,
-      "corners": 0.006
-     },
-     {
-      "left": 0.165,
-      "right": 0.168,
-      "top": 0.166,
-      "bottom": 0.168,
-      "centre": 0.682,
-      "corners": 0.006
-     },
-     {
-      "left": 0.468,
-      "right": 0.474,
-      "top": 0.47,
-      "bottom": 0.473,
-      "centre": 0.983,
-      "corners": 0.039
-     },
-     {
-      "left": 0.798,
-      "right": 0.803,
-      "top": 0.8,
-      "bottom": 0.801,
-      "centre": 1.0,
-      "corners": 0.332
-     },
-     {
-      "left": 0.969,
-      "right": 0.97,
-      "top": 0.969,
-      "bottom": 0.97,
-      "centre": 1.0,
-      "corners": 0.763
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 0.999
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     }
-    ],
-    "direction": {
-     "b_first_in": "centre",
-     "lead_by_frame": [
-      0.0,
-      0.0,
-      0.013,
-      0.241,
-      0.676,
-      0.944,
-      0.668,
-      0.237,
-      0.001,
-      0.0
-     ]
     },
-    "centre_vs_corners_max": 0.944
-   },
-   "circleclose": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 5,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.007,
-      "right": 0.007,
-      "top": 0.007,
-      "bottom": 0.007,
-      "centre": 0.006,
-      "corners": 0.023
-     },
-     {
-      "left": 0.046,
-      "right": 0.043,
-      "top": 0.045,
-      "bottom": 0.044,
-      "centre": 0.006,
-      "corners": 0.259
-     },
-     {
-      "left": 0.225,
-      "right": 0.221,
-      "top": 0.225,
-      "bottom": 0.222,
-      "centre": 0.006,
-      "corners": 0.696
-     },
-     {
-      "left": 0.558,
-      "right": 0.553,
-      "top": 0.557,
-      "bottom": 0.553,
-      "centre": 0.045,
-      "corners": 0.988
-     },
-     {
-      "left": 0.855,
-      "right": 0.852,
-      "top": 0.854,
-      "bottom": 0.852,
-      "centre": 0.342,
-      "corners": 1.0
-     },
-     {
-      "left": 0.983,
-      "right": 0.983,
-      "top": 0.983,
-      "bottom": 0.982,
-      "centre": 0.774,
-      "corners": 1.0
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     }
-    ],
-    "direction": {
-     "b_first_in": "corners",
-     "lead_by_frame": [
-      0.0,
-      0.0,
-      0.017,
-      0.253,
-      0.69,
-      0.943,
-      0.658,
-      0.226,
-      0.0,
-      0.0
-     ]
-    },
-    "centre_vs_corners_max": 0.943
-   },
-   "radial": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 8,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.054,
-      "top": 0.054,
-      "bottom": 0.006,
-      "centre": 0.052,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.279,
-      "top": 0.279,
-      "bottom": 0.006,
-      "centre": 0.194,
-      "corners": 0.133
-     },
-     {
-      "left": 0.006,
-      "right": 0.642,
-      "top": 0.5,
-      "bottom": 0.149,
-      "centre": 0.297,
-      "corners": 0.309
-     },
-     {
-      "left": 0.006,
-      "right": 0.919,
-      "top": 0.503,
-      "bottom": 0.423,
-      "centre": 0.429,
-      "corners": 0.503
-     },
-     {
-      "left": 0.051,
-      "right": 0.999,
-      "top": 0.503,
-      "bottom": 0.546,
-      "centre": 0.537,
-      "corners": 0.503
-     },
-     {
-      "left": 0.27,
-      "right": 1.0,
-      "top": 0.503,
-      "bottom": 0.766,
-      "centre": 0.671,
-      "corners": 0.624
-     },
-     {
-      "left": 0.64,
-      "right": 1.0,
-      "top": 0.644,
-      "bottom": 0.996,
-      "centre": 0.79,
-      "corners": 0.805
-     },
-     {
-      "left": 0.921,
-      "right": 1.0,
-      "top": 0.921,
-      "bottom": 1.0,
-      "centre": 0.932,
-      "corners": 1.0
-     }
-    ],
-    "centre_vs_corners_max": 0.074
-   },
-   "smoothleft": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 9,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.007
-     },
-     {
-      "left": 0.006,
-      "right": 0.025,
-      "top": 0.016,
-      "bottom": 0.016,
-      "centre": 0.006,
-      "corners": 0.047
-     },
-     {
-      "left": 0.006,
-      "right": 0.114,
-      "top": 0.06,
-      "bottom": 0.06,
-      "centre": 0.006,
-      "corners": 0.16
-     },
-     {
-      "left": 0.01,
-      "right": 0.313,
-      "top": 0.161,
-      "bottom": 0.162,
-      "centre": 0.049,
-      "corners": 0.309
-     },
-     {
-      "left": 0.058,
-      "right": 0.578,
-      "top": 0.318,
-      "bottom": 0.318,
-      "centre": 0.229,
-      "corners": 0.435
-     },
-     {
-      "left": 0.205,
-      "right": 0.823,
-      "top": 0.514,
-      "bottom": 0.514,
-      "centre": 0.515,
-      "corners": 0.512
-     },
-     {
-      "left": 0.444,
-      "right": 0.958,
-      "top": 0.701,
-      "bottom": 0.701,
-      "centre": 0.792,
-      "corners": 0.576
-     },
-     {
-      "left": 0.711,
-      "right": 0.998,
-      "top": 0.855,
-      "bottom": 0.855,
-      "centre": 0.976,
-      "corners": 0.704
-     },
-     {
-      "left": 0.905,
-      "right": 1.0,
-      "top": 0.952,
-      "bottom": 0.953,
-      "centre": 1.0,
-      "corners": 0.851
-     },
-     {
-      "left": 0.988,
-      "right": 1.0,
-      "top": 0.994,
-      "bottom": 0.994,
-      "centre": 1.0,
-      "corners": 0.967
-     }
-    ],
-    "direction": {
-     "b_first_in": "right",
-     "lead_by_frame": [
-      0.0,
-      0.019,
-      0.108,
-      0.303,
-      0.52,
-      0.618,
-      0.514,
-      0.287,
-      0.095,
-      0.012
-     ]
-    }
-   },
-   "smoothright": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 9,
-    "b_share_by_frame": [
-     {
-      "left": 0.007,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.007,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.025,
-      "right": 0.006,
-      "top": 0.016,
-      "bottom": 0.016,
-      "centre": 0.006,
-      "corners": 0.046
-     },
-     {
-      "left": 0.117,
-      "right": 0.006,
-      "top": 0.062,
-      "bottom": 0.061,
-      "centre": 0.006,
-      "corners": 0.161
-     },
-     {
-      "left": 0.314,
-      "right": 0.011,
-      "top": 0.163,
-      "bottom": 0.163,
-      "centre": 0.052,
-      "corners": 0.309
-     },
-     {
-      "left": 0.58,
-      "right": 0.06,
-      "top": 0.319,
-      "bottom": 0.32,
-      "centre": 0.229,
-      "corners": 0.442
-     },
-     {
-      "left": 0.823,
-      "right": 0.202,
-      "top": 0.512,
-      "bottom": 0.512,
-      "centre": 0.518,
-      "corners": 0.512
-     },
-     {
-      "left": 0.96,
-      "right": 0.443,
-      "top": 0.702,
-      "bottom": 0.702,
-      "centre": 0.796,
-      "corners": 0.576
-     },
-     {
-      "left": 0.999,
-      "right": 0.712,
-      "top": 0.856,
-      "bottom": 0.856,
-      "centre": 0.978,
-      "corners": 0.704
-     },
-     {
-      "left": 1.0,
-      "right": 0.903,
-      "top": 0.951,
-      "bottom": 0.951,
-      "centre": 0.998,
-      "corners": 0.849
-     },
-     {
-      "left": 1.0,
-      "right": 0.987,
-      "top": 0.993,
-      "bottom": 0.993,
-      "centre": 0.998,
-      "corners": 0.966
-     }
-    ],
-    "direction": {
-     "b_first_in": "left",
-     "lead_by_frame": [
-      0.001,
-      0.019,
-      0.111,
-      0.303,
-      0.52,
-      0.621,
-      0.517,
-      0.287,
-      0.097,
-      0.013
-     ]
-    }
-   },
-   "pixelize": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 9,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.113,
-      "right": 0.113,
-      "top": 0.113,
-      "bottom": 0.113,
-      "centre": 0.113,
-      "corners": 0.113
-     },
-     {
-      "left": 0.212,
-      "right": 0.212,
-      "top": 0.212,
-      "bottom": 0.212,
-      "centre": 0.212,
-      "corners": 0.212
-     },
-     {
-      "left": 0.319,
-      "right": 0.319,
-      "top": 0.319,
-      "bottom": 0.319,
-      "centre": 0.319,
-      "corners": 0.319
-     },
-     {
-      "left": 0.406,
-      "right": 0.406,
-      "top": 0.406,
-      "bottom": 0.406,
-      "centre": 0.406,
-      "corners": 0.406
-     },
-     {
-      "left": 0.512,
-      "right": 0.512,
-      "top": 0.513,
-      "bottom": 0.513,
-      "centre": 0.513,
-      "corners": 0.513
-     },
-     {
-      "left": 0.619,
-      "right": 0.619,
-      "top": 0.619,
-      "bottom": 0.619,
-      "centre": 0.619,
-      "corners": 0.619
-     },
-     {
-      "left": 0.706,
-      "right": 0.706,
-      "top": 0.706,
-      "bottom": 0.706,
-      "centre": 0.706,
-      "corners": 0.706
-     },
-     {
-      "left": 0.812,
-      "right": 0.812,
-      "top": 0.812,
-      "bottom": 0.812,
-      "centre": 0.812,
-      "corners": 0.812
-     },
-     {
-      "left": 0.912,
-      "right": 0.912,
-      "top": 0.912,
-      "bottom": 0.912,
-      "centre": 0.912,
-      "corners": 0.912
-     }
-    ]
-   },
-   "zoomin": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 4,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.113,
-      "right": 0.113,
-      "top": 0.113,
-      "bottom": 0.113,
-      "centre": 0.113,
-      "corners": 0.113
-     },
-     {
-      "left": 0.362,
-      "right": 0.362,
-      "top": 0.362,
-      "bottom": 0.362,
-      "centre": 0.362,
-      "corners": 0.362
-     },
-     {
-      "left": 0.662,
-      "right": 0.662,
-      "top": 0.662,
-      "bottom": 0.662,
-      "centre": 0.662,
-      "corners": 0.662
-     },
-     {
-      "left": 0.912,
-      "right": 0.912,
-      "top": 0.912,
-      "bottom": 0.912,
-      "centre": 0.912,
-      "corners": 0.912
-     }
-    ]
-   },
-   "distance": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 5,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.113,
-      "right": 0.113,
-      "top": 0.113,
-      "bottom": 0.113,
-      "centre": 0.113,
-      "corners": 0.113
-     },
-     {
-      "left": 0.212,
-      "right": 0.212,
-      "top": 0.212,
-      "bottom": 0.212,
-      "centre": 0.212,
-      "corners": 0.212
-     },
-     {
-      "left": 0.319,
-      "right": 0.319,
-      "top": 0.319,
-      "bottom": 0.319,
-      "centre": 0.319,
-      "corners": 0.319
-     },
-     {
-      "left": 0.406,
-      "right": 0.406,
-      "top": 0.406,
-      "bottom": 0.406,
-      "centre": 0.406,
-      "corners": 0.406
-     },
-     {
-      "left": 0.512,
-      "right": 0.512,
-      "top": 0.513,
-      "bottom": 0.513,
-      "centre": 0.513,
-      "corners": 0.513
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     },
-     {
-      "left": 1.0,
-      "right": 1.0,
-      "top": 1.0,
-      "bottom": 1.0,
-      "centre": 1.0,
-      "corners": 1.0
-     }
-    ]
-   },
-   "hblur": {
-    "pure_a_before": 15,
-    "pure_b_after": 15,
-    "frames_differing_from_both": 9,
-    "b_share_by_frame": [
-     {
-      "left": 0.006,
-      "right": 0.006,
-      "top": 0.006,
-      "bottom": 0.006,
-      "centre": 0.006,
-      "corners": 0.006
-     },
-     {
-      "left": 0.113,
-      "right": 0.113,
-      "top": 0.113,
-      "bottom": 0.113,
-      "centre": 0.113,
-      "corners": 0.113
-     },
-     {
-      "left": 0.212,
-      "right": 0.212,
-      "top": 0.212,
-      "bottom": 0.212,
-      "centre": 0.212,
-      "corners": 0.212
-     },
-     {
-      "left": 0.319,
-      "right": 0.319,
-      "top": 0.319,
-      "bottom": 0.319,
-      "centre": 0.319,
-      "corners": 0.319
-     },
-     {
-      "left": 0.406,
-      "right": 0.406,
-      "top": 0.406,
-      "bottom": 0.406,
-      "centre": 0.406,
-      "corners": 0.406
-     },
-     {
-      "left": 0.512,
-      "right": 0.512,
-      "top": 0.513,
-      "bottom": 0.513,
-      "centre": 0.513,
-      "corners": 0.513
-     },
-     {
-      "left": 0.619,
-      "right": 0.619,
-      "top": 0.619,
-      "bottom": 0.619,
-      "centre": 0.619,
-      "corners": 0.619
-     },
-     {
-      "left": 0.706,
-      "right": 0.706,
-      "top": 0.706,
-      "bottom": 0.706,
-      "centre": 0.706,
-      "corners": 0.706
-     },
-     {
-      "left": 0.812,
-      "right": 0.812,
-      "top": 0.812,
-      "bottom": 0.812,
-      "centre": 0.812,
-      "corners": 0.812
-     },
-     {
-      "left": 0.912,
-      "right": 0.912,
-      "top": 0.912,
-      "bottom": 0.912,
-      "centre": 0.912,
-      "corners": 0.912
-     }
-    ]
-   }
-  },
-  "QR3": {
-   "circleopen": {
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
      "pure_b_after": true,
-     "ordered_by_radius_each_frame": true,
-     "each_ring_rises": true,
-     "rings_cross_half_in_radius_order": true,
-     "edge_spread_ge_3_frames": true,
-     "matches_xfade_definition_within_8": true,
-     "differing_frames_as_defined": true
-    },
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
+    }
+   },
+   "circleopen": {
+    "pair": "flat A to flat B",
     "ring_share_by_frame": [
      [
       0.006,
@@ -2856,9 +2073,8 @@
      5,
      6,
      7
-    ]
-   },
-   "circleclose": {
+    ],
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.1",
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
@@ -2869,7 +2085,10 @@
      "edge_spread_ge_3_frames": true,
      "matches_xfade_definition_within_8": true,
      "differing_frames_as_defined": true
-    },
+    }
+   },
+   "circleclose": {
+    "pair": "flat A to flat B",
     "ring_share_by_frame": [
      [
       0.006,
@@ -2985,19 +2204,22 @@
      5,
      6,
      7
-    ]
-   },
-   "radial": {
+    ],
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.1",
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
      "pure_b_after": true,
-     "ge_8_of_10_differ_from_both": true,
-     "each_sector_rises": true,
-     "sweep_order_each_frame": true,
-     "sectors_cross_half_in_sweep_order": true,
-     "sweep_spread_ge_4_frames": true
-    },
+     "ordered_by_radius_each_frame": true,
+     "each_ring_rises": true,
+     "rings_cross_half_in_radius_order": true,
+     "edge_spread_ge_3_frames": true,
+     "matches_xfade_definition_within_8": true,
+     "differing_frames_as_defined": true
+    }
+   },
+   "radial": {
+    "pair": "flat A to flat B",
     "sector_share_by_frame": [
      [
       0.006,
@@ -3110,38 +2332,341 @@
      9,
      10
     ],
-    "frames_differing_from_both": 8
-   },
-   "zoomin_flat": {
     "frames_differing_from_both": [
+     2,
+     3,
+     4,
+     5,
      6,
      7,
      8,
      9
     ],
-    "progress_by_frame": [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.106,
-     0.353,
-     0.65,
-     0.897
-    ],
-    "largest_step": 0.297,
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.1",
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
      "pure_b_after": true,
-     "ge_8_of_10_differ_from_both": false,
-     "progress_never_falls": true,
-     "no_step_above_0.35": true
+     "ge_8_of_10_differ_from_both": true,
+     "each_sector_rises": true,
+     "sweep_order_each_frame": true,
+     "sectors_cross_half_in_sweep_order": true,
+     "sweep_spread_ge_4_frames": true
     }
    },
-   "zoomin_bars_to_flat": {
+   "smoothleft": {
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": 9,
+    "b_share_by_frame": [
+     {
+      "left": 0.006,
+      "right": 0.006,
+      "top": 0.006,
+      "bottom": 0.006,
+      "centre": 0.006,
+      "corners": 0.007
+     },
+     {
+      "left": 0.006,
+      "right": 0.025,
+      "top": 0.016,
+      "bottom": 0.016,
+      "centre": 0.006,
+      "corners": 0.047
+     },
+     {
+      "left": 0.006,
+      "right": 0.114,
+      "top": 0.06,
+      "bottom": 0.06,
+      "centre": 0.006,
+      "corners": 0.16
+     },
+     {
+      "left": 0.01,
+      "right": 0.313,
+      "top": 0.161,
+      "bottom": 0.162,
+      "centre": 0.049,
+      "corners": 0.309
+     },
+     {
+      "left": 0.058,
+      "right": 0.578,
+      "top": 0.318,
+      "bottom": 0.318,
+      "centre": 0.229,
+      "corners": 0.435
+     },
+     {
+      "left": 0.205,
+      "right": 0.823,
+      "top": 0.514,
+      "bottom": 0.514,
+      "centre": 0.515,
+      "corners": 0.512
+     },
+     {
+      "left": 0.444,
+      "right": 0.958,
+      "top": 0.701,
+      "bottom": 0.701,
+      "centre": 0.792,
+      "corners": 0.576
+     },
+     {
+      "left": 0.711,
+      "right": 0.998,
+      "top": 0.855,
+      "bottom": 0.855,
+      "centre": 0.976,
+      "corners": 0.704
+     },
+     {
+      "left": 0.905,
+      "right": 1.0,
+      "top": 0.952,
+      "bottom": 0.953,
+      "centre": 1.0,
+      "corners": 0.851
+     },
+     {
+      "left": 0.988,
+      "right": 1.0,
+      "top": 0.994,
+      "bottom": 0.994,
+      "centre": 1.0,
+      "corners": 0.967
+     }
+    ],
+    "direction": {
+     "b_first_in": "right",
+     "lead_by_frame": [
+      0.0,
+      0.019,
+      0.108,
+      0.303,
+      0.52,
+      0.618,
+      0.514,
+      0.287,
+      0.095,
+      0.012
+     ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
+    }
+   },
+   "smoothright": {
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": 9,
+    "b_share_by_frame": [
+     {
+      "left": 0.007,
+      "right": 0.006,
+      "top": 0.006,
+      "bottom": 0.007,
+      "centre": 0.006,
+      "corners": 0.006
+     },
+     {
+      "left": 0.025,
+      "right": 0.006,
+      "top": 0.016,
+      "bottom": 0.016,
+      "centre": 0.006,
+      "corners": 0.046
+     },
+     {
+      "left": 0.117,
+      "right": 0.006,
+      "top": 0.062,
+      "bottom": 0.061,
+      "centre": 0.006,
+      "corners": 0.161
+     },
+     {
+      "left": 0.314,
+      "right": 0.011,
+      "top": 0.163,
+      "bottom": 0.163,
+      "centre": 0.052,
+      "corners": 0.309
+     },
+     {
+      "left": 0.58,
+      "right": 0.06,
+      "top": 0.319,
+      "bottom": 0.32,
+      "centre": 0.229,
+      "corners": 0.442
+     },
+     {
+      "left": 0.823,
+      "right": 0.202,
+      "top": 0.512,
+      "bottom": 0.512,
+      "centre": 0.518,
+      "corners": 0.512
+     },
+     {
+      "left": 0.96,
+      "right": 0.443,
+      "top": 0.702,
+      "bottom": 0.702,
+      "centre": 0.796,
+      "corners": 0.576
+     },
+     {
+      "left": 0.999,
+      "right": 0.712,
+      "top": 0.856,
+      "bottom": 0.856,
+      "centre": 0.978,
+      "corners": 0.704
+     },
+     {
+      "left": 1.0,
+      "right": 0.903,
+      "top": 0.951,
+      "bottom": 0.951,
+      "centre": 0.998,
+      "corners": 0.849
+     },
+     {
+      "left": 1.0,
+      "right": 0.987,
+      "top": 0.993,
+      "bottom": 0.993,
+      "centre": 0.998,
+      "corners": 0.966
+     }
+    ],
+    "direction": {
+     "b_first_in": "left",
+     "lead_by_frame": [
+      0.001,
+      0.019,
+      0.111,
+      0.303,
+      0.52,
+      0.621,
+      0.517,
+      0.287,
+      0.097,
+      0.013
+     ]
+    },
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true,
+     "direction": true
+    }
+   },
+   "pixelize": {
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": 9,
+    "b_share_by_frame": [
+     {
+      "left": 0.006,
+      "right": 0.006,
+      "top": 0.006,
+      "bottom": 0.006,
+      "centre": 0.006,
+      "corners": 0.006
+     },
+     {
+      "left": 0.113,
+      "right": 0.113,
+      "top": 0.113,
+      "bottom": 0.113,
+      "centre": 0.113,
+      "corners": 0.113
+     },
+     {
+      "left": 0.212,
+      "right": 0.212,
+      "top": 0.212,
+      "bottom": 0.212,
+      "centre": 0.212,
+      "corners": 0.212
+     },
+     {
+      "left": 0.319,
+      "right": 0.319,
+      "top": 0.319,
+      "bottom": 0.319,
+      "centre": 0.319,
+      "corners": 0.319
+     },
+     {
+      "left": 0.406,
+      "right": 0.406,
+      "top": 0.406,
+      "bottom": 0.406,
+      "centre": 0.406,
+      "corners": 0.406
+     },
+     {
+      "left": 0.512,
+      "right": 0.512,
+      "top": 0.513,
+      "bottom": 0.513,
+      "centre": 0.513,
+      "corners": 0.513
+     },
+     {
+      "left": 0.619,
+      "right": 0.619,
+      "top": 0.619,
+      "bottom": 0.619,
+      "centre": 0.619,
+      "corners": 0.619
+     },
+     {
+      "left": 0.706,
+      "right": 0.706,
+      "top": 0.706,
+      "bottom": 0.706,
+      "centre": 0.706,
+      "corners": 0.706
+     },
+     {
+      "left": 0.812,
+      "right": 0.812,
+      "top": 0.812,
+      "bottom": 0.812,
+      "centre": 0.812,
+      "corners": 0.812
+     },
+     {
+      "left": 0.912,
+      "right": 0.912,
+      "top": 0.912,
+      "bottom": 0.912,
+      "centre": 0.912,
+      "corners": 0.912
+     }
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
+   },
+   "zoomin": {
+    "pair": "colour bars to flat B",
     "frames_differing_from_both": [
      1,
      2,
@@ -3173,6 +2698,7 @@
      110,
      146
     ],
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.1",
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
@@ -3183,37 +2709,8 @@
      "zoom_widens_the_centre_bar": true
     }
    },
-   "distance_flat": {
-    "frames_differing_from_both": [
-     1,
-     2,
-     3,
-     4,
-     5
-    ],
-    "progress_by_frame": [
-     0.0,
-     0.106,
-     0.206,
-     0.306,
-     0.409,
-     0.5,
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "largest_step": 0.5,
-    "checks": {
-     "frame_count": true,
-     "pure_a_before": true,
-     "pure_b_after": true,
-     "ge_8_of_10_differ_from_both": false,
-     "progress_never_falls": true,
-     "no_step_above_0.35": false
-    }
-   },
-   "distance_flat_to_ramp": {
+   "distance": {
+    "pair": "flat A to a ramp from A's colour (left) to B's (right)",
     "frames_differing_from_both": [
      1,
      2,
@@ -3249,6 +2746,68 @@
      0.792,
      1.0
     ],
+    "distance_order": {
+     "far_half_min_distance": 85.4,
+     "largest_distance": 155.2,
+     "ramp_step": 10.0,
+     "far_switched_share_by_frame": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.625,
+      1.0,
+      1.0
+     ],
+     "far_columns_fully_switched_by_frame": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [
+       14,
+       15
+      ],
+      [
+       11,
+       12,
+       13,
+       14,
+       15
+      ],
+      [
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15
+      ],
+      [
+       8,
+       9,
+       10,
+       11,
+       12,
+       13,
+       14,
+       15
+      ]
+     ],
+     "order_violation_frames": [],
+     "partial_frames": [
+      6,
+      7
+     ]
+    },
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.1",
     "checks": {
      "frame_count": true,
      "pure_a_before": true,
@@ -3256,8 +2815,267 @@
      "ge_8_of_10_differ_from_both": true,
      "progress_never_falls": true,
      "no_step_above_0.35": true,
-     "pure_b_rises_over_ge_4_frames": true
+     "pure_b_rises_over_ge_4_frames": true,
+     "switched_blocks_in_distance_order": true,
+     "far_half_switched_by_last_frame": true,
+     "moving_front_ge_2_partial_frames": true
     }
+   },
+   "hblur": {
+    "criteria": "PHASE3_M8_PLAN \u00a710.1 (unchanged from revision 6)",
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": 9,
+    "b_share_by_frame": [
+     {
+      "left": 0.006,
+      "right": 0.006,
+      "top": 0.006,
+      "bottom": 0.006,
+      "centre": 0.006,
+      "corners": 0.006
+     },
+     {
+      "left": 0.113,
+      "right": 0.113,
+      "top": 0.113,
+      "bottom": 0.113,
+      "centre": 0.113,
+      "corners": 0.113
+     },
+     {
+      "left": 0.212,
+      "right": 0.212,
+      "top": 0.212,
+      "bottom": 0.212,
+      "centre": 0.212,
+      "corners": 0.212
+     },
+     {
+      "left": 0.319,
+      "right": 0.319,
+      "top": 0.319,
+      "bottom": 0.319,
+      "centre": 0.319,
+      "corners": 0.319
+     },
+     {
+      "left": 0.406,
+      "right": 0.406,
+      "top": 0.406,
+      "bottom": 0.406,
+      "centre": 0.406,
+      "corners": 0.406
+     },
+     {
+      "left": 0.512,
+      "right": 0.512,
+      "top": 0.513,
+      "bottom": 0.513,
+      "centre": 0.513,
+      "corners": 0.513
+     },
+     {
+      "left": 0.619,
+      "right": 0.619,
+      "top": 0.619,
+      "bottom": 0.619,
+      "centre": 0.619,
+      "corners": 0.619
+     },
+     {
+      "left": 0.706,
+      "right": 0.706,
+      "top": 0.706,
+      "bottom": 0.706,
+      "centre": 0.706,
+      "corners": 0.706
+     },
+     {
+      "left": 0.812,
+      "right": 0.812,
+      "top": 0.812,
+      "bottom": 0.812,
+      "centre": 0.812,
+      "corners": 0.812
+     },
+     {
+      "left": 0.912,
+      "right": 0.912,
+      "top": 0.912,
+      "bottom": 0.912,
+      "centre": 0.912,
+      "corners": 0.912
+     }
+    ],
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": true
+    }
+   }
+  },
+  "R3_diagnostic": {
+   "zoomin_flat_pair": {
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "progress_by_frame": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.106,
+     0.353,
+     0.65,
+     0.897
+    ],
+    "largest_step": 0.297,
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": false,
+     "progress_never_falls": true,
+     "no_step_above_0.35": true
+    }
+   },
+   "distance_flat_pair": {
+    "pair": "flat A to flat B",
+    "frames_differing_from_both": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "progress_by_frame": [
+     0.0,
+     0.106,
+     0.206,
+     0.306,
+     0.409,
+     0.5,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "largest_step": 0.5,
+    "checks": {
+     "frame_count": true,
+     "pure_a_before": true,
+     "pure_b_after": true,
+     "ge_8_of_10_differ_from_both": false,
+     "progress_never_falls": true,
+     "no_step_above_0.35": false
+    }
+   },
+   "distance_order_control_fade": {
+    "far_half_min_distance": 85.2,
+    "largest_distance": 155.3,
+    "ramp_step": 10.0,
+    "far_switched_share_by_frame": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "far_columns_fully_switched_by_frame": [
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     []
+    ],
+    "order_violation_frames": [],
+    "partial_frames": [],
+    "checks": {
+     "switched_blocks_in_distance_order": true,
+     "far_half_switched_by_last_frame": false,
+     "moving_front_ge_2_partial_frames": false
+    },
+    "pure_b_block_share": [
+     0.062,
+     0.062,
+     0.062,
+     0.062,
+     0.062,
+     0.062,
+     0.125,
+     0.146,
+     0.188,
+     0.493
+    ]
+   },
+   "distance_order_control_dissolve": {
+    "far_half_min_distance": 85.4,
+    "largest_distance": 155.3,
+    "ramp_step": 10.0,
+    "far_switched_share_by_frame": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.069
+    ],
+    "far_columns_fully_switched_by_frame": [
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     []
+    ],
+    "order_violation_frames": [
+     9
+    ],
+    "partial_frames": [
+     9
+    ],
+    "checks": {
+     "switched_blocks_in_distance_order": false,
+     "far_half_switched_by_last_frame": false,
+     "moving_front_ge_2_partial_frames": false
+    },
+    "pure_b_block_share": [
+     0.062,
+     0.062,
+     0.062,
+     0.062,
+     0.062,
+     0.097,
+     0.125,
+     0.153,
+     0.236,
+     0.507
+    ]
    }
   },
   "R4": {
@@ -3267,8 +3085,33 @@
     "tolerance": 1.0,
     "rule": "reference noise + render noise + 1"
    },
+   "qr4_neutral_colorbalance_control": {
+    "criteria": "PHASE3_M8_PLAN revision 7 \u00a710.1.2",
+    "filters": {
+     "neutral": "colorbalance=rs=0:gs=0:bs=0",
+     "vintage_zeroed": "eq=brightness=-0.06:contrast=1.05:saturation=0.7,colorbalance=rs=0:gs=0:bs=0",
+     "warm_zeroed": "colorbalance=rs=0:gs=0:bs=0",
+     "cool_zeroed": "colorbalance=rs=0:gs=0:bs=0"
+    },
+    "neutral_errors": {
+     "neutral": 3.0,
+     "vintage_zeroed": 3.0,
+     "warm_zeroed": 3.0,
+     "cool_zeroed": 3.0
+    },
+    "colorbalance_looks": [
+     "vintage",
+     "warm",
+     "cool"
+    ],
+    "plan_tolerance": 1.0,
+    "formula": "measured neutral colorbalance error + 1 level",
+    "colorbalance_tolerance": 4.0
+   },
    "look_cinematic": {
     "max_channel_error": 0.0,
+    "tolerance": 1.0,
+    "tolerance_rule": "T_plan",
     "reference": [
      [
       184.0,
@@ -3356,6 +3199,8 @@
    },
    "look_vintage": {
     "max_channel_error": 3.0,
+    "tolerance": 4.0,
+    "tolerance_rule": "T_cb",
     "reference": [
      [
       172.0,
@@ -3443,6 +3288,8 @@
    },
    "look_bw": {
     "max_channel_error": 0.0,
+    "tolerance": 1.0,
+    "tolerance_rule": "T_plan",
     "reference": [
      [
       195.0,
@@ -3530,6 +3377,8 @@
    },
    "look_warm": {
     "max_channel_error": 3.0,
+    "tolerance": 4.0,
+    "tolerance_rule": "T_cb",
     "reference": [
      [
       190.0,
@@ -3617,6 +3466,8 @@
    },
    "look_cool": {
     "max_channel_error": 3.0,
+    "tolerance": 4.0,
+    "tolerance_rule": "T_cb",
     "reference": [
      [
       190.0,
@@ -3704,6 +3555,8 @@
    },
    "look_vivid": {
     "max_channel_error": 0.0,
+    "tolerance": 1.0,
+    "tolerance_rule": "T_plan",
     "reference": [
      [
       193.0,
@@ -3791,6 +3644,8 @@
    },
    "look_fade": {
     "max_channel_error": 0.0,
+    "tolerance": 1.0,
+    "tolerance_rule": "T_plan",
     "reference": [
      [
       199.0,
@@ -3877,64 +3732,37 @@
     ]
    },
    "brightness_-1.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "brightness_1.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "contrast_0.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "contrast_3.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "saturation_0.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "saturation_3.0": {
-    "max_channel_error": 0.0
+    "max_channel_error": 0.0,
+    "tolerance_rule": "T_plan"
    },
    "order": {
     "grey_then_warm_error": 3.0,
     "warm_then_grey_error": 2.0,
-    "orders_differ_by": 18.0
-   },
-   "qr4_neutral_colorbalance_control": {
-    "filters": {
-     "neutral": "colorbalance=rs=0:gs=0:bs=0",
-     "vintage_zeroed": "eq=brightness=-0.06:contrast=1.05:saturation=0.7,colorbalance=rs=0:gs=0:bs=0",
-     "warm_zeroed": "colorbalance=rs=0:gs=0:bs=0",
-     "cool_zeroed": "colorbalance=rs=0:gs=0:bs=0"
-    },
-    "neutral_errors": {
-     "neutral": 3.0,
-     "vintage_zeroed": 3.0,
-     "warm_zeroed": 3.0,
-     "cool_zeroed": 3.0
-    },
-    "colorbalance_looks": [
-     "vintage",
-     "warm",
-     "cool"
-    ],
-    "look_errors": {
-     "vintage": 3.0,
-     "warm": 3.0,
-     "cool": 3.0
-    },
-    "plan_tolerance": 1.0,
-    "proposed_formula": "measured neutral error + 2 levels",
-    "proposed_tolerance": 5.0,
-    "looks_within_proposed": {
-     "vintage": true,
-     "warm": true,
-     "cool": true
-    },
-    "looks_within_plan": {
-     "vintage": false,
-     "warm": false,
-     "cool": false
-    }
+    "reference_tolerance": 4.0,
+    "reference_tolerance_rule": "T_cb",
+    "orders_differ_by": 18.0,
+    "separation_required": 3.0,
+    "separation_rule": "> 3 \u00d7 T_plan"
    }
   },
   "R5": {
@@ -4599,6 +4427,320 @@
      "pt"
     ],
     "mdhd": null
+   },
+   "custom_subtitle_languages_mp4_h264": {
+    "codes": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh-HK",
+     "en-GB",
+     "es-419",
+     "pt-PT",
+     "fr-CA",
+     "yue-HK",
+     "sr-Latn-RS"
+    ],
+    "tags": [
+     null,
+     null,
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zho",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "yue",
+     null
+    ],
+    "expected": [
+     null,
+     null,
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zho",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "yue",
+     null
+    ],
+    "mdhd": [
+     32767,
+     32767,
+     6444,
+     8247,
+     14724,
+     9857,
+     19123,
+     4788,
+     6725,
+     7346,
+     26895,
+     5575,
+     19969,
+     16882,
+     6721,
+     26277,
+     32767
+    ],
+    "untagged": [
+     "sw",
+     "it",
+     "sr-Latn-RS"
+    ]
+   },
+   "custom_subtitle_languages_mp4_h265": {
+    "codes": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh-HK",
+     "en-GB",
+     "es-419",
+     "pt-PT",
+     "fr-CA",
+     "yue-HK",
+     "sr-Latn-RS"
+    ],
+    "tags": [
+     null,
+     null,
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zho",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "yue",
+     null
+    ],
+    "expected": [
+     null,
+     null,
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zho",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "yue",
+     null
+    ],
+    "mdhd": [
+     32767,
+     32767,
+     6444,
+     8247,
+     14724,
+     9857,
+     19123,
+     4788,
+     6725,
+     7346,
+     26895,
+     5575,
+     19969,
+     16882,
+     6721,
+     26277,
+     32767
+    ],
+    "untagged": [
+     "sw",
+     "it",
+     "sr-Latn-RS"
+    ]
+   },
+   "custom_subtitle_languages_mov_prores": {
+    "codes": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh-HK",
+     "en-GB",
+     "es-419",
+     "pt-PT",
+     "fr-CA",
+     "yue-HK",
+     "sr-Latn-RS"
+    ],
+    "tags": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     "ita",
+     "rus",
+     "dut",
+     null,
+     "ger",
+     "chi",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "chi",
+     null
+    ],
+    "expected": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     "ita",
+     "rus",
+     "dut",
+     null,
+     "ger",
+     "chi",
+     "eng",
+     "spa",
+     "por",
+     "fra",
+     "chi",
+     null
+    ],
+    "mdhd": [
+     32767,
+     32767,
+     32767,
+     32767,
+     32767,
+     3,
+     32,
+     4,
+     32767,
+     2,
+     19,
+     0,
+     6,
+     8,
+     1,
+     19,
+     32767
+    ],
+    "untagged": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "fre",
+     "sr-Latn-RS"
+    ]
+   },
+   "custom_subtitle_languages_webm_vp9": {
+    "codes": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh-HK",
+     "en-GB",
+     "es-419",
+     "pt-PT",
+     "fr-CA",
+     "yue-HK",
+     "sr-Latn-RS"
+    ],
+    "tags": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh",
+     "en",
+     "es",
+     "pt",
+     "fr",
+     "yue",
+     "sr"
+    ],
+    "expected": [
+     "sw",
+     "it",
+     "fil",
+     "haw",
+     "nld",
+     "ita",
+     "rus",
+     "dut",
+     "fre",
+     "ger",
+     "zh",
+     "en",
+     "es",
+     "pt",
+     "fr",
+     "yue",
+     "sr"
+    ],
+    "mdhd": null,
+    "untagged": []
    },
    "m4a": {
     "checks": {

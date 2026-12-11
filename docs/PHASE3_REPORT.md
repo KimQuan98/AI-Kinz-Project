@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 6 (`841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 corrected (failing-first tests in earlier commits); the revised Q-R3 proposal and the Q-R4 neutral control await independent review** (sections "M8: S4 render correctness and parity" and "M8: S4 owner decisions"). S5–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 accepted for review; R3/R4 amended in plan revision 7; the S4 gate passes under revision 7 (1770 passed, 0 failed) and awaits independent review** (sections "M8: S4 render correctness and parity", "M8: S4 owner decisions" and "M8: S4 final gate under plan revision 7"). S5–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -6519,7 +6519,7 @@ The browser suites overwrite tracked screenshots and result files. Those were re
 
 **Accepted:** S3, with corrections S3-F1 and S3-F2, was formally accepted on 2026-12-11 (range `eec0002..2e4976a`). No additional S3 correction was required. The same decision authorised S4.
 
-## M8: S4 render correctness and parity (reviewed: not accepted; S4-F1 to S4-F3 corrected, the revised Q-R3/Q-R4 proposals await review; see the next M8 section)
+## M8: S4 render correctness and parity (reviewed: not accepted; S4-F1 to S4-F3 corrected, R3/R4 amended in plan revision 7; see the next two M8 sections)
 
 S3 was formally accepted on 2026-12-11 (range `eec0002..2e4976a`: S3-F1, S3-F2, the headed P1–P11 gate, the P12 measurements, the P12 click harness fix, the S3 regression and documentation). The same decision authorised S4 under plan revision 6 (`841b1d3`). S4 is on `m8/impl` after `2e4976a`.
 
@@ -6652,7 +6652,7 @@ The browser suites overwrite tracked screenshots and result files. These were re
 
 **Review:** the S4 evidence and regression results are submitted for independent review, with S4-F1 to S4-F3 and Q-R3 and Q-R4 for the owner. S5 has not been started.
 
-## M8: S4 owner decisions, corrections S4-F1 to S4-F3, and the revised R3/R4 proposals (awaiting independent review; S4 not accepted)
+## M8: S4 owner decisions, corrections S4-F1 to S4-F3, and the revised R3/R4 proposals (reviewed: F1–F3 accepted for review, R3/R4 amended in plan revision 7; see the next section; S4 not accepted)
 
 The owner reviewed `2e4976a..a5cdc2c`. It was accepted for review as a test and evidence stage, but **S4 is not formally accepted**. The owner's decisions:
 - **S4-F1** (subtitle language): approved with conditions;
@@ -6715,7 +6715,7 @@ No subtitle stream is untagged or `und` in any of the three MP4/MOV formats. Web
 - **Cantonese in MOV.** FFmpeg drops `yue`, so Cantonese is written as `chi` (Chinese, the ISO 639-2 macrolanguage that includes Cantonese). MP4 keeps `yue`.
 - **Region.** `pt-BR` is `por` in both.
 - **WebM** (unchanged) already received only the primary subtag (`render_job._soft_subs`), so it also writes `zh` for both scripts. The bundled FFmpeg would keep a full tag such as `zh-Hans` in WebM. That would be a change to accepted WebM behaviour, so it is not made. It is listed as a possible later item.
-- **Custom codes ("Other…").** The approval covers the menu languages. For any other code, the primary subtag is passed on as before: a 3-letter code is kept by MP4, and by MOV only if it is in FFmpeg's QuickTime table. A 2-letter code that is not in the menu (for example `sw`) is still dropped by MP4 and MOV, as before S4. This is left open for the owner.
+- **Custom codes ("Other…"), corrected in commit 51.** The approval covers the menu languages. For a custom code: if its primary subtag is a menu language, it is mapped through the menu table (`zh-HK` → `zho`, or `chi` in MOV); otherwise the primary subtag is passed on. MP4 keeps any 3-letter code as typed, ISO 639-2/B codes (`fre`, `ger`, `dut`) included. MOV keeps only codes in FFmpeg's QuickTime table. A 2-letter code outside the menu (for example `sw`) gets **no language tag** in MP4 and MOV (raw field 0x7FFF, not `und`), as before S4. WebM keeps the primary subtag. No container keeps a script or region. Measured table and tests: section "M8: S4 final gate under plan revision 7". Mapping custom 2-letter codes is left open for the owner.
 
 ### S4-F2: exact crops
 
@@ -6836,6 +6836,129 @@ The M6 and M7 browser suites overwrite tracked screenshots and result files. The
 - the WebM subtitle language, the limiter, and the audio graph and cache keys of every mix in range.
 
 **Review:** corrections S4-F1 to S4-F3, the revised Q-R3 proposal and the Q-R4 control are submitted for independent review. S4 is not accepted. S5 has not been started.
+
+## M8: S4 final gate under plan revision 7 (awaiting independent review; S4 not accepted)
+
+The owner reviewed `8dfbb8f` on 2026-12-11 and decided:
+1. **S4-F1 to S4-F3:** accepted for review. The separate failing-first commits (39, 41, 43) and their measurements are kept unchanged.
+2. **Q-R3: partly approved.**
+   - The criteria for circleopen, circleclose, radial and zoomin were approved as proposed.
+   - **distance** first needed a spatial-order check: the aggregate measures could also be met by a dissolve.
+   - The flat-pair distance case stays as diagnostic evidence.
+3. **Q-R4: approved with the stricter formula**, measured neutral `colorbalance` error + 1 level (3.0 + 1 = 4.0). It applies only to vintage, warm and cool and the warm effect-order comparisons. "Neutral + 2" is not used.
+4. **Plan revision 7** on `m8/plan`, then the final S4 gate against it.
+
+### Commits
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/impl` | 47 | `6ed98b3` | distance spatial-order check and its dissolve control (tests only) |
+| `m8/plan` | — | `3cc7bc2` | **Plan revision 7** (documentation only): §10.1 R3/R4 rows, new §10.1.1 (R3) and §10.1.2 (R4), checklist H3/H4 reworded (still 102 rows) |
+| `m8/impl` | 48 | `e91ace6` | Plan revision 7 brought into `m8/impl`: `docs/PHASE3_M8_PLAN.md` byte-identical to `3cc7bc2` (blob `5f9d07fe50df80d0c186d3fa67a45ce1da8b3829`); copied, not merged |
+| `m8/impl` | 49 | `b4d4573` | S4 gate tests for R3 and R4 follow revision 7 (tests only) |
+| `m8/impl` | 50 | `8260c98` | Custom ("Other…") subtitle language codes per container (tests only) |
+| `m8/impl` | 51 | this commit | This section, the F1 correction below, the evidence |
+
+Nothing was amended, rebased or force-pushed. No renderer code changed after `6061c0e` (44).
+
+### distance: the spatial-order check (47)
+
+**How xfade's distance works.** It switches a pixel to B as soon as the pixel's A–B colour distance exceeds the remaining progress, and shows the other pixels as a dissolve. On the ramp pair (flat A, then a ramp from A's colour on the left to B's on the right), the distance rises from left to right. **The largest distances switch first**, so the switched blocks grow **from the right edge leftwards, in distance order**. This is the "left-to-right distance ordering" the owner asked for. It is verified in the direction the definition gives: from the largest distance towards the smallest.
+
+**Why the earlier measures were not enough.** The low-distance left side also reaches "within 8 levels of B" under a plain dissolve, so the aggregate pure-B share grows for a dissolve too. Measured on the same pair, `fade` rises from 0.06 to 0.49.
+
+**The check** (`_distance_order`; plan §10.1.1, distance check 4):
+- D = each 20 px block's A–B distance, the largest channel difference of the block means of A and B (here 5 to 155 levels; one ramp step = 10).
+- The **far half** is the blocks with D ≥ half the largest D (≥ 85). A dissolve cannot bring these within 8 levels of B inside the transition, so a pure-B block there was switched by the distance decision. Three conditions:
+  - **(a) distance order:** in no frame is a far block pure B while a far block with a distance larger by more than one ramp step is not;
+  - **(b)** the far half is fully switched by transition frame 9;
+  - **(c) a moving front:** ≥ 2 frames show a partial switched set.
+- Kept from the proposal: ≥ 8 of 10, progress never falls by more than 0.05, no step above 0.35, and the pure-B share rising in ≥ 4 steps.
+
+**Measured:**
+
+| Case | Far columns fully switched, transition frames 5–9 | Far share, frame 9 | (a) / (b) / (c) |
+|---|---|---|---|
+| **distance** | none → {14, 15} → {11–15} → {8–15} → {8–15} | 1.00 | pass / pass / pass (partial frames 6 and 7) |
+| control: fade | none in every frame | 0.00 | pass / **fail** / **fail** |
+| control: dissolve | none fully switched (random pixels) | 0.07 | **fail** / **fail** / **fail** |
+
+- distance also measured 8 of 10 frames differing from both, largest progress step 0.20, and pure-B share 0.06 (frames 0–5), 0.25, 0.50, 0.79, 1.00.
+- The two controls (`test_r3_distance_order_control_rejects_a_dissolve`) must fail the check, and they do.
+- **Margin, disclosed:** (c) requires ≥ 2 partial frames, and exactly 2 are measured. Over the far half the distances span 85–155 levels, which the front crosses in about 2–3 of the 10 frames.
+
+### The S4 gate under revision 7 (49)
+
+The test ids are the same as before. The 9 that failed under revision 6 now pass under revision 7. None were skipped, hidden or deleted.
+
+| Test | Criteria | Result |
+|---|---|---|
+| `test_r3_every_transition_between_two_flat_colours`, 16 types | revision 6, unchanged | 16 / 16 pass |
+| … `[circleopen]`, `[circleclose]` | §10.1.1: rings, xfade definition | pass: ring half-frames 4, 5, 5, 6, 6, 7 and 7, 6, 6, 5, 5, 4; block error ≤ 4.39 / 4.12; differing frames 3–7 = predicted |
+| … `[radial]` | §10.1.1: ≥ 8 of 10, clockwise sweep | pass: 8 of 10; sector half-frames 3–10 |
+| … `[zoomin]` | §10.1.1: bars → flat, ≥ 8 of 10, progress, centre bar | pass: 9 of 10; largest step 0.23; bar 40 → 146 px |
+| … `[distance]` | §10.1.1: flat → ramp, ≥ 8 of 10, progress, four steps, spatial order | pass (above) |
+| `test_r3_diagnostic_flat_pair_zoomin_and_distance` | recorded, not gated | zoomin: 4 of 10 differ; distance: 5 of 10, one 0.50 step |
+| `test_r4_each_look_matches_color_filter`, cinematic / bw / vivid / fade | T_plan = 1.0 | 0.0 each |
+| … vintage / warm / cool | **T_cb = 3.0 + 1 = 4.0** | 3.0 each |
+| `test_r4_colour_at_its_limits_matches_color_filter`, 6 limits | T_plan = 1.0 | 0.0 each |
+| `test_r4_two_effects_follow_the_document_order` | reference errors ≤ T_cb; separation > 3 × T_plan | 3.0 and 2.0 ≤ 4.0; orders 18 apart > 3.0 |
+| `test_r4_neutral_colorbalance_control_is_in_the_evidence` | the control runs in every evidence run | neutral 3.0; vintage / warm / cool with their `colorbalance` zeroed 3.0 / 3.0 / 3.0 |
+
+**Coverage:** all 21 transitions, all 7 looks, the 6 colour limits and the effect-order test. The Q-R3 proposal tests were folded into the gate with the same measures and images (`m8-s4-qr3-*.png`). The Q-R4 measurement test was replaced by the control fixture and its evidence test.
+
+### S4-F1 correction: custom ("Other…") language codes (50)
+
+**What was wrong in the earlier S4 text.** It said that for a custom code "the primary subtag is passed on as before". That is incomplete and partly wrong:
+- a custom tag whose **primary subtag is a menu language** is mapped through the menu table (`zh-HK` → `zho`, or `chi` in MOV; `yue-HK` → `chi` in MOV);
+- MP4 writes ISO 639-2/**B** codes (`fre`, `ger`, `dut`) unchanged, although its language field is defined as ISO 639-2/T;
+- "dropped" meant **no language tag at all**: the raw field is 0x7FFF and it reads back as no language. It is not `und`.
+
+The earlier bullet is corrected in place.
+
+**Measured with FFmpeg 9.0.2** (17 representative codes, all accepted by `timeline.valid_language`; `test_r8_custom_language_codes_in_each_container`; "none" = no tag, raw 0x7FFF):
+
+| Custom code | Kind | MP4 (H.264, H.265) | MOV ProRes | WebM |
+|---|---|---|---|---|
+| `zh-HK`, `en-GB`, `es-419`, `pt-PT`, `fr-CA` | menu language + region | `zho`, `eng`, `spa`, `por`, `fra` | `chi`, `eng`, `spa`, `por`, `fra` | `zh`, `en`, `es`, `pt`, `fr` |
+| `yue-HK` | menu language + region | `yue` | `chi` | `yue` |
+| `ita`, `rus` | 3 letters, in the QuickTime table | as given | as given | as given |
+| `dut`, `ger` | ISO 639-2/B, in the QuickTime table | as given | as given | as given |
+| `fre` | ISO 639-2/B, not in the QuickTime table | `fre` | **none** | `fre` |
+| `fil`, `haw`, `nld` | 3 letters, not in the QuickTime table | as given | **none** | as given |
+| `sw`, `it` | 2 letters, not in the menu | **none** | **none** | as given |
+| `sr-Latn-RS` | 2 letters + script + region | **none** | **none** | `sr` |
+
+**Container limits for custom codes:**
+- **MP4:** a 2-letter code outside the menu gets no tag; 3-letter codes are kept as typed, including B codes.
+- **MOV:** only codes in FFmpeg's QuickTime table are kept; everything else gets no tag.
+- **No container keeps a script or region:** MP4 and MOV store 3 letters; WebM keeps the primary subtag (unchanged behaviour).
+- Mapping custom 2-letter codes to 3-letter codes would be a renderer change, so it was not made. It is listed as an open question.
+
+### Regression at `8260c98` (50)
+
+| Check | Result |
+|---|---|
+| Evidence suite `tests/m8_render_evidence.py` | exit 0, 161 passed, 0 failed (matrix 69/69, parity 10/10, fonts 82/82), 63.6 s |
+| Full pytest | **1770 passed, 0 failed**, 38 skipped (the usual environment-gated skips), 16 min 47 s |
+| Frontend | Vitest 457/457; `tsc -b` clean; oxlint `--deny-warnings` exit 0; `vite build` OK |
+| Browser: m8 parity | 9/9 |
+| Browser: m6 caption position | 41/41, 0 console errors |
+| Browser: m7 render flow | 53/53, 0 console errors |
+| Browser: m6 flow | 53/53, 0 console errors |
+
+The browser suites rewrite tracked screenshots; those were restored with `git checkout`. Kept: the regenerated `m8-render-evidence.json`, `m8-s4-r3-transitions-frame19.png` and `e2e-m8-parity-results.json`.
+
+**Not changed:**
+- `phase3/video-studio` (`96352a0`): nothing merged;
+- the renderer: no code change after `6061c0e`;
+- the ASR lock: no re-lock before 2026-12-25;
+- the Quick Preview audio loop-seam race (still excluded);
+- `Testing123.mp4`: not processed;
+- no Reels & Shorts or Phase 4 work;
+- no commit amended, rebased or force-pushed.
+
+**Review:** plan revision 7 (`3cc7bc2`), the gate commits 47–50 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
