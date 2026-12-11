@@ -65,6 +65,31 @@ def ensure_within(path: Path, base: Path) -> Path:
     return rp
 
 
+# Windows device names: "CON", "nul.txt" and "COM1.log" all open the device.
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+                   *(f"COM{c}" for c in "0123456789\u00b9\u00b2\u00b3"),
+                   *(f"LPT{c}" for c in "0123456789\u00b9\u00b2\u00b3")}
+
+
+def unsafe_segment(seg: str) -> bool:
+    """True if one path segment is not a plain file or folder name (M8 S1 F3/F4).
+
+    Refused: "", "." and ".."; a trailing dot or space (Windows drops them, so
+    "x.png." opens "x.png"); ":" (drive letters and NTFS streams such as
+    "x::$DATA"); a backslash; control characters; and the reserved device names.
+    """
+    if seg in ("", ".", "..") or seg != seg.rstrip(". "):
+        return True
+    if ":" in seg or "\\" in seg or any(ord(c) < 32 for c in seg):
+        return True
+    return seg.split(".")[0].rstrip(" ").upper() in _RESERVED_NAMES
+
+
+def unsafe_url_path(path: str) -> bool:
+    """True if any non-empty segment of a URL path (already percent-decoded) is unsafe."""
+    return any(unsafe_segment(seg) for seg in path.split("/") if seg)
+
+
 def relpath_for(path: Path) -> str:
     """Path relative to the data dir, with forward slashes (stored in DB)."""
     return Path(path).resolve().relative_to(config.data_dir().resolve()).as_posix()

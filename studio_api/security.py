@@ -34,6 +34,9 @@ def _origin_of(url: str) -> Optional[str]:
     return f"{p.scheme}://{p.netloc}".lower()
 
 
+_FILE_PREFIXES = ("/static/", "/studio/")
+
+
 def init_security(app: Flask) -> None:
     app.config.setdefault("WTF_CSRF_TIME_LIMIT", None)   # valid for the session
     app.config.setdefault("WTF_CSRF_SSL_STRICT", False)  # local http only
@@ -66,6 +69,17 @@ def init_security(app: Flask) -> None:
 
         if request.path.startswith(_PROTECTED_PREFIXES) and not current_user.is_authenticated:
             return jsonify({"ok": False, "error": "Login required"}), 401
+        return None
+
+    @app.before_request
+    def _refuse_file_path_aliases():
+        # /static/ and /studio/ serve files by name. On Windows "favicon.svg.",
+        # "favicon.svg " and "favicon.svg::$DATA" open favicon.svg, so a name
+        # that is not a plain file name answers 404 (M8 S1 F3; plan §6.3).
+        if request.path.startswith(_FILE_PREFIXES):
+            from .storage import unsafe_url_path
+            if unsafe_url_path(request.path):
+                return ("Not found", 404)
         return None
 
     @app.errorhandler(CSRFError)

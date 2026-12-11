@@ -597,18 +597,68 @@ def _leak(r) -> bool:
     return any(s in r.data for s in SENTINELS)
 
 
+# The exact answer of /studio/<path> when the frontend is not built (studio_api.init_studio).
+STUDIO_NOT_BUILT = (b"<h2>AI Kinz Studio is not built yet</h2>"
+                    b"<p>Run <code>npm install</code> and <code>npm run build</code> in "
+                    b"<code>frontend/</code>, then reload.</p>")
+
+
+def studio_answer_ok(r, spa_index) -> bool:
+    """/studio/<path> exception, accepted in the S1 review (F3): /studio serves the SPA shell
+    for deep links, so besides 400/404 the only acceptable answers are the exact index.html
+    bytes (build present) or the exact not-built 503 page (build absent). Any other file or
+    response is wrong."""
+    if r.status_code in (400, 404):
+        return True
+    if spa_index is not None:
+        return r.status_code == 200 and r.data == spa_index
+    return r.status_code == 503 and r.data == STUDIO_NOT_BUILT
+
+
 def test_shared_file_rules_are_contained(world):
+    """/static/ and /studio-assets/fonts/: 400/404 only. /studio/: 400/404, or the SPA shell
+    (studio_answer_ok). No traversal form or Windows alias of a real file is served (F3)."""
     from studio_api import STUDIO_DIST
-    a, ids = world["a"], world["ids"]
+    a = world["a"]
     spa_index = (STUDIO_DIST / "index.html").read_bytes() if (STUDIO_DIST / "index.html").exists() else None
     wrong = []
     for prefix in ("/static/", "/studio-assets/fonts/", "/studio/"):
         for bad in TRAVERSAL:
             r = safe_call(a.c, "GET", prefix + bad, follow_redirects=True)   # "//" → 308 to the merged path
-            spa = prefix == "/studio/" and r.status_code in (200, 503) and (
-                r.data == spa_index or b"not built yet" in r.data)
-            if _leak(r) or not (r.status_code in (400, 404) or spa):
+            ok = studio_answer_ok(r, spa_index) if prefix == "/studio/" else r.status_code in (400, 404)
+            if _leak(r) or not ok:
                 wrong.append((prefix + bad, r.status_code, r.data[:60]))
+    assert wrong == [], "\n".join(map(repr, wrong))
+
+
+def test_studio_answers_only_the_exact_not_built_page_without_a_build(world, monkeypatch, tmp_path):
+    """With no frontend build, /studio/<path> answers 400/404 or exactly the known 503 page."""
+    import studio_api
+    monkeypatch.setattr(studio_api, "STUDIO_DIST", tmp_path / "no-build")
+    a = world["a"]
+    wrong = []
+    for bad in TRAVERSAL + ["projects", "assets/index.js"]:
+        r = safe_call(a.c, "GET", "/studio/" + bad, follow_redirects=True)
+        if _leak(r) or not studio_answer_ok(r, None):
+            wrong.append(("/studio/" + bad, r.status_code, r.data[:60]))
+    assert wrong == [], "\n".join(map(repr, wrong))
+
+
+def test_missing_studio_assets_are_404_not_the_spa(world):
+    """A missing build asset under /studio/assets/ is a real 404, never the SPA fallback,
+    including Windows aliases of a real asset name."""
+    from studio_api import STUDIO_DIST
+    a = world["a"]
+    real = sorted(p.name for p in (STUDIO_DIST / "assets").glob("*.js"))[:1] if (STUDIO_DIST / "assets").is_dir() else []
+    names = ["missing-0000.js", "missing.css", "sub/missing.js", "../assets/missing.js"]
+    names += [f"{n}{suffix}" for n in real for suffix in (".", " ", "%20", "::$DATA")]
+    wrong = []
+    for n in names:
+        r = safe_call(a.c, "GET", "/studio/assets/" + n, follow_redirects=True)
+        if r.status_code != 404:
+            wrong.append(("/studio/assets/" + n, r.status_code, r.data[:60]))
+    if real:   # the control: the real asset itself is served
+        assert a.c.get("/studio/assets/" + real[0], base_url=BASE).status_code == 200
     assert wrong == [], "\n".join(map(repr, wrong))
 
 
