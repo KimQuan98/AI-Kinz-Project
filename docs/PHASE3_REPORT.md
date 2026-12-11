@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 accepted for review; R3/R4 amended in plan revision 7; the S4 gate passes under revision 7 (1770 passed, 0 failed) and awaits independent review** (sections "M8: S4 render correctness and parity", "M8: S4 owner decisions" and "M8: S4 final gate under plan revision 7"). S5–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 accepted for review; R3/R4 amended in plan revision 7; the S4 gate passes under revision 7 (1770 passed, 0 failed) and awaits independent review** (sections "M8: S4 render correctness and parity", "M8: S4 owner decisions" and "M8: S4 final gate under plan revision 7"). S5–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -6861,30 +6861,45 @@ The owner reviewed `8dfbb8f` on 2026-12-11 and decided:
 
 Nothing was amended, rebased or force-pushed. No renderer code changed after `6061c0e` (44).
 
-### distance: the spatial-order check (47)
+### distance: the spatial-order check (47; explanation corrected in 52–53)
 
-**How xfade's distance works.** It switches a pixel to B as soon as the pixel's A–B colour distance exceeds the remaining progress, and shows the other pixels as a dissolve. On the ramp pair (flat A, then a ramp from A's colour on the left to B's on the right), the distance rises from left to right. **The largest distances switch first**, so the switched blocks grow **from the right edge leftwards, in distance order**. This is the "left-to-right distance ordering" the owner asked for. It is verified in the direction the definition gives: from the largest distance towards the smallest.
+**How xfade's distance works.** It switches a pixel to B as soon as the pixel's A–B colour distance exceeds the remaining progress, and shows the other pixels as a dissolve. On the ramp pair (flat A, then a ramp from A's colour on the left to B's on the right), **the distance D increases from left to right**. The largest distances switch first, so the measured switched front **expands from the right edge towards the left, from larger distance to smaller distance**. The check verifies this order.
 
-**Why the earlier measures were not enough.** The low-distance left side also reaches "within 8 levels of B" under a plain dissolve, so the aggregate pure-B share grows for a dissolve too. Measured on the same pair, `fade` rises from 0.06 to 0.49.
+**Why the earlier measures were not enough.** The low-distance left side also comes within 8 levels of B under a plain fade or dissolve, so the aggregate pure-B share grows for those too. Measured on the same pair, `fade` rises from 0.06 to 0.49.
 
 **The check** (`_distance_order`; plan §10.1.1, distance check 4):
-- D = each 20 px block's A–B distance, the largest channel difference of the block means of A and B (here 5 to 155 levels; one ramp step = 10).
-- The **far half** is the blocks with D ≥ half the largest D (≥ 85). A dissolve cannot bring these within 8 levels of B inside the transition, so a pure-B block there was switched by the distance decision. Three conditions:
+- D = the A–B distance of each 20 px block: the largest channel difference between the A and B block means. Here it ranges from 5 to 155 levels; one ramp step = 10.
+- The **far half** is the blocks with D ≥ half the largest D (≥ 85). A block is **near B** ("pure B") when its mean is within 8 levels of B's.
+- **A near-B block alone does not prove a distance switch.** It does not show that xfade switched the block by the distance threshold: a dissolve also brings some far blocks near B late in the transition (the `dissolve` control: 0.07 of the far half at transition frame 9). (Corrected: the earlier text said a dissolve cannot do this.)
+- The distance transition is identified **only by the three conditions together**:
   - **(a) distance order:** in no frame is a far block pure B while a far block with a distance larger by more than one ramp step is not;
-  - **(b)** the far half is fully switched by transition frame 9;
-  - **(c) a moving front:** ≥ 2 frames show a partial switched set.
-- Kept from the proposal: ≥ 8 of 10, progress never falls by more than 0.05, no step above 0.35, and the pure-B share rising in ≥ 4 steps.
+  - **(b) final switch:** the far half is fully switched by transition frame 9;
+  - **(c) moving front:** at least 2 frames show a partial switched set.
+- What each condition rules out:
+  - (a) also holds when no far block is near B (a fade) and for a single cut. (b) and (c) reject those.
+  - (a) rejects near-B blocks that are not ordered by distance (a dissolve).
+- Kept from the proposal:
+  - ≥ 8 of 10 frames differ from both;
+  - progress never falls by more than 0.05;
+  - no step above 0.35;
+  - the pure-B share rising in ≥ 4 steps.
 
-**Measured:**
+**Measured** (unchanged between `6ed98b3` and the evidence run at `76003e6`):
 
-| Case | Far columns fully switched, transition frames 5–9 | Far share, frame 9 | (a) / (b) / (c) |
+| Case | Far columns fully switched, transition frames 5–9 | Far near-B share, frame 9 | (a) / (b) / (c) |
 |---|---|---|---|
 | **distance** | none → {14, 15} → {11–15} → {8–15} → {8–15} | 1.00 | pass / pass / pass (partial frames 6 and 7) |
-| control: fade | none in every frame | 0.00 | pass / **fail** / **fail** |
-| control: dissolve | none fully switched (random pixels) | 0.07 | **fail** / **fail** / **fail** |
+| control: fade | none in every frame (far near-B share 0 throughout) | 0.00 | **pass** / **fail** / **fail**, as asserted |
+| control: dissolve | none fully switched; 0.07 near B at frame 9, not in distance order | 0.07 | **fail** / fail / fail; (a) asserted |
 
-- distance also measured 8 of 10 frames differing from both, largest progress step 0.20, and pure-B share 0.06 (frames 0–5), 0.25, 0.50, 0.79, 1.00.
-- The two controls (`test_r3_distance_order_control_rejects_a_dissolve`) must fail the check, and they do.
+- distance also measured:
+  - 8 of 10 frames differing from both;
+  - largest progress step 0.20;
+  - pure-B share 0.06 (frames 0–5), then 0.25, 0.50, 0.79, 1.00.
+- Since commit 53, `test_r3_distance_order_control_rejects_a_dissolve` asserts each control per check:
+  - `dissolve`: `switched_blocks_in_distance_order` is False;
+  - `fade`: `switched_blocks_in_distance_order` is True, and `far_half_switched_by_last_frame` and `moving_front_ge_2_partial_frames` are False.
+  - The aggregate pure-B progression assertion and "check 4 fails" assertion are kept.
 - **Margin, disclosed:** (c) requires ≥ 2 partial frames, and exactly 2 are measured. Over the far half the distances span 85–155 levels, which the front crosses in about 2–3 of the 10 frames.
 
 ### The S4 gate under revision 7 (49)
@@ -6958,7 +6973,28 @@ The browser suites rewrite tracked screenshots; those were restored with `git ch
 - no Reels & Shorts or Phase 4 work;
 - no commit amended, rebased or force-pushed.
 
-**Review:** plan revision 7 (`3cc7bc2`), the gate commits 47–50 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
+### Correction pass after the gate review (52–54)
+
+The review of `8025c52` asked for two corrections:
+1. the distance explanation, because a dissolve does bring 0.07 of the far half near B;
+2. per-check assertions on the negative controls.
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/plan` | — | `8904fe0` | Plan revision 7 correction (documentation only): §10.1.1 distance checks 4–5 and the measured lines, status line, change log. Criteria, thresholds and measured values unchanged |
+| `m8/impl` | 52 | `8820299` | The corrected plan copied byte-for-byte (blob `9230feb3d345f9674a76a1bba0c50531e48a5ac8`); not merged |
+| `m8/impl` | 53 | `76003e6` | Controls asserted per check; `_distance_order` docstring corrected (tests only) |
+| `m8/impl` | 54 | this commit | This report (the distance subsection above, corrected in place; this subsection) and the regenerated evidence |
+
+The production distance checks and all thresholds are unchanged. No renderer code changed.
+
+| Command (from `video_editor/`) | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -p no:cacheprovider -q "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[distance]" "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[fade]" "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[dissolve]"` | 3 passed |
+| `.venv/Scripts/python tests/m8_render_evidence.py` (at `76003e6`) | exit 0: 161 passed, 0 failed (matrix 69/69, parity 10/10, fonts 82/82), 64.2 s; `m8-render-evidence.json` regenerated |
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (at `76003e6`) | 1770 passed, 0 failed, 38 skipped (all skips are opt-in model/media gates), exit 0, 999 s |
+
+**Review:** plan revision 7 (`3cc7bc2`, corrected in `8904fe0`), the gate commits 47–54 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

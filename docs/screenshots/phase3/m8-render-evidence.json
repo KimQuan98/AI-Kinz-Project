@@ -5,40 +5,40 @@
   "python": "3.12.10",
   "os": "Windows-11-10.0.26300-SP0",
   "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
-  "commit": "8260c98476fe6dced02e08bc16d540db06053de6",
-  "tracked_changes_uncommitted": true
+  "commit": "76003e68bfb91238f1fc12d53f8c3b8835a7a6d9",
+  "tracked_changes_uncommitted": false
  },
  "exit_code": 0,
- "run_time_s": 63.6,
+ "run_time_s": 64.2,
  "per_file": {
   "tests/test_render_matrix.py": {
    "passed": 69,
    "failed": 0,
-   "seconds": 42.1
+   "seconds": 42.2
   },
   "tests/test_render_parity.py": {
    "passed": 10,
    "failed": 0,
-   "seconds": 13.3
+   "seconds": 13.6
   },
   "tests/test_caption_fonts.py": {
    "passed": 82,
    "failed": 0,
-   "seconds": 1.6
+   "seconds": 1.7
   }
  },
  "tests": {
   "tests/test_render_matrix.py::test_r1_three_tracks_blend_as_alpha_within_3": {
    "outcome": "passed",
-   "seconds": 1.51
+   "seconds": 1.52
   },
   "tests/test_render_matrix.py::test_r2_top_track_wins_and_a_hidden_middle_track_adds_nothing": {
    "outcome": "passed",
-   "seconds": 1.78
+   "seconds": 1.76
   },
   "tests/test_render_matrix.py::test_r2_a_muted_audio_track_adds_nothing": {
    "outcome": "passed",
-   "seconds": 0.76
+   "seconds": 0.73
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fade]": {
    "outcome": "passed",
@@ -46,7 +46,7 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fadeblack]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[fadewhite]": {
    "outcome": "passed",
@@ -54,19 +54,19 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[dissolve]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.84
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipeleft]": {
    "outcome": "passed",
-   "seconds": 0.82
+   "seconds": 0.83
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wiperight]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.85
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipeup]": {
    "outcome": "passed",
-   "seconds": 0.83
+   "seconds": 0.85
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[wipedown]": {
    "outcome": "passed",
@@ -74,15 +74,15 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideleft]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.83
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideright]": {
    "outcome": "passed",
-   "seconds": 0.83
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slideup]": {
    "outcome": "passed",
-   "seconds": 0.86
+   "seconds": 0.8
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[slidedown]": {
    "outcome": "passed",
@@ -90,7 +90,7 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[circleopen]": {
    "outcome": "passed",
-   "seconds": 0.49
+   "seconds": 0.48
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[circleclose]": {
    "outcome": "passed",
@@ -98,7 +98,7 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[radial]": {
    "outcome": "passed",
-   "seconds": 0.43
+   "seconds": 0.42
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[smoothleft]": {
    "outcome": "passed",
@@ -106,23 +106,23 @@
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[smoothright]": {
    "outcome": "passed",
-   "seconds": 0.81
+   "seconds": 0.82
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[pixelize]": {
    "outcome": "passed",
-   "seconds": 0.84
+   "seconds": 0.81
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[zoomin]": {
    "outcome": "passed",
-   "seconds": 0.44
+   "seconds": 0.42
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[distance]": {
    "outcome": "passed",
-   "seconds": 0.48
+   "seconds": 0.45
   },
   "tests/test_render_matrix.py::test_r3_every_transition_between_two_flat_colours[hblur]": {
    "outcome": "passed",
-   "seconds": 0.89
+   "seconds": 0.88
   },
   "tests/test_render_matrix.py::test_r3_diagnostic_flat_pair_zoomin_and_distance[zoomin]": {
    "outcome": "passed",
@@ -130,35 +130,35 @@
   },
   "tests/test_render_matrix.py::test_r3_diagnostic_flat_pair_zoomin_and_distance[distance]": {
    "outcome": "passed",
-   "seconds": 0.46
+   "seconds": 0.45
   },
   "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[fade]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.37
   },
   "tests/test_render_matrix.py::test_r3_distance_order_control_rejects_a_dissolve[dissolve]": {
    "outcome": "passed",
-   "seconds": 0.34
+   "seconds": 0.37
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[cinematic]": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.38
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[vintage]": {
    "outcome": "passed",
-   "seconds": 0.38
+   "seconds": 0.4
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[bw]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.38
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[warm]": {
    "outcome": "passed",
-   "seconds": 0.38
+   "seconds": 0.4
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[cool]": {
    "outcome": "passed",
-   "seconds": 0.39
+   "seconds": 0.41
   },
   "tests/test_render_matrix.py::test_r4_each_look_matches_color_filter[vivid]": {
    "outcome": "passed",
@@ -170,31 +170,31 @@
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[brightness--1.0]": {
    "outcome": "passed",
-   "seconds": 0.35
+   "seconds": 0.36
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[brightness-1.0]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.35
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[contrast-0.0]": {
    "outcome": "passed",
-   "seconds": 0.36
+   "seconds": 0.35
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[contrast-3.0]": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.39
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[saturation-0.0]": {
    "outcome": "passed",
-   "seconds": 0.46
+   "seconds": 0.36
   },
   "tests/test_render_matrix.py::test_r4_colour_at_its_limits_matches_color_filter[saturation-3.0]": {
    "outcome": "passed",
-   "seconds": 0.39
+   "seconds": 0.36
   },
   "tests/test_render_matrix.py::test_r4_two_effects_follow_the_document_order": {
    "outcome": "passed",
-   "seconds": 0.76
+   "seconds": 0.77
   },
   "tests/test_render_matrix.py::test_r4_neutral_colorbalance_control_is_in_the_evidence": {
    "outcome": "passed",
@@ -218,39 +218,39 @@
   },
   "tests/test_render_matrix.py::test_s4f2_segments_cached_with_the_old_crop_graph_are_rendered_again": {
    "outcome": "passed",
-   "seconds": 0.71
+   "seconds": 0.95
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[scale_0.5]": {
    "outcome": "passed",
-   "seconds": 0.34
+   "seconds": 0.31
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[rotate_90]": {
    "outcome": "passed",
-   "seconds": 0.32
+   "seconds": 0.31
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[rotate_180]": {
    "outcome": "passed",
-   "seconds": 0.33
+   "seconds": 0.3
   },
   "tests/test_render_matrix.py::test_r5_marker_position_size_and_orientation[crop_left_half]": {
    "outcome": "passed",
-   "seconds": 0.32
+   "seconds": 0.3
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mp4_h264]": {
    "outcome": "passed",
-   "seconds": 0.71
+   "seconds": 0.68
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mp4_h265]": {
    "outcome": "passed",
-   "seconds": 0.72
+   "seconds": 0.68
   },
   "tests/test_render_matrix.py::test_r8_video_formats[webm_vp9]": {
    "outcome": "passed",
-   "seconds": 0.73
+   "seconds": 0.76
   },
   "tests/test_render_matrix.py::test_r8_video_formats[mov_prores]": {
    "outcome": "passed",
-   "seconds": 0.57
+   "seconds": 0.56
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[mp4_h264]": {
    "outcome": "passed",
@@ -262,7 +262,7 @@
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[mov_prores]": {
    "outcome": "passed",
-   "seconds": 0.3
+   "seconds": 0.27
   },
   "tests/test_render_matrix.py::test_r8_every_editor_language_keeps_a_subtitle_language_tag[webm_vp9]": {
    "outcome": "passed",
@@ -270,7 +270,7 @@
   },
   "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mp4_h264]": {
    "outcome": "passed",
-   "seconds": 0.25
+   "seconds": 0.24
   },
   "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mp4_h265]": {
    "outcome": "passed",
@@ -278,11 +278,11 @@
   },
   "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[mov_prores]": {
    "outcome": "passed",
-   "seconds": 0.25
+   "seconds": 0.23
   },
   "tests/test_render_matrix.py::test_r8_custom_language_codes_in_each_container[webm_vp9]": {
    "outcome": "passed",
-   "seconds": 0.24
+   "seconds": 0.23
   },
   "tests/test_render_matrix.py::test_r8_audio_only_formats[m4a]": {
    "outcome": "passed",
@@ -298,15 +298,15 @@
   },
   "tests/test_render_matrix.py::test_r8_gif": {
    "outcome": "passed",
-   "seconds": 4.04
+   "seconds": 4.12
   },
   "tests/test_render_matrix.py::test_r8_vertical_preset_with_a_landscape_source_in_cover": {
    "outcome": "passed",
-   "seconds": 1.91
+   "seconds": 1.87
   },
   "tests/test_render_parity.py::test_r6_exact_frames_at_3_59_50_of_a_4_hour_sequence[30]": {
    "outcome": "passed",
-   "seconds": 0.77
+   "seconds": 0.81
   },
   "tests/test_render_parity.py::test_r6_exact_frames_at_3_59_50_of_a_4_hour_sequence[29.97]": {
    "outcome": "passed",
@@ -314,35 +314,35 @@
   },
   "tests/test_render_parity.py::test_r7_flash_and_beep_within_one_frame_at_start_middle_end_and_after_speed": {
    "outcome": "passed",
-   "seconds": 2.04
+   "seconds": 2.07
   },
   "tests/test_render_parity.py::test_r9_rendered_preview_and_mp4_export_agree": {
    "outcome": "passed",
-   "seconds": 2.08
+   "seconds": 2.25
   },
   "tests/test_render_parity.py::test_r13_a_loud_mix_stays_under_the_limiter_in_every_format[off]": {
    "outcome": "passed",
-   "seconds": 1.24
+   "seconds": 1.21
   },
   "tests/test_render_parity.py::test_r13_a_loud_mix_stays_under_the_limiter_in_every_format[-14]": {
    "outcome": "passed",
-   "seconds": 1.53
+   "seconds": 1.52
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[loud]": {
    "outcome": "passed",
-   "seconds": 0.84
+   "seconds": 0.88
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[ordinary]": {
    "outcome": "passed",
-   "seconds": 1.16
+   "seconds": 1.14
   },
   "tests/test_render_parity.py::test_s4f3_minus14_lufs_from_loud_ordinary_and_quiet_mixes[quiet]": {
    "outcome": "passed",
-   "seconds": 1.16
+   "seconds": 1.15
   },
   "tests/test_render_parity.py::test_s4f3_headroom_gain_and_remeasurement_are_in_the_cache_keys": {
    "outcome": "passed",
-   "seconds": 1.7
+   "seconds": 1.76
   },
   "tests/test_caption_fonts.py::test_manifest_lists_the_24_files_with_matching_hashes": {
    "outcome": "passed",
@@ -350,7 +350,7 @@
   },
   "tests/test_caption_fonts.py::test_every_family_has_its_own_regular_and_bold_static_file": {
    "outcome": "passed",
-   "seconds": 0.14
+   "seconds": 0.17
   },
   "tests/test_caption_fonts.py::test_new_fonts_come_from_pinned_official_sources": {
    "outcome": "passed",
@@ -602,7 +602,7 @@
   },
   "tests/test_caption_fonts.py::test_a_changed_file_makes_captions_unavailable": {
    "outcome": "passed",
-   "seconds": 0.02
+   "seconds": 0.01
   },
   "tests/test_caption_fonts.py::test_families_must_equal_the_allow_list": {
    "outcome": "passed",
@@ -654,11 +654,11 @@
   },
   "tests/test_caption_fonts.py::test_font_manifest_api": {
    "outcome": "passed",
-   "seconds": 0.19
+   "seconds": 0.23
   },
   "tests/test_caption_fonts.py::test_capability_report_says_captions_are_available": {
    "outcome": "passed",
-   "seconds": 0.04
+   "seconds": 0.1
   },
   "tests/test_caption_fonts.py::test_ass_to_css_ratio_matches_the_font_metrics": {
    "outcome": "passed",
@@ -666,11 +666,11 @@
   },
   "tests/test_caption_fonts.py::test_burn_in_reads_the_caption_fonts_from_the_manifest_folder": {
    "outcome": "passed",
-   "seconds": 0.37
+   "seconds": 0.34
   },
   "tests/test_caption_fonts.py::test_burn_in_fallback_draws_the_noto_sans_sc_glyphs_not_tofu": {
    "outcome": "passed",
-   "seconds": 0.63
+   "seconds": 0.61
   }
  },
  "measured": {
