@@ -21,7 +21,7 @@ peak, which a 250 ms sample can miss), the peak PrivateUsage of the samples, the
 of the FFmpeg processes per sample, the prepare time.
 
 Seek (§9.4): each file is placed as one linked clip in its own sequence, the sequence opened in Quick
-preview at Zoom to Fit, and the ruler clicked at 20 positions (seed 12); the latency is each seeked
+preview at Zoom to Fit, and the ruler clicked at 20 positions over the clip (seed 12); the latency is each seeked
 event minus its seeking event on the preview's video element (the proxy). Gated: p95 <= 500 ms. Heap
 after opening (CDP, after a forced GC) is compared with P9 (<= 300 MB).
 Proxy check (review of S3, 2026-12-11): before the clicks the shown picture element must be playing from
@@ -61,6 +61,14 @@ FILES = (  # name, size, fps, minutes, video Mb/s
 THRESHOLDS = {"P12_server_peak_ws_bytes": GIB_1_5, "P12_seek_p95_ms": 500, "P9_heap_after_open_mb": 300}
 MB = 2 ** 20
 SEEKS_PER_FILE = 20
+
+
+def click_span(corner, ruler, clip, viewport_w):
+    """The x range of the ruler clicks: over the ruler, inside the viewport and over the clip (4 px in from each
+    edge). A click past the clip's end leaves no picture, so nothing to seek."""
+    x0 = max(corner["x"] + corner["width"], clip["x"]) + 4
+    x1 = min(ruler["x"] + ruler["width"], viewport_w, clip["x"] + clip["width"]) - 4
+    return x0, x1
 
 
 def seek_gate(seek):
@@ -212,7 +220,8 @@ def main():
                 src_before = page.evaluate(shown_src)
                 ruler = page.locator(".tl-ruler").bounding_box()
                 corner = page.locator(".tl-corner").bounding_box()
-                x0, x1 = corner["x"] + corner["width"] + 4, ruler["x"] + ruler["width"] - 4
+                x0, x1 = click_span(corner, ruler, page.locator('[data-clip="c_v0"]').bounding_box(),
+                                    page.viewport_size["width"])
                 y = ruler["y"] + ruler["height"] / 2
                 c0 = page.evaluate("() => ({ ...window.__m8.seekCount })")
                 page.wait_for_timeout(5000)
@@ -222,7 +231,7 @@ def main():
                               ".find((x) => x.style.visibility !== 'hidden' && x.currentSrc); return v ? v.currentTime : null }")
                 per_click = []
                 for _ in range(SEEKS_PER_FILE):
-                    x = rng.uniform(x0, min(x1, page.viewport_size["width"] - 4))
+                    x = rng.uniform(x0, x1)
                     before = page.evaluate(visible_ct)
                     page.evaluate("() => window.__m8.seekArm(20000)")
                     tc = page.evaluate("() => performance.now()")
