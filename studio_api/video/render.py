@@ -491,6 +491,18 @@ def join_segments(run: Run, segs: List[SegmentResult], work: Path, out: Path) ->
 # ── audio ──────────────────────────────────────────────────────────────────
 
 _LOUD_KEYS = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+# loudnorm's accepted range for measured_I and measured_thresh (FFmpeg: -99..0). S4-F3: a mix measuring above
+# it gets a headroom gain to the target and is measured again; the second pass uses that measurement.
+_LOUD_MAX = 0.0
+
+
+def needs_headroom(measured: dict) -> bool:
+    return measured["input_i"] > _LOUD_MAX or measured["input_thresh"] > _LOUD_MAX
+
+
+def headroom_gain_db(measured: dict, target: str) -> float:
+    """The gain that brings the measured integrated loudness to the target (a negative number)."""
+    return round(float(target) - measured["input_i"], 2)
 
 
 def parse_loudnorm(text: str) -> Optional[dict]:
@@ -598,34 +610,49 @@ def render_audio(run: Run, job: AudioJob, on_progress: Callable[[float, str], No
     target = job.doc["master"].get("loudness_target", "off")
     info = {"loudness_target": target, "notes": []}
     measured = None
+    pre_gain = 0.0
     lo, hi = span
     mid = lo + (hi - lo) * 0.5 if target != "off" else lo
-    if target != "off":
-        g1 = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, None, job.noise_floors)
+
+    def measure(gain: float, span_m: Tuple[float, float]) -> dict:
+        """loudnorm's first pass on the mix with this headroom gain, cached by the graph's key."""
+        g1 = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, None, job.noise_floors, gain)
         gk1 = _group_keys(job, g1)
         k1 = _audio_key(job, g1, "measure", gk1)
         mpath = job.cache / f"{k1}.loud.json"
         if mpath.exists():
-            measured = json.loads(mpath.read_text(encoding="utf-8"))
             _touch(mpath)
-        else:
-            if g1["groups"]:
-                on_progress(lo, "Mixing the audio in groups")
-            gf1 = _render_groups(run, job, g1, gk1, log, info)
-            for name, body in g1["sendcmd_scripts"].items():
-                (job.work / name).write_text(body, encoding="utf-8")
-            fs = job.work / "audio_measure.filter"
-            fs.write_text(g1["filter_script"], encoding="utf-8")
-            log_path = job.work / "loudnorm.log"
-            on_progress(lo, "Measuring loudness")
-            run([*job.threads, *_audio_inputs(g1, job.paths, gf1), "-/filter_complex", str(fs), "-map", "[out]",
-                 "-f", "null", "-"], duration_s=dur_s, span=(lo, mid), cwd=str(job.work), stderr_file=log_path)
-            measured = parse_loudnorm(log_path.read_text(encoding="utf-8", errors="replace"))
-            if measured is None:
-                raise RenderError("The loudness measurement gave no result.", code="loudness")
-            mpath.write_text(json.dumps(measured), encoding="utf-8")
+            return json.loads(mpath.read_text(encoding="utf-8"))
+        if g1["groups"]:
+            on_progress(span_m[0], "Mixing the audio in groups")
+        gf1 = _render_groups(run, job, g1, gk1, log, info)
+        for name, body in g1["sendcmd_scripts"].items():
+            (job.work / name).write_text(body, encoding="utf-8")
+        fs = job.work / "audio_measure.filter"
+        fs.write_text(g1["filter_script"], encoding="utf-8")
+        log_path = job.work / "loudnorm.log"
+        on_progress(span_m[0], "Measuring loudness")
+        run([*job.threads, *_audio_inputs(g1, job.paths, gf1), "-/filter_complex", str(fs), "-map", "[out]",
+             "-f", "null", "-"], duration_s=dur_s, span=span_m, cwd=str(job.work), stderr_file=log_path)
+        got = parse_loudnorm(log_path.read_text(encoding="utf-8", errors="replace"))
+        if got is None:
+            raise RenderError("The loudness measurement gave no result.", code="loudness")
+        mpath.write_text(json.dumps(got), encoding="utf-8")
+        return got
+
+    if target != "off":
+        measured = measure(0.0, (lo, mid))
+        info["first_measured"] = measured
+        if needs_headroom(measured):
+            pre_gain = headroom_gain_db(measured, target)
+            measured = measure(pre_gain, (mid, mid))
+            if needs_headroom(measured):
+                raise RenderError("The loudness measurement is out of range after the headroom gain.",
+                                  code="loudness")
+            log(f"audio loudness headroom gain {pre_gain} dB (first pass {info['first_measured']['input_i']} LUFS)")
         info["measured"] = measured
-    g = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, measured, job.noise_floors)
+    info["pre_gain_db"] = pre_gain
+    g = audiograph.build(job.doc, job.facts, job.rng_us, job.envelope, measured, job.noise_floors, pre_gain)
     info["notes"] = g["notes"]
     gk = _group_keys(job, g)
     info["groups"] = len(gk)

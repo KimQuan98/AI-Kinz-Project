@@ -143,7 +143,8 @@ def _heard(track, item, solo: bool) -> bool:
 
 
 def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelope: Optional[dict] = None,
-          loudness_measured: Optional[dict] = None, noise_floors: Optional[Dict[str, Optional[float]]] = None) -> dict:
+          loudness_measured: Optional[dict] = None, noise_floors: Optional[Dict[str, Optional[float]]] = None,
+          pre_gain_db: float = 0.0) -> dict:
     rate = doc["settings"]["sample_rate"]
     a_us, b_us = rng
     out_a, out_b = loops.n_of(a_us, rate), loops.n_of(b_us, rate)
@@ -289,6 +290,11 @@ def build(doc: dict, media_facts: Dict[str, Facts], rng: Tuple[int, int], envelo
          f"apad=whole_len={n_out}", f"atrim=start_sample={out_a}:end_sample={n_out}", "asetpts=PTS-STARTPTS"]
     target = doc["master"].get("loudness_target", "off")
     if target != "off":
+        if pre_gain_db:
+            # S4-F3: headroom before loudnorm for a mix that measures above loudnorm's range (render_audio
+            # measures again with this gain in place). Float, so no clipping; absent when 0 (graph unchanged).
+            m.append(f"volume={_lin(pre_gain_db)}:precision=float")
+            notes.append(f"loudness: headroom gain {_f(pre_gain_db, 2)} dB")
         ln = f"loudnorm=I={target}:TP={_f(LOUDNORM_TP, 1)}:LRA={LOUDNORM_LRA}"
         if loudness_measured:
             q = loudness_measured

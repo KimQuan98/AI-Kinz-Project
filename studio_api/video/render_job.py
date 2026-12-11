@@ -349,7 +349,8 @@ def produce(env: Env, doc: dict, settings: dict, files: Files, envelope: Optiona
                                         log=env.log)
         sound = "nothing is heard in this range" not in info["notes"]
         stats["audio"] = {k: info.get(k) for k in ("reused", "key", "samples", "measured", "loudness_target",
-                                                   "groups", "groups_reused", "groups_rendered", "groups_invalid")}
+                                                   "groups", "groups_reused", "groups_rendered", "groups_invalid",
+                                                   "first_measured", "pre_gain_db")}
     if env.cancelled():
         raise procs.JobCancelled()
     env.progress(91.0, "Writing the file")
