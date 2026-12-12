@@ -4,3 +4,5 @@
 *.ico binary
 *.bmp binary
 *.pdf binary
+# Vendored third-party files: keep the exact published bytes (hashes in static/vendor/SHA256SUMS)
+static/vendor/** -text
