@@ -1,0 +1,2932 @@
+{
+ "suite": "phase3_m8_full_flow",
+ "plan": "PHASE3_M8_PLAN revision 7 \u00a77.1, A1\u2013A9",
+ "commit": "77b8127",
+ "app_code_dirty": false,
+ "machine": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "python": "3.12.10"
+ },
+ "procedure": "tests/e2e/phase3_m8_full_flow.py --runs 3",
+ "runs": [
+  {
+   "run": 1,
+   "console_errors": [],
+   "foreign_requests": [
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    }
+   ],
+   "checks": {
+    "A1_upload_progress_reaches_100_for_every_file": true,
+    "A1_preview_copy_filmstrip_waveform_ready": true,
+    "A1_metadata_correct": true,
+    "A2_drag_move_snaps_to_the_clip_end": true,
+    "A2_saved_document_equals_the_expected_fixture": true,
+    "A2_one_revision_per_edit": true,
+    "A3_saved_cues_as_expected": true,
+    "A3_size_and_position_saved": true,
+    "A3_one_revision_per_edit": true,
+    "A4_saved_settings": true,
+    "A4_one_revision_per_edit": true,
+    "A4_browser_duck_envelope_equals_the_server": true,
+    "A5_pinned_revision_N": true,
+    "A5_frame_count": true,
+    "A5_frame_numbers_at_the_cut_and_around_the_transition_span": true,
+    "A5_transition_mixes_A_into_B_inside_the_span": true,
+    "A5_look_on_the_first_part_only": true,
+    "A5_caption_pixels_on_their_frames_only": true,
+    "A5_caption_placed_bottom_left": true,
+    "A5_sync_within_one_frame": true,
+    "A5_wav_loudness_within_1_lu": true,
+    "A5_music_lowered_under_the_speech": true,
+    "A5_full_decode_and_streams": true,
+    "A6_no_unsaved_changes_after_reload_and_sign_in": true,
+    "A6_timeline_equals_revision_N": true,
+    "A6_view_state_restored": true,
+    "A7_quick_preview_plays": true,
+    "A7_render_history_lists_both_exports_and_downloads_work": true,
+    "A8_edit_saved_as_revision_N_plus_1": true,
+    "A8_second_render_pins_revision_N_plus_1": true,
+    "A8_only_the_changed_segment_rendered": true,
+    "A8_edit_measured_on_its_cue_frames_only": true,
+    "A8_otherwise_the_same_frames_and_reused_segments_pixel_identical": true,
+    "A8_first_export_unchanged_sha256": true,
+    "A9_isolation_second_user_gets_404_for_every_id": true,
+    "A9_no_console_errors": true,
+    "A9_no_requests_to_other_hosts": false
+   },
+   "notes": {
+    "fixtures": {
+     "speech_text": "A quiet garden remembered a letter from home, before the rain began. My neighbour described the broken window. The city market welcomed a letter from home.",
+     "speech_words": 26
+    },
+    "upload_progress": {
+     "File 1 of 4": {
+      "samples": 30,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 2 of 4": {
+      "samples": 24,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 3 of 4": {
+      "samples": 98,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 4 of 4": {
+      "samples": 306,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     }
+    },
+    "media": {
+     "clip_a.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:51:58.132170Z",
+      "duration_s": 50.0,
+      "filename": "clip_a.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "4ec1439a003549b59b83e7fae7d07aef",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "role": "original",
+      "size_bytes": 184396,
+      "url": "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/file",
+      "width": 320
+     },
+     "clip_b.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:51:58.415175Z",
+      "duration_s": 50.0,
+      "filename": "clip_b.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "86b36bbea75844abb13b1b65c2beef47",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "role": "original",
+      "size_bytes": 183737,
+      "url": "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/file",
+      "width": 320
+     },
+     "speech.wav": {
+      "audio_channels": 1,
+      "created_at": "2026-12-12T05:51:59.550460Z",
+      "duration_s": 10.61,
+      "filename": "speech.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "6abdfc0277c94a998bac4f02830b51a0",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "role": "original",
+      "size_bytes": 1018158,
+      "url": "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/file",
+      "width": null
+     },
+     "music.wav": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:52:03.520205Z",
+      "duration_s": 20.0,
+      "filename": "music.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "ae6577deb12b49d5a5079851a8ee4099",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "role": "original",
+      "size_bytes": 3840044,
+      "url": "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/file",
+      "width": null
+     }
+    },
+    "derivatives_http": {
+     "clip_a.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "clip_b.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "speech.wav": {
+      "waveform": 200
+     },
+     "music.wav": {
+      "waveform": 200
+     }
+    },
+    "metadata_ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "pps_after_zoom_out": 11.85185185185185,
+    "b_drop_start_us": 51966667,
+    "arrange_saved": {
+     "t_v1": [
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [
+        {
+         "op": "look",
+         "params": {
+          "preset": "bw"
+         }
+        }
+       ],
+       "fit": "contain",
+       "id": "c_vr2cinf1",
+       "in_us": 0,
+       "link": "l_qlwch6cu",
+       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "opacity": 1.0,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_1qs6nn2t",
+       "in_us": 20000000,
+       "link": "l_8ni25qak",
+       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "opacity": 1.0,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_zpdd26mz",
+       "in_us": 2000000,
+       "link": "l_7vblolva",
+       "media_id": "86b36bbea75844abb13b1b65c2beef47",
+       "opacity": 1.0,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 0.8,
+        "x": 0.1,
+        "y": 0.0
+       },
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "fade"
+       }
+      }
+     ],
+     "t_a1": [
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_ga0dtwt8",
+       "in_us": 0,
+       "link": "l_qlwch6cu",
+       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "muted": false,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_rb9smr2u",
+       "in_us": 20000000,
+       "link": "l_8ni25qak",
+       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "muted": false,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_220vcjhp",
+       "in_us": 2000000,
+       "link": "l_7vblolva",
+       "media_id": "86b36bbea75844abb13b1b65c2beef47",
+       "muted": false,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "crossfade"
+       }
+      }
+     ]
+    },
+    "arrange_equal_detail": null,
+    "arrange_revisions": {
+     "before": 1,
+     "after": 13,
+     "commands": 12,
+     "timeline_puts": 12
+    },
+    "captions_saved": {
+     "cues": [
+      {
+       "end_us": 5000000,
+       "id": "q_cxm7s28k",
+       "start_us": 2000000,
+       "text": "First caption"
+      },
+      {
+       "end_us": 28000000,
+       "id": "q_vwz9id96",
+       "start_us": 24500000,
+       "text": "Second caption, edited"
+      },
+      {
+       "end_us": 68000000,
+       "id": "q_gd6xs6ku",
+       "start_us": 65000000,
+       "text": "Third caption"
+      }
+     ],
+     "style": {
+      "bold": false,
+      "box": false,
+      "box_color": "#000000",
+      "box_opacity": 0.6,
+      "color": "#FFFFFF",
+      "font": "Inter",
+      "margin_v": 60,
+      "max_chars_per_line": 42,
+      "outline": "#000000",
+      "outline_px": 3,
+      "pos": {
+       "anchor": 1,
+       "x": 0.05,
+       "y": 0.8333
+      },
+      "position": "bottom",
+      "size": 24
+     }
+    },
+    "duck_status_before_analysis": "needs_analysis",
+    "duck_needs": "Ducking needs the analysis of clip_a.mp4, speech.wav. Nothing is lowered until they are analysed.\nAnalyse 2 files",
+    "audio_saved": {
+     "music_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_4d4urnuc",
+      "in_us": 0,
+      "link": null,
+      "loop": {
+       "length_us": 90000000,
+       "phase_us": 0
+      },
+      "media_id": "ae6577deb12b49d5a5079851a8ee4099",
+      "muted": false,
+      "out_us": 20000000,
+      "speed": 1.0,
+      "start_us": 0,
+      "transition_in": null
+     },
+     "music_track_duck": {
+      "amount_db": 12.0,
+      "attack_ms": 20,
+      "release_ms": 400,
+      "under": "dialogue"
+     },
+     "dialogue_gain_db": -3.0,
+     "b_sound": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_220vcjhp",
+      "in_us": 2000000,
+      "link": "l_7vblolva",
+      "media_id": "86b36bbea75844abb13b1b65c2beef47",
+      "muted": true,
+      "out_us": 47000000,
+      "speed": 1.0,
+      "start_us": 45000000,
+      "transition_in": {
+       "duration_us": 333334,
+       "type": "crossfade"
+      }
+     },
+     "speech_track": {
+      "duck": null,
+      "gain_db": 0.0,
+      "id": "t_gaa4axl2",
+      "kind": "audio",
+      "locked": false,
+      "muted": false,
+      "name": "Audio 3",
+      "role": "dialogue",
+      "solo": false
+     },
+     "speech_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_zsg5vxyf",
+      "in_us": 0,
+      "link": null,
+      "media_id": "6abdfc0277c94a998bac4f02830b51a0",
+      "muted": false,
+      "out_us": 10610000,
+      "speed": 1.0,
+      "start_us": 60000000,
+      "transition_in": null
+     }
+    },
+    "duck_envelope": {
+     "status": "ready",
+     "kind": "sound",
+     "ranges_after_45s": [
+      [
+       60100000,
+       62300000
+      ],
+      [
+       62800000,
+       63900000
+      ],
+      [
+       64850000,
+       66750000
+      ],
+      [
+       67700000,
+       69750000
+      ]
+     ]
+    },
+    "export_captions_choice": "burn",
+    "export1": {
+     "mp4": {
+      "settings": {
+       "captions": "burn",
+       "format": "mp4_h264",
+       "loudness": "sequence",
+       "quality": "standard",
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).mp4",
+      "sha256": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+      "result": {
+       "audio": {
+        "first_measured": null,
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+        "loudness_target": "off",
+        "measured": null,
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "mp4_h264",
+       "frames": 2700,
+       "height": 360,
+       "output": {
+        "duration_s": 90.0,
+        "fps": 30.0,
+        "frames": 2700,
+        "height": 360,
+        "max_volume_db": -2.7,
+        "size_bytes": 2483407,
+        "width": 640
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "rendered": 3,
+       "reused": 0,
+       "segments": 3,
+       "sequence_name": "Flow cut",
+       "subtitles": 0,
+       "width": 640
+      }
+     },
+     "wav": {
+      "settings": {
+       "captions": "none",
+       "format": "wav",
+       "loudness": "-16",
+       "quality": null,
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).wav",
+      "sha256": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+      "result": {
+       "audio": {
+        "first_measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "6743b8f12e1601a1f800edd698a29747fb172f372b75a28c3021fe232fda8dd9",
+        "loudness_target": "-16",
+        "measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "wav",
+       "frames": 2700,
+       "output": {
+        "duration_s": 90.0,
+        "max_volume_db": -7.7,
+        "size_bytes": 17280078
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "sequence_name": "Flow cut",
+       "subtitles": 0
+      }
+     }
+    },
+    "frame_numbers": {
+     "at_split": [
+      [
+       1,
+       598
+      ],
+      [
+       1,
+       599
+      ],
+      [
+       1,
+       600
+      ],
+      [
+       1,
+       601
+      ]
+     ],
+     "before_span": [
+      [
+       1,
+       1343
+      ],
+      [
+       1,
+       1344
+      ]
+     ],
+     "after_span": [
+      [
+       2,
+       65
+      ],
+      [
+       2,
+       66
+      ]
+     ],
+     "a_mismatches": [],
+     "b_mismatches": []
+    },
+    "dissolve_red_minus_blue": {
+     "frames": [
+      1344,
+      1355
+     ],
+     "values": [
+      159.0,
+      159.0,
+      126.0,
+      96.0,
+      63.0,
+      34.0,
+      -2.0,
+      -32.0,
+      -64.0,
+      -95.0,
+      -128.0,
+      -158.0
+     ],
+     "span_frames_differing_from_both": 9
+    },
+    "look_pixels": {
+     "a_part1": [
+      65,
+      65,
+      65
+     ],
+     "a_part2": [
+      198,
+      38,
+      39
+     ]
+    },
+    "caption_frames": {
+     "on": 285,
+     "expected": 285,
+     "extra": [],
+     "missing": []
+    },
+    "caption_ink_x": [
+     34,
+     145
+    ],
+    "sync_offsets_ms": {
+     "n": 44,
+     "min": 5.21,
+     "max": 5.23
+    },
+    "wav_loudness": {
+     "integrated_lufs": -15.9,
+     "true_peak_dbtp": -7.7
+    },
+    "ducking_in_render": {
+     "inside_windows": 9,
+     "outside_windows": 130,
+     "depth_db": 12.0,
+     "amount_db": 12.0
+    },
+    "integrity": {
+     "mp4": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "video",
+        "h264",
+        640,
+        360,
+        null
+       ],
+       [
+        "audio",
+        "aac",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "top_atoms": [
+       "ftyp",
+       "moov",
+       "free",
+       "mdat"
+      ]
+     },
+     "wav": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "audio",
+        "pcm_s16le",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "header": {
+       "tag": "RIFF",
+       "file_size": 17280078,
+       "riff_size": 17280070,
+       "data_size": 17280000,
+       "data_offset": 78,
+       "riff_ok": true,
+       "data_ok": true
+      }
+     }
+    },
+    "persistence": {
+     "save_state_after_reload": "Saved \u00b7 rev 26",
+     "save_state_after_sign_in": "Saved \u00b7 rev 26",
+     "unload_dialogs": [],
+     "signed_out_redirect": true,
+     "view_before": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "view_after_reload": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_after_reload": 140
+    },
+    "view_restored": {
+     "stored": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_left": 140,
+     "b_clip_px": 533.328125,
+     "b_clip_px_expected": 533.3
+    },
+    "quick_preview": {
+     "timecode_before": "0:00:02:00 / 0:01:30:00",
+     "timecode_after": "0:00:03:18 / 0:01:30:00",
+     "master_meter": "-17",
+     "caption_overlay": [
+      "First caption"
+     ]
+    },
+    "history_downloads": {
+     "Flow cut (rev 26).wav": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+     "Flow cut (rev 26).mp4": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932"
+    },
+    "export2": {
+     "revision": 27,
+     "filename": "Flow cut (rev 27).mp4",
+     "result": {
+      "audio": {
+       "first_measured": null,
+       "groups": 0,
+       "groups_invalid": null,
+       "groups_rendered": null,
+       "groups_reused": null,
+       "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+       "loudness_target": "off",
+       "measured": null,
+       "pre_gain_db": 0.0,
+       "reused": true,
+       "samples": 4320000
+      },
+      "duration_us": 90000000,
+      "format": "mp4_h264",
+      "frames": 2700,
+      "height": 360,
+      "output": {
+       "duration_s": 90.0,
+       "fps": 30.0,
+       "frames": 2700,
+       "height": 360,
+       "max_volume_db": -2.7,
+       "size_bytes": 2484732,
+       "width": 640
+      },
+      "range": [
+       0,
+       2700
+      ],
+      "rendered": 1,
+      "reused": 2,
+      "segments": 3,
+      "sequence_name": "Flow cut",
+      "subtitles": 0,
+      "width": 640
+     }
+    },
+    "rerender_compare": {
+     "frames": [
+      2700,
+      2700
+     ],
+     "differing_frames": 90,
+     "differing_outside_segment_0": [],
+     "caption_band_changed_frames": [
+      60,
+      149,
+      90
+     ],
+     "cue_frames": [
+      60,
+      149,
+      90
+     ],
+     "segment_0_rest_min_psnr_db": 99.0
+    },
+    "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+    "isolation": {
+     "/api/v2/projects/bf26a7121af84c3ea4676befd755cc35": 404,
+     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538": 404,
+     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/revisions": 404,
+     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/revisions/26": 404,
+     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/renders": 404,
+     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/duck-envelope": 404,
+     "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/file": 404,
+     "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/file": 404,
+     "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/file": 404,
+     "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/file": 404,
+     "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/derivatives/waveform": 404,
+     "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/derivatives/waveform": 404,
+     "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/derivatives/waveform": 404,
+     "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/derivatives/waveform": 404,
+     "/api/v2/jobs/3bd8f6119752444eb2948b298f29c1c3": 404,
+     "/api/v2/jobs/b7fb1ee1adf74eab90a5cd976f5ca56e": 404,
+     "/api/v2/jobs/edfa5d3d49364b2cadaa0970364988a6": 404,
+     "/api/v2/media/69baf55462d648efbbc6f6a44e780106/file": 404,
+     "/api/v2/media/331fbacde7794eb88b64887de231138d/file": 404,
+     "/api/v2/media/80a60a52a25842ffb45ac7a612f3d7e7/file": 404
+    }
+   },
+   "timings_s": {
+    "setup": 3.2,
+    "1_upload": 7.0,
+    "2_arrange": 21.1,
+    "3_captions": 7.6,
+    "4_audio": 14.7,
+    "5_render": 39.1,
+    "6_reload_sign_in": 6.0,
+    "7_reopen": 2.1,
+    "8_render_again": 41.0,
+    "9_isolation": 1.6
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "passed": 36,
+   "total": 37,
+   "ok": false,
+   "run_time_s": 145.0
+  },
+  {
+   "run": 2,
+   "console_errors": [],
+   "foreign_requests": [
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    }
+   ],
+   "checks": {
+    "A1_upload_progress_reaches_100_for_every_file": true,
+    "A1_preview_copy_filmstrip_waveform_ready": true,
+    "A1_metadata_correct": true,
+    "A2_drag_move_snaps_to_the_clip_end": true,
+    "A2_saved_document_equals_the_expected_fixture": true,
+    "A2_one_revision_per_edit": true,
+    "A3_saved_cues_as_expected": true,
+    "A3_size_and_position_saved": true,
+    "A3_one_revision_per_edit": true,
+    "A4_saved_settings": true,
+    "A4_one_revision_per_edit": true,
+    "A4_browser_duck_envelope_equals_the_server": true,
+    "A5_pinned_revision_N": true,
+    "A5_frame_count": true,
+    "A5_frame_numbers_at_the_cut_and_around_the_transition_span": true,
+    "A5_transition_mixes_A_into_B_inside_the_span": true,
+    "A5_look_on_the_first_part_only": true,
+    "A5_caption_pixels_on_their_frames_only": true,
+    "A5_caption_placed_bottom_left": true,
+    "A5_sync_within_one_frame": true,
+    "A5_wav_loudness_within_1_lu": true,
+    "A5_music_lowered_under_the_speech": true,
+    "A5_full_decode_and_streams": true,
+    "A6_no_unsaved_changes_after_reload_and_sign_in": true,
+    "A6_timeline_equals_revision_N": true,
+    "A6_view_state_restored": true,
+    "A7_quick_preview_plays": true,
+    "A7_render_history_lists_both_exports_and_downloads_work": true,
+    "A8_edit_saved_as_revision_N_plus_1": true,
+    "A8_second_render_pins_revision_N_plus_1": true,
+    "A8_only_the_changed_segment_rendered": true,
+    "A8_edit_measured_on_its_cue_frames_only": true,
+    "A8_otherwise_the_same_frames_and_reused_segments_pixel_identical": true,
+    "A8_first_export_unchanged_sha256": true,
+    "A9_isolation_second_user_gets_404_for_every_id": true,
+    "A9_no_console_errors": true,
+    "A9_no_requests_to_other_hosts": false
+   },
+   "notes": {
+    "fixtures": {
+     "speech_text": "A quiet garden remembered a letter from home, before the rain began. My neighbour described the broken window. The city market welcomed a letter from home.",
+     "speech_words": 26
+    },
+    "upload_progress": {
+     "File 1 of 4": {
+      "samples": 75,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 2 of 4": {
+      "samples": 23,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 3 of 4": {
+      "samples": 96,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 4 of 4": {
+      "samples": 310,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     }
+    },
+    "media": {
+     "clip_a.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:54:23.529258Z",
+      "duration_s": 50.0,
+      "filename": "clip_a.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "a8dd5dfa587d4040b329c8168fef4c8b",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "f29f48e597e948898144fd5e43439840",
+      "role": "original",
+      "size_bytes": 184396,
+      "url": "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/file",
+      "width": 320
+     },
+     "clip_b.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:54:23.809082Z",
+      "duration_s": 50.0,
+      "filename": "clip_b.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "e632aba2da054604a3ae079175b6d6ae",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "f29f48e597e948898144fd5e43439840",
+      "role": "original",
+      "size_bytes": 183737,
+      "url": "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/file",
+      "width": 320
+     },
+     "speech.wav": {
+      "audio_channels": 1,
+      "created_at": "2026-12-12T05:54:24.934100Z",
+      "duration_s": 10.61,
+      "filename": "speech.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "5973c99338e34d9bae92031bc01557d0",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "f29f48e597e948898144fd5e43439840",
+      "role": "original",
+      "size_bytes": 1018158,
+      "url": "/api/v2/media/5973c99338e34d9bae92031bc01557d0/file",
+      "width": null
+     },
+     "music.wav": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:54:28.919162Z",
+      "duration_s": 20.0,
+      "filename": "music.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "86ca4935897e4854ba22d6754f518987",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "f29f48e597e948898144fd5e43439840",
+      "role": "original",
+      "size_bytes": 3840044,
+      "url": "/api/v2/media/86ca4935897e4854ba22d6754f518987/file",
+      "width": null
+     }
+    },
+    "derivatives_http": {
+     "clip_a.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "clip_b.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "speech.wav": {
+      "waveform": 200
+     },
+     "music.wav": {
+      "waveform": 200
+     }
+    },
+    "metadata_ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "pps_after_zoom_out": 11.85185185185185,
+    "b_drop_start_us": 51966667,
+    "arrange_saved": {
+     "t_v1": [
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [
+        {
+         "op": "look",
+         "params": {
+          "preset": "bw"
+         }
+        }
+       ],
+       "fit": "contain",
+       "id": "c_4c3jfjpi",
+       "in_us": 0,
+       "link": "l_mocngpu0",
+       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "opacity": 1.0,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_bxv97i86",
+       "in_us": 20000000,
+       "link": "l_uz9es26a",
+       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "opacity": 1.0,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_hhazhwte",
+       "in_us": 2000000,
+       "link": "l_0h44oq0d",
+       "media_id": "e632aba2da054604a3ae079175b6d6ae",
+       "opacity": 1.0,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 0.8,
+        "x": 0.1,
+        "y": 0.0
+       },
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "fade"
+       }
+      }
+     ],
+     "t_a1": [
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_lzkw9mjx",
+       "in_us": 0,
+       "link": "l_mocngpu0",
+       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "muted": false,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_snlkg3u1",
+       "in_us": 20000000,
+       "link": "l_uz9es26a",
+       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "muted": false,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_6rfiil1t",
+       "in_us": 2000000,
+       "link": "l_0h44oq0d",
+       "media_id": "e632aba2da054604a3ae079175b6d6ae",
+       "muted": false,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "crossfade"
+       }
+      }
+     ]
+    },
+    "arrange_equal_detail": null,
+    "arrange_revisions": {
+     "before": 1,
+     "after": 13,
+     "commands": 12,
+     "timeline_puts": 12
+    },
+    "captions_saved": {
+     "cues": [
+      {
+       "end_us": 5000000,
+       "id": "q_n8xm3hw6",
+       "start_us": 2000000,
+       "text": "First caption"
+      },
+      {
+       "end_us": 28000000,
+       "id": "q_j26r4x0r",
+       "start_us": 24500000,
+       "text": "Second caption, edited"
+      },
+      {
+       "end_us": 68000000,
+       "id": "q_8w401kef",
+       "start_us": 65000000,
+       "text": "Third caption"
+      }
+     ],
+     "style": {
+      "bold": false,
+      "box": false,
+      "box_color": "#000000",
+      "box_opacity": 0.6,
+      "color": "#FFFFFF",
+      "font": "Inter",
+      "margin_v": 60,
+      "max_chars_per_line": 42,
+      "outline": "#000000",
+      "outline_px": 3,
+      "pos": {
+       "anchor": 1,
+       "x": 0.05,
+       "y": 0.8333
+      },
+      "position": "bottom",
+      "size": 24
+     }
+    },
+    "duck_status_before_analysis": "needs_analysis",
+    "duck_needs": "Ducking needs the analysis of speech.wav, clip_a.mp4. Nothing is lowered until they are analysed.\nAnalyse 2 files",
+    "audio_saved": {
+     "music_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_52i910qc",
+      "in_us": 0,
+      "link": null,
+      "loop": {
+       "length_us": 90000000,
+       "phase_us": 0
+      },
+      "media_id": "86ca4935897e4854ba22d6754f518987",
+      "muted": false,
+      "out_us": 20000000,
+      "speed": 1.0,
+      "start_us": 0,
+      "transition_in": null
+     },
+     "music_track_duck": {
+      "amount_db": 12.0,
+      "attack_ms": 20,
+      "release_ms": 400,
+      "under": "dialogue"
+     },
+     "dialogue_gain_db": -3.0,
+     "b_sound": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_6rfiil1t",
+      "in_us": 2000000,
+      "link": "l_0h44oq0d",
+      "media_id": "e632aba2da054604a3ae079175b6d6ae",
+      "muted": true,
+      "out_us": 47000000,
+      "speed": 1.0,
+      "start_us": 45000000,
+      "transition_in": {
+       "duration_us": 333334,
+       "type": "crossfade"
+      }
+     },
+     "speech_track": {
+      "duck": null,
+      "gain_db": 0.0,
+      "id": "t_j9lsk8uf",
+      "kind": "audio",
+      "locked": false,
+      "muted": false,
+      "name": "Audio 3",
+      "role": "dialogue",
+      "solo": false
+     },
+     "speech_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_4pbxqp0h",
+      "in_us": 0,
+      "link": null,
+      "media_id": "5973c99338e34d9bae92031bc01557d0",
+      "muted": false,
+      "out_us": 10610000,
+      "speed": 1.0,
+      "start_us": 60000000,
+      "transition_in": null
+     }
+    },
+    "duck_envelope": {
+     "status": "ready",
+     "kind": "sound",
+     "ranges_after_45s": [
+      [
+       60100000,
+       62300000
+      ],
+      [
+       62800000,
+       63900000
+      ],
+      [
+       64850000,
+       66750000
+      ],
+      [
+       67700000,
+       69750000
+      ]
+     ]
+    },
+    "export_captions_choice": "burn",
+    "export1": {
+     "mp4": {
+      "settings": {
+       "captions": "burn",
+       "format": "mp4_h264",
+       "loudness": "sequence",
+       "quality": "standard",
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).mp4",
+      "sha256": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+      "result": {
+       "audio": {
+        "first_measured": null,
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+        "loudness_target": "off",
+        "measured": null,
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "mp4_h264",
+       "frames": 2700,
+       "height": 360,
+       "output": {
+        "duration_s": 90.0,
+        "fps": 30.0,
+        "frames": 2700,
+        "height": 360,
+        "max_volume_db": -2.7,
+        "size_bytes": 2483407,
+        "width": 640
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "rendered": 3,
+       "reused": 0,
+       "segments": 3,
+       "sequence_name": "Flow cut",
+       "subtitles": 0,
+       "width": 640
+      }
+     },
+     "wav": {
+      "settings": {
+       "captions": "none",
+       "format": "wav",
+       "loudness": "-16",
+       "quality": null,
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).wav",
+      "sha256": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+      "result": {
+       "audio": {
+        "first_measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "6743b8f12e1601a1f800edd698a29747fb172f372b75a28c3021fe232fda8dd9",
+        "loudness_target": "-16",
+        "measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "wav",
+       "frames": 2700,
+       "output": {
+        "duration_s": 90.0,
+        "max_volume_db": -7.7,
+        "size_bytes": 17280078
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "sequence_name": "Flow cut",
+       "subtitles": 0
+      }
+     }
+    },
+    "frame_numbers": {
+     "at_split": [
+      [
+       1,
+       598
+      ],
+      [
+       1,
+       599
+      ],
+      [
+       1,
+       600
+      ],
+      [
+       1,
+       601
+      ]
+     ],
+     "before_span": [
+      [
+       1,
+       1343
+      ],
+      [
+       1,
+       1344
+      ]
+     ],
+     "after_span": [
+      [
+       2,
+       65
+      ],
+      [
+       2,
+       66
+      ]
+     ],
+     "a_mismatches": [],
+     "b_mismatches": []
+    },
+    "dissolve_red_minus_blue": {
+     "frames": [
+      1344,
+      1355
+     ],
+     "values": [
+      159.0,
+      159.0,
+      126.0,
+      96.0,
+      63.0,
+      34.0,
+      -2.0,
+      -32.0,
+      -64.0,
+      -95.0,
+      -128.0,
+      -158.0
+     ],
+     "span_frames_differing_from_both": 9
+    },
+    "look_pixels": {
+     "a_part1": [
+      65,
+      65,
+      65
+     ],
+     "a_part2": [
+      198,
+      38,
+      39
+     ]
+    },
+    "caption_frames": {
+     "on": 285,
+     "expected": 285,
+     "extra": [],
+     "missing": []
+    },
+    "caption_ink_x": [
+     34,
+     145
+    ],
+    "sync_offsets_ms": {
+     "n": 44,
+     "min": 5.21,
+     "max": 5.23
+    },
+    "wav_loudness": {
+     "integrated_lufs": -15.9,
+     "true_peak_dbtp": -7.7
+    },
+    "ducking_in_render": {
+     "inside_windows": 9,
+     "outside_windows": 130,
+     "depth_db": 12.0,
+     "amount_db": 12.0
+    },
+    "integrity": {
+     "mp4": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "video",
+        "h264",
+        640,
+        360,
+        null
+       ],
+       [
+        "audio",
+        "aac",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "top_atoms": [
+       "ftyp",
+       "moov",
+       "free",
+       "mdat"
+      ]
+     },
+     "wav": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "audio",
+        "pcm_s16le",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "header": {
+       "tag": "RIFF",
+       "file_size": 17280078,
+       "riff_size": 17280070,
+       "data_size": 17280000,
+       "data_offset": 78,
+       "riff_ok": true,
+       "data_ok": true
+      }
+     }
+    },
+    "persistence": {
+     "save_state_after_reload": "Saved \u00b7 rev 26",
+     "save_state_after_sign_in": "Saved \u00b7 rev 26",
+     "unload_dialogs": [],
+     "signed_out_redirect": true,
+     "view_before": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "view_after_reload": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_after_reload": 140
+    },
+    "view_restored": {
+     "stored": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_left": 140,
+     "b_clip_px": 533.328125,
+     "b_clip_px_expected": 533.3
+    },
+    "quick_preview": {
+     "timecode_before": "0:00:02:00 / 0:01:30:00",
+     "timecode_after": "0:00:03:18 / 0:01:30:00",
+     "master_meter": "-17",
+     "caption_overlay": [
+      "First caption"
+     ]
+    },
+    "history_downloads": {
+     "Flow cut (rev 26).wav": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+     "Flow cut (rev 26).mp4": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932"
+    },
+    "export2": {
+     "revision": 27,
+     "filename": "Flow cut (rev 27).mp4",
+     "result": {
+      "audio": {
+       "first_measured": null,
+       "groups": 0,
+       "groups_invalid": null,
+       "groups_rendered": null,
+       "groups_reused": null,
+       "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+       "loudness_target": "off",
+       "measured": null,
+       "pre_gain_db": 0.0,
+       "reused": true,
+       "samples": 4320000
+      },
+      "duration_us": 90000000,
+      "format": "mp4_h264",
+      "frames": 2700,
+      "height": 360,
+      "output": {
+       "duration_s": 90.0,
+       "fps": 30.0,
+       "frames": 2700,
+       "height": 360,
+       "max_volume_db": -2.7,
+       "size_bytes": 2484732,
+       "width": 640
+      },
+      "range": [
+       0,
+       2700
+      ],
+      "rendered": 1,
+      "reused": 2,
+      "segments": 3,
+      "sequence_name": "Flow cut",
+      "subtitles": 0,
+      "width": 640
+     }
+    },
+    "rerender_compare": {
+     "frames": [
+      2700,
+      2700
+     ],
+     "differing_frames": 90,
+     "differing_outside_segment_0": [],
+     "caption_band_changed_frames": [
+      60,
+      149,
+      90
+     ],
+     "cue_frames": [
+      60,
+      149,
+      90
+     ],
+     "segment_0_rest_min_psnr_db": 99.0
+    },
+    "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+    "isolation": {
+     "/api/v2/projects/f29f48e597e948898144fd5e43439840": 404,
+     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012": 404,
+     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/revisions": 404,
+     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/revisions/26": 404,
+     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/renders": 404,
+     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/duck-envelope": 404,
+     "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/file": 404,
+     "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/file": 404,
+     "/api/v2/media/5973c99338e34d9bae92031bc01557d0/file": 404,
+     "/api/v2/media/86ca4935897e4854ba22d6754f518987/file": 404,
+     "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/derivatives/waveform": 404,
+     "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/derivatives/waveform": 404,
+     "/api/v2/media/5973c99338e34d9bae92031bc01557d0/derivatives/waveform": 404,
+     "/api/v2/media/86ca4935897e4854ba22d6754f518987/derivatives/waveform": 404,
+     "/api/v2/jobs/17057239fefb4ec4afb8fe9aa1e9746c": 404,
+     "/api/v2/jobs/57d2b428697b4e98bdc77b850e884160": 404,
+     "/api/v2/jobs/6760810b96fa4bdb8dea3bef009aa350": 404,
+     "/api/v2/media/316de5e31e834f72b3e7954842f367f9/file": 404,
+     "/api/v2/media/ba2566a073464393b2e0dcee176c0ab7/file": 404,
+     "/api/v2/media/aba3cef7f2604b05907b60d4d13e56b1/file": 404
+    }
+   },
+   "timings_s": {
+    "setup": 3.3,
+    "1_upload": 7.4,
+    "2_arrange": 20.9,
+    "3_captions": 7.5,
+    "4_audio": 14.4,
+    "5_render": 38.9,
+    "6_reload_sign_in": 5.9,
+    "7_reopen": 2.1,
+    "8_render_again": 40.6,
+    "9_isolation": 1.6
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "passed": 36,
+   "total": 37,
+   "ok": false,
+   "run_time_s": 144.4
+  },
+  {
+   "run": 3,
+   "console_errors": [],
+   "foreign_requests": [
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/register"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+     "page": "http://127.0.0.1:5087/login"
+    },
+    {
+     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+     "page": "http://127.0.0.1:5087/login"
+    }
+   ],
+   "checks": {
+    "A1_upload_progress_reaches_100_for_every_file": true,
+    "A1_preview_copy_filmstrip_waveform_ready": true,
+    "A1_metadata_correct": true,
+    "A2_drag_move_snaps_to_the_clip_end": true,
+    "A2_saved_document_equals_the_expected_fixture": true,
+    "A2_one_revision_per_edit": true,
+    "A3_saved_cues_as_expected": true,
+    "A3_size_and_position_saved": true,
+    "A3_one_revision_per_edit": true,
+    "A4_saved_settings": true,
+    "A4_one_revision_per_edit": true,
+    "A4_browser_duck_envelope_equals_the_server": true,
+    "A5_pinned_revision_N": true,
+    "A5_frame_count": true,
+    "A5_frame_numbers_at_the_cut_and_around_the_transition_span": true,
+    "A5_transition_mixes_A_into_B_inside_the_span": true,
+    "A5_look_on_the_first_part_only": true,
+    "A5_caption_pixels_on_their_frames_only": true,
+    "A5_caption_placed_bottom_left": true,
+    "A5_sync_within_one_frame": true,
+    "A5_wav_loudness_within_1_lu": true,
+    "A5_music_lowered_under_the_speech": true,
+    "A5_full_decode_and_streams": true,
+    "A6_no_unsaved_changes_after_reload_and_sign_in": true,
+    "A6_timeline_equals_revision_N": true,
+    "A6_view_state_restored": true,
+    "A7_quick_preview_plays": true,
+    "A7_render_history_lists_both_exports_and_downloads_work": true,
+    "A8_edit_saved_as_revision_N_plus_1": true,
+    "A8_second_render_pins_revision_N_plus_1": true,
+    "A8_only_the_changed_segment_rendered": true,
+    "A8_edit_measured_on_its_cue_frames_only": true,
+    "A8_otherwise_the_same_frames_and_reused_segments_pixel_identical": true,
+    "A8_first_export_unchanged_sha256": true,
+    "A9_isolation_second_user_gets_404_for_every_id": true,
+    "A9_no_console_errors": true,
+    "A9_no_requests_to_other_hosts": false
+   },
+   "notes": {
+    "fixtures": {
+     "speech_text": "A quiet garden remembered a letter from home, before the rain began. My neighbour described the broken window. The city market welcomed a letter from home.",
+     "speech_words": 26
+    },
+    "upload_progress": {
+     "File 1 of 4": {
+      "samples": 46,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 2 of 4": {
+      "samples": 25,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 3 of 4": {
+      "samples": 99,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     },
+     "File 4 of 4": {
+      "samples": 308,
+      "first": 0,
+      "max": 100,
+      "checking_seen": true,
+      "non_decreasing": true
+     }
+    },
+    "media": {
+     "clip_a.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:56:48.158516Z",
+      "duration_s": 50.0,
+      "filename": "clip_a.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "93841f56aa6e4d7782df0eebb44937d0",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "role": "original",
+      "size_bytes": 184396,
+      "url": "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/file",
+      "width": 320
+     },
+     "clip_b.mp4": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:56:48.449029Z",
+      "duration_s": 50.0,
+      "filename": "clip_b.mp4",
+      "has_audio": true,
+      "has_video": true,
+      "height": 180,
+      "id": "406de8cf61dc463e80800a38bc6d9317",
+      "media_type": "video",
+      "mime": "video/mp4",
+      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "role": "original",
+      "size_bytes": 183737,
+      "url": "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/file",
+      "width": 320
+     },
+     "speech.wav": {
+      "audio_channels": 1,
+      "created_at": "2026-12-12T05:56:49.583866Z",
+      "duration_s": 10.61,
+      "filename": "speech.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "ff57be03e08f457c8f53bb40700c8f8e",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "role": "original",
+      "size_bytes": 1018158,
+      "url": "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/file",
+      "width": null
+     },
+     "music.wav": {
+      "audio_channels": 2,
+      "created_at": "2026-12-12T05:56:53.561450Z",
+      "duration_s": 20.0,
+      "filename": "music.wav",
+      "has_audio": true,
+      "has_video": false,
+      "height": null,
+      "id": "5099350a18c34b51afaf7e5b9edfeac6",
+      "media_type": "audio",
+      "mime": "audio/wav",
+      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "role": "original",
+      "size_bytes": 3840044,
+      "url": "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/file",
+      "width": null
+     }
+    },
+    "derivatives_http": {
+     "clip_a.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "clip_b.mp4": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     },
+     "speech.wav": {
+      "waveform": 200
+     },
+     "music.wav": {
+      "waveform": 200
+     }
+    },
+    "metadata_ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "pps_after_zoom_out": 11.85185185185185,
+    "b_drop_start_us": 51966667,
+    "arrange_saved": {
+     "t_v1": [
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [
+        {
+         "op": "look",
+         "params": {
+          "preset": "bw"
+         }
+        }
+       ],
+       "fit": "contain",
+       "id": "c_853f6kax",
+       "in_us": 0,
+       "link": "l_ydv0y3kx",
+       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "opacity": 1.0,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_3u9q909g",
+       "in_us": 20000000,
+       "link": "l_nkegcxpv",
+       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "opacity": 1.0,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 1.0,
+        "x": 0.0,
+        "y": 0.0
+       },
+       "transition_in": null
+      },
+      {
+       "crop": {
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+       },
+       "effects": [],
+       "fit": "contain",
+       "id": "c_6takaum6",
+       "in_us": 2000000,
+       "link": "l_owz6lq4j",
+       "media_id": "406de8cf61dc463e80800a38bc6d9317",
+       "opacity": 1.0,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transform": {
+        "rotate": 0,
+        "scale": 0.8,
+        "x": 0.1,
+        "y": 0.0
+       },
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "fade"
+       }
+      }
+     ],
+     "t_a1": [
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_66v8wtn6",
+       "in_us": 0,
+       "link": "l_ydv0y3kx",
+       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "muted": false,
+       "out_us": 20000000,
+       "speed": 1.0,
+       "start_us": 0,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_469b9q8w",
+       "in_us": 20000000,
+       "link": "l_nkegcxpv",
+       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "muted": false,
+       "out_us": 45000000,
+       "speed": 1.0,
+       "start_us": 20000000,
+       "transition_in": null
+      },
+      {
+       "effects": [],
+       "fade_in_us": 0,
+       "fade_out_us": 0,
+       "gain_db": 0.0,
+       "id": "c_1h5l116s",
+       "in_us": 2000000,
+       "link": "l_owz6lq4j",
+       "media_id": "406de8cf61dc463e80800a38bc6d9317",
+       "muted": false,
+       "out_us": 47000000,
+       "speed": 1.0,
+       "start_us": 45000000,
+       "transition_in": {
+        "duration_us": 333334,
+        "type": "crossfade"
+       }
+      }
+     ]
+    },
+    "arrange_equal_detail": null,
+    "arrange_revisions": {
+     "before": 1,
+     "after": 13,
+     "commands": 12,
+     "timeline_puts": 12
+    },
+    "captions_saved": {
+     "cues": [
+      {
+       "end_us": 5000000,
+       "id": "q_lrtof4lc",
+       "start_us": 2000000,
+       "text": "First caption"
+      },
+      {
+       "end_us": 28000000,
+       "id": "q_nifa4swu",
+       "start_us": 24500000,
+       "text": "Second caption, edited"
+      },
+      {
+       "end_us": 68000000,
+       "id": "q_ybv60e8w",
+       "start_us": 65000000,
+       "text": "Third caption"
+      }
+     ],
+     "style": {
+      "bold": false,
+      "box": false,
+      "box_color": "#000000",
+      "box_opacity": 0.6,
+      "color": "#FFFFFF",
+      "font": "Inter",
+      "margin_v": 60,
+      "max_chars_per_line": 42,
+      "outline": "#000000",
+      "outline_px": 3,
+      "pos": {
+       "anchor": 1,
+       "x": 0.05,
+       "y": 0.8333
+      },
+      "position": "bottom",
+      "size": 24
+     }
+    },
+    "duck_status_before_analysis": "needs_analysis",
+    "duck_needs": "Ducking needs the analysis of clip_a.mp4, speech.wav. Nothing is lowered until they are analysed.\nAnalyse 2 files",
+    "audio_saved": {
+     "music_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_r59waveu",
+      "in_us": 0,
+      "link": null,
+      "loop": {
+       "length_us": 90000000,
+       "phase_us": 0
+      },
+      "media_id": "5099350a18c34b51afaf7e5b9edfeac6",
+      "muted": false,
+      "out_us": 20000000,
+      "speed": 1.0,
+      "start_us": 0,
+      "transition_in": null
+     },
+     "music_track_duck": {
+      "amount_db": 12.0,
+      "attack_ms": 20,
+      "release_ms": 400,
+      "under": "dialogue"
+     },
+     "dialogue_gain_db": -3.0,
+     "b_sound": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_1h5l116s",
+      "in_us": 2000000,
+      "link": "l_owz6lq4j",
+      "media_id": "406de8cf61dc463e80800a38bc6d9317",
+      "muted": true,
+      "out_us": 47000000,
+      "speed": 1.0,
+      "start_us": 45000000,
+      "transition_in": {
+       "duration_us": 333334,
+       "type": "crossfade"
+      }
+     },
+     "speech_track": {
+      "duck": null,
+      "gain_db": 0.0,
+      "id": "t_qaf0u05g",
+      "kind": "audio",
+      "locked": false,
+      "muted": false,
+      "name": "Audio 3",
+      "role": "dialogue",
+      "solo": false
+     },
+     "speech_item": {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_z9let3de",
+      "in_us": 0,
+      "link": null,
+      "media_id": "ff57be03e08f457c8f53bb40700c8f8e",
+      "muted": false,
+      "out_us": 10610000,
+      "speed": 1.0,
+      "start_us": 60000000,
+      "transition_in": null
+     }
+    },
+    "duck_envelope": {
+     "status": "ready",
+     "kind": "sound",
+     "ranges_after_45s": [
+      [
+       60100000,
+       62300000
+      ],
+      [
+       62800000,
+       63900000
+      ],
+      [
+       64850000,
+       66750000
+      ],
+      [
+       67700000,
+       69750000
+      ]
+     ]
+    },
+    "export_captions_choice": "burn",
+    "export1": {
+     "mp4": {
+      "settings": {
+       "captions": "burn",
+       "format": "mp4_h264",
+       "loudness": "sequence",
+       "quality": "standard",
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).mp4",
+      "sha256": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+      "result": {
+       "audio": {
+        "first_measured": null,
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+        "loudness_target": "off",
+        "measured": null,
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "mp4_h264",
+       "frames": 2700,
+       "height": 360,
+       "output": {
+        "duration_s": 90.0,
+        "fps": 30.0,
+        "frames": 2700,
+        "height": 360,
+        "max_volume_db": -2.7,
+        "size_bytes": 2483407,
+        "width": 640
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "rendered": 3,
+       "reused": 0,
+       "segments": 3,
+       "sequence_name": "Flow cut",
+       "subtitles": 0,
+       "width": 640
+      }
+     },
+     "wav": {
+      "settings": {
+       "captions": "none",
+       "format": "wav",
+       "loudness": "-16",
+       "quality": null,
+       "range": null,
+       "range_us": null,
+       "resolution": "sequence"
+      },
+      "revision": 26,
+      "filename": "Flow cut (rev 26).wav",
+      "sha256": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+      "result": {
+       "audio": {
+        "first_measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "groups": 0,
+        "groups_invalid": null,
+        "groups_rendered": null,
+        "groups_reused": null,
+        "key": "6743b8f12e1601a1f800edd698a29747fb172f372b75a28c3021fe232fda8dd9",
+        "loudness_target": "-16",
+        "measured": {
+         "input_i": -11.02,
+         "input_lra": 3.2,
+         "input_thresh": -21.02,
+         "input_tp": -2.68,
+         "target_offset": 0.22
+        },
+        "pre_gain_db": 0.0,
+        "reused": false,
+        "samples": 4320000
+       },
+       "duration_us": 90000000,
+       "format": "wav",
+       "frames": 2700,
+       "output": {
+        "duration_s": 90.0,
+        "max_volume_db": -7.7,
+        "size_bytes": 17280078
+       },
+       "range": [
+        0,
+        2700
+       ],
+       "sequence_name": "Flow cut",
+       "subtitles": 0
+      }
+     }
+    },
+    "frame_numbers": {
+     "at_split": [
+      [
+       1,
+       598
+      ],
+      [
+       1,
+       599
+      ],
+      [
+       1,
+       600
+      ],
+      [
+       1,
+       601
+      ]
+     ],
+     "before_span": [
+      [
+       1,
+       1343
+      ],
+      [
+       1,
+       1344
+      ]
+     ],
+     "after_span": [
+      [
+       2,
+       65
+      ],
+      [
+       2,
+       66
+      ]
+     ],
+     "a_mismatches": [],
+     "b_mismatches": []
+    },
+    "dissolve_red_minus_blue": {
+     "frames": [
+      1344,
+      1355
+     ],
+     "values": [
+      159.0,
+      159.0,
+      126.0,
+      96.0,
+      63.0,
+      34.0,
+      -2.0,
+      -32.0,
+      -64.0,
+      -95.0,
+      -128.0,
+      -158.0
+     ],
+     "span_frames_differing_from_both": 9
+    },
+    "look_pixels": {
+     "a_part1": [
+      65,
+      65,
+      65
+     ],
+     "a_part2": [
+      198,
+      38,
+      39
+     ]
+    },
+    "caption_frames": {
+     "on": 285,
+     "expected": 285,
+     "extra": [],
+     "missing": []
+    },
+    "caption_ink_x": [
+     34,
+     145
+    ],
+    "sync_offsets_ms": {
+     "n": 44,
+     "min": 5.21,
+     "max": 5.23
+    },
+    "wav_loudness": {
+     "integrated_lufs": -15.9,
+     "true_peak_dbtp": -7.7
+    },
+    "ducking_in_render": {
+     "inside_windows": 9,
+     "outside_windows": 130,
+     "depth_db": 12.0,
+     "amount_db": 12.0
+    },
+    "integrity": {
+     "mp4": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "video",
+        "h264",
+        640,
+        360,
+        null
+       ],
+       [
+        "audio",
+        "aac",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "top_atoms": [
+       "ftyp",
+       "moov",
+       "free",
+       "mdat"
+      ]
+     },
+     "wav": {
+      "full_decode_rc": 0,
+      "full_decode_output": "",
+      "streams": [
+       [
+        "audio",
+        "pcm_s16le",
+        null,
+        null,
+        48000
+       ]
+      ],
+      "header": {
+       "tag": "RIFF",
+       "file_size": 17280078,
+       "riff_size": 17280070,
+       "data_size": 17280000,
+       "data_offset": 78,
+       "riff_ok": true,
+       "data_ok": true
+      }
+     }
+    },
+    "persistence": {
+     "save_state_after_reload": "Saved \u00b7 rev 26",
+     "save_state_after_sign_in": "Saved \u00b7 rev 26",
+     "unload_dialogs": [],
+     "signed_out_redirect": true,
+     "view_before": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "view_after_reload": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_after_reload": 140
+    },
+    "view_restored": {
+     "stored": {
+      "pps": 11.85185185185185,
+      "scrollLeft": 140,
+      "scrollTop": 0
+     },
+     "scroll_left": 140,
+     "b_clip_px": 533.328125,
+     "b_clip_px_expected": 533.3
+    },
+    "quick_preview": {
+     "timecode_before": "0:00:02:00 / 0:01:30:00",
+     "timecode_after": "0:00:03:18 / 0:01:30:00",
+     "master_meter": "-15",
+     "caption_overlay": [
+      "First caption"
+     ]
+    },
+    "history_downloads": {
+     "Flow cut (rev 26).wav": "5b566aa687ded52f972b2afc236ff055c28484641c67dd882b659eadaf396a65",
+     "Flow cut (rev 26).mp4": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932"
+    },
+    "export2": {
+     "revision": 27,
+     "filename": "Flow cut (rev 27).mp4",
+     "result": {
+      "audio": {
+       "first_measured": null,
+       "groups": 0,
+       "groups_invalid": null,
+       "groups_rendered": null,
+       "groups_reused": null,
+       "key": "ffad0e87a88629743ca9ee0b25611ef447dc6bf754235676f8e9845dcda65baa",
+       "loudness_target": "off",
+       "measured": null,
+       "pre_gain_db": 0.0,
+       "reused": true,
+       "samples": 4320000
+      },
+      "duration_us": 90000000,
+      "format": "mp4_h264",
+      "frames": 2700,
+      "height": 360,
+      "output": {
+       "duration_s": 90.0,
+       "fps": 30.0,
+       "frames": 2700,
+       "height": 360,
+       "max_volume_db": -2.7,
+       "size_bytes": 2484732,
+       "width": 640
+      },
+      "range": [
+       0,
+       2700
+      ],
+      "rendered": 1,
+      "reused": 2,
+      "segments": 3,
+      "sequence_name": "Flow cut",
+      "subtitles": 0,
+      "width": 640
+     }
+    },
+    "rerender_compare": {
+     "frames": [
+      2700,
+      2700
+     ],
+     "differing_frames": 90,
+     "differing_outside_segment_0": [],
+     "caption_band_changed_frames": [
+      60,
+      149,
+      90
+     ],
+     "cue_frames": [
+      60,
+      149,
+      90
+     ],
+     "segment_0_rest_min_psnr_db": 99.0
+    },
+    "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
+    "isolation": {
+     "/api/v2/projects/97e6aa08167c46f1abc6ec8359388fda": 404,
+     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24": 404,
+     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/revisions": 404,
+     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/revisions/26": 404,
+     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/renders": 404,
+     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/duck-envelope": 404,
+     "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/file": 404,
+     "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/file": 404,
+     "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/file": 404,
+     "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/file": 404,
+     "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/derivatives/waveform": 404,
+     "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/derivatives/waveform": 404,
+     "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/derivatives/waveform": 404,
+     "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/derivatives/waveform": 404,
+     "/api/v2/jobs/9cc05ca23d164e86b8dfc42e89905b24": 404,
+     "/api/v2/jobs/776f5c2713d441208e3d76342678d100": 404,
+     "/api/v2/jobs/77e3d38e66094abd9084be556448e5de": 404,
+     "/api/v2/media/b67483396587476c85fdc4afd3a1982d/file": 404,
+     "/api/v2/media/a4ce6c6965384acdb0ad845437b6b93e/file": 404,
+     "/api/v2/media/a9056f4fa7a44458b5d9df28fc15c311/file": 404
+    }
+   },
+   "timings_s": {
+    "setup": 3.6,
+    "1_upload": 7.1,
+    "2_arrange": 21.0,
+    "3_captions": 7.5,
+    "4_audio": 14.4,
+    "5_render": 38.7,
+    "6_reload_sign_in": 6.6,
+    "7_reopen": 2.1,
+    "8_render_again": 41.2,
+    "9_isolation": 1.7
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "passed": 36,
+   "total": 37,
+   "ok": false,
+   "run_time_s": 145.7
+  }
+ ],
+ "consecutive_passing_runs": 0,
+ "all_runs_passed": false
+}

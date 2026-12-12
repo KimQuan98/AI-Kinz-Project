@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). **S4 (render correctness and parity): reviewed, not accepted. S4-F1 to S4-F3 accepted for review; R3/R4 amended in plan revision 7; the S4 gate passes under revision 7 (1770 passed, 0 failed) and awaits independent review** (sections "M8: S4 render correctness and parity", "M8: S4 owner decisions" and "M8: S4 final gate under plan revision 7"). S5–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). **S5 (the whole flow in the browser): implemented, A1–A8 pass, A9 fails on the sign-in pages' CDN requests (Q-S5-1); awaiting independent review, not accepted** (section "M8: S5 the whole Video Studio flow in the browser"). S6–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -6995,6 +6995,112 @@ The production distance checks and all thresholds are unchanged. No renderer cod
 | `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (at `76003e6`) | 1770 passed, 0 failed, 38 skipped (all skips are opt-in model/media gates), exit 0, 999 s |
 
 **Review:** plan revision 7 (`3cc7bc2`, corrected in `8904fe0`), the gate commits 47–54 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
+
+## M8: S5 the whole Video Studio flow in the browser (awaiting independent review; S5 not accepted)
+
+S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d785352`, `m8/impl` `3623f30`). S5 started from `3623f30`. It adds one browser suite and changes no application code, no accepted S4 work and no plan criterion.
+
+### Commits
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/impl` | 56 | `77b8127` | New `tests/e2e/phase3_m8_full_flow.py` (tests only) |
+| `m8/impl` | 57 | this commit | This section, `e2e-m8-flow-results.json` (three runs at `77b8127`), the `m8-s5-*.png` screenshots |
+
+### What the suite does (plan §7.1)
+
+Real Edge (159.0.4402.55, headless), the real server, real jobs. Generated fixtures only:
+- `clip_a.mp4` and `clip_b.mp4`: renderlib frame-numbered pattern clips, 50 s at 30 fps, 320 × 180. Their sound is a 20 ms 1 kHz beep at the start of every source second, which is the sync marker.
+- `speech.wav`: speechlib (Windows SAPI), 10.6 s.
+- `music.wav`: a steady 5 kHz tone, 20 s. It is narrow-band, so the beeps and the speech do not disturb the ducking measurement.
+- `captions.vtt`: three cues.
+
+The sequence is 640 × 360 at 30 fps and ends at 90 s. With the 60 s segment limit, the export has three segments: [0, 20 s) up to the split, [20 s, 80 s) and [80 s, 90 s).
+
+| Step | What the browser does | What is checked |
+|---|---|---|
+| 1 Upload | The four files through the file chooser, upload throttled to 1 MB/s so that every file reports progress | The progress bar reaches 100 % for every file, never falling; the preview copy, filmstrip and waveform are served (200); the probed metadata |
+| 2 Arrange | A and B dragged from the bin onto V1; B dragged until it snaps to A's end; A's Out, B's In and Out typed in the clip time fields; split at 20 s (Home, Shift+→ × 20, S); Cross dissolve, 10 frames, into B; look "Black and white" on A's first part; B's Scale 0.8 and Left / right 0.1 (slider keys, one key-up each) | The saved document equals the expected fixture. The fixture is hand-written, normalised by the server's own `validate_timeline` and compared as canonical JSON after the UI-made ids are renamed by position. 12 edits give 12 timeline PUTs and 12 revisions |
+| 3 Captions | Import the VTT; edit one cue's text and start time; Size 24; preset "Bottom left" | The saved cues (ids, times, texts), size and position; 5 revisions |
+| 4 Audio | Music dragged onto A2; "+ Audio" and the speech dragged onto it at 60 s; that track's role set to Dialogue; B's sound muted; Loop to fill; "Lower Music"; "Analyse 2 files"; Dialogue track volume −3 dB (fader keys) | The saved settings; 8 revisions; the browser's duck envelope (`window.__aikinzAudio`) equals `GET …/duck-envelope` |
+| 5 Render | Export manager: MP4 H.264 (captions burned in, the default), then WAV at −16 LUFS | See "Measured" below |
+| 6 Persistence | Reload; then a new browser context with this browser's stored view preferences but no cookies, which redirects to sign-in, and a new sign-in | "Saved · rev N" after both; no unload prompt |
+| 7 Reopen | Open the sequence; play Quick preview from 2 s with the Audio tab open; open the render history and click both download links | The timeline the page loaded equals revision N (`GET …/revisions/N`) and the step 4 document; zoom and scroll restored; time advances, the caption overlay shows the first cue, the master meter moves; the downloads have the step 5 SHA-256 |
+| 8 Render again | Edit the first cue's text (segment 0 only); MP4 again | See "Measured" below |
+| 9 Isolation | A second user | 404 for every id: the project, sequence, revisions, renders, duck envelope, the media files and waveforms, every job and every output (20 URLs) |
+
+**Two choices made by the suite, disclosed for the review:**
+- **"A new browser context" keeps this browser's stored view preferences.** The view state (zoom and scroll) is stored per browser in `localStorage` and is never a revision (`zoom.ts`). A context without it would test a different browser. The new context therefore gets the old context's `localStorage` origins and no cookies. The redirect to sign-in shows that the session is gone.
+- **"Otherwise frame-identical" (step 8) is checked as:**
+  - every frame shows the same source frame (decoded frame numbers);
+  - every pixel outside segment 0 is identical (the two reused segments).
+  Segment 0 is encoded again, so frames near the edit could differ by encoder noise. The measured minimum PSNR of segment 0's frames outside the cue is recorded. It is 99 (identical) in all three runs.
+
+### Measured (identical in all three runs)
+
+| Check | Result |
+|---|---|
+| Frame count | 2700 (90 s × 30) |
+| Frame numbers | A frames 0–1344 are A's frames 0–1344, with frames 599 and 600 continuous across the split; B frames 1355–2699 are B's frames 65–1409. Decoded inside B's placed rectangle (128, 36)–(640, 324) |
+| Dissolve [1345, 1355) | Red − blue in a patch: 159 at frame 1344, then 159, 126, 96, 63, 34, −2, −32, −64, −95, −128, then −158 at frame 1355. It never rises, and 9 of the 10 span frames differ from both A and B. Plan R3 for a dissolve asks for at least 8. The first span frame is still A, because xfade starts at progress 0 |
+| Look | A's first part grey (65, 65, 65); its second part red (198, 38, 39) |
+| Caption pixels | 285 frames with white ink in the bottom band = exactly the 285 frames of the three cues; no extra frame, none missing. Ink from x 34 to 145 (bottom left) |
+| Sync | 44 beeps against the frames that show their source second: +5.21 to +5.23 ms (limit ±33.3 ms) |
+| Loudness | WAV at −16 LUFS chosen: −15.9 LUFS (limit ±1 LU) |
+| Ducking in the WAV | The music is 12.0 dB lower under the speech than where nothing is heard (9 against 130 windows of 0.25 s); the setting is 12 dB (M6 tolerance ±1.5 dB) |
+| Integrity (§10.2) | MP4 and WAV: full decode `-xerror` exit 0 with no output. MP4: h264 640 × 360 and aac, moov before mdat. WAV: one pcm_s16le stream, no video |
+| Revision | Both exports pin revision 26, named "Flow cut (rev 26).mp4" |
+| Re-render | Revision 27: 3 segments, 1 rendered, 2 reused, audio reused. 90 frames differ from the first export: exactly frames 60–149, the edited cue's frames, all in the caption band. Every frame keeps its source frame. The first export's SHA-256 is unchanged |
+| Isolation | 20 of 20 URLs answer 404 |
+| Console errors | 0 in each run |
+| Run time | 144–146 s per run |
+
+### Gate result (A1–A9)
+
+| Row | Result |
+|---|---|
+| A1–A8 | **Pass** in all three runs (36 of 36 checks) |
+| A9 | **Fail.** 3 consecutive runs with no console errors, but **requests to other hosts in every run**. The plan allows none |
+
+**A9 failure:** `/login` and `/register` load four files from `cdn.jsdelivr.net`:
+- `bootstrap@5.3.3/dist/css/bootstrap.min.css`;
+- `bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js`;
+- `bootstrap-icons@1.11.3/font/bootstrap-icons.min.css`;
+- that font's `.woff2`.
+
+There are 28 requests per run. The Studio pages made none. `forgot_password.html` has the same links but is not on the flow.
+
+This was recorded before as pre-existing ("the old login and register pages load Bootstrap from a CDN", recorded earlier in this report). The flow signs in twice, so the A9 criterion catches it.
+
+The criterion was **not** relaxed. Per §4.0 the failing run is shown here, and the suite commit `77b8127` is the failing test. Removing the CDN from the sign-in templates changes the accepted baseline and adds third-party files, so it waits for the owner's decision (Q-S5-1 below).
+
+**Q-S5-1 (owner decision):** to make A9 pass, serve Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 from the app.
+- The files would be fetched once from the same pinned versions, checked against a recorded SHA-256, and committed with their MIT licences.
+- The four links in `login.html`, `register.html` and `forgot_password.html` would point to the local copies.
+- The page look is unchanged.
+- This is a separate fix commit, after which the three runs are repeated.
+
+The alternative is to keep the CDN and amend A9 to exclude the sign-in pages. That would be a plan amendment, and it is not proposed here.
+
+### Regression (§13.1)
+
+| Command (from `video_editor/`) | Result |
+|---|---|
+| `.venv/Scripts/python tests/e2e/phase3_m8_full_flow.py --runs 3` (at `77b8127`) | 3 runs, each 36/37; the one failure is A9 (above); exit 1 |
+| `npx tsc -b`, `npx oxlint --deny-warnings src`, `npx vitest run`, `npm run build` (in `frontend/`) | exit 0 / exit 0 / 457 passed (23 files) / built, no tracked file changed |
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (at `77b8127`) | 1770 passed, 0 failed, 38 skipped, exit 0, 1107 s. Skips are opt-in model and media gates: 20 `AIKINZ_TEST_ASR`, 12 `AIKINZ_TEST_SILERO`, 5 `AIKINZ_TEST_YUNET`, 1 `AIKINZ_M8_EVIDENCE` |
+| `.venv/Scripts/python tests/e2e/phase3_m3_flow.py` (at `77b8127`) | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_flow.py` (at `77b8127`) | 53/53, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_audio_flow.py` (at `77b8127`) | 25/25, 0 console errors, exit 0 (ducking depth 12.0 dB) |
+| `.venv/Scripts/python tests/e2e/phase3_m7_render_flow.py` (at `77b8127`) | 53/53, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/upload_progress_check.py` (at `77b8127`) | 6/6 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/m8_s3_quick_preview.py` (at `77b8127`) | 24/24 checks, 0 console errors, exit 0 |
+
+The browser suites overwrite tracked screenshots and result files. They were restored with `git checkout`; only the S5 files are committed.
+
+**Not changed:** the application code; the accepted S4 work; `m8/plan` (`d785352`); `phase3/video-studio` (`96352a0`); the ASR lock (no re-lock before 2026-12-25); the Quick Preview loop-seam race (still excluded). `Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+
+**Review:** S5 is submitted for independent review with A9 failing for the reason above. S5 is not accepted. S8, S6 and S7 have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
