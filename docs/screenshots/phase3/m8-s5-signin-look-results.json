@@ -1,0 +1,140 @@
+{
+  "before": "4ce409b",
+  "pages": {
+    "/login": {
+      "before": {
+        "requests": 7,
+        "foreign": [
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+          "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+          "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        ],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 61,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "after": {
+        "requests": 7,
+        "foreign": [],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 61,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "compare": {
+        "same_size": true,
+        "size": [
+          1280,
+          3576
+        ],
+        "differing_pixels": 0,
+        "bbox": null
+      }
+    },
+    "/register": {
+      "before": {
+        "requests": 6,
+        "foreign": [
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+          "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        ],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 16,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "after": {
+        "requests": 6,
+        "foreign": [],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 16,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "compare": {
+        "same_size": true,
+        "size": [
+          1280,
+          931
+        ],
+        "differing_pixels": 0,
+        "bbox": null
+      }
+    },
+    "/forgot-password": {
+      "before": {
+        "requests": 6,
+        "foreign": [
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+          "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
+          "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        ],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 1,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "after": {
+        "requests": 6,
+        "foreign": [],
+        "failed": [],
+        "console_errors": [],
+        "font": {
+          "icons": 1,
+          "loaded": true,
+          "family": "bootstrap-icons"
+        }
+      },
+      "compare": {
+        "same_size": true,
+        "size": [
+          1280,
+          800
+        ],
+        "differing_pixels": 0,
+        "bbox": null
+      }
+    }
+  },
+  "checks": {
+    "login_before_used_cdn": true,
+    "login_after_no_foreign_requests": true,
+    "login_after_no_failed_requests": true,
+    "login_after_no_console_errors": true,
+    "login_after_icon_font_loaded": true,
+    "login_pixel_identical": true,
+    "register_before_used_cdn": true,
+    "register_after_no_foreign_requests": true,
+    "register_after_no_failed_requests": true,
+    "register_after_no_console_errors": true,
+    "register_after_icon_font_loaded": true,
+    "register_pixel_identical": true,
+    "forgot-password_before_used_cdn": true,
+    "forgot-password_after_no_foreign_requests": true,
+    "forgot-password_after_no_failed_requests": true,
+    "forgot-password_after_no_console_errors": true,
+    "forgot-password_after_icon_font_loaded": true,
+    "forgot-password_pixel_identical": true
+  },
+  "browser": "159.0.4402.55",
+  "passed": 18,
+  "total": 18
+}

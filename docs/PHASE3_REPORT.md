@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). **S5 (the whole flow in the browser): implemented, A1–A8 pass, A9 fails on the sign-in pages' CDN requests (Q-S5-1); awaiting independent review, not accepted** (section "M8: S5 the whole Video Studio flow in the browser"). S6–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). **S5 (the whole flow in the browser): A9 corrected (Q-S5-1, `578d7e5`, Bootstrap served locally); A1–A9 pass in 3 consecutive runs; awaiting independent review, not accepted** (section "M8: S5 the whole Video Studio flow in the browser"). S6–S8 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -6996,7 +6996,7 @@ The production distance checks and all thresholds are unchanged. No renderer cod
 
 **Review:** plan revision 7 (`3cc7bc2`, corrected in `8904fe0`), the gate commits 47–54 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
 
-## M8: S5 the whole Video Studio flow in the browser (awaiting independent review; S5 not accepted)
+## M8: S5 the whole Video Studio flow in the browser (A9 corrected; awaiting independent review; S5 not accepted)
 
 S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d785352`, `m8/impl` `3623f30`). S5 started from `3623f30`. It adds one browser suite and changes no application code, no accepted S4 work and no plan criterion.
 
@@ -7005,7 +7005,9 @@ S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d78
 | Branch | # | Commit | What |
 |---|---|---|---|
 | `m8/impl` | 56 | `77b8127` | New `tests/e2e/phase3_m8_full_flow.py` (tests only) |
-| `m8/impl` | 57 | this commit | This section, `e2e-m8-flow-results.json` (three runs at `77b8127`), the `m8-s5-*.png` screenshots |
+| `m8/impl` | 57 | `4ce409b` | This section, `e2e-m8-flow-results.json` (three runs at `77b8127`), the `m8-s5-*.png` screenshots |
+| `m8/impl` | 58 | `578d7e5` | A9 correction (Q-S5-1): Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 served from `static/vendor/`; the three sign-in templates; `.gitattributes`; `tests/test_vendor_assets.py`; `tests/e2e/m8_s5_signin_look.py` |
+| `m8/impl` | 59 | this commit | The "A9 correction" subsection; `e2e-m8-flow-results.json` replaced by the three runs at `578d7e5`; the S5 screenshots from those runs; the sign-in page screenshots and `m8-s5-signin-look-results.json` |
 
 ### What the suite does (plan §7.1)
 
@@ -7036,7 +7038,7 @@ The sequence is 640 × 360 at 30 fps and ends at 90 s. With the 60 s segment lim
   - every pixel outside segment 0 is identical (the two reused segments).
   Segment 0 is encoded again, so frames near the edit could differ by encoder noise. The measured minimum PSNR of segment 0's frames outside the cue is recorded. It is 99 (identical) in all three runs.
 
-### Measured (identical in all three runs)
+### Measured (identical in all three runs, at `77b8127` and again at `578d7e5`)
 
 | Check | Result |
 |---|---|
@@ -7098,9 +7100,111 @@ The alternative is to keep the CDN and amend A9 to exclude the sign-in pages. Th
 
 The browser suites overwrite tracked screenshots and result files. They were restored with `git checkout`; only the S5 files are committed.
 
-**Not changed:** the application code; the accepted S4 work; `m8/plan` (`d785352`); `phase3/video-studio` (`96352a0`); the ASR lock (no re-lock before 2026-12-25); the Quick Preview loop-seam race (still excluded). `Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+### A9 correction (Q-S5-1)
 
-**Review:** S5 is submitted for independent review with A9 failing for the reason above. S5 is not accepted. S8, S6 and S7 have not started.
+The independent review confirmed A1–A8 and found the A9 failure valid under the unchanged revision 7 §7.1. It asked for the Q-S5-1 correction as a separate commit. A9 is unchanged.
+
+**Failing test first (§4.0).** `tests/test_vendor_assets.py` was written before the change. At `4ce409b` it fails 16 of 16:
+- the three pages fetch from other hosts;
+- they do not link the local files;
+- the local files, `SHA256SUMS` and the licences do not exist.
+
+After commit 58 it passes 16 of 16.
+
+**What commit 58 (`578d7e5`) changes:**
+- **`static/vendor/`**: bootstrap 5.3.3 and bootstrap-icons 1.11.3, fetched with `npm pack`.
+  - Each tarball's SHA-512 equals the registry's `dist.integrity`.
+  - The files are copied unchanged. From Bootstrap: `bootstrap.min.css`, `bootstrap.bundle.min.js` and their two source maps. From Bootstrap Icons: `bootstrap-icons.min.css` and its `woff2` and `woff` fonts.
+  - Each package's MIT `LICENSE` is included.
+  - `SHA256SUMS` covers every file, and a `README.md` gives the source, integrity and update steps.
+  - The five files the pages load were also downloaded from jsDelivr at the same URLs the templates used. They are byte-identical to the npm files.
+  - The Bootstrap folders are `css/` and `js/`, not `dist/`, because the repository's `.gitignore` ignores `dist/`.
+- **`.gitattributes`**: `static/vendor/** -text`. With `core.autocrlf=true` and `* text=auto`, git would otherwise change line endings in the CSS, JS and licence files at checkout. Every committed blob was checked against `SHA256SUMS`.
+- **Templates**: 7 links were changed and nothing else.
+  - `login.html`: 3 links, including `bootstrap.bundle.min.js`.
+  - `register.html`: 2 links.
+  - `forgot_password.html`: 2 links.
+  - No `cdn.jsdelivr.net` reference is left in the app.
+- **`tests/test_vendor_assets.py`** (16 tests):
+  - nothing on the three pages is fetched from another host (link, script, img and the other fetching tags, plus `url()` and `@import`);
+  - each served file matches the SHA-256 recorded in the test and in `SHA256SUMS`;
+  - the icon font's `url()`s resolve;
+  - both licences are present.
+- **`tests/e2e/m8_s5_signin_look.py`**: the page appearance check, below.
+
+The first submission above said "four links" and "the font's `.woff2`". The exact count is 7 links in the three templates. The `.woff2` is loaded through the icons CSS, not linked directly.
+
+**Same look.** `m8_s5_signin_look.py` starts two servers:
+- one from a git worktree of `4ce409b`, which uses the CDN;
+- one from the corrected tree.
+
+It opens `/login`, `/register` and `/forgot-password` in each, with a 1280 × 800 viewport, reduced motion and full-page screenshots. Result: 18 of 18 checks pass.
+
+| Page | Before used the CDN | After: requests to other hosts | Icon font loaded (icons on the page) | Pixels that differ |
+|---|---|---|---|---|
+| `/login` (1280 × 3576) | yes | 0 | yes (61) | 0 |
+| `/register` (1280 × 931) | yes | 0 | yes (16) | 0 |
+| `/forgot-password` (1280 × 800) | yes | 0 | yes (1) | 0 |
+
+There are no failed requests and no console errors on the corrected pages. A control with one pixel changed by 1 counts 1 differing pixel. Screenshots: `m8-s5-signin-login.png`, `m8-s5-signin-register.png` and `m8-s5-signin-forgot-password.png`. Results: `m8-s5-signin-look-results.json`.
+
+**S5 again at `578d7e5`** (`.venv/Scripts/python tests/e2e/phase3_m8_full_flow.py --runs 3`):
+
+| Run | Checks | Time |
+|---|---|---|
+| 1 | 37/37 | 160.3 s |
+| 2 | 37/37 | 154.9 s |
+| 3 | 37/37 | 153.0 s |
+
+The suite exits 0, with 3 consecutive passing runs, 0 requests to other hosts and 0 console errors in each run.
+
+The values in "Measured" above are unchanged. The new results JSON was compared field by field with the one at `4ce409b`. The only differences are:
+- ids, hashes and timestamps;
+- run times;
+- the number of upload-progress samples;
+- the A9 result and the removed CDN requests;
+- the order of two file names in the ducking hint.
+
+| Row | Result at `578d7e5` |
+|---|---|
+| A1–A8 | **Pass** in all three runs |
+| A9 | **Pass**: 3 consecutive runs, no console errors, no requests to other hosts |
+
+### Regression after the correction (§13.1)
+
+| Command (from `video_editor/`) | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -p no:cacheprovider -q tests/test_vendor_assets.py` | at `4ce409b` with the test added: 16 failed; at `578d7e5`: 16 passed |
+| `.venv/Scripts/python tests/e2e/m8_s5_signin_look.py --before 4ce409b` | 18/18, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m8_full_flow.py --runs 3` | 3 × 37/37, exit 0 |
+| `npx tsc -b`, `npx oxlint --deny-warnings src`, `npx vitest run`, `npm run build` (in `frontend/`) | exit 0 / exit 0 / 457 passed (23 files) / built, no tracked file changed |
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (at `578d7e5`) | 1786 passed, 0 failed, 38 skipped, exit 0, 1135 s. 1786 is 1770 plus the 16 new tests. The skips are the same opt-in gates: 20 `AIKINZ_TEST_ASR`, 12 `AIKINZ_TEST_SILERO`, 5 `AIKINZ_TEST_YUNET`, 1 `AIKINZ_M8_EVIDENCE` |
+| `.venv/Scripts/python tests/e2e/phase3_m3_flow.py` (at `578d7e5`) | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_flow.py` (at `578d7e5`) | First run: 52/53, exit 1. The failing check was `box_selects_3_clips_on_2_tracks` (see below). Three more runs of the unmodified suite: 53/53 each, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_audio_flow.py` (at `578d7e5`) | 25/25, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m7_render_flow.py` (at `578d7e5`) | 53/53, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/upload_progress_check.py` (at `578d7e5`) | 6/6 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/m8_s3_quick_preview.py` (at `578d7e5`) | 24/24 checks, 0 console errors, exit 0 |
+
+As before, the tracked screenshots and result files that the older browser suites overwrite were restored with `git checkout`. Only the S5 files are committed.
+
+**The one M6 failure, disclosed.** In the first run after the correction, `phase3_m6_flow.py` failed `box_selects_3_clips_on_2_tracks` once. That check requires four things:
+- the drag rectangle (`.tl-box`) exists during the drag;
+- the selection is `c_t`, `c_v1`, `c_v2`;
+- the timecode is unchanged;
+- "3 clips selected" was announced.
+
+The recorded selection was correct (`notes.box.first` = `['c_t', 'c_v1', 'c_v2']`). The screenshot shows 3 clips selected and the playhead still at 0:00:00:00. So one of the other three parts failed, and the suite does not record which.
+
+A copy of the suite was run three times in a scratch folder. It was changed only to print each part of this check, and it wrote nothing into the repository. All three runs passed, with every part true. The order of the two announcements ("Playhead 0:00:00:00" and "3 clips selected") varied between runs. The check does not depend on that order.
+
+The unmodified suite then passed 53/53 three times in a row.
+
+The correction changes only the sign-in templates, `static/vendor/` and `.gitattributes`. The suite signs in through `/login`, but the box-selection step runs later in the editor, which loads none of these files. This is recorded as an intermittent failure of an accepted M6 check, with its cause not identified. It is not related to the correction, as far as the evidence shows. The suite and its criteria were not changed.
+
+**Not changed:** the application code apart from the A9 correction (the three sign-in templates and the new `static/vendor/`); the accepted S4 work; `m8/plan` (`d785352`); `phase3/video-studio` (`96352a0`); the ASR lock (no re-lock before 2026-12-25); the Quick Preview loop-seam race (still excluded). `Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+
+**Review:** S5 was first submitted with A9 failing (above). The independent review asked for the Q-S5-1 correction. After it, A1–A9 pass in three consecutive runs. S5 is resubmitted for independent review and is not accepted. S8, S6 and S7 have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

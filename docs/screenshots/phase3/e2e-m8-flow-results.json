@@ -1,7 +1,7 @@
 {
  "suite": "phase3_m8_full_flow",
  "plan": "PHASE3_M8_PLAN revision 7 \u00a77.1, A1\u2013A9",
- "commit": "77b8127",
+ "commit": "578d7e5",
  "app_code_dirty": false,
  "machine": {
   "os": "Windows-11-10.0.26300-SP0",
@@ -13,120 +13,7 @@
   {
    "run": 1,
    "console_errors": [],
-   "foreign_requests": [
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    }
-   ],
+   "foreign_requests": [],
    "checks": {
     "A1_upload_progress_reaches_100_for_every_file": true,
     "A1_preview_copy_filmstrip_waveform_ready": true,
@@ -164,7 +51,7 @@
     "A8_first_export_unchanged_sha256": true,
     "A9_isolation_second_user_gets_404_for_every_id": true,
     "A9_no_console_errors": true,
-    "A9_no_requests_to_other_hosts": false
+    "A9_no_requests_to_other_hosts": true
    },
    "notes": {
     "fixtures": {
@@ -173,28 +60,28 @@
     },
     "upload_progress": {
      "File 1 of 4": {
-      "samples": 30,
+      "samples": 39,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 2 of 4": {
-      "samples": 24,
+      "samples": 25,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 3 of 4": {
-      "samples": 98,
+      "samples": 100,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 4 of 4": {
-      "samples": 306,
+      "samples": 309,
       "first": 0,
       "max": 100,
       "checking_seen": true,
@@ -204,70 +91,70 @@
     "media": {
      "clip_a.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:51:58.132170Z",
+      "created_at": "2026-12-12T06:37:09.861777Z",
       "duration_s": 50.0,
       "filename": "clip_a.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "4ec1439a003549b59b83e7fae7d07aef",
+      "id": "45e2ad3b02bf47ebb49b115303c99257",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "project_id": "cc55bdc20b1647c083f764447caaf854",
       "role": "original",
       "size_bytes": 184396,
-      "url": "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/file",
+      "url": "/api/v2/media/45e2ad3b02bf47ebb49b115303c99257/file",
       "width": 320
      },
      "clip_b.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:51:58.415175Z",
+      "created_at": "2026-12-12T06:37:10.157589Z",
       "duration_s": 50.0,
       "filename": "clip_b.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "86b36bbea75844abb13b1b65c2beef47",
+      "id": "e0265fe9bc1f41958712009a0a3bb31a",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "project_id": "cc55bdc20b1647c083f764447caaf854",
       "role": "original",
       "size_bytes": 183737,
-      "url": "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/file",
+      "url": "/api/v2/media/e0265fe9bc1f41958712009a0a3bb31a/file",
       "width": 320
      },
      "speech.wav": {
       "audio_channels": 1,
-      "created_at": "2026-12-12T05:51:59.550460Z",
+      "created_at": "2026-12-12T06:37:11.302499Z",
       "duration_s": 10.61,
       "filename": "speech.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "6abdfc0277c94a998bac4f02830b51a0",
+      "id": "b435fd3c7bba4e1585c70deed782b74e",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "project_id": "cc55bdc20b1647c083f764447caaf854",
       "role": "original",
       "size_bytes": 1018158,
-      "url": "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/file",
+      "url": "/api/v2/media/b435fd3c7bba4e1585c70deed782b74e/file",
       "width": null
      },
      "music.wav": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:52:03.520205Z",
+      "created_at": "2026-12-12T06:37:15.304895Z",
       "duration_s": 20.0,
       "filename": "music.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "ae6577deb12b49d5a5079851a8ee4099",
+      "id": "8eea8f2784084b57b8162299ac90627c",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "bf26a7121af84c3ea4676befd755cc35",
+      "project_id": "cc55bdc20b1647c083f764447caaf854",
       "role": "original",
       "size_bytes": 3840044,
-      "url": "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/file",
+      "url": "/api/v2/media/8eea8f2784084b57b8162299ac90627c/file",
       "width": null
      }
     },
@@ -315,10 +202,10 @@
         }
        ],
        "fit": "contain",
-       "id": "c_vr2cinf1",
+       "id": "c_3yovqyo5",
        "in_us": 0,
-       "link": "l_qlwch6cu",
-       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "link": "l_vpuujqtv",
+       "media_id": "45e2ad3b02bf47ebb49b115303c99257",
        "opacity": 1.0,
        "out_us": 20000000,
        "speed": 1.0,
@@ -340,10 +227,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_1qs6nn2t",
+       "id": "c_eq4nolt3",
        "in_us": 20000000,
-       "link": "l_8ni25qak",
-       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "link": "l_602ahrm3",
+       "media_id": "45e2ad3b02bf47ebb49b115303c99257",
        "opacity": 1.0,
        "out_us": 45000000,
        "speed": 1.0,
@@ -365,10 +252,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_zpdd26mz",
+       "id": "c_y3qc4yq8",
        "in_us": 2000000,
-       "link": "l_7vblolva",
-       "media_id": "86b36bbea75844abb13b1b65c2beef47",
+       "link": "l_fntg8uxe",
+       "media_id": "e0265fe9bc1f41958712009a0a3bb31a",
        "opacity": 1.0,
        "out_us": 47000000,
        "speed": 1.0,
@@ -391,10 +278,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_ga0dtwt8",
+       "id": "c_nqmmkq2u",
        "in_us": 0,
-       "link": "l_qlwch6cu",
-       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "link": "l_vpuujqtv",
+       "media_id": "45e2ad3b02bf47ebb49b115303c99257",
        "muted": false,
        "out_us": 20000000,
        "speed": 1.0,
@@ -406,10 +293,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_rb9smr2u",
+       "id": "c_58eeyi2e",
        "in_us": 20000000,
-       "link": "l_8ni25qak",
-       "media_id": "4ec1439a003549b59b83e7fae7d07aef",
+       "link": "l_602ahrm3",
+       "media_id": "45e2ad3b02bf47ebb49b115303c99257",
        "muted": false,
        "out_us": 45000000,
        "speed": 1.0,
@@ -421,10 +308,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_220vcjhp",
+       "id": "c_ztw7tj6z",
        "in_us": 2000000,
-       "link": "l_7vblolva",
-       "media_id": "86b36bbea75844abb13b1b65c2beef47",
+       "link": "l_fntg8uxe",
+       "media_id": "e0265fe9bc1f41958712009a0a3bb31a",
        "muted": false,
        "out_us": 47000000,
        "speed": 1.0,
@@ -447,19 +334,19 @@
      "cues": [
       {
        "end_us": 5000000,
-       "id": "q_cxm7s28k",
+       "id": "q_yymlq9qe",
        "start_us": 2000000,
        "text": "First caption"
       },
       {
        "end_us": 28000000,
-       "id": "q_vwz9id96",
+       "id": "q_nwdif4gk",
        "start_us": 24500000,
        "text": "Second caption, edited"
       },
       {
        "end_us": 68000000,
-       "id": "q_gd6xs6ku",
+       "id": "q_y942tiz8",
        "start_us": 65000000,
        "text": "Third caption"
       }
@@ -492,14 +379,14 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_4d4urnuc",
+      "id": "c_gisyht2a",
       "in_us": 0,
       "link": null,
       "loop": {
        "length_us": 90000000,
        "phase_us": 0
       },
-      "media_id": "ae6577deb12b49d5a5079851a8ee4099",
+      "media_id": "8eea8f2784084b57b8162299ac90627c",
       "muted": false,
       "out_us": 20000000,
       "speed": 1.0,
@@ -518,10 +405,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_220vcjhp",
+      "id": "c_ztw7tj6z",
       "in_us": 2000000,
-      "link": "l_7vblolva",
-      "media_id": "86b36bbea75844abb13b1b65c2beef47",
+      "link": "l_fntg8uxe",
+      "media_id": "e0265fe9bc1f41958712009a0a3bb31a",
       "muted": true,
       "out_us": 47000000,
       "speed": 1.0,
@@ -534,7 +421,7 @@
      "speech_track": {
       "duck": null,
       "gain_db": 0.0,
-      "id": "t_gaa4axl2",
+      "id": "t_on64e2aw",
       "kind": "audio",
       "locked": false,
       "muted": false,
@@ -547,10 +434,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_zsg5vxyf",
+      "id": "c_gxs0vfuo",
       "in_us": 0,
       "link": null,
-      "media_id": "6abdfc0277c94a998bac4f02830b51a0",
+      "media_id": "b435fd3c7bba4e1585c70deed782b74e",
       "muted": false,
       "out_us": 10610000,
       "speed": 1.0,
@@ -942,163 +829,50 @@
     },
     "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
     "isolation": {
-     "/api/v2/projects/bf26a7121af84c3ea4676befd755cc35": 404,
-     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538": 404,
-     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/revisions": 404,
-     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/revisions/26": 404,
-     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/renders": 404,
-     "/api/v2/sequences/a6f4a62e98084f6cadb89a59419bd538/duck-envelope": 404,
-     "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/file": 404,
-     "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/file": 404,
-     "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/file": 404,
-     "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/file": 404,
-     "/api/v2/media/4ec1439a003549b59b83e7fae7d07aef/derivatives/waveform": 404,
-     "/api/v2/media/86b36bbea75844abb13b1b65c2beef47/derivatives/waveform": 404,
-     "/api/v2/media/6abdfc0277c94a998bac4f02830b51a0/derivatives/waveform": 404,
-     "/api/v2/media/ae6577deb12b49d5a5079851a8ee4099/derivatives/waveform": 404,
-     "/api/v2/jobs/3bd8f6119752444eb2948b298f29c1c3": 404,
-     "/api/v2/jobs/b7fb1ee1adf74eab90a5cd976f5ca56e": 404,
-     "/api/v2/jobs/edfa5d3d49364b2cadaa0970364988a6": 404,
-     "/api/v2/media/69baf55462d648efbbc6f6a44e780106/file": 404,
-     "/api/v2/media/331fbacde7794eb88b64887de231138d/file": 404,
-     "/api/v2/media/80a60a52a25842ffb45ac7a612f3d7e7/file": 404
+     "/api/v2/projects/cc55bdc20b1647c083f764447caaf854": 404,
+     "/api/v2/sequences/11b59d7f0dec4cd8aa436145031790fe": 404,
+     "/api/v2/sequences/11b59d7f0dec4cd8aa436145031790fe/revisions": 404,
+     "/api/v2/sequences/11b59d7f0dec4cd8aa436145031790fe/revisions/26": 404,
+     "/api/v2/sequences/11b59d7f0dec4cd8aa436145031790fe/renders": 404,
+     "/api/v2/sequences/11b59d7f0dec4cd8aa436145031790fe/duck-envelope": 404,
+     "/api/v2/media/45e2ad3b02bf47ebb49b115303c99257/file": 404,
+     "/api/v2/media/e0265fe9bc1f41958712009a0a3bb31a/file": 404,
+     "/api/v2/media/b435fd3c7bba4e1585c70deed782b74e/file": 404,
+     "/api/v2/media/8eea8f2784084b57b8162299ac90627c/file": 404,
+     "/api/v2/media/45e2ad3b02bf47ebb49b115303c99257/derivatives/waveform": 404,
+     "/api/v2/media/e0265fe9bc1f41958712009a0a3bb31a/derivatives/waveform": 404,
+     "/api/v2/media/b435fd3c7bba4e1585c70deed782b74e/derivatives/waveform": 404,
+     "/api/v2/media/8eea8f2784084b57b8162299ac90627c/derivatives/waveform": 404,
+     "/api/v2/jobs/5b8de5f1c2fb4dd18e0767d58c4ae8a1": 404,
+     "/api/v2/jobs/08a38d015e4a41ed954f10f4c467e8f8": 404,
+     "/api/v2/jobs/cd130ad136d5462fa80338f8946d9cc6": 404,
+     "/api/v2/media/38285790b496484f8a7e27e0bbb03b0b/file": 404,
+     "/api/v2/media/278d35779742467f93effc59c0ab1487/file": 404,
+     "/api/v2/media/ba2fcde39dc147078c1b1b49bde60594/file": 404
     }
    },
    "timings_s": {
     "setup": 3.2,
-    "1_upload": 7.0,
+    "1_upload": 7.1,
     "2_arrange": 21.1,
     "3_captions": 7.6,
-    "4_audio": 14.7,
-    "5_render": 39.1,
-    "6_reload_sign_in": 6.0,
-    "7_reopen": 2.1,
-    "8_render_again": 41.0,
-    "9_isolation": 1.6
+    "4_audio": 14.8,
+    "5_render": 44.4,
+    "6_reload_sign_in": 5.9,
+    "7_reopen": 2.2,
+    "8_render_again": 50.1,
+    "9_isolation": 1.8
    },
    "browser": "Microsoft Edge 159.0.4402.55 (headless)",
-   "passed": 36,
+   "passed": 37,
    "total": 37,
-   "ok": false,
-   "run_time_s": 145.0
+   "ok": true,
+   "run_time_s": 160.3
   },
   {
    "run": 2,
    "console_errors": [],
-   "foreign_requests": [
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    }
-   ],
+   "foreign_requests": [],
    "checks": {
     "A1_upload_progress_reaches_100_for_every_file": true,
     "A1_preview_copy_filmstrip_waveform_ready": true,
@@ -1136,7 +910,7 @@
     "A8_first_export_unchanged_sha256": true,
     "A9_isolation_second_user_gets_404_for_every_id": true,
     "A9_no_console_errors": true,
-    "A9_no_requests_to_other_hosts": false
+    "A9_no_requests_to_other_hosts": true
    },
    "notes": {
     "fixtures": {
@@ -1145,28 +919,28 @@
     },
     "upload_progress": {
      "File 1 of 4": {
-      "samples": 75,
+      "samples": 129,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 2 of 4": {
-      "samples": 23,
+      "samples": 24,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 3 of 4": {
-      "samples": 96,
+      "samples": 95,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 4 of 4": {
-      "samples": 310,
+      "samples": 315,
       "first": 0,
       "max": 100,
       "checking_seen": true,
@@ -1176,70 +950,70 @@
     "media": {
      "clip_a.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:54:23.529258Z",
+      "created_at": "2026-12-12T06:39:51.571113Z",
       "duration_s": 50.0,
       "filename": "clip_a.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "a8dd5dfa587d4040b329c8168fef4c8b",
+      "id": "40cfee3b735f4de39d41c9337dbe4c19",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "f29f48e597e948898144fd5e43439840",
+      "project_id": "5a429622173f4265a72f8089488276a6",
       "role": "original",
       "size_bytes": 184396,
-      "url": "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/file",
+      "url": "/api/v2/media/40cfee3b735f4de39d41c9337dbe4c19/file",
       "width": 320
      },
      "clip_b.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:54:23.809082Z",
+      "created_at": "2026-12-12T06:39:51.860786Z",
       "duration_s": 50.0,
       "filename": "clip_b.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "e632aba2da054604a3ae079175b6d6ae",
+      "id": "9f814799929f46c8b62596cd3cefd1f6",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "f29f48e597e948898144fd5e43439840",
+      "project_id": "5a429622173f4265a72f8089488276a6",
       "role": "original",
       "size_bytes": 183737,
-      "url": "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/file",
+      "url": "/api/v2/media/9f814799929f46c8b62596cd3cefd1f6/file",
       "width": 320
      },
      "speech.wav": {
       "audio_channels": 1,
-      "created_at": "2026-12-12T05:54:24.934100Z",
+      "created_at": "2026-12-12T06:39:53.012818Z",
       "duration_s": 10.61,
       "filename": "speech.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "5973c99338e34d9bae92031bc01557d0",
+      "id": "2ad467d815ba4145afc163f6c7ee8ff6",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "f29f48e597e948898144fd5e43439840",
+      "project_id": "5a429622173f4265a72f8089488276a6",
       "role": "original",
       "size_bytes": 1018158,
-      "url": "/api/v2/media/5973c99338e34d9bae92031bc01557d0/file",
+      "url": "/api/v2/media/2ad467d815ba4145afc163f6c7ee8ff6/file",
       "width": null
      },
      "music.wav": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:54:28.919162Z",
+      "created_at": "2026-12-12T06:39:57.020735Z",
       "duration_s": 20.0,
       "filename": "music.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "86ca4935897e4854ba22d6754f518987",
+      "id": "c5d6b3ffd1504b93b91c14328865658c",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "f29f48e597e948898144fd5e43439840",
+      "project_id": "5a429622173f4265a72f8089488276a6",
       "role": "original",
       "size_bytes": 3840044,
-      "url": "/api/v2/media/86ca4935897e4854ba22d6754f518987/file",
+      "url": "/api/v2/media/c5d6b3ffd1504b93b91c14328865658c/file",
       "width": null
      }
     },
@@ -1287,10 +1061,10 @@
         }
        ],
        "fit": "contain",
-       "id": "c_4c3jfjpi",
+       "id": "c_vfbh744r",
        "in_us": 0,
-       "link": "l_mocngpu0",
-       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "link": "l_ww61t3d5",
+       "media_id": "40cfee3b735f4de39d41c9337dbe4c19",
        "opacity": 1.0,
        "out_us": 20000000,
        "speed": 1.0,
@@ -1312,10 +1086,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_bxv97i86",
+       "id": "c_v85uqgtp",
        "in_us": 20000000,
-       "link": "l_uz9es26a",
-       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "link": "l_b6zk984j",
+       "media_id": "40cfee3b735f4de39d41c9337dbe4c19",
        "opacity": 1.0,
        "out_us": 45000000,
        "speed": 1.0,
@@ -1337,10 +1111,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_hhazhwte",
+       "id": "c_mzgqhj9j",
        "in_us": 2000000,
-       "link": "l_0h44oq0d",
-       "media_id": "e632aba2da054604a3ae079175b6d6ae",
+       "link": "l_8r04otbm",
+       "media_id": "9f814799929f46c8b62596cd3cefd1f6",
        "opacity": 1.0,
        "out_us": 47000000,
        "speed": 1.0,
@@ -1363,10 +1137,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_lzkw9mjx",
+       "id": "c_tp3tt88u",
        "in_us": 0,
-       "link": "l_mocngpu0",
-       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "link": "l_ww61t3d5",
+       "media_id": "40cfee3b735f4de39d41c9337dbe4c19",
        "muted": false,
        "out_us": 20000000,
        "speed": 1.0,
@@ -1378,10 +1152,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_snlkg3u1",
+       "id": "c_035v1tob",
        "in_us": 20000000,
-       "link": "l_uz9es26a",
-       "media_id": "a8dd5dfa587d4040b329c8168fef4c8b",
+       "link": "l_b6zk984j",
+       "media_id": "40cfee3b735f4de39d41c9337dbe4c19",
        "muted": false,
        "out_us": 45000000,
        "speed": 1.0,
@@ -1393,10 +1167,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_6rfiil1t",
+       "id": "c_ppmwqwnn",
        "in_us": 2000000,
-       "link": "l_0h44oq0d",
-       "media_id": "e632aba2da054604a3ae079175b6d6ae",
+       "link": "l_8r04otbm",
+       "media_id": "9f814799929f46c8b62596cd3cefd1f6",
        "muted": false,
        "out_us": 47000000,
        "speed": 1.0,
@@ -1419,19 +1193,19 @@
      "cues": [
       {
        "end_us": 5000000,
-       "id": "q_n8xm3hw6",
+       "id": "q_phjl9cv4",
        "start_us": 2000000,
        "text": "First caption"
       },
       {
        "end_us": 28000000,
-       "id": "q_j26r4x0r",
+       "id": "q_ldiuiqar",
        "start_us": 24500000,
        "text": "Second caption, edited"
       },
       {
        "end_us": 68000000,
-       "id": "q_8w401kef",
+       "id": "q_9x4j7ajc",
        "start_us": 65000000,
        "text": "Third caption"
       }
@@ -1464,14 +1238,14 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_52i910qc",
+      "id": "c_2rhpdmo6",
       "in_us": 0,
       "link": null,
       "loop": {
        "length_us": 90000000,
        "phase_us": 0
       },
-      "media_id": "86ca4935897e4854ba22d6754f518987",
+      "media_id": "c5d6b3ffd1504b93b91c14328865658c",
       "muted": false,
       "out_us": 20000000,
       "speed": 1.0,
@@ -1490,10 +1264,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_6rfiil1t",
+      "id": "c_ppmwqwnn",
       "in_us": 2000000,
-      "link": "l_0h44oq0d",
-      "media_id": "e632aba2da054604a3ae079175b6d6ae",
+      "link": "l_8r04otbm",
+      "media_id": "9f814799929f46c8b62596cd3cefd1f6",
       "muted": true,
       "out_us": 47000000,
       "speed": 1.0,
@@ -1506,7 +1280,7 @@
      "speech_track": {
       "duck": null,
       "gain_db": 0.0,
-      "id": "t_j9lsk8uf",
+      "id": "t_u0am3kz2",
       "kind": "audio",
       "locked": false,
       "muted": false,
@@ -1519,10 +1293,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_4pbxqp0h",
+      "id": "c_hdbom7q0",
       "in_us": 0,
       "link": null,
-      "media_id": "5973c99338e34d9bae92031bc01557d0",
+      "media_id": "2ad467d815ba4145afc163f6c7ee8ff6",
       "muted": false,
       "out_us": 10610000,
       "speed": 1.0,
@@ -1914,163 +1688,50 @@
     },
     "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
     "isolation": {
-     "/api/v2/projects/f29f48e597e948898144fd5e43439840": 404,
-     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012": 404,
-     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/revisions": 404,
-     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/revisions/26": 404,
-     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/renders": 404,
-     "/api/v2/sequences/641c92fc3aac45e0ae10cc28e50eb012/duck-envelope": 404,
-     "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/file": 404,
-     "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/file": 404,
-     "/api/v2/media/5973c99338e34d9bae92031bc01557d0/file": 404,
-     "/api/v2/media/86ca4935897e4854ba22d6754f518987/file": 404,
-     "/api/v2/media/a8dd5dfa587d4040b329c8168fef4c8b/derivatives/waveform": 404,
-     "/api/v2/media/e632aba2da054604a3ae079175b6d6ae/derivatives/waveform": 404,
-     "/api/v2/media/5973c99338e34d9bae92031bc01557d0/derivatives/waveform": 404,
-     "/api/v2/media/86ca4935897e4854ba22d6754f518987/derivatives/waveform": 404,
-     "/api/v2/jobs/17057239fefb4ec4afb8fe9aa1e9746c": 404,
-     "/api/v2/jobs/57d2b428697b4e98bdc77b850e884160": 404,
-     "/api/v2/jobs/6760810b96fa4bdb8dea3bef009aa350": 404,
-     "/api/v2/media/316de5e31e834f72b3e7954842f367f9/file": 404,
-     "/api/v2/media/ba2566a073464393b2e0dcee176c0ab7/file": 404,
-     "/api/v2/media/aba3cef7f2604b05907b60d4d13e56b1/file": 404
+     "/api/v2/projects/5a429622173f4265a72f8089488276a6": 404,
+     "/api/v2/sequences/bb4e27c66e354e54888abf769743047c": 404,
+     "/api/v2/sequences/bb4e27c66e354e54888abf769743047c/revisions": 404,
+     "/api/v2/sequences/bb4e27c66e354e54888abf769743047c/revisions/26": 404,
+     "/api/v2/sequences/bb4e27c66e354e54888abf769743047c/renders": 404,
+     "/api/v2/sequences/bb4e27c66e354e54888abf769743047c/duck-envelope": 404,
+     "/api/v2/media/40cfee3b735f4de39d41c9337dbe4c19/file": 404,
+     "/api/v2/media/9f814799929f46c8b62596cd3cefd1f6/file": 404,
+     "/api/v2/media/2ad467d815ba4145afc163f6c7ee8ff6/file": 404,
+     "/api/v2/media/c5d6b3ffd1504b93b91c14328865658c/file": 404,
+     "/api/v2/media/40cfee3b735f4de39d41c9337dbe4c19/derivatives/waveform": 404,
+     "/api/v2/media/9f814799929f46c8b62596cd3cefd1f6/derivatives/waveform": 404,
+     "/api/v2/media/2ad467d815ba4145afc163f6c7ee8ff6/derivatives/waveform": 404,
+     "/api/v2/media/c5d6b3ffd1504b93b91c14328865658c/derivatives/waveform": 404,
+     "/api/v2/jobs/c55da3219b0e4e6da5fbdaaf9fa2f84e": 404,
+     "/api/v2/jobs/a9426158108a4b3d9ed0ae8896a2a895": 404,
+     "/api/v2/jobs/a399b3a6c0a248cf9e663420b4242bcb": 404,
+     "/api/v2/media/2b340bfa0d4f4c3383b5a0e93d459e7b/file": 404,
+     "/api/v2/media/64619ae2508c4bdf89ea3b58b6b2447d/file": 404,
+     "/api/v2/media/6c5098d0a38c4c1b9c9d51fe228a1865/file": 404
     }
    },
    "timings_s": {
-    "setup": 3.3,
-    "1_upload": 7.4,
-    "2_arrange": 20.9,
+    "setup": 3.8,
+    "1_upload": 8.3,
+    "2_arrange": 21.0,
     "3_captions": 7.5,
-    "4_audio": 14.4,
-    "5_render": 38.9,
-    "6_reload_sign_in": 5.9,
+    "4_audio": 14.9,
+    "5_render": 42.7,
+    "6_reload_sign_in": 6.1,
     "7_reopen": 2.1,
-    "8_render_again": 40.6,
-    "9_isolation": 1.6
+    "8_render_again": 45.1,
+    "9_isolation": 1.5
    },
    "browser": "Microsoft Edge 159.0.4402.55 (headless)",
-   "passed": 36,
+   "passed": 37,
    "total": 37,
-   "ok": false,
-   "run_time_s": 144.4
+   "ok": true,
+   "run_time_s": 154.9
   },
   {
    "run": 3,
    "console_errors": [],
-   "foreign_requests": [
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/register"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-     "page": "http://127.0.0.1:5087/login"
-    },
-    {
-     "url": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6",
-     "page": "http://127.0.0.1:5087/login"
-    }
-   ],
+   "foreign_requests": [],
    "checks": {
     "A1_upload_progress_reaches_100_for_every_file": true,
     "A1_preview_copy_filmstrip_waveform_ready": true,
@@ -2108,7 +1769,7 @@
     "A8_first_export_unchanged_sha256": true,
     "A9_isolation_second_user_gets_404_for_every_id": true,
     "A9_no_console_errors": true,
-    "A9_no_requests_to_other_hosts": false
+    "A9_no_requests_to_other_hosts": true
    },
    "notes": {
     "fixtures": {
@@ -2117,7 +1778,7 @@
     },
     "upload_progress": {
      "File 1 of 4": {
-      "samples": 46,
+      "samples": 58,
       "first": 0,
       "max": 100,
       "checking_seen": true,
@@ -2131,14 +1792,14 @@
       "non_decreasing": true
      },
      "File 3 of 4": {
-      "samples": 99,
+      "samples": 98,
       "first": 0,
       "max": 100,
       "checking_seen": true,
       "non_decreasing": true
      },
      "File 4 of 4": {
-      "samples": 308,
+      "samples": 309,
       "first": 0,
       "max": 100,
       "checking_seen": true,
@@ -2148,70 +1809,70 @@
     "media": {
      "clip_a.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:56:48.158516Z",
+      "created_at": "2026-12-12T06:42:25.768824Z",
       "duration_s": 50.0,
       "filename": "clip_a.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "93841f56aa6e4d7782df0eebb44937d0",
+      "id": "d8a68704d6544ed9827551ca5c6e472f",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "project_id": "ce595f1ec97a4f5796acb2ea21d4e8d6",
       "role": "original",
       "size_bytes": 184396,
-      "url": "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/file",
+      "url": "/api/v2/media/d8a68704d6544ed9827551ca5c6e472f/file",
       "width": 320
      },
      "clip_b.mp4": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:56:48.449029Z",
+      "created_at": "2026-12-12T06:42:26.060491Z",
       "duration_s": 50.0,
       "filename": "clip_b.mp4",
       "has_audio": true,
       "has_video": true,
       "height": 180,
-      "id": "406de8cf61dc463e80800a38bc6d9317",
+      "id": "55a7c02405b141fa9690a201b7e0842d",
       "media_type": "video",
       "mime": "video/mp4",
-      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "project_id": "ce595f1ec97a4f5796acb2ea21d4e8d6",
       "role": "original",
       "size_bytes": 183737,
-      "url": "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/file",
+      "url": "/api/v2/media/55a7c02405b141fa9690a201b7e0842d/file",
       "width": 320
      },
      "speech.wav": {
       "audio_channels": 1,
-      "created_at": "2026-12-12T05:56:49.583866Z",
+      "created_at": "2026-12-12T06:42:27.204625Z",
       "duration_s": 10.61,
       "filename": "speech.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "ff57be03e08f457c8f53bb40700c8f8e",
+      "id": "4509eed747124468a3d65267d8d2891c",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "project_id": "ce595f1ec97a4f5796acb2ea21d4e8d6",
       "role": "original",
       "size_bytes": 1018158,
-      "url": "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/file",
+      "url": "/api/v2/media/4509eed747124468a3d65267d8d2891c/file",
       "width": null
      },
      "music.wav": {
       "audio_channels": 2,
-      "created_at": "2026-12-12T05:56:53.561450Z",
+      "created_at": "2026-12-12T06:42:31.185251Z",
       "duration_s": 20.0,
       "filename": "music.wav",
       "has_audio": true,
       "has_video": false,
       "height": null,
-      "id": "5099350a18c34b51afaf7e5b9edfeac6",
+      "id": "360d1c2eabd243d0b0613e5eb17b9a52",
       "media_type": "audio",
       "mime": "audio/wav",
-      "project_id": "97e6aa08167c46f1abc6ec8359388fda",
+      "project_id": "ce595f1ec97a4f5796acb2ea21d4e8d6",
       "role": "original",
       "size_bytes": 3840044,
-      "url": "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/file",
+      "url": "/api/v2/media/360d1c2eabd243d0b0613e5eb17b9a52/file",
       "width": null
      }
     },
@@ -2259,10 +1920,10 @@
         }
        ],
        "fit": "contain",
-       "id": "c_853f6kax",
+       "id": "c_lp6pm774",
        "in_us": 0,
-       "link": "l_ydv0y3kx",
-       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "link": "l_z7vwi9lu",
+       "media_id": "d8a68704d6544ed9827551ca5c6e472f",
        "opacity": 1.0,
        "out_us": 20000000,
        "speed": 1.0,
@@ -2284,10 +1945,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_3u9q909g",
+       "id": "c_rflif9r5",
        "in_us": 20000000,
-       "link": "l_nkegcxpv",
-       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "link": "l_7x5sgnrm",
+       "media_id": "d8a68704d6544ed9827551ca5c6e472f",
        "opacity": 1.0,
        "out_us": 45000000,
        "speed": 1.0,
@@ -2309,10 +1970,10 @@
        },
        "effects": [],
        "fit": "contain",
-       "id": "c_6takaum6",
+       "id": "c_dretsfjc",
        "in_us": 2000000,
-       "link": "l_owz6lq4j",
-       "media_id": "406de8cf61dc463e80800a38bc6d9317",
+       "link": "l_danlkxcy",
+       "media_id": "55a7c02405b141fa9690a201b7e0842d",
        "opacity": 1.0,
        "out_us": 47000000,
        "speed": 1.0,
@@ -2335,10 +1996,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_66v8wtn6",
+       "id": "c_aseeh0wd",
        "in_us": 0,
-       "link": "l_ydv0y3kx",
-       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "link": "l_z7vwi9lu",
+       "media_id": "d8a68704d6544ed9827551ca5c6e472f",
        "muted": false,
        "out_us": 20000000,
        "speed": 1.0,
@@ -2350,10 +2011,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_469b9q8w",
+       "id": "c_byem76et",
        "in_us": 20000000,
-       "link": "l_nkegcxpv",
-       "media_id": "93841f56aa6e4d7782df0eebb44937d0",
+       "link": "l_7x5sgnrm",
+       "media_id": "d8a68704d6544ed9827551ca5c6e472f",
        "muted": false,
        "out_us": 45000000,
        "speed": 1.0,
@@ -2365,10 +2026,10 @@
        "fade_in_us": 0,
        "fade_out_us": 0,
        "gain_db": 0.0,
-       "id": "c_1h5l116s",
+       "id": "c_3m5jrfdx",
        "in_us": 2000000,
-       "link": "l_owz6lq4j",
-       "media_id": "406de8cf61dc463e80800a38bc6d9317",
+       "link": "l_danlkxcy",
+       "media_id": "55a7c02405b141fa9690a201b7e0842d",
        "muted": false,
        "out_us": 47000000,
        "speed": 1.0,
@@ -2391,19 +2052,19 @@
      "cues": [
       {
        "end_us": 5000000,
-       "id": "q_lrtof4lc",
+       "id": "q_adromtis",
        "start_us": 2000000,
        "text": "First caption"
       },
       {
        "end_us": 28000000,
-       "id": "q_nifa4swu",
+       "id": "q_n7lb1xas",
        "start_us": 24500000,
        "text": "Second caption, edited"
       },
       {
        "end_us": 68000000,
-       "id": "q_ybv60e8w",
+       "id": "q_x84iz4rz",
        "start_us": 65000000,
        "text": "Third caption"
       }
@@ -2429,21 +2090,21 @@
      }
     },
     "duck_status_before_analysis": "needs_analysis",
-    "duck_needs": "Ducking needs the analysis of clip_a.mp4, speech.wav. Nothing is lowered until they are analysed.\nAnalyse 2 files",
+    "duck_needs": "Ducking needs the analysis of speech.wav, clip_a.mp4. Nothing is lowered until they are analysed.\nAnalyse 2 files",
     "audio_saved": {
      "music_item": {
       "effects": [],
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_r59waveu",
+      "id": "c_ip498xjb",
       "in_us": 0,
       "link": null,
       "loop": {
        "length_us": 90000000,
        "phase_us": 0
       },
-      "media_id": "5099350a18c34b51afaf7e5b9edfeac6",
+      "media_id": "360d1c2eabd243d0b0613e5eb17b9a52",
       "muted": false,
       "out_us": 20000000,
       "speed": 1.0,
@@ -2462,10 +2123,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_1h5l116s",
+      "id": "c_3m5jrfdx",
       "in_us": 2000000,
-      "link": "l_owz6lq4j",
-      "media_id": "406de8cf61dc463e80800a38bc6d9317",
+      "link": "l_danlkxcy",
+      "media_id": "55a7c02405b141fa9690a201b7e0842d",
       "muted": true,
       "out_us": 47000000,
       "speed": 1.0,
@@ -2478,7 +2139,7 @@
      "speech_track": {
       "duck": null,
       "gain_db": 0.0,
-      "id": "t_qaf0u05g",
+      "id": "t_x5k3mg27",
       "kind": "audio",
       "locked": false,
       "muted": false,
@@ -2491,10 +2152,10 @@
       "fade_in_us": 0,
       "fade_out_us": 0,
       "gain_db": 0.0,
-      "id": "c_z9let3de",
+      "id": "c_zoya6bys",
       "in_us": 0,
       "link": null,
-      "media_id": "ff57be03e08f457c8f53bb40700c8f8e",
+      "media_id": "4509eed747124468a3d65267d8d2891c",
       "muted": false,
       "out_us": 10610000,
       "speed": 1.0,
@@ -2814,7 +2475,7 @@
     "quick_preview": {
      "timecode_before": "0:00:02:00 / 0:01:30:00",
      "timecode_after": "0:00:03:18 / 0:01:30:00",
-     "master_meter": "-15",
+     "master_meter": "-17",
      "caption_overlay": [
       "First caption"
      ]
@@ -2886,47 +2547,47 @@
     },
     "first_export_sha256_after": "f768dacb11f1661d92744144b06fff611cc5adaa77f39e29220738a5f9add932",
     "isolation": {
-     "/api/v2/projects/97e6aa08167c46f1abc6ec8359388fda": 404,
-     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24": 404,
-     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/revisions": 404,
-     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/revisions/26": 404,
-     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/renders": 404,
-     "/api/v2/sequences/3c3430ea28f44bfd8ab36a873b743f24/duck-envelope": 404,
-     "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/file": 404,
-     "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/file": 404,
-     "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/file": 404,
-     "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/file": 404,
-     "/api/v2/media/93841f56aa6e4d7782df0eebb44937d0/derivatives/waveform": 404,
-     "/api/v2/media/406de8cf61dc463e80800a38bc6d9317/derivatives/waveform": 404,
-     "/api/v2/media/ff57be03e08f457c8f53bb40700c8f8e/derivatives/waveform": 404,
-     "/api/v2/media/5099350a18c34b51afaf7e5b9edfeac6/derivatives/waveform": 404,
-     "/api/v2/jobs/9cc05ca23d164e86b8dfc42e89905b24": 404,
-     "/api/v2/jobs/776f5c2713d441208e3d76342678d100": 404,
-     "/api/v2/jobs/77e3d38e66094abd9084be556448e5de": 404,
-     "/api/v2/media/b67483396587476c85fdc4afd3a1982d/file": 404,
-     "/api/v2/media/a4ce6c6965384acdb0ad845437b6b93e/file": 404,
-     "/api/v2/media/a9056f4fa7a44458b5d9df28fc15c311/file": 404
+     "/api/v2/projects/ce595f1ec97a4f5796acb2ea21d4e8d6": 404,
+     "/api/v2/sequences/0bc5b00c9635496c90172048d4e4501b": 404,
+     "/api/v2/sequences/0bc5b00c9635496c90172048d4e4501b/revisions": 404,
+     "/api/v2/sequences/0bc5b00c9635496c90172048d4e4501b/revisions/26": 404,
+     "/api/v2/sequences/0bc5b00c9635496c90172048d4e4501b/renders": 404,
+     "/api/v2/sequences/0bc5b00c9635496c90172048d4e4501b/duck-envelope": 404,
+     "/api/v2/media/d8a68704d6544ed9827551ca5c6e472f/file": 404,
+     "/api/v2/media/55a7c02405b141fa9690a201b7e0842d/file": 404,
+     "/api/v2/media/4509eed747124468a3d65267d8d2891c/file": 404,
+     "/api/v2/media/360d1c2eabd243d0b0613e5eb17b9a52/file": 404,
+     "/api/v2/media/d8a68704d6544ed9827551ca5c6e472f/derivatives/waveform": 404,
+     "/api/v2/media/55a7c02405b141fa9690a201b7e0842d/derivatives/waveform": 404,
+     "/api/v2/media/4509eed747124468a3d65267d8d2891c/derivatives/waveform": 404,
+     "/api/v2/media/360d1c2eabd243d0b0613e5eb17b9a52/derivatives/waveform": 404,
+     "/api/v2/jobs/ef14da7cec9f4925b7ae432ce5db1923": 404,
+     "/api/v2/jobs/3156f0318946400d844b5d0389e4b1fc": 404,
+     "/api/v2/jobs/c0f6eda1050640e2a598db90e83f574b": 404,
+     "/api/v2/media/5f9191d5be3f425694aa1267a4bf7d1b/file": 404,
+     "/api/v2/media/9065033120384e9a81c725f2ab97b25b/file": 404,
+     "/api/v2/media/2ed03a2bf3ea4c20b792d41a7e64ca8a/file": 404
     }
    },
    "timings_s": {
-    "setup": 3.6,
-    "1_upload": 7.1,
+    "setup": 3.7,
+    "1_upload": 7.7,
     "2_arrange": 21.0,
     "3_captions": 7.5,
     "4_audio": 14.4,
-    "5_render": 38.7,
+    "5_render": 40.9,
     "6_reload_sign_in": 6.6,
     "7_reopen": 2.1,
-    "8_render_again": 41.2,
-    "9_isolation": 1.7
+    "8_render_again": 45.8,
+    "9_isolation": 1.5
    },
    "browser": "Microsoft Edge 159.0.4402.55 (headless)",
-   "passed": 36,
+   "passed": 37,
    "total": 37,
-   "ok": false,
-   "run_time_s": 145.7
+   "ok": true,
+   "run_time_s": 153.0
   }
  ],
- "consecutive_passing_runs": 0,
- "all_runs_passed": false
+ "consecutive_passing_runs": 3,
+ "all_runs_passed": true
 }
