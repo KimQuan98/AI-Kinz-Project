@@ -1,0 +1,167 @@
+{
+ "suite": "phase3_m8_historical",
+ "commit": "de1a9b05e365d878cd3d0b783fc510c722d05443",
+ "app_code_dirty": false,
+ "started": "2026-12-15T12:14:34",
+ "fixtures": {
+  "m3": {
+   "commit": "7f551b1ea068b3cf21cadc98c8259e0afd0a916f",
+   "status": "produced",
+   "why": "The M3 closeout, accepted in review together with 8dcc178"
+  },
+  "m5": {
+   "commit": "d035a5b21c05dac1b959d6f8fbcb4e13224615d1",
+   "status": "produced",
+   "why": "The last of the accepted M5 follow-ups"
+  },
+  "m6": {
+   "commit": "16fd1ea6a4d6c7abae70ad71eee0a1dbfaa0ffbf",
+   "status": "produced",
+   "why": "The formally accepted M6 baseline"
+  },
+  "m7": {
+   "commit": "96352a0829480ffead3aff02734e92a660853cda",
+   "status": "produced",
+   "why": "The formally accepted M7 HEAD"
+  }
+ },
+ "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+ "checks": {
+  "m3_fixture_intact": true,
+  "m3_H1_opens_with_every_clip": true,
+  "m3_H1_captions_listed": true,
+  "m3_H2_saved_as_n_plus_1": true,
+  "m3_H2_only_the_edited_field_changed": true,
+  "m3_H3_reload_shows_n_plus_1": true,
+  "m3_H5_no_console_error_no_foreign_request": true,
+  "m5_fixture_intact": true,
+  "m5_H1_opens_with_every_clip": true,
+  "m5_H1_captions_listed": true,
+  "m5_H2_saved_as_n_plus_1": true,
+  "m5_H2_only_the_edited_field_changed": true,
+  "m5_H3_reload_shows_n_plus_1": true,
+  "m5_H5_no_console_error_no_foreign_request": true,
+  "m6_fixture_intact": true,
+  "m6_H1_opens_with_every_clip": true,
+  "m6_H1_captions_listed": true,
+  "m6_H2_saved_as_n_plus_1": true,
+  "m6_H2_only_the_edited_field_changed": true,
+  "m6_H3_reload_shows_n_plus_1": true,
+  "m6_H5_no_console_error_no_foreign_request": true,
+  "m7_fixture_intact": true,
+  "m7_H1_opens_with_every_clip": true,
+  "m7_H1_captions_listed": true,
+  "m7_H2_saved_as_n_plus_1": true,
+  "m7_H2_only_the_edited_field_changed": true,
+  "m7_H3_reload_shows_n_plus_1": true,
+  "m7_H4_m7_render_listed_and_downloads": true,
+  "m7_H5_no_console_error_no_foreign_request": true
+ },
+ "notes": {
+  "m3": {
+   "revision": 4,
+   "clips_on_timeline": [
+    "c_aa",
+    "c_ab",
+    "c_va",
+    "c_vb"
+   ],
+   "save_state": "Saved \u00b7 rev 4",
+   "cues": 0,
+   "cue_rows": null,
+   "edit_diff": {
+    "removed": [],
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].muted"
+    ]
+   },
+   "console_errors": [],
+   "foreign_requests": []
+  },
+  "m5": {
+   "revision": 5,
+   "clips_on_timeline": [
+    "c_aa",
+    "c_ab",
+    "c_ap2",
+    "c_ap4",
+    "c_va",
+    "c_vb"
+   ],
+   "save_state": "Saved \u00b7 rev 5",
+   "cues": 0,
+   "cue_rows": null,
+   "edit_diff": {
+    "removed": [],
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].muted"
+    ]
+   },
+   "console_errors": [],
+   "foreign_requests": []
+  },
+  "m6": {
+   "revision": 6,
+   "clips_on_timeline": [
+    "c_aa",
+    "c_ab",
+    "c_ap2",
+    "c_ap4",
+    "c_m",
+    "c_va",
+    "c_vb"
+   ],
+   "save_state": "Saved \u00b7 rev 6",
+   "cues": 2,
+   "cue_rows": {
+    "q_1": "Historical caption one",
+    "q_2": "Caption two"
+   },
+   "edit_diff": {
+    "removed": [],
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].muted"
+    ]
+   },
+   "console_errors": [],
+   "foreign_requests": []
+  },
+  "m7": {
+   "revision": 7,
+   "clips_on_timeline": [
+    "c_aa",
+    "c_ab",
+    "c_ap2",
+    "c_ap4",
+    "c_m",
+    "c_va",
+    "c_vb"
+   ],
+   "save_state": "Saved \u00b7 rev 7",
+   "cues": 2,
+   "cue_rows": {
+    "q_1": "Historical caption one",
+    "q_2": "Caption two"
+   },
+   "edit_diff": {
+    "removed": [],
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].muted"
+    ]
+   },
+   "export_rows": [
+    "completed"
+   ],
+   "export_download_sha256": "a86a3f9a1c281c4b1549aabc4e182a51d6db6187fbdeeea9e50669b70c5bc855",
+   "console_errors": [],
+   "foreign_requests": []
+  }
+ },
+ "seconds": 26.3,
+ "passed": 29,
+ "total": 29
+}

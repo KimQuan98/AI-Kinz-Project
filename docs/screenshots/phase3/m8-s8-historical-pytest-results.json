@@ -1,0 +1,1147 @@
+{
+ "m3": {
+  "commit": "7f551b1ea068b3cf21cadc98c8259e0afd0a916f",
+  "edit": {
+   "base": 4,
+   "diff": {
+    "added": [
+     "tracks[t_c1].cues#order",
+     "tracks[t_c1].cues[q_t].end_us",
+     "tracks[t_c1].cues[q_t].id",
+     "tracks[t_c1].cues[q_t].start_us",
+     "tracks[t_c1].cues[q_t].text"
+    ],
+    "changed": [
+     "tracks[t_a1].items[c_aa].gain_db",
+     "tracks[t_a1].items[c_ab].out_us",
+     "tracks[t_v1].items[c_vb].out_us"
+    ],
+    "removed": [
+     "tracks[t_c1].cues"
+    ]
+   },
+   "saved": 5
+  },
+  "migration": {
+   "foreign_key_problems": 0,
+   "integrity": "ok",
+   "latest": 8,
+   "schema_after": 8,
+   "schema_before": 4,
+   "tables": {
+    "_new_tables": [
+     "cut_plans"
+    ],
+    "image_analyses": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "job_events": {
+     "after": 10,
+     "before": 10,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "job_inputs": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "jobs": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [
+      "dismissed_at"
+     ],
+     "owners_same": true
+    },
+    "media_assets": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "media_derivatives": {
+     "after": 6,
+     "before": 6,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "projects": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "renders": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "schema_migrations": {
+     "after": 8,
+     "before": 4,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "sequence_media": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequence_revisions": {
+     "after": 4,
+     "before": 4,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequences": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "transcripts": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [
+      "request_key",
+      "params_json",
+      "transcriber_version",
+      "model_digest"
+     ],
+     "owners_same": true
+    },
+    "user_settings": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "versions": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "video_analyses": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    }
+   }
+  },
+  "open": {
+   "revision": 4,
+   "tracks": [
+    "t_v1",
+    "t_a1",
+    "t_a2",
+    "t_c1"
+   ]
+  },
+  "render_today": {
+   "checks": {
+    "codec": true,
+    "container_layout": true,
+    "content_first_frame": true,
+    "content_last_frame": true,
+    "frame_count": true,
+    "full_decode": true,
+    "sample_count": true,
+    "size_and_rate": true,
+    "stream_durations": true,
+    "streams": true
+   },
+   "content": {
+    "first": [
+     1,
+     0
+    ],
+    "first_want": [
+     1,
+     0
+    ],
+    "last": [
+     2,
+     98
+    ],
+    "last_index": 278,
+    "last_want": [
+     2,
+     98
+    ]
+   },
+   "decode_output": "",
+   "expected_samples": 446400.0,
+   "frames": 279,
+   "frames_decoded": 279,
+   "packets": 279,
+   "revision": 5,
+   "samples": 446400,
+   "streams": [
+    "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 211 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 151 kb/s (default)"
+   ]
+  },
+  "restore": {
+   "as": 6,
+   "restored": 2,
+   "validator_added": []
+  },
+  "revisions": {
+   "1": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "2": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "3": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "4": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   }
+  }
+ },
+ "m5": {
+  "commit": "d035a5b21c05dac1b959d6f8fbcb4e13224615d1",
+  "edit": {
+   "base": 5,
+   "diff": {
+    "added": [
+     "tracks[t_c1].cues#order",
+     "tracks[t_c1].cues[q_t].end_us",
+     "tracks[t_c1].cues[q_t].id",
+     "tracks[t_c1].cues[q_t].start_us",
+     "tracks[t_c1].cues[q_t].text"
+    ],
+    "changed": [
+     "tracks[t_a1].items[c_aa].gain_db",
+     "tracks[t_a1].items[c_ab].out_us",
+     "tracks[t_v1].items[c_vb].out_us"
+    ],
+    "removed": [
+     "tracks[t_c1].cues"
+    ]
+   },
+   "saved": 6
+  },
+  "migration": {
+   "foreign_key_problems": 0,
+   "integrity": "ok",
+   "latest": 8,
+   "schema_after": 8,
+   "schema_before": 5,
+   "tables": {
+    "_new_tables": [],
+    "cut_plans": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "image_analyses": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "job_events": {
+     "after": 25,
+     "before": 25,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "job_inputs": {
+     "after": 4,
+     "before": 4,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "jobs": {
+     "after": 5,
+     "before": 5,
+     "changed_or_lost": 0,
+     "new_columns": [
+      "dismissed_at"
+     ],
+     "owners_same": true
+    },
+    "media_assets": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "media_derivatives": {
+     "after": 6,
+     "before": 6,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "projects": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "renders": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "schema_migrations": {
+     "after": 8,
+     "before": 5,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "sequence_media": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequence_revisions": {
+     "after": 5,
+     "before": 5,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequences": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "transcripts": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [
+      "request_key",
+      "params_json",
+      "transcriber_version",
+      "model_digest"
+     ],
+     "owners_same": true
+    },
+    "user_settings": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "versions": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "video_analyses": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    }
+   }
+  },
+  "open": {
+   "revision": 5,
+   "tracks": [
+    "t_v1",
+    "t_a1",
+    "t_a2",
+    "t_c1"
+   ]
+  },
+  "render_today": {
+   "checks": {
+    "codec": true,
+    "container_layout": true,
+    "content_first_frame": true,
+    "content_last_frame": true,
+    "frame_count": true,
+    "full_decode": true,
+    "sample_count": true,
+    "size_and_rate": true,
+    "stream_durations": true,
+    "streams": true
+   },
+   "content": {
+    "first": [
+     1,
+     0
+    ],
+    "first_want": [
+     1,
+     0
+    ],
+    "last": [
+     2,
+     98
+    ],
+    "last_index": 230,
+    "last_want": [
+     2,
+     98
+    ]
+   },
+   "decode_output": "",
+   "expected_samples": 369600.0,
+   "frames": 231,
+   "frames_decoded": 231,
+   "packets": 231,
+   "revision": 6,
+   "samples": 369600,
+   "streams": [
+    "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 257 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 182 kb/s (default)"
+   ]
+  },
+  "restore": {
+   "as": 7,
+   "restored": 2,
+   "validator_added": []
+  },
+  "revisions": {
+   "1": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "2": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "3": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "4": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "5": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   }
+  }
+ },
+ "m6": {
+  "commit": "16fd1ea6a4d6c7abae70ad71eee0a1dbfaa0ffbf",
+  "edit": {
+   "base": 6,
+   "diff": {
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].gain_db",
+     "tracks[t_a1].items[c_ab].out_us",
+     "tracks[t_c1].cues[q_2].text",
+     "tracks[t_v1].items[c_vb].out_us"
+    ],
+    "removed": []
+   },
+   "saved": 7
+  },
+  "migration": {
+   "foreign_key_problems": 0,
+   "integrity": "ok",
+   "latest": 8,
+   "schema_after": 8,
+   "schema_before": 6,
+   "tables": {
+    "_new_tables": [],
+    "cut_plans": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "image_analyses": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "job_events": {
+     "after": 30,
+     "before": 30,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "job_inputs": {
+     "after": 5,
+     "before": 5,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "jobs": {
+     "after": 6,
+     "before": 6,
+     "changed_or_lost": 0,
+     "new_columns": [
+      "dismissed_at"
+     ],
+     "owners_same": true
+    },
+    "media_assets": {
+     "after": 3,
+     "before": 3,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "media_derivatives": {
+     "after": 7,
+     "before": 7,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "projects": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "renders": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "schema_migrations": {
+     "after": 8,
+     "before": 6,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "sequence_media": {
+     "after": 3,
+     "before": 3,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequence_revisions": {
+     "after": 6,
+     "before": 6,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequences": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "transcripts": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "user_settings": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "versions": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "video_analyses": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    }
+   }
+  },
+  "open": {
+   "revision": 6,
+   "tracks": [
+    "t_v1",
+    "t_a1",
+    "t_a2",
+    "t_c1"
+   ]
+  },
+  "render_today": {
+   "checks": {
+    "codec": true,
+    "container_layout": true,
+    "content_first_frame": true,
+    "content_last_frame": true,
+    "frame_count": true,
+    "full_decode": true,
+    "sample_count": true,
+    "size_and_rate": true,
+    "stream_durations": true,
+    "streams": true
+   },
+   "content": {
+    "first": [
+     1,
+     0
+    ],
+    "first_want": [
+     1,
+     0
+    ],
+    "last": [
+     2,
+     98
+    ],
+    "last_index": 230,
+    "last_want": [
+     2,
+     98
+    ]
+   },
+   "decode_output": "",
+   "expected_samples": 379200.0,
+   "frames": 237,
+   "frames_decoded": 237,
+   "packets": 237,
+   "revision": 7,
+   "samples": 379200,
+   "streams": [
+    "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 257 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 191 kb/s (default)"
+   ]
+  },
+  "restore": {
+   "as": 8,
+   "restored": 2,
+   "validator_added": []
+  },
+  "revisions": {
+   "1": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "2": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "3": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "4": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "5": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "6": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 109,
+      "cues": 2
+     },
+     "t_c1.vtt": {
+      "bytes": 105,
+      "cues": 2
+     }
+    },
+    "validator_added": []
+   }
+  }
+ },
+ "m7": {
+  "commit": "96352a0829480ffead3aff02734e92a660853cda",
+  "edit": {
+   "base": 7,
+   "diff": {
+    "added": [],
+    "changed": [
+     "tracks[t_a1].items[c_aa].gain_db",
+     "tracks[t_a1].items[c_ab].out_us",
+     "tracks[t_c1].cues[q_2].text",
+     "tracks[t_v1].items[c_vb].out_us"
+    ],
+    "removed": []
+   },
+   "saved": 8
+  },
+  "m7_export_comparison": {
+   "bit_identical_file": true,
+   "frames_m7": 237,
+   "frames_today": 237,
+   "identical_frames": 237,
+   "lufs_m7": -11.0,
+   "lufs_today": -11.0,
+   "max_frame_mad": 0.0,
+   "samples_m7": 379200,
+   "samples_today": 379200
+  },
+  "migration": {
+   "foreign_key_problems": 0,
+   "integrity": "ok",
+   "latest": 8,
+   "schema_after": 8,
+   "schema_before": 8,
+   "tables": {
+    "_new_tables": [],
+    "cut_plans": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "image_analyses": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "job_events": {
+     "after": 35,
+     "before": 35,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "job_inputs": {
+     "after": 8,
+     "before": 8,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "jobs": {
+     "after": 7,
+     "before": 7,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "media_assets": {
+     "after": 4,
+     "before": 4,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "media_derivatives": {
+     "after": 7,
+     "before": 7,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "projects": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "renders": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "schema_migrations": {
+     "after": 8,
+     "before": 8,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": null
+    },
+    "sequence_media": {
+     "after": 3,
+     "before": 3,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequence_revisions": {
+     "after": 7,
+     "before": 7,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "sequences": {
+     "after": 1,
+     "before": 1,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "transcripts": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "user_settings": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "versions": {
+     "after": 0,
+     "before": 0,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    },
+    "video_analyses": {
+     "after": 2,
+     "before": 2,
+     "changed_or_lost": 0,
+     "new_columns": [],
+     "owners_same": true
+    }
+   }
+  },
+  "open": {
+   "revision": 7,
+   "tracks": [
+    "t_v1",
+    "t_a1",
+    "t_a2",
+    "t_c1"
+   ]
+  },
+  "render_today": {
+   "checks": {
+    "codec": true,
+    "container_layout": true,
+    "content_last_frame": true,
+    "frame_count": true,
+    "full_decode": true,
+    "sample_count": true,
+    "size_and_rate": true,
+    "stream_durations": true,
+    "streams": true
+   },
+   "content": {
+    "first": [
+     2,
+     0
+    ],
+    "first_want": [
+     1,
+     0
+    ],
+    "last": [
+     2,
+     98
+    ],
+    "last_index": 230,
+    "last_want": [
+     2,
+     98
+    ]
+   },
+   "decode_output": "",
+   "expected_samples": 379200.0,
+   "frames": 237,
+   "frames_decoded": 237,
+   "packets": 237,
+   "revision": 8,
+   "samples": 379200,
+   "streams": [
+    "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 271 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+    "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 191 kb/s (default)"
+   ]
+  },
+  "restore": {
+   "as": 9,
+   "restored": 2,
+   "validator_added": []
+  },
+  "revisions": {
+   "1": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "2": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "3": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "4": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "5": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 0,
+      "cues": 0
+     },
+     "t_c1.vtt": {
+      "bytes": 8,
+      "cues": 0
+     }
+    },
+    "validator_added": []
+   },
+   "6": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 109,
+      "cues": 2
+     },
+     "t_c1.vtt": {
+      "bytes": 105,
+      "cues": 2
+     }
+    },
+    "validator_added": []
+   },
+   "7": {
+    "captions": {
+     "t_c1.srt": {
+      "bytes": 109,
+      "cues": 2
+     },
+     "t_c1.vtt": {
+      "bytes": 105,
+      "cues": 2
+     }
+    },
+    "validator_added": []
+   }
+  }
+ }
+}

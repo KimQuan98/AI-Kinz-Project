@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). **S5 (the whole flow in the browser): A9 corrected (Q-S5-1, `578d7e5`, Bootstrap served locally); A1–A9 pass in 3 consecutive runs; awaiting independent review, not accepted** (section "M8: S5 the whole Video Studio flow in the browser"). S6–S8 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery): four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; awaiting independent review, not accepted** (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 and S7 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -7205,6 +7205,229 @@ The correction changes only the sign-in templates, `static/vendor/` and `.gitatt
 **Not changed:** the application code apart from the A9 correction (the three sign-in templates and the new `static/vendor/`); the accepted S4 work; `m8/plan` (`d785352`); `phase3/video-studio` (`96352a0`); the ASR lock (no re-lock before 2026-12-25); the Quick Preview loop-seam race (still excluded). `Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
 
 **Review:** S5 was first submitted with A9 failing (above). The independent review asked for the Q-S5-1 correction. After it, A1–A9 pass in three consecutive runs. S5 is resubmitted for independent review and is not accepted. S8, S6 and S7 have not started.
+
+## M8: S8 historical compatibility and recovery (awaiting independent review; S8 not accepted)
+
+S5 was formally accepted by the independent review on 2026-12-15. S8 follows the approved plan revision 7, §7.2, §7.3 and §17 (S8 comes after S5). It started from `a3d0064`.
+
+S8 adds fixtures and tests. It also corrects two findings, F1 and F2, each with a failing test first and in its own commit. There is no database schema or migration change. S6 and S7 were not started.
+
+### Commits
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/impl` | 60 | `e49c4c5` | Tests and fixtures only, failing first: `tools/make_historical_fixtures.py`; the four fixtures in `tests/fixtures/historical/`; `tests/s8lib.py`; `tests/test_historical_projects.py` (24 tests); `tests/test_m8_recovery.py` (5 tests, 1 failing = F1); `tests/e2e/phase3_m8_historical.py`; `tests/e2e/phase3_m8_recovery.py` (27/32 here, 5 failing = F1 and F2); `.gitattributes` |
+| `m8/impl` | 61 | `a349cec` | F1 correction: jobs changed by start-up recovery are sent to their owner on connect (`jobs/repository.py`, `jobs/runner.py`, `sockets.py`) |
+| `m8/impl` | 62 | `de1a9b0` | F2 correction: a removed file's clips are shown as missing at once (`StudioWorkspace.tsx`, `VideoStudioPage.tsx`) |
+| `m8/impl` | 63 | this commit | This section and the status row; the Q14 note in `docs/SECURITY.md`; `m8-s8-historical-results.json`, `m8-s8-historical-pytest-results.json`, `m8-s8-recovery-results.json` (3 runs at `de1a9b0`), `m8-s8-recovery-results-before-fixes.json` (the 27/32 run); 21 `m8-s8-*.png` screenshots |
+
+### Fixtures (§7.2)
+
+`tools/make_historical_fixtures.py` builds each fixture from its own accepted commit. No fixture stands in for another milestone.
+
+For each milestone, the tool:
+- makes a git worktree of that commit;
+- makes a new venv, installed from that commit's own `requirements.txt` (exact pins);
+- starts that commit's own server, with an empty data folder;
+- creates a user, a project and a sequence through that commit's own API, using the features that milestone has;
+- stops the server and keeps only `data/studio.db`, `data/media/` and `users.db`;
+- writes a manifest with the commit, `pip freeze`, Python, FFmpeg, every step, the revisions and the SHA-256 of every file.
+
+| Fixture | Commit | Why this commit | Contents | Revisions | Schema | Size |
+|---|---|---|---|---|---|---|
+| `m3` | `7f551b1` | The M3 closeout, accepted in review together with `8dcc178` | A and B on V1 and A1 (linked), dissolve and crossfade of 10 frames, a marker, a trim; an empty caption track | 4 | 4 | 0.71 MB |
+| `m5` | `d035a5b` | The last of the accepted M5 follow-ups | As M3, plus an applied cut plan (remove silences; clips `c_ap2`, `c_ap4`) | 5 | 5 | 0.74 MB |
+| `m6` | `16fd1ea` | The formally accepted M6 baseline | As M5, plus 2 caption cues (one positioned) with a track style, and music looped on A2 and ducked under dialogue | 6 | 6 | 1.13 MB |
+| `m7` | `96352a0` | The formally accepted M7 HEAD | As M6, plus a look on B, scale 0.8 and x 0.1 on the first V1 clip, and 1 completed MP4 export (captions burned in) of revision 7 | 7 | 8 | 1.61 MB |
+
+**Environments.** All four used Python 3.12.10, FFmpeg 9.0.2 (essentials build), Windows 11. No frontend build was needed, because the fixtures are made through the API.
+- M3 and M5: 69 packages; their requirements pin `PyQt6==6.12.1`.
+- M6 and M7: 67 packages; PyQt6 had been removed and `regex==2026.11.15` is pinned.
+- Flask 3.1.3 and Flask-SocketIO 5.7.2 in all four.
+
+The complete `pip freeze` of each is in its `manifest.json`.
+
+**Generated** 2026-12-15. The manifests record `generator_commit` `a3d0064`: that was `m8/impl` HEAD when they were made. The generator itself was committed in `e49c4c5`, unchanged.
+
+**Storing the fixtures.** The repository's `.gitignore` ignores `*.mp4` and `*.db`, so the 50 fixture files were force-added. `.gitattributes` has `tests/fixtures/historical/** -text`, so git never changes their bytes. The 50 files are 45 data files, the 4 manifests and `fixture_status.json`. Every committed data blob was checked against its manifest SHA-256: 45 checked, 0 mismatches (checked again at `de1a9b0`). `tests/test_historical_projects.py` checks them again before each use.
+
+### Historical projects (§7.2)
+
+**pytest** (`tests/test_historical_projects.py`, 24 tests, all pass). Each fixture is copied to a temporary folder and opened with today's code.
+
+| Check | M3 | M5 | M6 | M7 |
+|---|---|---|---|---|
+| Migration (schema before → after) | 4 → 8 | 5 → 8 | 6 → 8 | 8 → 8 |
+| Rows lost or changed in any table | 0 | 0 | 0 | 0 |
+| Owners unchanged | yes | yes | yes | yes |
+| `PRAGMA integrity_check` / foreign key problems | ok / 0 | ok / 0 | ok / 0 | ok / 0 |
+| Every revision read and validated; fields the validator added | 4 / none | 5 / none | 6 / none | 7 / none |
+| Caption export of every revision (SRT and VTT) | works | works | works | works |
+| Open: latest revision, all tracks | rev 4 | rev 5 | rev 6 | rev 7 |
+| Edit and save: the new revision; only the edited fields changed | rev 5 | rev 6 | rev 7 | rev 8 |
+| Restore an old revision as a new one; fields added | rev 6 / none | rev 7 / none | rev 8 / none | rev 9 / none |
+| Render today (§10.2 checks, first and last frame content) | all pass, 279 frames | all pass, 231 frames | all pass, 237 frames | all pass, 237 frames |
+
+The migrations add only new tables and columns: `cut_plans` (M3), `jobs.dismissed_at` (M3, M5, M6) and four `transcripts` columns (M3, M5). No existing value changes.
+
+The per-fixture numbers (every table, every revision, the edit diffs, the render checks) are in `m8-s8-historical-pytest-results.json`, written by the full regression run at `de1a9b0`.
+
+**M7's own export against today's render.** M7 revision 7 was rendered today with the same settings as M7's export. The file is bit-identical: 237 of 237 frames identical (largest mean difference 0.0), −11.0 LUFS in both, 379,200 samples in both.
+
+**Browser** (`tests/e2e/phase3_m8_historical.py`): Edge 159.0.4402.55, headless, today's server on a copy of each fixture. Result: **29/29** at `de1a9b0`, 26.3 s.
+
+| Check | M3 | M5 | M6 | M7 |
+|---|---|---|---|---|
+| Fixture intact (SHA-256) | pass | pass | pass | pass |
+| H1 opens with every clip on the timeline; caption cues listed | 4 clips, 0 cues | 6 clips, 0 cues | 7 clips, 2 cues | 7 clips, 2 cues |
+| H2 an edit in the browser (mute a clip) saves as revision N + 1; only that field changed | pass | pass | pass | pass |
+| H3 reload shows revision N + 1 | pass | pass | pass | pass |
+| H4 M7's render is listed and downloads | — | — | — | pass (SHA-256 equals the file M7 made) |
+| H5 no console error, no request to another host | pass | pass | pass | pass |
+
+Screenshots: `m8-s8-hist-{m3,m5,m6,m7}-open.png`, `m8-s8-hist-{m3,m5,m6,m7}-edited.png` and `m8-s8-hist-m7-export.png`. Results: `m8-s8-historical-results.json`.
+
+### Recovery (§7.3)
+
+**pytest** (`tests/test_m8_recovery.py`, 5 tests):
+- a failed export (injected failure) gives a readable reason, registers nothing, leaves no temporary file, and retry completes;
+- a save that fails part way writes nothing, and the revision chain continues with no gap;
+- media used by a sequence is never removed silently;
+- the export lifecycle is the same in the API and in the Socket.IO events;
+- **F1**: jobs that start-up recovery interrupted are sent to their owner when the owner connects. This test fails at `e49c4c5` and passes at `a349cec`.
+
+Restart during preparation and rendering is also covered by the existing pytest cases, re-run unchanged:
+- `test_jobs.py`: `test_recovery_interrupts_and_never_reruns`, `test_recovery_completes_only_with_valid_output`, `test_tmp_sweep_on_recovery`;
+- `test_render_jobs.py`: `test_restart_recovery_then_retry_reuses_rendered_segments`, `test_recovery_after_a_crash_does_not_register_a_deleted_sequences_export`;
+- `test_render_retry.py`: `test_retry_of_an_interrupted_render_removes_its_leftover_output`;
+- `test_m6s3_api.py`: `test_recovery_after_a_crash_runs_on_commit`;
+- `test_image_edit.py`: `test_restart_recovery_rules_for_edits`.
+
+**Browser** (`tests/e2e/phase3_m8_recovery.py`). This uses real Edge, a real server process and real jobs. "Server stopped" and "restart" mean the server's whole process tree is killed and then started again on the same data folder.
+
+| Case | What is done | What is checked |
+|---|---|---|
+| R1 Lost save | One timeline PUT is aborted in the browser | The edit stays on screen; "Not saved: retrying" (role `status`); retry saves as N + 1 with no gap; the document is whole |
+| R2a Server stopped during saves | A burst of timeline saves through the API, with the signed-in session; the server is killed during the burst | Integrity ok; the stored revision is the last one acknowledged (or the next one); the sequence document equals its revision row |
+| R2b Server down, then back | An edit while the server is down | "Not saved: retrying"; after restart the page reconnects and saves the pending edit |
+| R3 Conflicting save | Two tabs edit the same sequence | The conflict dialog; "Keep mine" saves; the other tab's version stays in history |
+| R4a Failed export (output folder read-only) | Export with the exports folder denied by ACL | Failed with a readable reason; nothing registered, no temporary file; after the ACL is removed, retry completes |
+| R4b Failed export (source missing) | Export with a clip's original file removed from disk | Same three checks; retry completes after the file is put back |
+| R5 Restart during render | A 3-segment export; the server is killed after segment 1 | Interrupted and never re-run silently; the Export manager left open shows "interrupted" without a reload; retry reuses the finished segment and completes; the output passes §10.2 |
+| R6 Restart during preparation | The server is killed while a preview copy is being made | The open media viewer shows the interruption without a reload; "Try again" completes (preview copy, filmstrip and waveform served) |
+| R7 Media still referenced | Remove from project a file that 2 sequences use | The dialog shows the usage and permanent delete is disabled; the API refuses permanent delete (409 with the usage); the sequence still opens; its clips are shown as missing without a reload; after restore, none is missing |
+| M10 (plan §15.1) | During R4 and R5 | The export states are the same in the UI, the Socket.IO events and the API, including failed → retry → completed and interrupted → retry → completed |
+
+**Results.**
+
+| At | Result |
+|---|---|
+| `e49c4c5` (tests only, the code accepted so far) | **27/32**. The 5 failures: `R5_open_export_manager_shows_interrupted_without_reload`, `R6_open_viewer_shows_the_interruption_without_reload`, `M10_export_states_agree_ui_socket_api`, `M10_failed_interrupted_retry_completed_seen` (all F1) and `R7_removed_clip_shown_missing_without_reload` (F2). File: `m8-s8-recovery-results-before-fixes.json` |
+| `a349cec` (F1 corrected) | **31/32**. Only R7 (F2) fails. This run was not kept as a file; its log is summarised here |
+| `de1a9b0` (F1 and F2 corrected), `--runs 3` | **32/32, 32/32, 32/32** (86.9 s, 88.6 s, 87.7 s), exit 0, `app_code_dirty: false`. File: `m8-s8-recovery-results.json` |
+
+`m8-s8-recovery-results-before-fixes.json` records commit `a3d0064` with `app_code_dirty: false`. It was run before the tests were committed: the application code is that of `a3d0064`, which is the same as `e49c4c5`.
+
+**Measured** (run 3 of 3 at `de1a9b0`; runs 1 and 2 are in the same file):
+- **R1**: 1 save aborted; the state was shown with role `status`; revision 2 → 3, no gap.
+- **R2a**: the server was killed after 32 attempts, 31 acknowledged. The last acknowledged revision is 33, and the stored revision and the highest revision row are 33. Integrity ok.
+- **R2b**: "Not saved: retrying" while the server was down; saved as revision 4 after the restart.
+- **R3**: "Keep mine" saved revision 6; the other tab's revision 5 (autosave) is kept in history.
+- **R4a**: the reason shown in the UI and the API was "[WinError 5] Access is denied: …" (the move of the finished file into the exports folder); no output registered, no export file, no temporary file; retry completed.
+- **R4b**: the reason shown was "A clip's file is missing from disk."; no output registered and no temporary file (the one export file present is R4a's); retry completed after the file was put back.
+- **M10 at R4**: for each job the UI and socket sequences are identical, and the API ends at completed:
+  - R4a: queued, validating, processing, failed, validating, processing, completed;
+  - R4b: queued, validating, processing, failed, queued, validating, processing, completed.
+
+  Whether "queued" is seen again after retry depends on how soon the worker takes the job; UI and socket agree in both cases.
+- **R5**:
+  - killed at "Rendering segment 2 of 3"; "interrupted" after the restart and not re-run;
+  - the open Export manager row showed "interrupted" within 30 s of the restart, and the socket delivered "interrupted";
+  - retry: 3 segments, 1 reused, 2 rendered; 4500 frames;
+  - every §10.2 check passes; 7,200,000 samples as expected; h264 High 640 × 360 at 30 fps, aac 48 kHz stereo.
+- **M10 at R5**: UI and socket both show queued, validating, processing, interrupted, validating, processing, completed; the API ends at completed.
+- **R6**: killed while processing at 16 % ("Making the preview copy · 16 %"). Without a reload, the open viewer shows "Preview copy not made: Interrupted by an application restart. Try again". After "Try again", proxy, filmstrip and waveform answer 200.
+- **R7**: the dialog says "Used in 2 sequences ("Burst", "Edit"). They keep the clip, shown as missing until you restore the file.", and permanent delete is disabled; the missing clips are `c_a0` and `c_v0`; the API's permanent delete returns 409 with the usage; 0 missing after restore.
+
+Screenshots: `m8-s8-rec-*.png` (12).
+
+### Findings and corrections
+
+Both findings were found by the S8 tests at `e49c4c5`. Both corrections are small and change no accepted output: no render, export, saved document or API answer changes. They are flagged here so the review can decide whether either counts as a change to accepted behaviour (§4.0).
+
+**S8-F1: start-up recovery sent no event** (corrected in `a349cec`).
+- **Cause.** At start-up, recovery marks the jobs a crash left active as interrupted (or completed, from a verified output). It does this before any browser connects, so no `studio:job` event carried the change. A view left open across the restart kept showing "processing" until it was reloaded:
+  - the Export manager row;
+  - the media viewer's preparation state.
+
+  Socket.IO also never reported the "interrupted" state that the API showed, which breaks the M10 agreement (plan §15.1).
+- **Correction.**
+  - `recover_after_restart` also returns the ids it changed. The counts are unchanged.
+  - `Worker.recover` passes those ids to `sockets.remember_recovered`.
+  - On connect, after joining its own room, the client receives the current row of each remembered job that its user owns. The row goes to that client only, and other users receive nothing.
+  - There is no client change: the Export manager and the media viewer already apply `studio:job` rows.
+- **Tests.** The pytest test fails at `e49c4c5` and passes at `a349cec`. The browser checks `R5_open_export_manager_shows_interrupted_without_reload`, `R6_open_viewer_shows_the_interruption_without_reload` and both M10 checks fail at `e49c4c5` and pass from `a349cec`.
+
+**S8-F2: a removed clip was not shown as missing until reload** (corrected in `de1a9b0`).
+- **Cause.** After "Remove from project", the dialog says the sequence keeps the clip "shown as missing until you restore the file". But the timeline kept showing a normal clip until the page was reloaded. The removed file left the project's media list, so the editor fell back to the sequence's own copy of that file. That copy had been loaded before the removal, with `removed: false`.
+- **Correction.**
+  - `StudioWorkspace` remembers the files removed in this view and not restored since, and passes this list to the page with the project media.
+  - In `VideoStudioPage`, a sequence file on that list counts as removed. Its clips get the missing mark and warning icon straight away.
+  - Nothing else changes. The server already returns `removed: true` on the next load, and restoring returns the live file, which replaces the entry.
+- **Tests.** The browser check `R7_removed_clip_shown_missing_without_reload` fails at `e49c4c5` and `a349cec` and passes at `de1a9b0`. tsc 0, oxlint 0, Vitest 457/457, build ok.
+
+### Observation: an order-dependent pytest failure (pre-existing, not changed)
+
+`test_image_edit.py::test_edit_job_creates_version_and_keeps_original` fails when `tests/test_render_retry.py` runs before it in the same session. A job left queued by the render retry tests is drained too, so `drain(worker)` returns 2 ids instead of 1.
+
+This was reproduced at the accepted M7 commit `96352a0`, in a temporary worktree that was then removed: 1 failed, 35 passed. It does not happen in the default (alphabetical) order, which the full regression uses. It is recorded here and was not changed, because it is outside S8.
+
+### Backup gap (Q14)
+
+The plan's Q14 gap stays open, recorded as the plan says:
+- **The gap:** no backup of `studio.db` is made before a migration runs. S8 does no backup work.
+- **What does exist:** each migration runs in a transaction and rolls back on failure (`test_failed_migration_is_rolled_back`).
+- **What is not protected:** a migration that succeeds but writes wrong data.
+- **What S8 adds:** on the four historical databases (the M3, M5, M6 and M7 fixtures), the migrations to 0008 lose no row and change no owner. That is evidence for those databases only; it is not a backup.
+- **What S8 does not add:** any backup behaviour.
+
+This is recorded here, in the status row at the top of this report and in `docs/SECURITY.md` ("Known remaining risks", the backup row). The plan's §2.12 status table ("Backup before migration: Not implemented") and checklist row M4 ("no backup") already record it, and `m8/plan` is unchanged.
+
+### Regression (§13.1)
+
+| Command (from `video_editor/`, at `de1a9b0`) | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` | **1815 passed, 0 failed, 38 skipped**, exit 0, 1044 s. 1815 is 1786 (S5) plus the 29 new S8 tests (24 historical, 5 recovery). The skips are the same opt-in gates: 20 `AIKINZ_TEST_ASR`, 12 `AIKINZ_TEST_SILERO`, 5 `AIKINZ_TEST_YUNET`, 1 `AIKINZ_M8_EVIDENCE` |
+| `npx tsc -b`, `npx oxlint --deny-warnings src`, `npx vitest run`, `npm run build` (in `frontend/`) | exit 0 / exit 0 / 457 passed (23 files) / built, no tracked file changed |
+| `.venv/Scripts/python tests/e2e/phase3_m8_historical.py` | 29/29, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m8_recovery.py --runs 3` | 3 × 32/32, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m8_full_flow.py` (S5) | 37/37, exit 0, 150.7 s |
+| `.venv/Scripts/python tests/e2e/phase3_m3_flow.py` | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_flow.py` | First run: **52/53, exit 1**. The failing check was `box_selects_3_clips_on_2_tracks` again (see below). Three more runs of the unmodified suite: 53/53 each, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_audio_flow.py` | 25/25, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m7_render_flow.py` | 53/53, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/upload_progress_check.py` | 6/6 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/m8_s3_quick_preview.py` | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/delete_flow_check.py` (run because F2 touches removed files) | 8/8 checks, 0 console errors, exit 0 |
+
+**The M6 failure, again.** This is the same intermittent check that failed once in the S5 regression (recorded above). As then, the recorded selection was correct (`notes.box.first` = `['c_t', 'c_v1', 'c_v2']`), so one of the check's other three parts failed, and the suite does not record which. The three runs of the unmodified suite that followed passed 53/53.
+
+F1 changes only the server's job recovery and socket connect. F2 changes only how removed files are marked. Neither touches box selection, the timecode or the announcements. The cause is still not identified. The suite and its criteria were not changed.
+
+As before, the tracked screenshots and result files that the older browser suites overwrite were restored with `git checkout`. Only the S8 files are committed.
+
+**Not changed:**
+- no database schema or migration;
+- no accepted test criterion or threshold;
+- the accepted S1–S5 work;
+- `m8/plan` (`d785352`);
+- `phase3/video-studio` (`96352a0`);
+- the ASR lock (no re-lock before 2026-12-25);
+- the Quick Preview loop-seam race (still excluded).
+
+`Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+
+**Review:** S8 is submitted for independent review and is not accepted. S6 and S7 have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

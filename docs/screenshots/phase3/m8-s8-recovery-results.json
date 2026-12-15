@@ -1,0 +1,841 @@
+{
+ "suite": "phase3_m8_recovery",
+ "commit": "de1a9b05e365d878cd3d0b783fc510c722d05443",
+ "app_code_dirty": false,
+ "started": "2026-12-15T12:32:19",
+ "runs": [
+  {
+   "run": 1,
+   "root": "C:\\Users\\User\\AppData\\Local\\Temp\\aikinz_s8rec1_z4rsb3tx",
+   "checks": {
+    "R1_not_saved_state_shown_with_role_status": true,
+    "R1_edit_kept_while_unsaved": true,
+    "R1_retry_saves_as_n_plus_1_no_gap": true,
+    "R1_document_whole": true,
+    "R2a_database_integrity_ok": true,
+    "R2a_stored_revision_is_last_ack_or_next": true,
+    "R2a_sequence_document_equals_its_revision_row": true,
+    "R2b_reconnects_and_saves_the_pending_edit": true,
+    "R3_conflict_dialog_and_keep_mine_saves": true,
+    "R3_other_tab_version_kept_in_history": true,
+    "R4a_failed_with_a_readable_reason": true,
+    "R4a_nothing_registered_or_left": true,
+    "R4a_retry_completes_after_the_cause_is_removed": true,
+    "R4b_failed_with_a_readable_reason": true,
+    "R4b_nothing_registered_or_left": true,
+    "R4b_retry_completes_after_the_cause_is_removed": true,
+    "R5_open_export_manager_shows_interrupted_without_reload": true,
+    "R5_killed_mid_render_after_segment_1": true,
+    "R5_interrupted_and_never_rerun_silently": true,
+    "R5_retry_reuses_the_finished_segment_and_completes": true,
+    "R5_output_passes_10_2": true,
+    "M10_export_states_agree_ui_socket_api": true,
+    "M10_failed_interrupted_retry_completed_seen": true,
+    "R6_open_viewer_shows_the_interruption_without_reload": true,
+    "R6_prepare_interrupted_then_try_again_completes": true,
+    "R7_removed_clip_shown_missing_without_reload": true,
+    "R7_dialog_shows_usage_and_blocks_permanent_delete": true,
+    "R7_removed_media_keeps_the_sequence_open": true,
+    "R7_api_permanent_delete_refused_with_usage": true,
+    "R7_restored_clip_no_longer_missing": true,
+    "no_unexpected_console_errors": true,
+    "no_requests_to_other_hosts": true
+   },
+   "notes": {
+    "R1": {
+     "aborted": 1,
+     "status_role": "status",
+     "revision_before": 2,
+     "revision_after": 3,
+     "revisions": [
+      3,
+      2,
+      1
+     ]
+    },
+    "R2a": {
+     "acknowledged": 33,
+     "last_ack_revision": 35,
+     "attempts": 34,
+     "stopped_by": [
+      "ConnectionError(ProtocolError('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None)))"
+     ],
+     "stored_revision": 35,
+     "max_revision_row": 35,
+     "integrity": "ok",
+     "stored_label": "burst 32"
+    },
+    "R2b": {
+     "state_while_down": "Not saved: retrying",
+     "revision": 4
+    },
+    "R3": {
+     "revisions": {
+      "6": "keep_mine",
+      "5": "autosave",
+      "2": "manual",
+      "1": "create"
+     },
+     "kept": 6
+    },
+    "R4a": {
+     "job": "b3f5ad28024d4a878e3035e6118bc999",
+     "reason_ui": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec1_z4rsb3tx\\\\data\\\\tmp\\\\b3f5ad28024d4a878e3035e6118bc999\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec1_z4rsb3tx\\\\data\\\\media\\\\1\\\\bee1ac21383e41448a0a5e6722ca2740\\\\exports\\\\Edit_rev6_20261215-123310_0af843.mp4'",
+     "reason_api": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec1_z4rsb3tx\\\\data\\\\tmp\\\\b3f5ad28024d4a878e3035e6118bc999\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec1_z4rsb3tx\\\\data\\\\media\\\\1\\\\bee1ac21383e41448a0a5e6722ca2740\\\\exports\\\\Edit_rev6_20261215-123310_0af843.mp4'",
+     "output_media_id": null,
+     "export_files": [],
+     "tmp_exists": false
+    },
+    "R4b": {
+     "job": "aff36aef4a76495d959ce92e39168999",
+     "blocker": "9450bb8f52c248d7862fc33195fc6850",
+     "reason_ui": "A clip's file is missing from disk.",
+     "reason_api": "A clip's file is missing from disk.",
+     "output_media_id": null,
+     "export_files": [
+      "Edit_rev6_20261215-123311_43803b.mp4"
+     ],
+     "tmp_exists": false
+    },
+    "M10_R4": {
+     "b3f5ad28024d4a878e3035e6118bc999": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     },
+     "aff36aef4a76495d959ce92e39168999": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     }
+    },
+    "R5_open_dialog": {
+     "row_status_30s_after_restart": "interrupted",
+     "socket_states_after_restart": [
+      "interrupted"
+     ]
+    },
+    "R5": {
+     "job": "46b8a4469db2496cb2decb321bfa544e",
+     "killed_at_step": "Rendering segment 2 of 3",
+     "cached_before_kill": [
+      ".4dbc528d4edafdeb832d9eff3724555f0ce16e4c28a74aee4f41b9197830313d.35676.26220.mp4",
+      "27764a5f0a6067edc1c5f319000a3b94a1bb38f8eae25f06700af51a19acbb37.mp4",
+      "a95b459e90ee7d9f535a4c42b2884ae3cefb768199c2b1376b9b32c764eaceb3.mp4",
+      "cf5372e2b2f03f3469112b11b8a52578c96f20be9da99ef2175790b3a78bd7ca.mp4",
+      "eb2a9920a211fa2c5ddbe68848ecee996948a0d0c469b6e0139549f19b328d6d.mp4"
+     ],
+     "status_after_restart": "interrupted",
+     "result": {
+      "segments": 3,
+      "reused": 1,
+      "rendered": 2,
+      "frames": 4500
+     },
+     "integrity": {
+      "checks": {
+       "streams": true,
+       "full_decode": true,
+       "frame_count": true,
+       "sample_count": true,
+       "stream_durations": true,
+       "size_and_rate": true,
+       "codec": true,
+       "container_layout": true
+      },
+      "frames_decoded": 4500,
+      "packets": 4500,
+      "samples": 7200000,
+      "expected_samples": 7200000.0,
+      "decode_output": "",
+      "streams": [
+       "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 21 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+       "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 192 kb/s (default)"
+      ]
+     }
+    },
+    "M10_R5": {
+     "ui": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "socket": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "api": "completed"
+    },
+    "R6": {
+     "prepare_job": "7f1dce3f977c49fb8219402d12c2fb68",
+     "killed_while": [
+      "processing",
+      16.069479166666667
+     ],
+     "viewer_before_kill": "Making the preview copy \u00b7 16% \u00b7 playing the original until the preview copy is ready",
+     "viewer_after_restart": "Preview copy not made: Interrupted by an application restart.\nTry again",
+     "status_after_restart": "interrupted",
+     "derivatives": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     }
+    },
+    "R7": {
+     "dialog_notes": [
+      "Used in 2 sequences (\u201cBurst\u201d, \u201cEdit\u201d). They keep the clip, shown as missing until you restore the file.",
+      "Used in \u201cBurst\u201d, \u201cEdit\u201d. Take it out of the sequence first."
+     ],
+     "purge_disabled": true,
+     "missing_clips": [
+      "c_a0",
+      "c_v0"
+     ],
+     "api_permanent_delete": 409,
+     "usage": {
+      "active_jobs": 0,
+      "items": 1,
+      "sequences": [
+       {
+        "id": "5971a7c02fba4c7780a33264e18606f9",
+        "name": "Burst"
+       },
+       {
+        "id": "e6788e4b8e294d33a85fcd0a6c35808c",
+        "name": "Edit"
+       }
+      ],
+      "size_bytes": 282700,
+      "versions": 0
+     },
+     "missing_after_restore": 0
+    }
+   },
+   "console_errors": [],
+   "expected_console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+   ],
+   "foreign_requests": [],
+   "timings_s": {
+    "setup": 25.6,
+    "R1": 8.8,
+    "R2": 7.7,
+    "R3": 5.0,
+    "R4a": 3.3,
+    "R4b": 3.0,
+    "R5": 20.0,
+    "R6": 8.5,
+    "R7": 2.0
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "server_log_tail": "/Dec/2026 12:33:44] \"GET /api/v2/media/9be5e974031e4474a4f425e4b6913bb9/derivatives/filmstrip?v=5a29fc06b5b5 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/1daa92c671034ffd9ca2c4302bc27d86/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/9f0e2f370cf8495d98722488e474f4d4/derivatives/filmstrip?v=26c056e4775d HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/9be5e974031e4474a4f425e4b6913bb9/derivatives/waveform?v=277250545a85 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/015fd9b8f12b4d4385c2438594be31de/derivatives/waveform?v=ca928f6522e9 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/9f0e2f370cf8495d98722488e474f4d4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/015fd9b8f12b4d4385c2438594be31de/derivatives/proxy?v=7640dc94b4df HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/015fd9b8f12b4d4385c2438594be31de/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:33:44] \"GET /api/v2/media/9f0e2f370cf8495d98722488e474f4d4/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:33:45] \"GET /api/v2/sequences/e6788e4b8e294d33a85fcd0a6c35808c HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:33:45] \"POST /socket.io/?transport=polling&EIO=4&sid=WHjtecEIiwfmUgNfAAAC HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:33:45] \"GET /socket.io/?transport=polling&EIO=4&sid=WHjtecEIiwfmUgNfAAAC&t=1797309222.8610716 HTTP/1.1\" 200 -\n",
+   "seconds": 86.9,
+   "passed": 32,
+   "total": 32
+  },
+  {
+   "run": 2,
+   "root": "C:\\Users\\User\\AppData\\Local\\Temp\\aikinz_s8rec2_d1rauoql",
+   "checks": {
+    "R1_not_saved_state_shown_with_role_status": true,
+    "R1_edit_kept_while_unsaved": true,
+    "R1_retry_saves_as_n_plus_1_no_gap": true,
+    "R1_document_whole": true,
+    "R2a_database_integrity_ok": true,
+    "R2a_stored_revision_is_last_ack_or_next": true,
+    "R2a_sequence_document_equals_its_revision_row": true,
+    "R2b_reconnects_and_saves_the_pending_edit": true,
+    "R3_conflict_dialog_and_keep_mine_saves": true,
+    "R3_other_tab_version_kept_in_history": true,
+    "R4a_failed_with_a_readable_reason": true,
+    "R4a_nothing_registered_or_left": true,
+    "R4a_retry_completes_after_the_cause_is_removed": true,
+    "R4b_failed_with_a_readable_reason": true,
+    "R4b_nothing_registered_or_left": true,
+    "R4b_retry_completes_after_the_cause_is_removed": true,
+    "R5_open_export_manager_shows_interrupted_without_reload": true,
+    "R5_killed_mid_render_after_segment_1": true,
+    "R5_interrupted_and_never_rerun_silently": true,
+    "R5_retry_reuses_the_finished_segment_and_completes": true,
+    "R5_output_passes_10_2": true,
+    "M10_export_states_agree_ui_socket_api": true,
+    "M10_failed_interrupted_retry_completed_seen": true,
+    "R6_open_viewer_shows_the_interruption_without_reload": true,
+    "R6_prepare_interrupted_then_try_again_completes": true,
+    "R7_removed_clip_shown_missing_without_reload": true,
+    "R7_dialog_shows_usage_and_blocks_permanent_delete": true,
+    "R7_removed_media_keeps_the_sequence_open": true,
+    "R7_api_permanent_delete_refused_with_usage": true,
+    "R7_restored_clip_no_longer_missing": true,
+    "no_unexpected_console_errors": true,
+    "no_requests_to_other_hosts": true
+   },
+   "notes": {
+    "R1": {
+     "aborted": 1,
+     "status_role": "status",
+     "revision_before": 2,
+     "revision_after": 3,
+     "revisions": [
+      3,
+      2,
+      1
+     ]
+    },
+    "R2a": {
+     "acknowledged": 30,
+     "last_ack_revision": 32,
+     "attempts": 31,
+     "stopped_by": [
+      "ConnectionError(ProtocolError('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None)))"
+     ],
+     "stored_revision": 32,
+     "max_revision_row": 32,
+     "integrity": "ok",
+     "stored_label": "burst 29"
+    },
+    "R2b": {
+     "state_while_down": "Not saved: retrying",
+     "revision": 4
+    },
+    "R3": {
+     "revisions": {
+      "6": "keep_mine",
+      "5": "autosave",
+      "2": "manual",
+      "1": "create"
+     },
+     "kept": 6
+    },
+    "R4a": {
+     "job": "a9893a99e08a49739c4792fa4ba8b60a",
+     "reason_ui": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec2_d1rauoql\\\\data\\\\tmp\\\\a9893a99e08a49739c4792fa4ba8b60a\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec2_d1rauoql\\\\data\\\\media\\\\1\\\\2ecba66af1b24ce2aba1a28a1903b16e\\\\exports\\\\Edit_rev6_20261215-123439_d1bc86.mp4'",
+     "reason_api": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec2_d1rauoql\\\\data\\\\tmp\\\\a9893a99e08a49739c4792fa4ba8b60a\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec2_d1rauoql\\\\data\\\\media\\\\1\\\\2ecba66af1b24ce2aba1a28a1903b16e\\\\exports\\\\Edit_rev6_20261215-123439_d1bc86.mp4'",
+     "output_media_id": null,
+     "export_files": [],
+     "tmp_exists": false
+    },
+    "R4b": {
+     "job": "a1f43244f7e1449d8994cc1042f4bd74",
+     "blocker": "0ebb98bf458046bf9c4c5895a81122e0",
+     "reason_ui": "A clip's file is missing from disk.",
+     "reason_api": "A clip's file is missing from disk.",
+     "output_media_id": null,
+     "export_files": [
+      "Edit_rev6_20261215-123439_0bf93e.mp4"
+     ],
+     "tmp_exists": false
+    },
+    "M10_R4": {
+     "a9893a99e08a49739c4792fa4ba8b60a": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     },
+     "a1f43244f7e1449d8994cc1042f4bd74": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "queued",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "queued",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     }
+    },
+    "R5_open_dialog": {
+     "row_status_30s_after_restart": "interrupted",
+     "socket_states_after_restart": []
+    },
+    "R5": {
+     "job": "5199f2bb87064a29be2a9f753d3544d6",
+     "killed_at_step": "Rendering segment 2 of 3",
+     "cached_before_kill": [
+      ".4dbc528d4edafdeb832d9eff3724555f0ce16e4c28a74aee4f41b9197830313d.34500.8468.mp4",
+      "27764a5f0a6067edc1c5f319000a3b94a1bb38f8eae25f06700af51a19acbb37.mp4",
+      "a95b459e90ee7d9f535a4c42b2884ae3cefb768199c2b1376b9b32c764eaceb3.mp4",
+      "cf5372e2b2f03f3469112b11b8a52578c96f20be9da99ef2175790b3a78bd7ca.mp4",
+      "eb2a9920a211fa2c5ddbe68848ecee996948a0d0c469b6e0139549f19b328d6d.mp4"
+     ],
+     "status_after_restart": "interrupted",
+     "result": {
+      "segments": 3,
+      "reused": 1,
+      "rendered": 2,
+      "frames": 4500
+     },
+     "integrity": {
+      "checks": {
+       "streams": true,
+       "full_decode": true,
+       "frame_count": true,
+       "sample_count": true,
+       "stream_durations": true,
+       "size_and_rate": true,
+       "codec": true,
+       "container_layout": true
+      },
+      "frames_decoded": 4500,
+      "packets": 4500,
+      "samples": 7200000,
+      "expected_samples": 7200000.0,
+      "decode_output": "",
+      "streams": [
+       "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 21 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+       "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 192 kb/s (default)"
+      ]
+     }
+    },
+    "M10_R5": {
+     "ui": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "queued",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "socket": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "queued",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "api": "completed"
+    },
+    "R6": {
+     "prepare_job": "5212eb8d9f9344b084483ef03943fe2f",
+     "killed_while": [
+      "processing",
+      30.985000000000003
+     ],
+     "viewer_before_kill": "Making the preview copy \u00b7 31% \u00b7 playing the original until the preview copy is ready",
+     "viewer_after_restart": "Preview copy not made: Interrupted by an application restart.\nTry again",
+     "status_after_restart": "interrupted",
+     "derivatives": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     }
+    },
+    "R7": {
+     "dialog_notes": [
+      "Used in 2 sequences (\u201cBurst\u201d, \u201cEdit\u201d). They keep the clip, shown as missing until you restore the file.",
+      "Used in \u201cBurst\u201d, \u201cEdit\u201d. Take it out of the sequence first."
+     ],
+     "purge_disabled": true,
+     "missing_clips": [
+      "c_a0",
+      "c_v0"
+     ],
+     "api_permanent_delete": 409,
+     "usage": {
+      "active_jobs": 0,
+      "items": 1,
+      "sequences": [
+       {
+        "id": "c2f55a4c269a419388d7201bb1855501",
+        "name": "Burst"
+       },
+       {
+        "id": "84dbdb86c6144fc781e7fb529c25f19c",
+        "name": "Edit"
+       }
+      ],
+      "size_bytes": 282700,
+      "versions": 0
+     },
+     "missing_after_restore": 0
+    }
+   },
+   "console_errors": [],
+   "expected_console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)",
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+   ],
+   "foreign_requests": [],
+   "timings_s": {
+    "setup": 25.3,
+    "R1": 8.7,
+    "R2": 7.7,
+    "R3": 7.0,
+    "R4a": 3.4,
+    "R4b": 3.0,
+    "R5": 19.8,
+    "R6": 9.7,
+    "R7": 1.1
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "server_log_tail": "26c38da/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/f7c9081e615e478ab6e496267a421134/derivatives/waveform?v=bce643f02de6 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/b6e9194b8c904eb6af2b762003b9da4f/derivatives/waveform?v=cef2cb8cfa85 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/f7c9081e615e478ab6e496267a421134/derivatives/filmstrip?v=274279e4b278 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/b6e9194b8c904eb6af2b762003b9da4f/derivatives/filmstrip?v=8577a3154da8 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/a442774b440245b7821aa0cbf2436df4/derivatives/filmstrip?v=ebfc638da5be HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/658ab6a221b1460caeefd207226c38da/derivatives/filmstrip?v=fb0a12c34e68 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/f7c9081e615e478ab6e496267a421134/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/media/f7c9081e615e478ab6e496267a421134/derivatives/proxy?v=4e852369a161 HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:35:13] \"GET /api/v2/sequences/84dbdb86c6144fc781e7fb529c25f19c HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:35:14] \"POST /socket.io/?transport=polling&EIO=4&sid=sB1yxil9HvmDq-hSAAAA HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:35:14] \"GET /socket.io/?transport=polling&EIO=4&sid=sB1yxil9HvmDq-hSAAAA&t=1797309312.3010628 HTTP/1.1\" 200 -\n",
+   "seconds": 88.6,
+   "passed": 32,
+   "total": 32
+  },
+  {
+   "run": 3,
+   "root": "C:\\Users\\User\\AppData\\Local\\Temp\\aikinz_s8rec3_sbobx3jw",
+   "checks": {
+    "R1_not_saved_state_shown_with_role_status": true,
+    "R1_edit_kept_while_unsaved": true,
+    "R1_retry_saves_as_n_plus_1_no_gap": true,
+    "R1_document_whole": true,
+    "R2a_database_integrity_ok": true,
+    "R2a_stored_revision_is_last_ack_or_next": true,
+    "R2a_sequence_document_equals_its_revision_row": true,
+    "R2b_reconnects_and_saves_the_pending_edit": true,
+    "R3_conflict_dialog_and_keep_mine_saves": true,
+    "R3_other_tab_version_kept_in_history": true,
+    "R4a_failed_with_a_readable_reason": true,
+    "R4a_nothing_registered_or_left": true,
+    "R4a_retry_completes_after_the_cause_is_removed": true,
+    "R4b_failed_with_a_readable_reason": true,
+    "R4b_nothing_registered_or_left": true,
+    "R4b_retry_completes_after_the_cause_is_removed": true,
+    "R5_open_export_manager_shows_interrupted_without_reload": true,
+    "R5_killed_mid_render_after_segment_1": true,
+    "R5_interrupted_and_never_rerun_silently": true,
+    "R5_retry_reuses_the_finished_segment_and_completes": true,
+    "R5_output_passes_10_2": true,
+    "M10_export_states_agree_ui_socket_api": true,
+    "M10_failed_interrupted_retry_completed_seen": true,
+    "R6_open_viewer_shows_the_interruption_without_reload": true,
+    "R6_prepare_interrupted_then_try_again_completes": true,
+    "R7_removed_clip_shown_missing_without_reload": true,
+    "R7_dialog_shows_usage_and_blocks_permanent_delete": true,
+    "R7_removed_media_keeps_the_sequence_open": true,
+    "R7_api_permanent_delete_refused_with_usage": true,
+    "R7_restored_clip_no_longer_missing": true,
+    "no_unexpected_console_errors": true,
+    "no_requests_to_other_hosts": true
+   },
+   "notes": {
+    "R1": {
+     "aborted": 1,
+     "status_role": "status",
+     "revision_before": 2,
+     "revision_after": 3,
+     "revisions": [
+      3,
+      2,
+      1
+     ]
+    },
+    "R2a": {
+     "acknowledged": 31,
+     "last_ack_revision": 33,
+     "attempts": 32,
+     "stopped_by": [
+      "ConnectionError(ProtocolError('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None)))"
+     ],
+     "stored_revision": 33,
+     "max_revision_row": 33,
+     "integrity": "ok",
+     "stored_label": "burst 30"
+    },
+    "R2b": {
+     "state_while_down": "Not saved: retrying",
+     "revision": 4
+    },
+    "R3": {
+     "revisions": {
+      "6": "keep_mine",
+      "5": "autosave",
+      "2": "manual",
+      "1": "create"
+     },
+     "kept": 6
+    },
+    "R4a": {
+     "job": "53920517a8c04bccb7aecb830d35e0d0",
+     "reason_ui": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec3_sbobx3jw\\\\data\\\\tmp\\\\53920517a8c04bccb7aecb830d35e0d0\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec3_sbobx3jw\\\\data\\\\media\\\\1\\\\92f684233c9748d6b37a49c5a36b6101\\\\exports\\\\Edit_rev6_20261215-123606_2d25d0.mp4'",
+     "reason_api": "[WinError 5] Access is denied: 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec3_sbobx3jw\\\\data\\\\tmp\\\\53920517a8c04bccb7aecb830d35e0d0\\\\output.mp4' -> 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\aikinz_s8rec3_sbobx3jw\\\\data\\\\media\\\\1\\\\92f684233c9748d6b37a49c5a36b6101\\\\exports\\\\Edit_rev6_20261215-123606_2d25d0.mp4'",
+     "output_media_id": null,
+     "export_files": [],
+     "tmp_exists": false
+    },
+    "R4b": {
+     "job": "225ea0a7992248d485f54aa4e705a420",
+     "blocker": "652bf883e1974300865402121f0e2988",
+     "reason_ui": "A clip's file is missing from disk.",
+     "reason_api": "A clip's file is missing from disk.",
+     "output_media_id": null,
+     "export_files": [
+      "Edit_rev6_20261215-123607_478ece.mp4"
+     ],
+     "tmp_exists": false
+    },
+    "M10_R4": {
+     "53920517a8c04bccb7aecb830d35e0d0": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     },
+     "225ea0a7992248d485f54aa4e705a420": {
+      "ui": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "queued",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "socket": [
+       "queued",
+       "validating",
+       "processing",
+       "failed",
+       "queued",
+       "validating",
+       "processing",
+       "completed"
+      ],
+      "api": "completed"
+     }
+    },
+    "R5_open_dialog": {
+     "row_status_30s_after_restart": "interrupted",
+     "socket_states_after_restart": [
+      "interrupted"
+     ]
+    },
+    "R5": {
+     "job": "49eaa0b98d3046c1b674bc6d8f25ba98",
+     "killed_at_step": "Rendering segment 2 of 3",
+     "cached_before_kill": [
+      "a95b459e90ee7d9f535a4c42b2884ae3cefb768199c2b1376b9b32c764eaceb3.mp4",
+      "cf5372e2b2f03f3469112b11b8a52578c96f20be9da99ef2175790b3a78bd7ca.mp4",
+      "eb2a9920a211fa2c5ddbe68848ecee996948a0d0c469b6e0139549f19b328d6d.mp4"
+     ],
+     "status_after_restart": "interrupted",
+     "result": {
+      "segments": 3,
+      "reused": 1,
+      "rendered": 2,
+      "frames": 4500
+     },
+     "integrity": {
+      "checks": {
+       "streams": true,
+       "full_decode": true,
+       "frame_count": true,
+       "sample_count": true,
+       "stream_durations": true,
+       "size_and_rate": true,
+       "codec": true,
+       "container_layout": true
+      },
+      "frames_decoded": 4500,
+      "packets": 4500,
+      "samples": 7200000,
+      "expected_samples": 7200000.0,
+      "decode_output": "",
+      "streams": [
+       "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360 [SAR 1:1 DAR 16:9], 21 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+       "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 192 kb/s (default)"
+      ]
+     }
+    },
+    "M10_R5": {
+     "ui": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "socket": [
+      "queued",
+      "validating",
+      "processing",
+      "interrupted",
+      "validating",
+      "processing",
+      "completed"
+     ],
+     "api": "completed"
+    },
+    "R6": {
+     "prepare_job": "30d8d9609aac45a4bbab32a2f746169a",
+     "killed_while": [
+      "processing",
+      15.891666666666667
+     ],
+     "viewer_before_kill": "Making the preview copy \u00b7 16% \u00b7 playing the original until the preview copy is ready",
+     "viewer_after_restart": "Preview copy not made: Interrupted by an application restart.\nTry again",
+     "status_after_restart": "interrupted",
+     "derivatives": {
+      "proxy": 200,
+      "filmstrip": 200,
+      "waveform": 200
+     }
+    },
+    "R7": {
+     "dialog_notes": [
+      "Used in 2 sequences (\u201cBurst\u201d, \u201cEdit\u201d). They keep the clip, shown as missing until you restore the file.",
+      "Used in \u201cBurst\u201d, \u201cEdit\u201d. Take it out of the sequence first."
+     ],
+     "purge_disabled": true,
+     "missing_clips": [
+      "c_a0",
+      "c_v0"
+     ],
+     "api_permanent_delete": 409,
+     "usage": {
+      "active_jobs": 0,
+      "items": 1,
+      "sequences": [
+       {
+        "id": "3fb5252828c2484f91cc087cf6fc3a1b",
+        "name": "Burst"
+       },
+       {
+        "id": "92b3d46581014717ac8b262ddfb2aa80",
+        "name": "Edit"
+       }
+      ],
+      "size_bytes": 282700,
+      "versions": 0
+     },
+     "missing_after_restore": 0
+    }
+   },
+   "console_errors": [],
+   "expected_console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "WebSocket connection to 'ws://127.0.0.1:5099/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+   ],
+   "foreign_requests": [],
+   "timings_s": {
+    "setup": 25.4,
+    "R1": 8.7,
+    "R2": 7.8,
+    "R3": 6.4,
+    "R4a": 2.5,
+    "R4b": 2.3,
+    "R5": 20.7,
+    "R6": 9.2,
+    "R7": 1.9
+   },
+   "browser": "Microsoft Edge 159.0.4402.55 (headless)",
+   "server_log_tail": "484d7f6/derivatives/waveform?v=aadfa58f7d1c HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/a92162568adb40d781389c0d9decd5c1/derivatives/waveform?v=91095143047c HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/5c45ce8bd9b84431bb35c0e05b3b50de/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/e7bb8264dc94414db355f1600484d7f6/derivatives/filmstrip?v=98744e01eee6 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/a92162568adb40d781389c0d9decd5c1/derivatives/filmstrip?v=6b61618ebfa6 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/5c45ce8bd9b84431bb35c0e05b3b50de/derivatives/filmstrip?v=82b2f9364e70 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/fdd5e3eb67cb4da099ff0ace93f8c113/derivatives/filmstrip?v=892476d0aea5 HTTP/1.1\" 304 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/e7bb8264dc94414db355f1600484d7f6/derivatives/proxy?v=c8e471c39a0f HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/media/e7bb8264dc94414db355f1600484d7f6/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /api/v2/sequences/92b3d46581014717ac8b262ddfb2aa80 HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"POST /socket.io/?transport=polling&EIO=4&sid=-lmLExcZGZNCnuQGAAAC HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 12:36:41] \"GET /socket.io/?transport=polling&EIO=4&sid=-lmLExcZGZNCnuQGAAAC&t=1797309399.2097318 HTTP/1.1\" 200 -\n",
+   "seconds": 87.7,
+   "passed": 32,
+   "total": 32
+  }
+ ]
+}
