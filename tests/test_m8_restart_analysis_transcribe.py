@@ -74,15 +74,36 @@ def _processes() -> list:
     return out
 
 
+def _created(pid: int):
+    """Creation time of a running process (FILETIME as an int), None when it cannot be opened."""
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)                           # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return None
+    try:
+        t = [wintypes.FILETIME() for _ in range(4)]
+        if not k.GetProcessTimes(h, *(ctypes.byref(x) for x in t)):
+            return None
+        return (t[0].dwHighDateTime << 32) | t[0].dwLowDateTime
+    finally:
+        k.CloseHandle(h)
+
+
 def descendants_of(pid: int) -> list:
-    """[(pid, exe)] of every process started by `pid`, its children's children included."""
-    procs, out, todo = _processes(), [], [pid]
+    """[(pid, exe)] of every process started by `pid`, its children's children included. Windows keeps a
+    process's parent pid after that parent has ended and its pid has been reused, so a process counts as a
+    child only when it was created after its parent (an unrelated program whose old parent pid matches is
+    not one)."""
+    procs, out, todo = _processes(), [], [(pid, _created(pid))]
     while todo:
-        parent = todo.pop()
+        parent, born = todo.pop()
         for p, pp, exe in procs:
             if pp == parent and p != pid and (p, exe) not in out:
+                c = _created(p)
+                if born is None or c is None or c < born:
+                    continue
                 out.append((p, exe))
-                todo.append(p)
+                todo.append((p, c))
     return out
 
 
