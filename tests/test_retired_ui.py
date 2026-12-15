@@ -120,7 +120,8 @@ def test_the_old_page_is_not_served(make_user, anon, url):
     assert anon.get(url, base_url=BASE).status_code == 404
 
 
-OLD_LINK = re.compile(r"/api/(?!v2/)[A-Za-z]|[\"'`(=]/(?:files|preview)/[A-Za-z]")
+# "/api/v2" followed by anything but a word character is the current API (also in comments).
+OLD_LINK = re.compile(r"/api/(?!v2\b)[A-Za-z]|[\"'`(=]/(?:files|preview)/[A-Za-z]")
 
 
 def served_texts(make_user, anon):
