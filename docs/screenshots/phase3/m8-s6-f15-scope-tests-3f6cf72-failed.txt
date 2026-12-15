@@ -1,0 +1,47 @@
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+______________ test_other_job_types_keep_the_os_error_as_raised _______________
+
+conn = <sqlite3.Connection object at 0x0000013EFD7527A0>
+worker = <studio_api.jobs.runner.Worker object at 0x0000013EFD159580>
+
+    def test_other_job_types_keep_the_os_error_as_raised(conn, worker):
+        """The shared runner does not rewrite an operating-system error (read or write) of a job type that did not opt in."""
+        for jtype, exc in (("test.read_fails", PermissionError(errno.EACCES, "Access is denied", SRC)),
+                           ("test.missing", FileNotFoundError(errno.ENOENT, "No such file or directory", SRC))):
+            j = _run(conn, worker, jtype)
+            assert j["status"] == "failed"
+>           assert j["error_summary"] == str(exc)
+E           assert 'Could not wr..., then retry.' == "[Errno 13] A...\\\\clip.mp4'"
+E             
+E             - [Errno 13] Access is denied: 'C:\\data\\media\\1\\p\\clip.mp4'
+E             + Could not write the result into the project's folder: access was denied. Check that the folder is not read-only or locked by another program, then retry.
+
+tests\test_m8_job_failure_scope.py:102: AssertionError
+___________ test_output_write_is_plain_only_for_a_type_that_opts_in ___________
+
+conn = <sqlite3.Connection object at 0x0000013E9D1E9C60>
+worker = <studio_api.jobs.runner.Worker object at 0x0000013EC0961F70>
+output_move_denied = None
+
+    def test_output_write_is_plain_only_for_a_type_that_opts_in(conn, worker, output_move_denied):
+>       register_job_type(JobType("test.output_plain", _output, "video", plain_output_write_error=True))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: JobType.__init__() got an unexpected keyword argument 'plain_output_write_error'
+
+tests\test_m8_job_failure_scope.py:106: TypeError
+__________ test_the_video_render_opts_in_and_no_other_job_type_does ___________
+
+    def test_the_video_render_opts_in_and_no_other_job_type_does():
+        import importlib
+        from studio_api.video import render_job
+>       assert render_job.JOB.plain_output_write_error is True
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'JobType' object has no attribute 'plain_output_write_error'
+
+tests\test_m8_job_failure_scope.py:122: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_m8_job_failure_scope.py::test_other_job_types_keep_the_os_error_as_raised
+FAILED tests/test_m8_job_failure_scope.py::test_output_write_is_plain_only_for_a_type_that_opts_in
+FAILED tests/test_m8_job_failure_scope.py::test_the_video_render_opts_in_and_no_other_job_type_does
+3 failed in 1.93s
