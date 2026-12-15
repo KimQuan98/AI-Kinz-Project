@@ -8,8 +8,8 @@ Parts (``--part``; the default runs all of them, each with its own server and da
 
   pages   Every page: Home, Projects, Image Studio (each AI Assistant tab), Video Studio, Generator, Queue,
           Model Center, Settings, Not Found, and signed out Login, Register, Forgot password; and the dialogs these
-          pages open (New project, Rename project, Delete project, the image Export, Rename version and Remove
-          version dialogs, Delete file).
+          pages open (New project, Rename project, Delete project, the image Export dialog, Delete file, and Login's
+          sign-in window, opened with Enter: a modal dialog that takes the focus and gives it back on Escape).
             K4  every Tab stop of each page and dialog shows a focus ring that no clipping ancestor cuts off
                 (the M6 check);
             K5  every interactive element (by its computed accessibility role, read from the browser's
@@ -410,6 +410,33 @@ def part_pages(pw, tmp, results, headed):
     dialog("dialog: image Export", p, c, lambda: p.get_by_role("button", name="Export").first.click())
     dialog("dialog: Delete file (image)", p, c,
            lambda: (p.get_by_role("button", name="Select photo.png").click(), p.get_by_role("button", name="Delete selected…").click()))
+    # Login's sign-in window, opened from the keyboard (Enter on the top bar's "Sign in"): a modal dialog that takes
+    # the focus, keeps Tab inside, and gives the focus back on Escape.
+    st = "dialog: Sign in (Login)"
+    p, c = open_page("Login")
+    p.locator(".btn-nav-login").focus()
+    p.keyboard.press("Enter")
+    p.wait_for_selector("#loginModal.open", timeout=5000)
+    p.wait_for_timeout(400); settle(p)
+    sign_in = p.evaluate("""() => {
+      const d = document.querySelector('#loginModal [role=dialog], #loginModal[role=dialog]')
+      const a = document.activeElement
+      return { role: !!d, modal: d ? d.getAttribute('aria-modal') : null,
+               named: !!d && !!(d.getAttribute('aria-label') || d.getAttribute('aria-labelledby')),
+               focus_inside: !!a && !!a.closest('#loginModal') }
+    }""")
+    blocking += axe(p, st, axe_r)
+    names[st] = names_check(p, c)
+    focus[st] = focus_walk(p, within="#loginModal")
+    sign_in_layout = {}
+    for w, h in SIZES:
+        p.set_viewport_size({"width": w, "height": h}); p.wait_for_timeout(400)
+        sign_in_layout[f"{w}x{h}"] = p.evaluate(LAYOUT)
+    p.set_viewport_size({"width": 1600, "height": 1000})
+    p.keyboard.press("Escape"); p.wait_for_timeout(300)
+    sign_in["closed_by_escape"] = p.locator("#loginModal.open").count() == 0
+    sign_in["focus_returned"] = p.evaluate("() => document.activeElement?.classList.contains('btn-nav-login') ?? false")
+    results["notes"]["sign_in_window"] = sign_in
     results["notes"]["focus"] = focus
     results["notes"]["names"] = names
 
@@ -426,9 +453,12 @@ def part_pages(pw, tmp, results, headed):
             if (w, h) == (1280, 720):
                 p.screenshot(path=str(tmp / f"k9-{name.replace(' ', '_')}-1280.png"))
         p.set_viewport_size({"width": 1600, "height": 1000})
+    layout["Login (sign-in window open)"] = sign_in_layout
     results["layout"] = layout
 
     # ── verdicts ──
+    chk["K4_sign_in_window_is_a_modal_dialog_that_takes_and_returns_focus"] = all(sign_in[k] for k in (
+        "role", "named", "focus_inside", "closed_by_escape", "focus_returned")) and sign_in["modal"] == "true"
     chk["K4_focus_ring_at_every_tab_stop_of_every_page_and_dialog"] = all(v["stops"] > 0 and not v["bad"] for v in focus.values())
     chk["K5_every_interactive_element_has_a_name"] = all(not v["missing_name"] for v in names.values())
     chk["K5_icon_only_buttons_have_aria_label"] = all(not v["icon_only_without_aria_label"] for v in names.values())
