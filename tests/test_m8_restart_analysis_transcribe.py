@@ -203,6 +203,18 @@ def drain(types):
         w.conn.close()
 
 
+def record_kill(record_property, left, summary=None):
+    """What the dead worker left and what the restart did, for the results JSON (junit properties)."""
+    r = left["row"]
+    record_property("killed_at", {"status": r["status"], "step": r["current_step"],
+                                  "progress": round(r["progress"] or 0, 1)})
+    record_property("tmp_files_left_by_the_dead_worker", left["tmp"])
+    record_property("processes_started_by_the_dead_worker", [exe for _, exe in left["children"]])
+    if summary is not None:
+        record_property("recover_summary", {k: v for k, v in summary.items() if k != "changed"})
+        record_property("still_running_after_restart", [exe for pid, exe in left["children"] if alive(pid)])
+
+
 def check_interrupted(jid, left, summary):
     """The rules after a restart, shared by both job types."""
     j = row(jid)
@@ -241,7 +253,7 @@ ANALYSIS_POINTS = {
 
 
 @pytest.mark.parametrize("point", list(ANALYSIS_POINTS))
-def test_restart_during_analysis(make_user, av_clip, point):
+def test_restart_during_analysis(make_user, av_clip, point, record_property):
     u = make_user()
     mid = upload(u, project(u), av_clip)
     r = u.post(f"/api/v2/media/{mid}/video-analyze", base_url=BASE)
@@ -254,6 +266,7 @@ def test_restart_during_analysis(make_user, av_clip, point):
     assert count("SELECT COUNT(*) FROM video_analyses WHERE media_id=?", mid) == 0
 
     summary = restart()
+    record_kill(record_property, left, summary)
     check_interrupted(jid, left, summary)
     assert count("SELECT COUNT(*) FROM video_analyses WHERE media_id=?", mid) == 0
     seen = u.get(f"/api/v2/media/{mid}/video-analysis", base_url=BASE).get_json()
@@ -271,6 +284,8 @@ def test_restart_during_analysis(make_user, av_clip, point):
     assert row(new)["status"] == "completed", row(new)["error_summary"]
     assert row(jid)["status"] == "interrupted"
     assert count("SELECT COUNT(*) FROM video_analyses WHERE media_id=?", mid) == 1
+    record_property("retry", {"job_attempt": row(new)["attempt"], "status": row(new)["status"],
+                              "video_analyses_rows": 1})
     done = u.get(f"/api/v2/media/{mid}/video-analysis", base_url=BASE).get_json()
     assert done["analysis"]["media_id"] == mid and done["job"]["id"] == new
     assert not (storage.tmp_root() / new).exists()
@@ -295,7 +310,7 @@ TRANSCRIPTION_POINTS = {
 
 
 @pytest.mark.parametrize("point", list(TRANSCRIPTION_POINTS))
-def test_restart_during_transcription(make_user, speech_wav, fake, point):  # noqa: F811
+def test_restart_during_transcription(make_user, speech_wav, fake, point, record_property):  # noqa: F811
     mode, engine_ready = TRANSCRIPTION_POINTS[point]
     fake(mode)
     model_dir = str(fake.dir.parent / "model")
@@ -318,6 +333,7 @@ def test_restart_during_transcription(make_user, speech_wav, fake, point):  # no
     assert count("SELECT COUNT(*) FROM transcripts WHERE media_id=?", mid) == 0
 
     summary = restart()
+    record_kill(record_property, left, summary)
     check_interrupted(jid, left, summary)
     assert not alive(asr_pid)
     assert count("SELECT COUNT(*) FROM transcripts WHERE media_id=?", mid) == 0
@@ -337,6 +353,8 @@ def test_restart_during_transcription(make_user, speech_wav, fake, point):  # no
     assert row(new)["status"] == "completed", row(new)["error_summary"]
     assert row(jid)["status"] == "interrupted"
     assert count("SELECT COUNT(*) FROM transcripts WHERE media_id=?", mid) == 1
+    record_property("retry", {"job_attempt": row(new)["attempt"], "status": row(new)["status"],
+                              "transcripts_rows": 1})
     stored = u.post(f"/api/v2/media/{mid}/transcribe", base_url=BASE, json=BODY)
     assert stored.status_code == 200 and stored.get_json()["cached"] is True
     assert not (storage.tmp_root() / new).exists()
