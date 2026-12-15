@@ -105,7 +105,7 @@ export default function HomePage() {
                   <span className="activity-icon"><ActivityIcon size={16} /></span>
                   <div>
                     <strong style={{ fontSize: 13 }}>{j.type}</strong>
-                    <ProgressBar value={j.progress} tone={j.status === 'completed' ? 'ok' : j.status === 'failed' ? 'err' : undefined} />
+                    <ProgressBar value={j.progress} tone={j.status === 'completed' ? 'ok' : j.status === 'failed' ? 'err' : undefined} label={`${j.type} progress`} />
                   </div>
                   <div style={{ display: 'grid', justifyItems: 'end', gap: 4 }}>
                     <JobBadge status={j.status} /><span className="small muted">{timeAgo(j.created_at)}</span>

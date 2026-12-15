@@ -69,7 +69,7 @@ function ModelsCard({ onInstalled }: { onInstalled: () => void }) {
                       <Button size="sm" onClick={() => removeOld(m)}>Remove</Button>
                     </span>
                   )}
-                  {m.state === 'downloading' && <ProgressBar value={m.progress} />}
+                  {m.state === 'downloading' && <ProgressBar value={m.progress} label={`Downloading ${m.title}`} />}
                   {m.state === 'failed' && <span className="form-error">{m.error}</span>}
                 </div>
                 {m.installed ? <span className="badge ok">Installed</span>

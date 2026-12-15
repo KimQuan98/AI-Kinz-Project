@@ -97,7 +97,7 @@ export function RenderedPreview({ sequenceId, revision, saved, fps, playheadUs }
       {running && (
         <div className="rp-progress" aria-live="polite">
           <span className="small">{st.run!.status === 'queued' ? 'Waiting for the renderer…' : `${st.run!.step ?? 'Rendering'} — ${Math.round(st.run!.progress)} %`}</span>
-          <ProgressBar value={st.run!.progress} />
+          <ProgressBar value={st.run!.progress} label="Rendered preview progress" />
         </div>
       )}
       {st.run?.error && !running && <p className="form-error" role="alert">The preview did not finish: {st.run.error}</p>}

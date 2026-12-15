@@ -40,14 +40,14 @@ export function UploadProgress({ state, onCancel }: { state: UploadState; onCanc
       </div>
       {state.checking ? (
         <>
-          <ProgressBar value={100} tone="ok" />
+          <ProgressBar value={100} tone="ok" label={`Checking ${state.name}`} />
           <span className="small muted upload-progress-line">
             <Loader2 size={12} className="spin" /> Uploaded. Checking the file…
           </span>
         </>
       ) : (
         <>
-          <ProgressBar value={pct} />
+          <ProgressBar value={pct} label={`Uploading ${state.name}`} />
           <span className="small muted upload-progress-line">
             {Math.floor(pct)}% · {formatBytes(state.loaded)} of {formatBytes(state.total)}
             {rate > 0 && ` · ${formatBytes(Math.round(rate))}/s · ${eta(left)}`}

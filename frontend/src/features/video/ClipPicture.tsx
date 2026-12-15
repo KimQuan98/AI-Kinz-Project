@@ -176,7 +176,7 @@ export function StabiliseControl({ doc, itemId, media, onCommit, onDone, disable
       ) : st?.job ? (
         <div aria-live="polite">
           <span className="small">Stabilising… {Math.round(st.job.progress)} %</span>
-          <ProgressBar value={st.job.progress} />
+          <ProgressBar value={st.job.progress} label="Stabilisation progress" />
         </div>
       ) : (
         <>

@@ -81,7 +81,7 @@ export default function QueuePage() {
                   {j.error_summary && <div className="small" style={{ color: 'var(--error)' }}>{j.error_summary}</div>}
                 </div>
                 <div className="job-progress" style={{ display: 'grid', gap: 4 }}>
-                  <ProgressBar value={j.progress} tone={j.status === 'completed' ? 'ok' : RETRYABLE.includes(j.status) ? 'err' : undefined} />
+                  <ProgressBar value={j.progress} tone={j.status === 'completed' ? 'ok' : RETRYABLE.includes(j.status) ? 'err' : undefined} label={`${j.type} progress`} />
                   <span className="small muted">{Math.round(j.progress)}%</span>
                 </div>
                 <JobBadge status={j.status} />

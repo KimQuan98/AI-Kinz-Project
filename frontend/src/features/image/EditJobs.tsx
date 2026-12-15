@@ -50,7 +50,7 @@ export function EditJobs({ jobs, onChanged, onTrack }: {
               <Button size="sm" disabled={busy === j.id} onClick={() => void act(j, 'retry')}><RotateCcw size={13} /> Retry</Button>
             )}
           </div>
-          {ACTIVE.has(j.status) && <ProgressBar value={j.progress} />}
+          {ACTIVE.has(j.status) && <ProgressBar value={j.progress} label={`${j.type === 'image.export' ? 'Export' : 'Edit'} progress`} />}
         </div>
       ))}
       {error && <div className="form-error" role="alert">{error}</div>}

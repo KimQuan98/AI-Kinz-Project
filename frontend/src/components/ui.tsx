@@ -70,10 +70,11 @@ export function CapabilityBadge({ status, phase }: { status: CapabilityStatus; p
   )
 }
 
-export function ProgressBar({ value, tone }: { value: number; tone?: 'ok' | 'err' }) {
+/** A progress bar. `label` is its accessible name (required: an unnamed progress bar is an axe serious finding). */
+export function ProgressBar({ value, tone, label }: { value: number; tone?: 'ok' | 'err'; label: string }) {
   const v = Math.max(0, Math.min(100, value))
   return (
-    <div className={`progress ${tone ?? ''}`} role="progressbar" aria-valuenow={Math.round(v)}
+    <div className={`progress ${tone ?? ''}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(v)}
       aria-valuemin={0} aria-valuemax={100}>
       <span style={{ width: `${v}%` }} />
     </div>
