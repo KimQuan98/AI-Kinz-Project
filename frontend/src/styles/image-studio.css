@@ -1,6 +1,7 @@
 /* Image Studio (Phase 2) */
 .op-row.op-off { opacity: 0.72; }
-.op-row .op-engine { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: var(--ink-3); opacity: 0.85; }
+/* No opacity on the engine name: --ink-3 on a panel is 5.65:1; at 0.85 opacity it was 4.44:1 (M8 S6, K7). */
+.op-row .op-engine { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: var(--ink-3); }
 
 /* analysis */
 .analysis-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
