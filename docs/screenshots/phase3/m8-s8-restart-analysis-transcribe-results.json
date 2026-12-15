@@ -1,0 +1,426 @@
+{
+  "suite": "tests/test_m8_restart_analysis_transcribe.py",
+  "plan": "PHASE3_M8_PLAN.md rev 7 §7.3 (restart during analysis and transcription)",
+  "commit": "b33d8d3",
+  "app_code_dirty": false,
+  "command": ".venv/Scripts/python -m pytest tests/test_m8_restart_analysis_transcribe.py -q -p no:cacheprovider -o junit_family=xunit1 --junitxml=<run>.xml (3 runs)",
+  "runs": [
+    {
+      "run": 1,
+      "timestamp": "2026-12-15T15:39:56.526067+08:00",
+      "passed": 4,
+      "failed": 0,
+      "seconds": 19.2,
+      "cases": [
+        {
+          "test": "test_restart_during_analysis[picture]",
+          "outcome": "passed",
+          "seconds": 6.4,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the picture",
+              "progress": 6.9
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "picture.log": 90516
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_analysis[sound]",
+          "outcome": "passed",
+          "seconds": 4.92,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the sound",
+              "progress": 61.1
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.raw": 524288,
+              "picture.log": 557498,
+              "sound.log": 0
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[segments]",
+          "outcome": "passed",
+          "seconds": 3.61,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 13.7
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[busy]",
+          "outcome": "passed",
+          "seconds": 2.73,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 10.0
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "timestamp": "2026-12-15T15:40:16.283149+08:00",
+      "passed": 4,
+      "failed": 0,
+      "seconds": 19.2,
+      "cases": [
+        {
+          "test": "test_restart_during_analysis[picture]",
+          "outcome": "passed",
+          "seconds": 6.41,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the picture",
+              "progress": 9.2
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "picture.log": 115158
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_analysis[sound]",
+          "outcome": "passed",
+          "seconds": 4.92,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the sound",
+              "progress": 60.0
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.raw": 524288,
+              "picture.log": 557498,
+              "sound.log": 0
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[segments]",
+          "outcome": "passed",
+          "seconds": 3.63,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 13.7
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[busy]",
+          "outcome": "passed",
+          "seconds": 2.74,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 10.0
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "timestamp": "2026-12-15T15:40:36.066192+08:00",
+      "passed": 4,
+      "failed": 0,
+      "seconds": 19.1,
+      "cases": [
+        {
+          "test": "test_restart_during_analysis[picture]",
+          "outcome": "passed",
+          "seconds": 6.31,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the picture",
+              "progress": 9.2
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "picture.log": 98730
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_analysis[sound]",
+          "outcome": "passed",
+          "seconds": 4.94,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the sound",
+              "progress": 63.5
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.raw": 786432,
+              "picture.log": 557498,
+              "sound.log": 0
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[segments]",
+          "outcome": "passed",
+          "seconds": 3.65,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 13.7
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[busy]",
+          "outcome": "passed",
+          "seconds": 2.73,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 10.0
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "transcripts_rows": 1
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

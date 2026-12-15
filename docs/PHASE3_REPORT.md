@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery): four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; awaiting independent review, not accepted** (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 and S7 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery): four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`); resubmitted, awaiting independent review, not accepted** (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 and S7 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -7210,7 +7210,7 @@ The correction changes only the sign-in templates, `static/vendor/` and `.gitatt
 
 S5 was formally accepted by the independent review on 2026-12-15. S8 follows the approved plan revision 7, §7.2, §7.3 and §17 (S8 comes after S5). It started from `a3d0064`.
 
-S8 adds fixtures and tests. It also corrects two findings, F1 and F2, each with a failing test first and in its own commit. There is no database schema or migration change. S6 and S7 were not started.
+S8 adds fixtures and tests. It also corrects three findings, F1, F2 and F3 (F3 came with the review correction), each with a failing test first and in its own commit. There is no database schema or migration change. S6 and S7 were not started.
 
 ### Commits
 
@@ -7219,7 +7219,12 @@ S8 adds fixtures and tests. It also corrects two findings, F1 and F2, each with 
 | `m8/impl` | 60 | `e49c4c5` | Tests and fixtures only, failing first: `tools/make_historical_fixtures.py`; the four fixtures in `tests/fixtures/historical/`; `tests/s8lib.py`; `tests/test_historical_projects.py` (24 tests); `tests/test_m8_recovery.py` (5 tests, 1 failing = F1); `tests/e2e/phase3_m8_historical.py`; `tests/e2e/phase3_m8_recovery.py` (27/32 here, 5 failing = F1 and F2); `.gitattributes` |
 | `m8/impl` | 61 | `a349cec` | F1 correction: jobs changed by start-up recovery are sent to their owner on connect (`jobs/repository.py`, `jobs/runner.py`, `sockets.py`) |
 | `m8/impl` | 62 | `de1a9b0` | F2 correction: a removed file's clips are shown as missing at once (`StudioWorkspace.tsx`, `VideoStudioPage.tsx`) |
-| `m8/impl` | 63 | this commit | This section and the status row; the Q14 note in `docs/SECURITY.md`; `m8-s8-historical-results.json`, `m8-s8-historical-pytest-results.json`, `m8-s8-recovery-results.json` (3 runs at `de1a9b0`), `m8-s8-recovery-results-before-fixes.json` (the 27/32 run); 21 `m8-s8-*.png` screenshots |
+| `m8/impl` | 63 | `0a71273` | This section and the status row; the Q14 note in `docs/SECURITY.md`; `m8-s8-historical-results.json`, `m8-s8-historical-pytest-results.json`, `m8-s8-recovery-results.json` (3 runs at `de1a9b0`), `m8-s8-recovery-results-before-fixes.json` (the 27/32 run); 21 `m8-s8-*.png` screenshots |
+| `m8/impl` | 64 | `ad40cd0` | Review correction, tests only, failing first: `tests/test_m8_restart_analysis_transcribe.py` (4 tests: 2 pass, 2 fail = F3) and its helper `tests/s8_job_child.py` |
+| `m8/impl` | 65 | `fd626be` | F3 correction: a job's processes end when the server process dies (`jobs/procs.py`) |
+| `m8/impl` | 66 | `e81ccb7` | Test only: the restart tests record what they measured (junit properties); no assertion changed |
+| `m8/impl` | 67 | `b33d8d3` | Test only: the restart tests' process-tree helper counts a process as a child only if it was created after its parent (see *A test-harness correction*); no assertion changed |
+| `m8/impl` | 68 | this commit | The review correction in this section and the status row; `m8-s8-restart-analysis-transcribe-results.json`, `m8-s8-restart-analysis-transcribe-results-before-fix.json`, `m8-s8-recovery-results-b33d8d3.json`, `m8-s8-historical-results-b33d8d3.json` |
 
 ### Fixtures (§7.2)
 
@@ -7303,6 +7308,70 @@ Restart during preparation and rendering is also covered by the existing pytest 
 - `test_m6s3_api.py`: `test_recovery_after_a_crash_runs_on_commit`;
 - `test_image_edit.py`: `test_restart_recovery_rules_for_edits`.
 
+### Restart during analysis and transcription (review correction)
+
+The independent review of `0a71273` found a gap in §7.3, "restart during prepare, analysis or transcription". There was evidence for preparation (R6) and rendering (R5), but none for `video.analyze` or `video.transcribe`. Neither `tests/test_video_analysis.py` nor `tests/test_transcribe_job.py` restarts the server while the job is active.
+
+**Tests** (`tests/test_m8_restart_analysis_transcribe.py`, 4 tests, with the helper `tests/s8_job_child.py`):
+- **How the restart is simulated.** The job runs through the real `Worker.run_one` in a child process, on the test session's data folder and database. FFmpeg is real, and for transcription the `asr_worker.py` child process is real. When the job is active and has partial output in its temporary folder, the test kills that interpreter with `TerminateProcess`, so no `finally` block and no shutdown code runs. The restart is `Worker().recover()`, which the server runs at start-up before its worker starts.
+- **Why not the in-process stand-in that other tests use** (raising a `BaseException` from the handler). The runner's `finally` block would remove the job's temporary folder, and `run_child`'s `finally` block would kill its child process. A process that has died does neither.
+- **Fake speech engine.** These tests use the same fake engine as `tests/test_transcribe_job.py` (`AIKINZ_ASR_FAKE_ENGINE`). No ASR package or model was installed or downloaded.
+
+| Test | The worker is killed when |
+|---|---|
+| `test_restart_during_analysis[picture]` | the step is "Analysing the picture" and `picture.log` has been written |
+| `test_restart_during_analysis[sound]` | the step is "Analysing the sound" and part of `audio16k.raw` has been written |
+| `test_restart_during_transcription[segments]` | the step is "Transcribing", the whole `audio16k.pcm` has been written, and the engine is printing segments (progress is past 10 %) |
+| `test_restart_during_transcription[busy]` | the step is "Transcribing", the whole `audio16k.pcm` has been written, and the engine is busy and printing nothing |
+
+Each test checks against the existing rules. A data-only job has no expected output, so recovery marks it `interrupted` and never re-runs it. The checks are:
+- **Before the restart:** the job is still `processing`, its temporary folder has partial output, and nothing is stored.
+- **After the restart:**
+  - the job is `interrupted` with "Interrupted by an application restart", and its events include "Interrupted by restart; not retried automatically";
+  - there is no `video_analyses` or `transcripts` row;
+  - the job's temporary folder has been removed;
+  - no process that the job started is still running.
+- **What the owner sees:** the interruption, through the API (`GET /api/v2/media/<id>/video-analysis`, `GET /api/v2/jobs/<id>`).
+- **Retry,** under the existing rule (both job types are `retry_safe`, and neither is retried in place):
+  - `POST /api/v2/jobs/<id>/retry` returns 201 and a new job with attempt 2 and `retry_of_job_id` set;
+  - asking again for the same analysis or transcription returns that retry, not the job that died;
+  - the retry completes and stores exactly one result, and the interrupted job stays `interrupted`;
+  - asking for the same transcription after that returns the stored transcript (200).
+
+No new retry behaviour was added.
+
+**Results.**
+
+| At | Result |
+|---|---|
+| `ad40cd0` (tests only) | Analysis: 2 passed. Transcription: 2 failed. After the restart, the job's temporary folder was still there with `audio16k.pcm` (1,920,000 bytes) (F3, below) |
+| the `b33d8d3` tests, with `studio_api/jobs/procs.py` as at `ad40cd0` (application code identical to `0a71273`) | 2 passed, 2 failed, the same as above. The engine's processes (`python.exe`, `conhost.exe`, `python.exe`) were still running after the restart. File: `m8-s8-restart-analysis-transcribe-results-before-fix.json` |
+| `fd626be` (F3 corrected) | 4/4 in 10 consecutive runs |
+| `e81ccb7` | 3 evidence runs: 4/4, 4/4, then 3/4. The failure was in the test harness, not the application (see *A test-harness correction*) |
+| `b33d8d3` | 13 consecutive runs, each 4/4. The last 3 of them are recorded (19.2 s, 19.2 s, 19.1 s). File: `m8-s8-restart-analysis-transcribe-results.json` |
+
+Command for the recorded runs (from `video_editor/`):
+
+```
+.venv/Scripts/python -m pytest tests/test_m8_restart_analysis_transcribe.py -q -p no:cacheprovider -o junit_family=xunit1 --junitxml=<run>.xml
+```
+
+The results files are made from those junit files. `junit_family=xunit1` keeps the recorded measurements, which the default format drops.
+
+**Measured** (run 1 of 3 at `b33d8d3`; all three runs are in the file):
+- **Analysis, picture:** killed at 6.9 %. `picture.log` was 90,516 bytes, and the dead worker had started one FFmpeg.
+- **Analysis, sound:** killed at 61.1 %. `audio16k.raw` was 524,288 bytes, `picture.log` 557,498 bytes, and `sound.log` existed.
+- **Transcription:** killed at 13.7 % (segments) and at 10.0 % (busy). Each time, `audio16k.pcm` was 1,920,000 bytes (60 s at 16 kHz, 16-bit), and the dead worker had started the engine (`python.exe` launcher, `conhost.exe`, `python.exe`).
+- **After every restart:** the recovery summary had `interrupted: 1` and `tmp_swept: 1`, and none of the dead worker's processes were still running. Every retry completed as attempt 2 with one stored result.
+
+**A test-harness correction (`b33d8d3`).** In run 3 of 3 at `e81ccb7`, `test_restart_during_transcription[busy]` failed with "processes started by the interrupted job are still running: DCv2.exe".
+- **What DCv2.exe is:** an unrelated program on the test machine, not started by the job.
+- **Why it matched:** Windows keeps a process's parent pid after that parent has ended and its pid has been reused, and that program's old parent pid matched one of the job's processes.
+- **The fix:** the helper now counts a process as a child only if it was created after its parent. No assertion changed.
+- **That program was not touched:** the teardown stops only the `python.exe` and `ffmpeg.exe` processes that a killed worker had started.
+
+**Preparation.** R6 kills the server's whole process tree, so it cannot show whether a preparation's FFmpeg would outlive a dead server. F3 covers every process a job starts through `jobs/procs.py`, preparation included. R5 and R6 were re-run after it (see the regression below).
+
 **Browser** (`tests/e2e/phase3_m8_recovery.py`). This uses real Edge, a real server process and real jobs. "Server stopped" and "restart" mean the server's whole process tree is killed and then started again on the same data folder.
 
 | Case | What is done | What is checked |
@@ -7376,11 +7445,32 @@ Both findings were found by the S8 tests at `e49c4c5`. Both corrections are smal
   - Nothing else changes. The server already returns `removed: true` on the next load, and restoring returns the live file, which replaces the entry.
 - **Tests.** The browser check `R7_removed_clip_shown_missing_without_reload` fails at `e49c4c5` and `a349cec` and passes at `de1a9b0`. tsc 0, oxlint 0, Vitest 457/457, build ok.
 
+**S8-F3: a transcription engine outlived the server process** (found by the review correction's tests at `ad40cd0`; corrected in `fd626be`).
+- **Cause.** The processes a job starts were not tied to the server process. When the server died during a transcription, the engine process (`asr_worker.py`) kept running:
+  - It ends only when it next writes to the dead server's pipe. Until then it holds the job's `audio16k.pcm` memory-mapped.
+  - So the start-up sweep (`storage.sweep_tmp`, which ignores errors) could not remove the job's temporary folder. The folder stayed until a later restart found the process gone.
+- **Measured with the fake engine** (procs.py as at `ad40cd0`):
+  - an engine printing segments was still running at an immediate restart and ended about 0.5 s after the kill;
+  - an engine that is busy and prints nothing keeps running until it next prints.
+
+  The job state was right throughout: interrupted, with nothing stored.
+- **Analysis was not affected.** The analysis tests passed before the correction: analysis FFmpeg writes to a pipe, so it ends as soon as the worker has gone.
+- **Correction** (`jobs/procs.py`):
+  - On Windows, every process registered for a job (`run_ffmpeg`, `run_ffmpeg_stream`, `run_child`) is assigned to one Job Object.
+  - Only the server process holds that Job Object open (the handle is not inheritable), and it is created with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
+  - When the server process ends for any reason, Windows closes the handle and ends those processes and the processes they started.
+  - If the Job Object cannot be created or a process cannot be assigned, this is logged and never fails the job.
+- **What did not change:** cancel, time limits, shutdown, the recovery rules, retry and the database. There is no schema or migration change, and no accepted output changes. The correction is flagged here so the review can decide whether it counts as a change to accepted behaviour (§4.0).
+- **Not covered:** processes started through the older `processors._run` path (used by image edits under `processors.operation`) are not in the Job Object. This is recorded and was not changed, because the review asked about analysis and transcription.
+- **Tests.** `test_restart_during_transcription[segments]` and `[busy]` fail at `ad40cd0` and pass from `fd626be`.
+
 ### Observation: an order-dependent pytest failure (pre-existing, not changed)
 
 `test_image_edit.py::test_edit_job_creates_version_and_keeps_original` fails when `tests/test_render_retry.py` runs before it in the same session. A job left queued by the render retry tests is drained too, so `drain(worker)` returns 2 ids instead of 1.
 
 This was reproduced at the accepted M7 commit `96352a0`, in a temporary worktree that was then removed: 1 failed, 35 passed. It does not happen in the default (alphabetical) order, which the full regression uses. It is recorded here and was not changed, because it is outside S8.
+
+During the review correction it was seen again: `tests/test_render_retry.py` followed by `tests/test_image_edit.py` gives 1 failed and 35 passed, both with and without F3 (`procs.py` as at `ad40cd0`). `tests/test_image_edit.py` alone passes 29/29.
 
 ### Backup gap (Q14)
 
@@ -7427,7 +7517,28 @@ As before, the tracked screenshots and result files that the older browser suite
 
 `Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
 
-**Review:** S8 is submitted for independent review and is not accepted. S6 and S7 have not started.
+### Regression after the review correction
+
+| Command (from `video_editor/`) | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (at `e81ccb7`) | **1819 passed, 0 failed, 38 skipped**, exit 0, 1259 s. 1819 is 1815 plus the 4 new tests. The 38 skips are the same opt-in gates as before. `b33d8d3` changes only the new tests' helper, and that file was then run 13 more times (above) |
+| Frontend (`tsc`, `oxlint`, Vitest, build) | Not re-run: no file under `frontend/` changed after `de1a9b0`, so the results there stand |
+| `.venv/Scripts/python tests/e2e/phase3_m8_recovery.py --runs 3` (at `b33d8d3`) | 3 × 32/32 (89.8 s, 87.7 s, 88.5 s), exit 0, `app_code_dirty: false`. File: `m8-s8-recovery-results-b33d8d3.json` |
+| `.venv/Scripts/python tests/e2e/phase3_m8_historical.py` (at `b33d8d3`) | 29/29, exit 0, 26.5 s. File: `m8-s8-historical-results-b33d8d3.json` |
+| `.venv/Scripts/python tests/e2e/phase3_m8_full_flow.py` (S5) | 37/37, exit 0, 150.0 s |
+| `.venv/Scripts/python tests/e2e/phase3_m7_render_flow.py` | 53/53, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_audio_flow.py` | 25/25, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m3_flow.py` | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/phase3_m6_flow.py` | 53/53 on the first run, 0 console errors, exit 0. The intermittent `box_selects_3_clips_on_2_tracks` failure did not occur this time; the disclosure above still stands, and its cause is still not identified |
+| `.venv/Scripts/python tests/e2e/upload_progress_check.py` | 6/6 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/m8_s3_quick_preview.py` | 24/24 checks, 0 console errors, exit 0 |
+| `.venv/Scripts/python tests/e2e/delete_flow_check.py` | 8/8 checks, 0 console errors, exit 0 |
+
+The browser suites ran at `b33d8d3`. The `de1a9b0` evidence files cited above were kept. The two S8 suites' new results are stored under new names (`-b33d8d3`). As before, the tracked screenshots and result files that the suites overwrite were restored with `git checkout`, so no screenshot changed. The new tests are pytest tests and make no screenshots.
+
+The Q14 backup gap stays open as recorded above. The review correction does no backup work.
+
+**Review:** S8 was submitted at `0a71273`. The independent review asked for restart tests during analysis and transcription. Those tests, finding F3 and its correction are above. S8 is resubmitted for independent review and is not accepted. S6 and S7 have not started.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 

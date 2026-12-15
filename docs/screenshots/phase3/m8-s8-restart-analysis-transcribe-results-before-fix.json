@@ -1,0 +1,146 @@
+{
+  "suite": "tests/test_m8_restart_analysis_transcribe.py",
+  "plan": "PHASE3_M8_PLAN.md rev 7 §7.3 (restart during analysis and transcription)",
+  "commit": "b33d8d3 tests; studio_api/jobs/procs.py as at ad40cd0 (application code identical to 0a71273)",
+  "app_code_dirty": true,
+  "command": "git checkout ad40cd0 -- studio_api/jobs/procs.py; .venv/Scripts/python -m pytest tests/test_m8_restart_analysis_transcribe.py -q -p no:cacheprovider -o junit_family=xunit1 --junitxml=<run>.xml; git checkout b33d8d3 -- studio_api/jobs/procs.py",
+  "runs": [
+    {
+      "run": 1,
+      "timestamp": "2026-12-15T15:41:06.171900+08:00",
+      "passed": 2,
+      "failed": 2,
+      "seconds": 18.6,
+      "cases": [
+        {
+          "test": "test_restart_during_analysis[picture]",
+          "outcome": "passed",
+          "seconds": 6.34,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the picture",
+              "progress": 6.9
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "picture.log": 90516
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_analysis[sound]",
+          "outcome": "passed",
+          "seconds": 4.83,
+          "failure": null,
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Analysing the sound",
+              "progress": 58.8
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.raw": 500066,
+              "picture.log": 557498,
+              "sound.log": 0
+            },
+            "processes_started_by_the_dead_worker": [
+              "ffmpeg-win-x86_64-v9.0.2.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [],
+            "retry": {
+              "job_attempt": 2,
+              "status": "completed",
+              "video_analyses_rows": 1
+            }
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[segments]",
+          "outcome": "failed",
+          "seconds": 3.3,
+          "failure": "AssertionError: temporary output left after the restart: {'audio16k.pcm': 1920000}\nassert not True\n +  where True = exists()\n +    where exists = (WindowsPath('C:/Users/User/AppData/Local/Temp/aikinz_tests_hoxh36ko/data/tmp') / '55d506a375dc425e8aa8473b04cf95f1').exists\n +      where WindowsPath('C:/Users/User/AppData/Local/Temp/aikinz_tests_hoxh36ko/data/tmp') = <function tmp_root at 0x0000015F24D04FE0>()\n +        where <function tmp_root at 0x0000015F24D04FE0> = storage.tmp_root",
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 13.7
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 1,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ]
+          }
+        },
+        {
+          "test": "test_restart_during_transcription[busy]",
+          "outcome": "failed",
+          "seconds": 2.39,
+          "failure": "AssertionError: temporary output left after the restart: {'audio16k.pcm': 1920000}\nassert not True\n +  where True = exists()\n +    where exists = (WindowsPath('C:/Users/User/AppData/Local/Temp/aikinz_tests_hoxh36ko/data/tmp') / '1a74cca7acdc4cce9bd840a81831580b').exists\n +      where WindowsPath('C:/Users/User/AppData/Local/Temp/aikinz_tests_hoxh36ko/data/tmp') = <function tmp_root at 0x0000015F24D04FE0>()\n +        where <function tmp_root at 0x0000015F24D04FE0> = storage.tmp_root",
+          "measured": {
+            "killed_at": {
+              "status": "processing",
+              "step": "Transcribing",
+              "progress": 10.0
+            },
+            "tmp_files_left_by_the_dead_worker": {
+              "audio16k.pcm": 1920000
+            },
+            "processes_started_by_the_dead_worker": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ],
+            "recover_summary": {
+              "interrupted": 1,
+              "completed": 0,
+              "tmp_swept": 2,
+              "logs_pruned": 0
+            },
+            "still_running_after_restart": [
+              "python.exe",
+              "conhost.exe",
+              "python.exe"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
