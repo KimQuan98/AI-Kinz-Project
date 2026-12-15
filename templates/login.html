@@ -302,6 +302,8 @@ a { text-decoration: none; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
 .reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
 .reveal.visible { opacity: 1; transform: translateY(0); }
+/* A keyboard user who tabs into a section sees it at once, whatever the scroll reveal has done (M8 S6). */
+.reveal:focus-within { opacity: 1; transform: translateY(0); }
 </style>
 </head>
 <body>
@@ -878,6 +880,11 @@ document.querySelectorAll('.nav-item').forEach(item => {
   /* Cancel hide when mouse reaches the dropdown panel */
   drop.addEventListener('mouseenter', () => clearTimeout(hideTimer));
   drop.addEventListener('mouseleave', scheduleHide);
+
+  /* Keyboard (M8 S6): Tab into the panel opens it, Tab out of it closes it, Escape closes it. */
+  item.addEventListener('focusin', show);
+  item.addEventListener('focusout', e => { if (!item.contains(e.relatedTarget)) scheduleHide(); });
+  item.addEventListener('keydown', e => { if (e.key === 'Escape') { drop.classList.remove('show'); item.classList.remove('drop-open'); } });
 
   window.addEventListener('resize', () => { if (drop.classList.contains('show')) place(); });
 });
