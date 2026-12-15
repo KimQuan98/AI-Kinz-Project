@@ -500,6 +500,7 @@ export default function VideoStudioPage() {
       renderThumbBadge={(m) => <PrepareBadge status={prep.byId[m.id]} />}
       renderRailTop={({ project }) => project && (
         <SequenceList projectId={project.id} selectedId={seqId} refreshKey={listKey}
+          onDeleted={(n) => announce(`Deleted the sequence “${n}”`)}
           onSelect={select} />
       )}
       renderStage={({ selected, project }) => (

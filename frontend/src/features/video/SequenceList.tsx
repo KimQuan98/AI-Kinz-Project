@@ -18,11 +18,13 @@ const FORMATS: { id: string; label: string; settings: Partial<SequenceSettings> 
 ]
 
 /** Sequences (edits) of the current project, shown at the top of the media rail. */
-export function SequenceList({ projectId, selectedId, onSelect, refreshKey }: {
+export function SequenceList({ projectId, selectedId, onSelect, refreshKey, onDeleted }: {
   projectId: string
   selectedId: string | null
   onSelect: (id: string | null) => void
   refreshKey: number
+  /** M8 S6 (K8): told the deleted sequence's name, to announce it. */
+  onDeleted?: (name: string) => void
 }) {
   const list = useAsync(() => api.sequences(projectId), [projectId, refreshKey])
   const [creating, setCreating] = useState(false)
@@ -105,7 +107,7 @@ export function SequenceList({ projectId, selectedId, onSelect, refreshKey }: {
         <ConfirmDialog title="Delete sequence?" confirmLabel="Delete" danger
           message={<>“{deleting.name}” will be removed from this project. Your media files are not affected.</>}
           onClose={() => setDeleting(null)}
-          onConfirm={async () => { await api.deleteSequence(deleting.id); list.reload(); onSelect(null) }} />
+          onConfirm={async () => { await api.deleteSequence(deleting.id); list.reload(); onSelect(null); onDeleted?.(deleting.name) }} />
       )}
     </div>
   )

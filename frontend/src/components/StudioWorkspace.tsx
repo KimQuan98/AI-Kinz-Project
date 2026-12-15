@@ -134,8 +134,11 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
             )}
           </div>
         </div>
+        {/* M8 S6 (K8): a persistent live region, so the note is said when it appears (a region inserted together
+            with its text is often not read); the visible note below is not a second region. */}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="rail-note-live">{note ?? ''}</div>
         {note && (
-          <div className="rail-note" role="status">
+          <div className="rail-note">
             <span>{note}</span>
             <button type="button" className="tl-tbtn" aria-label="Dismiss" onClick={() => setNote(null)}><X size={13} /></button>
           </div>
