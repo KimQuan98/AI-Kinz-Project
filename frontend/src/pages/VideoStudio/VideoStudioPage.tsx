@@ -454,10 +454,8 @@ export default function VideoStudioPage() {
   }, [analysis.byId, autoEdit.job, media, announce])
 
   const announceSave = seq.status
-  const seqName = useRef('')
-  useEffect(() => { seqName.current = s?.name ?? '' })
   useEffect(() => {
-    if (announceSave === 'saved' && seq.revision > 1) announce(`Saved, revision ${seq.revision} of “${seqName.current}”`)
+    if (announceSave === 'saved' && seq.revision > 1) announce(`Saved, revision ${seq.revision}`)
     if (announceSave === 'conflict' || announceSave === 'invalid') announce('Not saved', true)
   }, [announceSave, seq.revision, announce])
 

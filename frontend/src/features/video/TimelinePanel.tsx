@@ -55,7 +55,7 @@ function storedSnap(): boolean {
   try { return window.localStorage.getItem(SNAP_KEY) !== '0' } catch { return true }
 }
 
-export function SaveIndicator({ status, revision, message }: { status: SaveStatus; revision: number; message: string | null }) {
+export function SaveIndicator({ status, revision, message, name }: { status: SaveStatus; revision: number; message: string | null; name?: string }) {
   const map: Record<SaveStatus, [string, React.ReactNode, string]> = {
     saved: [`Saved · rev ${revision}`, <Check size={13} key="i" />, 'ok'],
     dirty: ['Unsaved changes', <span className="dot" key="i" />, 'warn'],
@@ -68,6 +68,8 @@ export function SaveIndicator({ status, revision, message }: { status: SaveStatu
   return (
     <span className={`save-state ${tone}`} role="status" aria-live="polite" title={message ?? label}>
       {icon} {label}
+      {/* Read with the status, not shown: which sequence was saved (K8). The visible label is unchanged. */}
+      {status === 'saved' && name ? <span className="sr-only"> of “{name}”</span> : null}
     </span>
   )
 }
@@ -697,7 +699,7 @@ export function TimelinePanel(props: {
           <Button size="sm" icon aria-label="Zoom in" title={`Zoom in (${hint('zoomIn')}, or Ctrl+mouse wheel)`} onClick={() => zoomButton(1.5)}><Plus size={14} /></Button>
           <Button size="sm" icon aria-label="Zoom to fit" title="Zoom to fit the whole sequence" onClick={zoomFit}><Maximize2 size={14} /></Button>
           <span className="tl-timecode" aria-label="Playhead position">{timecode(playheadUs, fps)}</span>
-          <SaveIndicator status={props.status} revision={props.revision} message={props.message} />
+          <SaveIndicator status={props.status} revision={props.revision} message={props.message} name={props.name} />
           <Button size="sm" onClick={props.onSave} disabled={readOnly || props.status === 'saving' || props.status === 'conflict'} title={`Save now and keep this point in the history (${hint('save')})`}>
             <Save size={14} /> Save
           </Button>
