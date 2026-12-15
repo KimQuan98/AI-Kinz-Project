@@ -323,6 +323,10 @@ class Worker:
     # lifecycle
     def recover(self) -> dict:
         summary = repo.recover_after_restart(self.conn, lambda r: _verified_output_media(self.conn, r))
+        # No browser is connected at start-up, so no studio:job event can carry these changes now:
+        # each owner's next connection receives them instead (S8-F1).
+        from .. import sockets
+        sockets.remember_recovered(summary["changed"])
         active = [r["id"] for r in self.conn.execute(
             f"SELECT id FROM jobs WHERE status IN {repo.ACTIVE} OR status='queued'")]
         summary["tmp_swept"] = storage.sweep_tmp(active)

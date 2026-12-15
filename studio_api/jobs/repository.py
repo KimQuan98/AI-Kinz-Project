@@ -216,8 +216,10 @@ def recover_after_restart(conn, output_is_valid) -> dict:
       * every other active job → interrupted (never auto-retried)
     `output_is_valid(job_row) -> Optional[str]` returns the new output media
     id when the output is verified, else None.
+    `changed` lists the ids of the jobs this changed (sent to their owners'
+    next Socket.IO connection, see sockets.remember_recovered).
     """
-    summary = {"interrupted": 0, "completed": 0}
+    summary = {"interrupted": 0, "completed": 0, "changed": []}
     rows = conn.execute(f"SELECT * FROM jobs WHERE status IN {ACTIVE}").fetchall()
     for row in rows:
         media_id = output_is_valid(row) if row["expected_output_relpath"] else None
@@ -229,6 +231,7 @@ def recover_after_restart(conn, output_is_valid) -> dict:
                 add_event(conn, row["id"], "completed", 100, None,
                           "Recovered after restart: output verified")
                 summary["completed"] += 1
+                summary["changed"].append(row["id"])
             else:
                 conn.execute("UPDATE jobs SET status='interrupted', updated_at=?, finished_at=?,"
                              " error_summary=? WHERE id=?",
@@ -236,6 +239,7 @@ def recover_after_restart(conn, output_is_valid) -> dict:
                 add_event(conn, row["id"], "interrupted", None, None,
                           "Interrupted by restart; not retried automatically")
                 summary["interrupted"] += 1
+                summary["changed"].append(row["id"])
     return summary
 
 
