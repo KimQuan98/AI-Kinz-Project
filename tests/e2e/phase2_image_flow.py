@@ -13,6 +13,28 @@ and verifies: real findings shown, plan steps shown, preview rendered,
 version created by the job worker, original file byte-identical, no browser
 console errors, no requests to other hosts.
 
+M8 S7 (plan §11.1, checklist C2) extends it; the checks above are unchanged.
+The new checks (all named c2_*) run after the Manual tab:
+
+  - c2_manual_lists_every_operation: the Manual tab lists every operation of
+    GET /api/v2/image/operations once; an available one has its "Add" button,
+    an unavailable one shows "Unavailable" and the registry's reason.
+  - c2_every_available_operation_previews: each operation available on this
+    machine, alone in an otherwise empty plan, is added from the Manual tab and
+    previewed (a new, loaded preview image; no preview error).
+  - c2_version_removed_file_kept: a further version (V2, Sharpen) is applied,
+    then removed in the UI. It leaves the strip and the versions list; V1 stays;
+    no file is deleted from the project's folder.
+  - c2_image_removed_and_restored_with_its_versions: the image is removed from
+    the project ("Delete selected…" → Remove) and restored from "Removed files";
+    it comes back with V1 ("Morning fix"), and the original is byte-identical.
+    (Image Studio has no restore for a single removed version; the restore
+    in §11.1 is checked on the image, the only restore it offers.)
+  - c2_permanent_delete_of_an_image_with_versions: "Delete permanently" names
+    its versions; afterwards the project has no media and nothing removed, the
+    original's versions answer 404, its file answers 404, and the project's
+    folder holds no file.
+
 Writes screenshots + e2e-results.json to docs/screenshots/phase2/.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase2_image_flow.py
 """
@@ -54,6 +76,179 @@ def wait_up(url, timeout=60):
         except Exception:
             time.sleep(0.5)
     raise RuntimeError("server did not start")
+
+
+C2_CHECKS = ("c2_manual_lists_every_operation", "c2_every_available_operation_previews",
+             "c2_version_removed_file_kept", "c2_image_removed_and_restored_with_its_versions",
+             "c2_permanent_delete_of_an_image_with_versions")
+
+
+def project_files(data_dir: Path, pid: str) -> list:
+    """Every file in the project's folder (data/media/<owner>/<project>), relative to it."""
+    out = []
+    for d in (data_dir / "media").glob(f"*/{pid}"):
+        out += sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file())
+    return out
+
+
+def c2_steps(page, proj, photo_path: Path, data_dir: Path, results: dict) -> None:
+    """M8 S7 (C2): the checks named in the docstring. Each starts False and is set once proven."""
+    import re
+    chk = results["checks"]
+    for k in C2_CHECKS:
+        chk[k] = False
+    notes = results.setdefault("c2", {})
+    pid = proj["id"]
+    api = lambda path: page.evaluate("async (p) => { const r = await fetch(p); "  # noqa: E731
+                                     "return {status: r.status, body: r.ok ? await r.json() : null} }", path)
+    original_hash = hashlib.sha256(photo_path.read_bytes()).hexdigest()
+    auto_tab = page.get_by_role("tab", name=re.compile(r"^Auto Edit"))
+    manual_tab = page.get_by_role("tab", name="Manual")
+
+    # 1. The Manual tab against the registry.
+    registry = api("/api/v2/image/operations")["body"]["operations"]
+    manual_tab.click()
+    page.wait_for_selector(".op-row")
+    rows = page.evaluate("""() => [...document.querySelectorAll('.op-row')].map(r => ({
+        label: r.querySelector('strong')?.textContent.trim(),
+        add: [...r.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
+        unavailable: !!r.querySelector('.badge.warn') && r.querySelector('.badge.warn').textContent.trim() === 'Unavailable',
+        text: [...r.querySelectorAll('p')].map(p => p.textContent.trim())}))""")
+    by_label = {}
+    for r in rows:
+        by_label.setdefault(r["label"], []).append(r)
+    listing = []
+    for op in registry:
+        found = by_label.get(op["label"], [])
+        row = found[0] if len(found) == 1 else None
+        if op["available"]:
+            ok = bool(row) and row["add"] == [f"Add {op['label']}"] and not row["unavailable"]
+        else:
+            ok = bool(row) and row["add"] == [] and row["unavailable"] and op["unavailable_reason"] in row["text"]
+        listing.append({"id": op["id"], "label": op["label"], "available": op["available"],
+                        "reason": op.get("unavailable_reason"), "rows_found": len(found), "ok": ok})
+    notes["manual_listing"] = listing
+    notes["rows_not_in_registry"] = sorted(set(by_label) - {op["label"] for op in registry})
+    chk["c2_manual_lists_every_operation"] = (len(rows) == len(registry) and all(x["ok"] for x in listing)
+                                             and not notes["rows_not_in_registry"])
+
+    # 2. Each available operation alone: empty the plan, add it, preview it.
+    def plan_labels():
+        return page.locator(".plan-step .plan-step-head strong").all_inner_texts()
+
+    auto_tab.click()
+    page.wait_for_timeout(300)
+    for _ in range(40):
+        btn = page.locator('.plan-step button[aria-label^="Remove "]')
+        if btn.count() == 0:
+            break
+        btn.first.click()
+        page.wait_for_timeout(150)
+    notes["plan_emptied"] = plan_labels() == []
+    previews, last_src = [], None
+    for op in [o for o in registry if o["available"]]:
+        rec = {"id": op["id"], "label": op["label"], "ok": False}
+        try:
+            manual_tab.click()
+            page.get_by_role("button", name=f"Add {op['label']}", exact=True).click()
+            page.wait_for_timeout(300)                      # adding switches to Auto Edit
+            rec["plan"] = plan_labels()
+            page.get_by_role("button", name="Preview", exact=True).click()
+            t0 = time.time()
+            page.wait_for_function(
+                """(prev) => {
+                    if (document.querySelector('.preview-status .form-error')) return true;
+                    const i = document.querySelector('.compare-slider img.compare-after');
+                    return !!i && i.complete && i.naturalWidth > 0 && i.src !== prev &&
+                           !document.querySelector('.preview-status');
+                }""", arg=last_src, timeout=180000)
+            rec["seconds"] = round(time.time() - t0, 2)
+            err_el = page.locator(".preview-status .form-error")
+            rec["error"] = err_el.inner_text() if err_el.count() else None
+            src = page.evaluate("() => document.querySelector('.compare-slider img.compare-after')?.src ?? null")
+            rec["new_image"] = bool(src) and src != last_src
+            last_src = src or last_src
+            rec["ok"] = rec["plan"] == [op["label"]] and rec["error"] is None and rec["new_image"]
+            page.get_by_role("button", name="Close preview").click()
+            page.get_by_role("button", name=f"Remove {op['label']}", exact=True).click()
+            page.wait_for_timeout(200)
+        except Exception as exc:                            # recorded; the check stays False
+            rec["exception"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+        previews.append(rec)
+    notes["previews"] = previews
+    chk["c2_every_available_operation_previews"] = bool(previews) and all(p["ok"] for p in previews)
+    page.screenshot(path=str(OUT / "32-m8-manual-previews-done.png"))
+
+    # 3. A further version, then remove it: the file stays.
+    manual_tab.click()
+    page.get_by_role("button", name="Add Sharpen", exact=True).click()
+    page.get_by_role("button", name=re.compile(r"^Apply 1 step$")).click()
+    page.wait_for_selector("role=option[name=/^V2/]", timeout=120000)
+    page.wait_for_timeout(800)
+    orig = next(m for m in api(f"/api/v2/projects/{pid}")["body"]["media"] if m["role"] == "original")
+    before = api(f"/api/v2/media/{orig['id']}/versions")["body"]["versions"]
+    files_before = project_files(data_dir, pid)
+    page.get_by_role("option", name=re.compile(r"^V2")).click()
+    page.locator(".version-actions").get_by_role("button", name="Remove").click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove").click()
+    page.wait_for_function("() => ![...document.querySelectorAll('[role=option]')].some(o => /^V2/.test(o.textContent.trim()))",
+                           timeout=15000)
+    after = api(f"/api/v2/media/{orig['id']}/versions")["body"]["versions"]
+    files_after = project_files(data_dir, pid)
+    notes["version_remove"] = {"versions_before": [v.get("label") for v in before],
+                               "versions_after": [v.get("label") for v in after],
+                               "files_before": len(files_before), "files_after": len(files_after),
+                               "files_gone": sorted(set(files_before) - set(files_after))}
+    chk["c2_version_removed_file_kept"] = (len(before) == 2 and [v.get("label") for v in after] == ["Morning fix"]
+                                          and set(files_before) <= set(files_after))
+
+    # 4. Remove the image from the project, then restore it.
+    page.get_by_role("option", name="Original").click()
+    page.get_by_role("button", name="Delete selected…").click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove", exact=True).click()
+    page.wait_for_selector("text=No images in this project yet.", timeout=15000)
+    removed_listed = api(f"/api/v2/projects/{pid}")["body"]["media"]
+    page.get_by_role("button", name=re.compile(r"^Removed files \(1")).click()
+    page.get_by_role("button", name="Restore").click()
+    page.wait_for_selector(".rail-list .thumb img", timeout=15000)
+    page.wait_for_selector("role=option[name=/^V1/]", timeout=15000)
+    restored = api(f"/api/v2/projects/{pid}")["body"]["media"]
+    vr = api(f"/api/v2/media/{orig['id']}/versions")["body"]["versions"]
+    rhash = page.evaluate("""async (url) => { const b = await (await fetch(url)).arrayBuffer();
+        const h = await crypto.subtle.digest('SHA-256', b);
+        return Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2, '0')).join('') }""", orig["url"])
+    notes["image_remove_restore"] = {"originals_while_removed": [m["id"] for m in removed_listed if m["role"] == "original"],
+                                     "originals_after_restore": [m["id"] for m in restored if m["role"] == "original"],
+                                     "versions_after_restore": [v.get("label") for v in vr],
+                                     "original_hash_equal": rhash == original_hash}
+    chk["c2_image_removed_and_restored_with_its_versions"] = (
+        notes["image_remove_restore"]["originals_while_removed"] == []
+        and notes["image_remove_restore"]["originals_after_restore"] == [orig["id"]]
+        and [v.get("label") for v in vr] == ["Morning fix"] and rhash == original_hash)
+
+    # 5. Delete the image permanently, with its versions.
+    page.get_by_role("button", name="Delete selected…").click()
+    dlg = page.get_by_role("dialog")
+    page.wait_for_function("() => /edited version/.test(document.querySelector('[role=dialog] .delete-choice.danger')?.textContent || '')",
+                           timeout=15000)
+    offer = dlg.locator(".delete-choice.danger").inner_text()
+    dlg.get_by_role("button", name="Delete permanently").click()
+    dlg.get_by_role("button", name="Yes, delete").click()
+    page.wait_for_selector(".rail-note >> text=/^Deleted “morning-coffee.jpg”/", timeout=30000)
+    note = page.locator(".rail-note span").first.inner_text()
+    proj_after = api(f"/api/v2/projects/{pid}")["body"]["media"]
+    removed_after = api(f"/api/v2/projects/{pid}/removed")
+    versions_status = api(f"/api/v2/media/{orig['id']}/versions")["status"]
+    file_status = page.evaluate("async (u) => (await fetch(u)).status", orig["url"])
+    left = project_files(data_dir, pid)
+    notes["permanent_delete"] = {"offer": offer, "note": note, "media_after": len(proj_after),
+                                 "removed_after": removed_after, "versions_status": versions_status,
+                                 "original_file_status": file_status, "files_left": left}
+    chk["c2_permanent_delete_of_an_image_with_versions"] = (
+        "edited version" in offer and note.startswith("Deleted “morning-coffee.jpg” and ")
+        and proj_after == [] and versions_status == 404 and file_status == 404 and left == []
+        and removed_after["status"] == 200 and (removed_after["body"] or {}).get("media") == [])
+    page.screenshot(path=str(OUT / "33-m8-permanently-deleted.png"))
 
 
 def main() -> int:
@@ -210,6 +405,8 @@ def main() -> int:
             page.get_by_role("tab", name="Manual").click()
             page.wait_for_timeout(500)
             page.screenshot(path=str(OUT / "26-manual-operations.png"))
+
+            c2_steps(page, proj, photo_path, data_dir, results)
 
             page.goto(f"{BASE}/studio/models")
             page.wait_for_selector("text=Downloadable models")
