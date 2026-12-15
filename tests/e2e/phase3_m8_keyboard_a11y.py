@@ -31,7 +31,8 @@ Parts (``--part``; the default runs all of them, each with its own server and da
             K8  a MutationObserver on every aria-live / status / alert region records the text after: a save, a render
                 start and completion (done; failed, with the exports folder made read-only), and the deletion of a
                 render, a file and a sequence. Each must name the object. A region inserted with its text is listed
-                but not counted. Deleting the open sequence must leave no error (K10).
+                but not counted. The failed render must be said in a polite region, not an assertive one (K8's
+                "polite live region"). Deleting the open sequence must leave no error (K10).
             K6  every key of the guide (tests/fixtures/e2e/m6_keyboard_help.json) works when its condition holds, and
                 does nothing while typing in a time field, while a dialog is open, or (except playback, the playhead,
                 zoom and the guide) while an Auto Edit result is shown; every gesture of the guide works.
@@ -653,6 +654,11 @@ def said_since(page, n):
     return [t for _, _, t in live(page)[n:]]
 
 
+def said_since_by_region(page, n):
+    """[region, text] since n: region is the region's aria-live value, or its role when it has none."""
+    return [[k, t] for _, k, t in live(page)[n:]]
+
+
 def part_editor(pw, tmp, results, headed):
     import videolib
     chk = results["checks"]
@@ -924,6 +930,7 @@ def part_editor(pw, tmp, results, headed):
         page.wait_for_selector(".render-row[data-status='failed']", timeout=300000)
         page.wait_for_timeout(1500)
         k8["render_failed"] = said_since(page, n_live)
+        k8["render_failed_by_region"] = said_since_by_region(page, n_live)
         blocking += axe(page, "Export manager (render failed)", axe_r)
         dlg.get_by_role("button", name="Close export").click()
     finally:
@@ -958,6 +965,10 @@ def part_editor(pw, tmp, results, headed):
         w in " ".join(k8["render"]).lower() for w in ("start", "queued", "rendering"))
     chk["K8c_render_done_announced_naming_the_render"] = has(k8["render"], "WAV", "done") or has(k8["render"], "WAV", "finished")
     chk["K8c_render_failed_announced_naming_the_render"] = has(k8["render_failed"], "MP4", "failed")
+    # K8 asks for a polite live region for a render's completion, done or failed (review of S6: E4 not accepted).
+    failed_said = [[k, t] for k, t in k8["render_failed_by_region"] if "mp4" in t.lower() and "failed" in t.lower()]
+    chk["K8c_render_failed_announced_in_a_polite_region"] = (any(k in ("polite", "status") for k, _ in failed_said)
+                                                             and not any(k in ("assertive", "alert") for k, _ in failed_said))
     chk["K8d_render_deletion_announced_naming_it"] = has(k8["render_delete"], "WAV", "deleted")
     chk["K8d_media_deletion_announced_naming_it"] = has(k8["media_delete"], "tone_wav.wav", "deleted")
     chk["K8d_sequence_deletion_announced_naming_it"] = has(k8["sequence_delete"], "Old cut", "deleted")
