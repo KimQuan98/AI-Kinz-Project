@@ -52,7 +52,8 @@ a { text-decoration: none; }
   50%      { box-shadow: 0 2px 20px rgba(26,108,245,.6), 0 0 32px rgba(233,69,96,.15); }
 }
 .nav-logo .name { font-size: 17px; font-weight: 700; color: var(--text); }
-.nav-logo .name span { color: var(--brand); }
+/* The red word of the name is text: #d1304b gives 4.96:1 on white (WCAG 1.4.3; M8 S6). */
+.nav-logo .name span { color: #d1304b; }
 
 .nav-items { display: flex; align-items: center; gap: 4px; flex: 1; overflow: visible; }
 .nav-item  { position: relative; }
@@ -247,7 +248,9 @@ a { text-decoration: none; }
 
 /* ── FOOTER ── */
 .site-footer { background: #f3f4f6; border-top: 1px solid var(--border); padding: 40px 40px 28px; text-align: center; }
-.site-footer p { font-size: 12.5px; color: var(--muted); margin: 0; }
+/* On the grey footer, #4b5563 text (6.87:1) and #1559d6 links (5.56:1) meet WCAG 1.4.3 (M8 S6). */
+.site-footer p { font-size: 12.5px; color: #4b5563; margin: 0; }
+.site-footer .link-auth { color: #1559d6; }
 
 /* ── LOGIN MODAL ── */
 .modal-overlay {
@@ -271,7 +274,7 @@ a { text-decoration: none; }
 .modal-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
 .modal-logo .icon-ring { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--brand-b), var(--brand)); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; }
 .modal-logo .name { font-size: 16px; font-weight: 700; color: var(--text); }
-.modal-logo .name span { color: var(--brand); }
+.modal-logo .name span { color: #d1304b; }
 .modal-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
 .modal-sub   { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
 .form-label-custom { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; display: block; }
