@@ -716,15 +716,15 @@ a { text-decoration: none; }
 
 
 <!-- ── LOGIN MODAL ── -->
-<div class="modal-overlay" id="loginModal" onclick="handleOverlayClick(event)">
-  <div class="modal-box">
+<div class="modal-overlay" id="loginModal" aria-hidden="true" onclick="handleOverlayClick(event)">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
     <button type="button" class="modal-close" aria-label="Close" onclick="closeModal()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 
     <div class="modal-logo">
       <div class="icon-ring"><i class="bi bi-stars"></i></div>
       <div class="name">AI <span>Kinz</span> Editor</div>
     </div>
-    <p class="modal-title" data-i18n="modal.title">Welcome back</p>
+    <p class="modal-title" id="loginModalTitle" data-i18n="modal.title">Welcome back</p>
     <p class="modal-sub"   data-i18n="modal.sub">Sign in to access your AI studio</p>
 
     {% if error %}
@@ -785,10 +785,47 @@ a { text-decoration: none; }
 <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 <script>
 /* ── Modal ── */
-function openModal()  { document.getElementById('loginModal').classList.add('open'); }
-function closeModal() { document.getElementById('loginModal').classList.remove('open'); }
+/* The sign-in window is a modal dialog (M8 S6): it takes the focus, keeps Tab inside,
+   and gives the focus back to what opened it when it closes. */
+let modalOpener = null;
+/* Closed, the window is transparent: its controls leave the Tab order and it is hidden from screen readers. */
+function modalReachable(m, on) {
+  m.setAttribute('aria-hidden', on ? 'false' : 'true');
+  m.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea').forEach(el => {
+    if (on) el.removeAttribute('tabindex'); else el.setAttribute('tabindex', '-1');
+  });
+}
+modalReachable(document.getElementById('loginModal'), false);
+function openModal() {
+  const m = document.getElementById('loginModal');
+  if (!m.classList.contains('open')) modalOpener = document.activeElement;
+  modalReachable(m, true);
+  m.classList.add('open');
+  const first = m.querySelector('input[name=identifier]');
+  if (first) first.focus();
+}
+function closeModal() {
+  const m = document.getElementById('loginModal');
+  if (!m.classList.contains('open')) return;
+  m.classList.remove('open');
+  modalReachable(m, false);
+  if (modalOpener && modalOpener !== document.body && modalOpener.focus) modalOpener.focus();
+  modalOpener = null;
+}
 function handleOverlayClick(e) { if (e.target === e.currentTarget) closeModal(); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  const m = document.getElementById('loginModal');
+  if (!m.classList.contains('open')) return;
+  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key !== 'Tab') return;
+  const stops = [...m.querySelectorAll('a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.offsetParent !== null);
+  if (!stops.length) return;
+  const first = stops[0], last = stops[stops.length - 1];
+  if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 {% if error %}document.addEventListener('DOMContentLoaded', openModal);{% endif %}
 
 /* ── Password eye toggle ── */
