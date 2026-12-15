@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15, in progress, not accepted. S7 not started. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15; **submitted for independent review, not accepted**: the new suite `phase3_m8_keyboard_a11y.py` passes (pages 10/10, editor 33/33, errors 12/12 at `ab4d846`), findings S6-F1 to S6-F20 corrected, K13 exceptions listed for decision (section "M8: S6 keyboard, accessibility and UI"). S7 not started. |
 
 ## Feature status (updated every milestone)
 
@@ -7541,6 +7541,211 @@ The Q14 backup gap stays open as recorded above. The review correction does no b
 **Review:** S8 was submitted at `0a71273`. The independent review asked for restart tests during analysis and transcription. Those tests, finding F3 and its correction are above. S8 is resubmitted for independent review and is not accepted. S6 and S7 have not started.
 
 **Acceptance (2026-12-15, supersedes the pending status above):** the independent review formally accepted S8 at `b384784` (`m8/plan` `d785352`, `phase3/video-studio` `96352a0`). The submission at `0a71273` and the review correction (commits 64–68) are kept above as history. The disclosures stand: the intermittent M6 box-selection failure, the order-dependent pytest failure and the open Q14 backup gap. S6 was then approved to start; S7 has not started.
+
+## M8: S6 keyboard, accessibility and UI (submitted for independent review; S6 not accepted)
+
+S8 was formally accepted on 2026-12-15 at `b384784`, and S6 was then approved to start under plan revision 7 (§8 K1–K13, checklist F1–F13, §17 order). The breakdown was approved with four clarifications: the S8 status in this report (commit 69); the four K12 refusals, each with a visible reason; K8 deletions of a render, a media file and a sequence, each naming the object; and the Q10/Q11 defaults (Edge only, with the version recorded; NVDA an optional owner check). Q10 and Q11 stay "Awaiting owner" in the plan until the owner records them; `m8/plan` is unchanged.
+
+S6 started from `ebfeccd`. It adds one browser suite, `tests/e2e/phase3_m8_keyboard_a11y.py`, in three parts (`pages`, `editor`, `errors`), and one pytest file. Each part was committed failing first, with its results kept; each correction (S6-F1 to S6-F20) is its own commit. There is no database schema or migration change. S7 has not started.
+
+### Commits
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/impl` | 69 | `ebfeccd` | S8: the formal acceptance recorded in this report (documentation only) |
+| `m8/impl` | 70 | `b819001` | K1 and K11 re-runs of the unchanged suites at `ebfeccd`, evidence only: `m8-s6-k1-m6-keyboard-results.json` (30/30), `m8-s6-k11-m3-flow-results.json` (24/24), `m8-s6-k11-m6-clip-move-results.json` (31/31), `m8-s6-k1-k11-runs.json` |
+| `m8/impl` | 71 | `3ee80c0` | Failing first, test only: the `pages` part (K4, K5, K7, K9). 4 of 9 checks fail: `m8-s6-pages-results-before-fixes.json` |
+| `m8/impl` | 72 | `c40e4bc` | S6-F1: focus rings cut off by clipping containers (CSS) |
+| `m8/impl` | 73 | `479c790` | S6-F2: unnamed icon buttons on Login and Register (templates) |
+| `m8/impl` | 74 | `e2749d5` | Test only: axe records each node's data; pages are scanned at rest (see *Test corrections*) |
+| `m8/impl` | 75 | `0768e85` | S6-F3: text contrast on Login and Forgot password (templates, CSS only) |
+| `m8/impl` | 76 | `00367ed` | S6-F4: engine names in Image Studio's Manual tab (CSS only) |
+| `m8/impl` | 77 | `fe377cd` | S6-F5: progress bars without an accessible name (`ProgressBar` takes a required label) |
+| `m8/impl` | 78 | `1d88c14` | Failing first, test only: Login's sign-in window checked as a dialog. 3 of 10 fail: `m8-s6-pages-results-sign-in-window-before-fix.json` |
+| `m8/impl` | 79 | `4c353d7` | Failing first, test only: a Tab stop the reader cannot see counts as a K4 failure. Login fails (12 invisible stops): `m8-s6-pages-results-hidden-focus-before-fix.json` |
+| `m8/impl` | 80 | `517f1d5` | S6-F6: Login's sign-in window is a modal dialog |
+| `m8/impl` | 81 | `c6c726a` | S6-F7: invisible Tab stops on Login (language menu, scroll reveal) |
+| `m8/impl` | 82 | `cee56c0` | S6-F8: show-password buttons overlapped their fields |
+| `m8/impl` | 83 | `3aad2a6` | S6-F9: the timeline's resize grip overlapped the media bin. The `pages` part passes 10/10 |
+| `m8/impl` | 84 | `3de361a` | Failing first, test only: the `editor` part (K2–K12). 22 of 33 pass: `m8-s6-editor-results-before-fixes.json` |
+| `m8/impl` | 85 | `f219e5a` | Test only: K3's focus walk also with a render listed in the history |
+| `m8/impl` | 86 | `7245934` | S6-F10: the Export manager's form column cut focus rings (CSS) |
+| `m8/impl` | 87 | `beb80b3` | S6-F11: the Export manager opens with the focus on the format |
+| `m8/impl` | 88 | `e98eee4` | S6-F12: saves and renders announced, naming the sequence or render. Its save wording broke K1; corrected by S6-F20 (99) |
+| `m8/impl` | 89 | `dcca9bf` | S6-F13: deleting a media file or a sequence is announced, naming it |
+| `m8/impl` | 90 | `551827a` | Test only: the K10 delete check counts only alerts with text (see *Test corrections*) |
+| `m8/impl` | 91 | `6265f24` | S6-F14: deleting the open sequence no longer reopens it. The `editor` part passes 33/33 |
+| `m8/impl` | 92 | `6ed6a6c` | Failing first, test only: the `errors` part (K10). 6 of 12 pass: `m8-s6-errors-results-before-fixes.json` |
+| `m8/impl` | 93 | `7933bad` | Failing first, test only: `tests/test_m8_job_failure_text.py` (fails at collection: `failure_text` does not exist) |
+| `m8/impl` | 94 | `5742bea` | S6-F15: a failed render gives the cause and the next step, in a status region (`jobs/runner.py`, `ExportManager.tsx`) |
+| `m8/impl` | 95 | `aae79bc` | S6-F16: an invalid Export range is a status message with the cause |
+| `m8/impl` | 96 | `ed66474` | S6-F17: a refused permanent delete is a status message |
+| `m8/impl` | 97 | `faf39eb` | S6-F18: a failed upload says what to do next |
+| `m8/impl` | 98 | `5d2acae` | S6-F19: a save that cannot reach the server says what happens next. The `errors` part passes 12/12 |
+| `m8/impl` | 99 | `ab4d846` | S6-F20: found by the §13.1 regression at `5d2acae` (K1 failed): the accepted save announcement is restored, and the sequence is named in the save indicator |
+| `m8/impl` | 100 | `0ce36dd` | Evidence only: the final results of the three parts and the regression manifest at `ab4d846` |
+| `m8/impl` | 101 | this commit | This section and the status row |
+
+### The new suite (`tests/e2e/phase3_m8_keyboard_a11y.py`)
+
+Run as `.venv\Scripts\python tests\e2e\phase3_m8_keyboard_a11y.py --part pages|editor|errors|all`. Each part starts its own server on a temporary data folder and writes `docs/screenshots/phase3/e2e-m8-s6-<part>-results.json` with the commit, `app_code_dirty`, the machine and the browser version. The suite's docstring describes every check.
+
+- **`pages`** (K4, K5, K7, K9): every page (Home, Projects, Image Studio and each AI Assistant tab, Video Studio, Generator, Queue, Model Center, Settings, Not Found; signed out: Login, Register, Forgot password) and the dialogs they open (New, Rename and Delete project; image Export; Delete file; Login's sign-in window).
+  - K4: Tab through every page and dialog; at each stop a focus ring must be drawn and not cut by a clipping ancestor, and the stop must be visible (no size, `visibility: hidden` or opacity below 0.1 fails).
+  - K5: every interactive role in the accessibility tree (read through CDP) has a computed name; every icon-only button has `aria-label`.
+  - K7: axe-core 4.14.1 on 22 states, at rest (finite CSS animations ended).
+  - K9: 1280 × 720, 1400 × 900, 1920 × 1080 and 2200 × 1400; no horizontal page scroll; no control outside the viewport or clipped; no two controls' boxes intersecting; the stage bar's icon-only mode where designed.
+- **`editor`** (K2, K3, K4–K8, K10–K12 in the Video Studio):
+  - K2: the whole edit by keyboard only. Pointer calls from the test raise, and trusted pointer, mouse and wheel events in the page are counted (none allowed). The saved document is compared with a hand-written fixture.
+  - K3: the Export manager by keyboard: open, format, render, follow, Space, Delete, Cancel, Delete, Escape, focus back on Export; focus order and trap with an empty history and with a render listed.
+  - K8: a `MutationObserver` on every `[aria-live]`, `role=status` and `role=alert` region. Text counts only when a region that was already in the page changes; a region inserted together with its text is listed apart and not counted.
+  - K6, K11, K12, and K4, K5 and K7 on the M7 controls and the editor's dialogs (12 axe states).
+- **`errors`** (K10): the six error paths in the Video Studio (below). The accepted cause and next-step words for each path were fixed in the test before any run.
+
+`tests/test_m8_job_failure_text.py` tests `studio_api.jobs.runner.failure_text` (S6-F15).
+
+### Results (K1–K13, checklist F1–F13), at `ab4d846`
+
+All results below are from runs at `ab4d846` with `app_code_dirty: false`, in Edge 159.0.4402.55 (`m8-s6-pages-results.json`, `m8-s6-editor-results.json`, `m8-s6-errors-results.json`; manifest `m8-s6-regression-runs.json`). Each part passes with 0 console errors: `pages` 10/10, `editor` 33/33, `errors` 12/12.
+
+| K | Checklist | Evidence | Result |
+|---|---|---|---|
+| K1 | F1 | `phase3_m6_keyboard_a11y.py`, unchanged | **30/30, 0 console errors** at `ab4d846`. At `ebfeccd`: 30/30. At `5d2acae` it **failed** (S6-F20, below) |
+| K2 | F2 | `editor`: `K2_keyboard_only_no_pointer_events`, `K2_saved_document_equals_the_fixture`, `K2_ctrl_s_saved_a_new_revision` | **pass**. Add clips, trim, split, a transition with the inspector, a look and position, a caption added and edited, a track gain (−3.0 dB), Ctrl+S (revision 1 → 2). 0 pointer events. The saved document equals the fixture |
+| K3 | F3 | `editor`: five `K3_*` checks | **pass**. Opens with the focus on Format (S6-F11); focus order and trap with an empty history and with a render listed; Space ticks the render and the confirmation's focus is on "Delete permanently"; Cancel keeps the render; Escape closes and the focus returns to Export |
+| K4 | F4 | `pages`: `K4_focus_ring_at_every_tab_stop_of_every_page_and_dialog`, `K4_sign_in_window_is_a_modal_dialog_that_takes_and_returns_focus`; `editor`: `K4_focus_ring_at_every_tab_stop_of_the_editor_dialogs_and_export`; K1 (`focus_ring_on_every_tab_stop_unclipped`) | **pass**. Before the fixes: S6-F1, F6, F7 and F10 |
+| K5 | F5 | `pages`: `K5_every_interactive_element_has_a_name`, `K5_icon_only_buttons_have_aria_label`; `editor`: `K5_every_control_of_the_editor_states_has_a_name` | **pass**. Before the fixes: S6-F2 and S6-F5 |
+| K6 | F6 | `editor`: five `K6_*` checks and `K6_every_guide_gesture_works` | **pass**. All 35 bindings in the guide are tested (none untested, none tested outside the guide). Each works when its condition holds (31 key rows); none acts while typing in a field (35) or while a dialog is open (35); on the Auto Edit result only playback, the playhead, zoom and the guide work (14 on, 21 off). The 8 guide gestures work, and a caption group opens by click and by Enter |
+| K7 | F7 | `pages` (22 states), `editor` (12 states), K1's suite (19 states), `phase3_m6_flow` and `phase3_m5_flow` (see *K7 coverage*) | **pass: 0 serious, 0 critical** in every scanned state. The moderate findings are listed below with a proposed decision. Before the fixes: S6-F2 to S6-F5 |
+| K8 (a) | F8 | `editor`: `K8a_save_announced_naming_the_sequence` | **pass**: "Saved · rev 2 of “Keys only”" (the save indicator's status region; S6-F20), then "Saved, revision 2" (the page announcer, as accepted in M6) |
+| K8 (b, c) | F9 | `K8b_render_start_announced_naming_the_render`, `K8c_render_done_announced_naming_the_render`, `K8c_render_failed_announced_naming_the_render` | **pass**: "WAV render of revision 2 started"; "WAV render, revision 2 done"; the failure "MP4 (H.264) render, revision 2 failed: Could not write the result into the project's folder: access was denied. Check that the folder is not read-only or locked by another program, then retry." (assertive; see K13) |
+| K8 (d) | F10 | `K8d_render_deletion_announced_naming_it`, `K8d_media_deletion_announced_naming_it`, `K8d_sequence_deletion_announced_naming_it` | **pass**: "Deleted WAV render, revision 2"; "Deleted “tone_wav.wav” · 1.8 MB freed."; "Deleted the sequence “Old cut”" |
+| K9 | F11 | `pages`: four `K9_*` checks, at the four sizes, every page (and Login with the sign-in window open) | **pass**. Before the fixes: S6-F8 and S6-F9 |
+| K10 | F12 | `errors`: 12 checks (two per path); `editor`: `K10_deleting_the_open_sequence_shows_no_error` | **pass**, 12/12 and 1/1. Before the fixes: 6/12 (S6-F15 to S6-F19) and S6-F14 |
+| K11 | F13 | `phase3_m3_flow.py` and `phase3_m6_clip_move.py`, unchanged; `editor`: three `K11_*` checks | **pass**: `phase3_m3_flow` 24/24 and `phase3_m6_clip_move` 31/31 at `ab4d846`, as at `ebfeccd`. New: the marquee selects the 2 clips in its box; Ctrl+Shift marquee adds 2 more (4); Shift+click adds, Ctrl+click removes |
+| K12 | U8 (browser part) | `editor`: four `K12_*` refusal checks and `K12_nothing_changed` | **pass**, each with a visible reason. Drag and trim: "“Video 1” is locked: its clips cannot be moved or trimmed. Unlock the track first." (the trim zone's cursor is `not-allowed`). Keyboard nudge: "“Video 1” is locked." Auto Edit plan: the job fails with "ripple_tracks: track 'Video 1' is locked; unlock it to cut it", shown in the Auto Edit tab; no plan is stored. The document is unchanged after all four |
+| K13 | F7 | This report | The table *Known exceptions (K13)* below. NVDA was not run (optional owner check, Q11) |
+
+### Findings and corrections
+
+Every finding was found by an S6 check that failed first; the failing results are kept (files named in *Commits*). Each correction is its own commit. None changes a saved document, a render or an API route; S6-F15 changes the text a failed job records (below).
+
+| # | Found by | What was wrong | Correction |
+|---|---|---|---|
+| S6-F1 | K4 (`pages`) | Focus rings cut off: the project card's cover link (Home, Projects; the card had `overflow: hidden`), Image Studio's version-strip "Original" chip, the Generative tab's background buttons | CSS: the card no longer clips, the cover rounds its own corners; 4 px of padding on the strip; the segmented buttons draw the ring inside |
+| S6-F2 | K5, K7 (axe `button-name`, critical) | Three icon-only buttons without a name: the sign-in window's close button, the show-password buttons on Login and Register | `aria-label` ("Close", "Show password", "Show the repeated password"), `aria-pressed` following the field; icons `aria-hidden` |
+| S6-F3 | K7 (`color-contrast`, serious) | Login: the name's red word 3.82:1, the footer's text 4.39:1 and links 4.23:1; Forgot password: the link 3.77:1 | Colours only: #d1304b (4.96:1); footer text #4b5563 (6.87:1), links #1559d6 (5.56:1); link #4493f8 (5.64:1) |
+| S6-F4 | K7 (`color-contrast`, serious) | Image Studio's Manual tab: the engine name at opacity 0.85, 4.44:1 | The opacity is removed (5.65:1) |
+| S6-F5 | K7 (`aria-progressbar-name`, serious) | The shared `ProgressBar` had no accessible name (Queue, Home, and every other use) | A required `label` prop used as `aria-label`; each use passes a name (for example "Uploading <file>", "Progress: <render>", "Downloading <model>") |
+| S6-F6 | K4 (sign-in window check; hidden stops) | Login's sign-in window had no dialog role, name or `aria-modal`, did not take the focus, did not give it back on Escape; closed, its eight controls were invisible Tab stops | `role="dialog"`, `aria-modal`, named by its title; focus in, Tab kept inside, focus back on close; closed, `tabindex="-1"` and `aria-hidden`. The window still only fades (Playwright and every suite sign in through these fields) |
+| S6-F7 | K4 (hidden stops) | Login: the hover-only language menu's three buttons were Tab stops while transparent; "Sign In & Start Creating" stayed in an unrevealed (transparent) section when focused | Focus opens and closes the top-bar menu, Escape closes it (mouse unchanged); `.reveal:focus-within` shows the section |
+| S6-F8 | K9 | The show-password button overlapped its field (22 × 29 px) on Register and in the sign-in window, at all four sizes | The field ends 40 px before the edge and the button fills that space, joined to it; same look |
+| S6-F9 | K9 (1280 × 720) | The timeline's resize grip (`top: -4px`) covered 3 px of the media bin's upload area | `top: 0`; size, cursor, keys and focus ring unchanged |
+| S6-F10 | K3, K4 (`editor`) | The Export manager's form column clipped the left edge of the focus ring of its selects and of Render | 4 px of padding on the column (left, top, bottom) |
+| S6-F11 | K3 | The Export manager opened with the focus on its close button: the form appears after the formats load, after the dialog's focus trap ran | When the formats arrive, the focus moves to Format, only if it is still where the dialog put it |
+| S6-F12 | K8 | A save said "Saved, revision N"; a render's start, end and deletion were not announced naming the render ("Render queued" was inserted with its text) | The Export manager uses the page's announcer: "WAV render of revision 2 started", "… done", "… failed: <reason>" (assertive), "Deleted WAV render, revision 2". **The save wording it also changed broke K1; see S6-F20** |
+| S6-F13 | K8 (d) | Deleting a media file: the note was a `role=status` inserted with its text; deleting a sequence: nothing was announced | A persistent screen-reader-only live region holds the rail note (Video and Image Studio); "Deleted the sequence “<name>”" |
+| S6-F14 | K10 (`editor`) | Deleting the open sequence reopened it: GET `/sequences/<id>` and `/plans` gave 404 and the timeline showed "Something went wrong: Sequence not found" | The deleted entry is dropped from the list data before the selection is cleared, so the most recent remaining sequence opens |
+| S6-F15 | K10 (render) | A failed render showed the raw OS error and paths ("[WinError 5] Access is denied: 'C:\…\output.mp4' -> …") in a row with no role | Server: `failure_text(exc)` turns an `OSError` with an errno or Windows error code into the cause and next step without a path (access denied, disk full, not found, other); every job type uses it; the full error is still in the job's log; the app's own messages are unchanged. Client: the reason is a `role=status` region |
+| S6-F16 | K10 (validation) | The invalid-range message under "Part of it" had no role | `role=status`: "This part is not valid: use h:mm:ss:ff times inside the sequence, with the end after the start." |
+| S6-F17 | K10 (delete) | The reason a permanent delete is refused was a `role=note` | `role=status` (the text, "Used in “<sequence>”. Take it out of the sequence first.", is unchanged) |
+| S6-F18 | K10 (upload) | A refused upload gave the cause only | The next step by kind: unsupported or unreadable (400, 415, 422), too large (413), server unreachable, other |
+| S6-F19 | K10 (network) | Network loss during an autosave: "Cannot reach the local AI Kinz server. Is it running?" only | While retrying, the banner adds "Your changes are kept in this tab and saved again automatically when the server answers." |
+| S6-F20 | §13.1 regression (K1) | S6-F12 changed the save announcement to "Saved, revision N of “<name>”". The M6 keyboard suite waits for exactly "Saved, revision N" and stopped there after 15 s (`5d2acae`). The F12 commit message said the text "still begins 'Saved, revision' as the M6 suite expects"; that was wrong, because the suite compares the whole text | The page announcer says exactly "Saved, revision N" again, as accepted in M6. The save indicator, already a persistent polite status region ("Saved · rev N"), also holds the sequence name as screen-reader-only text when saved; the visible label is unchanged. K1 30/30 and `editor` 33/33 after it |
+
+**Accepted behaviour (§4.0).** These corrections change accessibility attributes, focus behaviour, announcements, colours, small layout details and error texts. They do not change a saved document, a render, an export or an API route. Two points are flagged for the review: S6-F15 changes the error text a failed job records and returns (for operating-system errors only; the job log keeps the full error); and S6-F20 restores the accepted M6 save announcement after S6-F12 had changed it.
+
+### Test corrections (disclosed)
+
+These changed the S6 suite, never an accepted suite, a criterion or a threshold. Each is its own test-only commit.
+- **74 (`e2749d5`).** axe now records each node's data (colours, ratio, font size). Before scanning, the suite waits for the page's finite CSS animations to end (at most 5 s). Register fades its text in, and the first runs scanned a frame of that fade: three contrast failures with colours that are not the page's (#757c89, #8d929d, #4f8ef7). At rest the same text passes. The other contrast failures were real and are S6-F3 and S6-F4.
+- **79 (`4c353d7`).** Made K4 stricter: a hidden or transparent Tab stop now fails, where the walk had skipped it. Two refinements: wait two frames and for finite animations after each Tab; for a transparent switch input, read the ring from the track it draws.
+- **85 (`f219e5a`).** Added coverage: K3's focus walk also with a render listed.
+- **90 (`551827a`).** `K10_deleting_the_open_sequence_shows_no_error` listed every visible `role=alert`, including the page's own assertive announcer, which is always present and empty when quiet (`['']`). It now lists only alerts with text. It still fails on any visible error and on any failed request for the deleted sequence; without S6-F14 it fails as before.
+
+### K7 coverage and the moderate findings
+
+axe-core 4.14.1, gate 0 serious and 0 critical. Scanned states:
+
+| Suite | States | Serious / critical | Other findings |
+|---|---|---|---|
+| `phase3_m8_keyboard_a11y.py --part pages` | 22: every page, each Image Studio tab, 6 dialogs | 0 / 0 | 13 moderate (below) |
+| `phase3_m8_keyboard_a11y.py --part editor` | 12: the Export manager (form, running, done, delete confirmation, failed), the Auto Edit result and its Apply dialog, the M7 transition and picture controls, New, Rename and Delete sequence, Delete file | 0 / 0 | none |
+| `phase3_m6_keyboard_a11y.py` (K1) | 19 (M6) | 0 / 0 | none |
+| `phase3_m6_flow.py` | 5, with `AIKINZ_TEST_ASR=whisper_base` (65/65, `m8-s6-k7-m6-flow-asr-results-ab4d846.json`); without a model the suite scans 1 (53/53 in the regression run) | 0 / 0 | 1 moderate, the one accepted in M6 (below) |
+| `phase3_m5_flow.py` | 1: the Apply Auto Edit confirmation | 0 / 0 (23/23) | none |
+
+**"M6's 30".** The plan's K7 says "each editor state (M6's 30)". The M6 axe gate in this report (X1) counts 25 states: 19 in `phase3_m6_keyboard_a11y`, 5 in `phase3_m6_flow` and 1 in `phase3_m5_flow`. 30 is the number of checks in `phase3_m6_keyboard_a11y`. S6 scans the 25 M6 states (four of the five `phase3_m6_flow` states need a real speech model; that run used `AIKINZ_TEST_ASR=whisper_base`, as M6 did) plus the 12 new editor and M7 states. The review may want to confirm this reading.
+
+The moderate findings. All but the last are on pages outside the editor. **Proposed decision for each: accepted as an exception in S6, not changed.** They are structural (headings and landmarks) on pages whose structure was accepted earlier. None blocks keyboard use: every control is reachable, named and has a visible focus ring (K4, K5). They are listed for a later clean-up if the owner wants one.
+
+| Rule (moderate) | Where | Nodes | What it means | Proposed decision |
+|---|---|---|---|---|
+| `heading-order` | Login (and with the sign-in window open): `h4` "wf.s1_h", `h5` "req.gpu_h" | 2 | A heading level is skipped in the landing sections | Accept; levels set the visual hierarchy of the accepted landing page |
+| `heading-order` | Home (`.image > h3`), Generator, Model Center, Settings (`.card-title > h3`) | 1 each | Card titles are `h3` after the page's `h1` (no `h2`) | Accept; the same card component on four pages |
+| `landmark-one-main` | Login, Register | 1 each | The page has no `main` landmark | Accept; standalone sign-in templates |
+| `region` | Login (11 nodes, and with the sign-in window open), Register (11), Forgot password (1) | 23 | Content outside any landmark | Accept; the same cause as `landmark-one-main` |
+| `page-has-heading-one` | Not Found | 1 | No `h1` | Accept; a one-line page |
+| `heading-order` | Video Studio, only while the clear-transcript confirm is open (`phase3_m6_flow` with a speech model): `section[aria-label="Import captions"] > h4` | 1 | The confirm's `h2` comes before the panel's `h4` headings | Already accepted in M6 and recorded for this gate (see the M6 axe table). Unchanged; S6 keeps that decision |
+
+### Known exceptions (K13)
+
+| # | Item | Status |
+|---|---|---|
+| E1 | The moderate axe findings above | Proposed: accepted, not changed in S6 |
+| E2 | **NVDA** | Not automated and not run. An optional owner check, to be recorded separately (Q11). Keyboard and automated checks are the gates |
+| E3 | **Q10 and Q11** | The defaults the review accepted were used: Edge only (Playwright channel `msedge`, headless, version 159.0.4402.55, recorded in every results file) and NVDA optional. The plan still says "Awaiting owner" for both, unchanged until the owner records them |
+| E4 | **A failed render is announced assertively.** K8 says "a polite live region". Done, started and deleted are polite; only "failed" uses the assertive region, so that a screen reader interrupts for it. The K8 observer records every region, so K8 (c) passes either way | For the review: making it polite is a one-line change |
+| E5 | **The Auto Edit locked-track message has a code prefix**: "ripple_tracks: track 'Video 1' is locked; unlock it to cut it". K12 passes (a visible reason). The prefix comes from the planner's accepted message (U8, S2) and the Auto Edit tab shows the job's error as is. K10 does not list this path | Observation, not changed: removing the prefix changes accepted behaviour (§4.0). For the owner to decide |
+| E6 | **`m8_s5_signin_look.py` (S5) fails its three pixel comparisons**, as expected: it compares the sign-in pages with the S5 baseline, and S6-F3 (colours), S6-F6/F7 (Login) and S6-F8 (the show-password field) change those pages on purpose. Differing pixels: Login 3,465 (box 109,25 to 814,3546: the colours and the sign-in window's field), Register 354 (box 852,473 to 1228,611: the show-password field), Forgot password 252 (box 701,584 to 742,597: the link colour). Each lies where an S6 correction changed the page. Font and size checks pass. The other 15 checks pass. The suite was not changed; its tracked screenshots and results were restored | For the review: a new baseline needs approval; none was made |
+| E8 | **Opening a sequence at a revision above 1 says "Saved, revision N".** Seen after a sequence is deleted and the next one opens (K8 d records "Deleted the sequence “Old cut”", then "Saved, revision 2"). This is the accepted M6 save announcement, which fires when the open sequence's status is "saved"; S6-F20 keeps that text exactly | Observation, not changed (accepted behaviour, K1). For the owner to decide |
+| E7 | The suite's K4 counts a Tab stop as invisible below opacity 0.1, and K9 uses bounding boxes (a rounded corner counts as its box) | Recorded definitions, fixed before the runs |
+
+### Regression (§13.1)
+
+All from `video_editor/`. Manifest: `docs/screenshots/phase3/m8-s6-regression-runs.json`.
+
+| Command | At | Result |
+|---|---|---|
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` (includes the transcription tests) | `5d2acae` | **1822 passed, 0 failed, 38 skipped**, exit 0, 1263 s. 1822 is 1819 (S8) plus the 3 tests of `test_m8_job_failure_text.py`. The skips are the same opt-in gates: 20 `AIKINZ_TEST_ASR`, 12 `AIKINZ_TEST_SILERO`, 5 `AIKINZ_TEST_YUNET`, 1 `AIKINZ_M8_EVIDENCE`. `ab4d846` changes only two frontend files, so this result stands |
+| `npx tsc -b`, `npx oxlint --deny-warnings src`, `npx vitest run`, `npm run build` (in `frontend/`) | `5d2acae` and again at `ab4d846` | exit 0 / 0 warnings / 457 passed (23 files) / built, no tracked file changed |
+| `tests/e2e/phase3_m8_keyboard_a11y.py --part pages` / `editor` / `errors` (S6) | `ab4d846` | 10/10, 33/33, 12/12; 0 console errors each |
+| `tests/e2e/phase3_m6_keyboard_a11y.py` (K1) | `5d2acae` | **Failed** (exit 1): stopped after 15 s waiting for "Saved, revision N". Found S6-F20. Log kept: `m8-s6-k1-m6-keyboard-5d2acae-failed.txt` |
+| same (K1) | `ab4d846` | 30/30, 0 console errors |
+| `tests/e2e/phase3_m3_flow.py`, `tests/e2e/phase3_m6_clip_move.py` (K11) | `ab4d846` | 24/24, 31/31; 0 console errors |
+| `tests/e2e/phase3_m1_flow.py` (added: it reads the save indicator S6-F20 changes) | `ab4d846` | 14/14, 0 console errors |
+| `tests/e2e/phase3_m6_flow.py` | `ab4d846` | 53/53, 0 console errors. With `AIKINZ_TEST_ASR=whisper_base` (K7 coverage): 65/65, 0 console errors |
+| `tests/e2e/phase3_m5_flow.py` (K7 coverage) | `ab4d846` | 23/23, 0 console errors |
+| `tests/e2e/phase3_m6_audio_flow.py` | `ab4d846` | 25/25, 0 console errors |
+| `tests/e2e/phase3_m7_render_flow.py` | `ab4d846` | 53/53, 0 console errors |
+| `tests/e2e/phase3_m8_full_flow.py` (S5) | `ab4d846` | 37/37, 144.8 s |
+| `tests/e2e/phase3_m8_recovery.py`, `tests/e2e/phase3_m8_historical.py` (S8) | `ab4d846` | 32/32, 29/29 |
+| `tests/e2e/upload_progress_check.py`, `tests/e2e/delete_flow_check.py` (S6-F13, F17, F18 touch these areas) | `ab4d846` | 6/6, 8/8; 0 console errors |
+| `tests/e2e/m8_s3_quick_preview.py` | `ab4d846` | 24/24, 0 console errors |
+| `tests/e2e/phase2_image_flow.py` (S6-F1, F4, F5 touch Image Studio) | `ab4d846` | 11/11, 0 console errors |
+| `tests/e2e/m8_s1_signout.py`, `tests/e2e/m8_s2_scope_scan.py` (S6-F6, F7 touch Login) | `ab4d846` | ok (both sign-out paths), 14/14 |
+| `tests/e2e/m8_s5_signin_look.py` (S5) | `ab4d846` | **15/18, exit 1**: the three pixel comparisons with the S5 baseline fail, as expected (K13 E6). Results: `m8-s6-s5-signin-look-results-ab4d846.json`. Needs internet (the CDN font check) |
+
+Every browser suite ran in Edge 159.0.4402.55 (Playwright channel `msedge`, headless), one after another, after `npm run build` at the commit named. The tracked screenshots and result files that the suites overwrite were restored with `git checkout`; the S6 results are stored under `m8-s6-*` names. No screenshot changed.
+
+### Disclosures kept
+
+- **The intermittent M6 box-selection failure** (`box_selects_3_clips_on_2_tracks` in `phase3_m6_flow`), recorded in S5 and S8 with three passing reruns. It did not occur in this regression: `phase3_m6_flow` passed 53/53 on its run, and 65/65 in the run with a speech model. Its cause is still not identified.
+- **The order-dependent pytest failure** (`test_render_retry` then `test_image_edit`: 1 failed, 35 passed; passes alone and in the default order). Not changed; outside S6.
+- **The Q14 backup gap** stays open: no backup of `studio.db` before a migration. S6 does no backup work.
+
+**Not changed:**
+- no database schema or migration;
+- no accepted test, criterion or threshold (the accepted suites ran unchanged; the S5 sign-in look comparison fails as described in E6 and was not changed or rebaselined);
+- the accepted S1–S5 and S8 work, except as listed in *Findings and corrections*;
+- `m8/plan` (`d785352`), including the Q10 and Q11 status;
+- `phase3/video-studio` (`96352a0`);
+- the ASR lock (no re-lock before 2026-12-25);
+- the Quick Preview loop-seam race (still excluded).
+
+`Testing123.mp4` was not processed, and there is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+
+**Review:** S6 is submitted for independent review at `this commit`. It is not accepted. S7 has not started and will not start until S6 is formally accepted.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
