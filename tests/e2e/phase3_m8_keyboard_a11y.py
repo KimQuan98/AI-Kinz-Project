@@ -213,13 +213,27 @@ def register(page, name):
     return {"X-CSRFToken": token, "Origin": BASE}
 
 
+# Wait for the page's finite CSS animations (the sign-in pages fade their text in) to end, so that axe measures the
+# colours the reader sees at rest, not a frame of a fade. Endless animations (spinners) are not waited for.
+SETTLE = """async () => {
+  const finite = document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+  await Promise.race([Promise.all(finite.map((a) => a.finished.catch(() => null))), new Promise((r) => setTimeout(r, 5000))])
+  return finite.length
+}"""
+
+
+def settle(page):
+    return page.evaluate(SETTLE)
+
+
 def axe(page, state, report, scope=None):
     if not page.evaluate("() => !!window.axe"):
         page.add_script_tag(path=str(AXE))
     ctx = json.dumps(scope) if scope else "document"
     res = page.evaluate(f"async () => (await axe.run({ctx}, {{ resultTypes: ['violations'] }})).violations"
                         ".map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,"
-                        " targets: v.nodes.slice(0, 5).map((n) => n.target.join(' ')) }))")
+                        " targets: v.nodes.slice(0, 5).map((n) => n.target.join(' ')),"
+                        " data: v.nodes.slice(0, 5).map((n) => n.any[0]?.data ?? null) }))")
     report[state] = res
     return [dict(v, state=state) for v in res if v["impact"] in ("serious", "critical")]
 
@@ -354,6 +368,7 @@ def part_pages(pw, tmp, results, headed):
         if name == "Video Studio":
             p.wait_for_selector(".tl-clip")
         p.wait_for_timeout(500)
+        settle(p)
         return p, c
 
     focus, names, axe_r, layout = {}, {}, {}, {}
