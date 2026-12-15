@@ -67,6 +67,10 @@ class JobType:
     # Phase 3 M7: a media output whose type depends on the job's settings (a render can be a
     # video, an audio file or a GIF image): media_type_for(config) → image | video | audio.
     media_type_for: Optional[Callable[[dict], str]] = None
+    # M8 S6 (K10): an operating-system error while the finished output is moved into the project's folder is
+    # recorded as its cause and next step (output_write_text), not with its path and code. Opt-in: only the video
+    # render sets it. Every other error of every job type is recorded as raised.
+    plain_output_write_error: bool = False
 
     def media_type(self, config: dict) -> str:
         return self.media_type_for(config) if self.media_type_for else self.output_media_type
@@ -259,21 +263,21 @@ def _verified_output_media(conn, row) -> Optional[str]:
         return None
 
 
-def failure_text(exc: BaseException) -> str:
-    """The job's error as a person reads it (M8 S6, K10). An error the operating system raised (an OSError with an
-    errno or a Windows error code) names a file path and a code; it becomes the cause and the next step instead.
-    The full error stays in the job's log. Messages the app wrote itself are kept as they are."""
-    if isinstance(exc, OSError) and (exc.errno is not None or getattr(exc, "winerror", None) is not None):
-        import errno as _errno
-        if isinstance(exc, PermissionError) or exc.errno in (_errno.EACCES, _errno.EPERM, _errno.EROFS):
-            return ("Could not write the result into the project's folder: access was denied. Check that the folder "
-                    "is not read-only or locked by another program, then retry.")
-        if exc.errno == _errno.ENOSPC:
-            return "The disk is full, so the result could not be written. Free some space, then retry."
-        if isinstance(exc, FileNotFoundError):
-            return "A file the job needed was not found on this computer. Check that the media files are in place, then retry."
-        return "A file could not be read or written on this computer. Check the disk and the project's folder, then retry."
-    return str(exc) or type(exc).__name__
+class OutputWriteFailed(RuntimeError):
+    """The finished output could not be moved into the project's folder (see JobType.plain_output_write_error)."""
+
+
+def output_write_text(exc: OSError) -> str:
+    """M8 S6 (K10): the cause and the next step for an operating-system error raised while the finished output is
+    moved into the project's folder. Used only at that step and only for a job type that opts in; the job's log
+    keeps the error with its path and code."""
+    import errno as _errno
+    if isinstance(exc, PermissionError) or exc.errno in (_errno.EACCES, _errno.EPERM, _errno.EROFS):
+        return ("Could not write the result into the project's folder: access was denied. Check that the folder "
+                "is not read-only or locked by another program, then retry.")
+    if exc.errno == _errno.ENOSPC:
+        return "The disk is full, so the result could not be written into the project's folder. Free some space, then retry."
+    return "Could not write the result into the project's folder. Check the disk and the project's folder, then retry."
 
 
 def _first_input(conn, row, jt) -> Optional[str]:
@@ -453,7 +457,13 @@ class Worker:
             stem = (jt.name_stem(ctx) if jt.name_stem else None) or row["type"].replace(".", "_")
             final = storage.unique_path(final_dir, stem, out_tmp.suffix)
             repo.set_expected_output(self.conn, job_id, storage.relpath_for(final))
-            os.replace(out_tmp, final)                       # atomic on the same volume
+            try:
+                os.replace(out_tmp, final)                   # atomic on the same volume
+            except OSError as e:
+                if not jt.plain_output_write_error:
+                    raise
+                ctx.log(f"output write failed: {type(e).__name__}: {e}")
+                raise OutputWriteFailed(output_write_text(e)) from e
             with transaction(self.conn):
                 media_id = insert_media_row(self.conn, ctx.owner_id, ctx.project_id,
                                             jt.output_role, final,
@@ -477,7 +487,7 @@ class Worker:
             ctx.log(f"FAILED: {type(exc).__name__}: {exc}")
             status = self.conn.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()["status"]
             if status not in repo.TERMINAL:
-                repo.transition(self.conn, job_id, "failed", error=failure_text(exc))
+                repo.transition(self.conn, job_id, "failed", error=str(exc) or type(exc).__name__)
         finally:
             storage.remove_job_tmp(job_id)
             self.notify(job_id)

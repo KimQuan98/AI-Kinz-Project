@@ -494,7 +494,7 @@ def _media_type(cfg: dict) -> str:
 
 JOB = JobType(name=TYPE, handler=_handler, output_media_type="video", output_role="export", storage_kind="exports",
               on_commit=_on_commit, name_stem=_stem, lane="heavy", max_runtime_s=_max_runtime,
-              media_type_for=_media_type)
+              media_type_for=_media_type, plain_output_write_error=True)
 
 
 def register() -> None:
