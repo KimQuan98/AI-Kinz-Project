@@ -45,8 +45,12 @@ SIZES = [(1280, 720), (1400, 900), (1920, 1080), (2200, 1400)]
 
 # The focused element: does it draw a ring, and does an ancestor that clips cut it off? (as phase3_m6_keyboard_a11y)
 RING = """() => {
-  const el = document.activeElement
-  if (!el || el === document.body) return null
+  const focused = document.activeElement
+  if (!focused || focused === document.body) return null
+  const opac = (n) => { let o = 1; for (let a = n; a; a = a.parentElement) o *= parseFloat(getComputedStyle(a).opacity); return o }
+  // A switch or a custom checkbox: the input is transparent and its ring is drawn on the next sibling (the track).
+  const el = focused.matches('input[type=checkbox], input[type=radio]') && opac(focused) < 0.1 && focused.nextElementSibling
+    ? focused.nextElementSibling : focused
   const cs = getComputedStyle(el)
   const ow = cs.outlineStyle !== 'none' ? parseFloat(cs.outlineWidth) || 0 : 0
   const shadows = cs.boxShadow === 'none' ? [] : cs.boxShadow.split(/,(?![^(]*\\))/)
@@ -72,8 +76,12 @@ RING = """() => {
         cut.push((a.className && String(a.className).split(' ')[0]) || a.tagName)
     }
   }
-  const name = el.getAttribute('aria-label') || el.textContent.trim().slice(0, 40) || el.tagName
-  return { name, tag: el.tagName, ring, inset, ext, cut, visible: r.width > 0 && r.height > 0 }
+  const name = focused.getAttribute('aria-label') || focused.textContent.trim().slice(0, 40) || focused.tagName
+  // Is the focused element on screen at all? (transparent or hidden ancestors hide it and its ring)
+  const opacity = opac(el)
+  const shown = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && opacity >= 0.1
+  return { name, tag: focused.tagName, carrier: el === focused ? null : el.tagName, ring, inset, ext, cut,
+           visible: r.width > 0 && r.height > 0, shown, opacity }
 }"""
 
 # A stable key for the focused element (to see when Tab has gone all the way round).
@@ -244,6 +252,9 @@ def focus_walk(page, limit=400, within=None):
     stops, first, keys = [], None, set()
     for _ in range(limit):
         page.keyboard.press("Tab")
+        # let the page react to the focus (scrolling it into view can start a reveal transition), then let it end
+        page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        settle(page)
         k = page.evaluate(FOCUS_KEY)
         if k is None:
             continue
@@ -255,9 +266,10 @@ def focus_walk(page, limit=400, within=None):
         first = first or k
         keys.add(k)
         r = page.evaluate(RING)
-        if r and r["visible"]:
+        if r:
             stops.append(r)
-    bad = [s for s in stops if not s["ring"] or s["cut"] or s.get("escaped")]
+    # A Tab stop the reader cannot see (no size, hidden, or transparent) has no visible focus: it fails K4 too.
+    bad = [s for s in stops if not s.get("shown", True) or not s["ring"] or s["cut"] or s.get("escaped")]
     return {"stops": len(stops), "bad": bad}
 
 
