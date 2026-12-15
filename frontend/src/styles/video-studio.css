@@ -34,8 +34,10 @@
 /* timeline panel */
 .tl-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; position: relative; }
 .tl-placeholder { display: grid; place-items: center; padding: 16px; }
+/* The grip lies inside the timeline panel's top edge (the head's padding), not across the panel above:
+   it straddled the edge and overlapped the media bin's upload area at 1280 x 720 (M8 S6, K9). */
 .tl-resize {
-  position: absolute; top: -4px; left: 0; right: 0; height: 8px; cursor: ns-resize; z-index: 3;
+  position: absolute; top: 0; left: 0; right: 0; height: 8px; cursor: ns-resize; z-index: 3;
 }
 .tl-resize::after { content: ''; position: absolute; left: 50%; top: 3px; width: 44px; height: 3px; margin-left: -22px;
   border-radius: 3px; background: var(--line-strong); }
