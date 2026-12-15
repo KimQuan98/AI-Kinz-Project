@@ -259,6 +259,23 @@ def _verified_output_media(conn, row) -> Optional[str]:
         return None
 
 
+def failure_text(exc: BaseException) -> str:
+    """The job's error as a person reads it (M8 S6, K10). An error the operating system raised (an OSError with an
+    errno or a Windows error code) names a file path and a code; it becomes the cause and the next step instead.
+    The full error stays in the job's log. Messages the app wrote itself are kept as they are."""
+    if isinstance(exc, OSError) and (exc.errno is not None or getattr(exc, "winerror", None) is not None):
+        import errno as _errno
+        if isinstance(exc, PermissionError) or exc.errno in (_errno.EACCES, _errno.EPERM, _errno.EROFS):
+            return ("Could not write the result into the project's folder: access was denied. Check that the folder "
+                    "is not read-only or locked by another program, then retry.")
+        if exc.errno == _errno.ENOSPC:
+            return "The disk is full, so the result could not be written. Free some space, then retry."
+        if isinstance(exc, FileNotFoundError):
+            return "A file the job needed was not found on this computer. Check that the media files are in place, then retry."
+        return "A file could not be read or written on this computer. Check the disk and the project's folder, then retry."
+    return str(exc) or type(exc).__name__
+
+
 def _first_input(conn, row, jt) -> Optional[str]:
     if not jt.link_parent:
         return None
@@ -460,7 +477,7 @@ class Worker:
             ctx.log(f"FAILED: {type(exc).__name__}: {exc}")
             status = self.conn.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()["status"]
             if status not in repo.TERMINAL:
-                repo.transition(self.conn, job_id, "failed", error=str(exc) or type(exc).__name__)
+                repo.transition(self.conn, job_id, "failed", error=failure_text(exc))
         finally:
             storage.remove_job_tmp(job_id)
             self.notify(job_id)

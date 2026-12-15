@@ -255,7 +255,7 @@ function RenderHistory({ fps, list, err, pending, checked, onCheck, onCancel, on
                   {j.attempt > 1 && <span className="muted"> · attempt {j.attempt}</span>}
                   {j.status === 'completed' && r.result?.segments != null && ` · ${r.result.reused ?? 0} of ${r.result.segments} parts reused`}</div>
                 {live && <ProgressBar value={j.progress} label={`Progress: ${name}`} />}
-                {(j.status === 'failed' || j.status === 'interrupted') && j.error_summary && <p className="small form-error">{j.error_summary}</p>}
+                {(j.status === 'failed' || j.status === 'interrupted') && j.error_summary && <p className="small form-error" role="status">{j.error_summary}</p>}
                 {hasFile(r) && <div className="small rr-file">File in the Project column: <strong>{r.output?.filename}</strong></div>}
                 {!live && !r.output && <div className="small muted rr-file">No file was produced.</div>}
               </div>
