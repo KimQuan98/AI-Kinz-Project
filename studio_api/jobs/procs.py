@@ -23,7 +23,77 @@ class JobCancelled(Exception):
     pass
 
 
+# ── the server's death ends its jobs' processes (M8 S8-F3) ─────────────────
+# On Windows every process registered here is put in one Job Object that only
+# this server process holds open (the handle is not inheritable), created with
+# KILL_ON_JOB_CLOSE. When the server process ends for any reason (a crash,
+# TerminateProcess, a closed console), Windows closes that handle and ends
+# those processes, so none keeps running for a job that restart recovery
+# marks interrupted, or keeps files of its temporary folder open past the
+# start-up sweep (storage.sweep_tmp). Processes they start themselves are in
+# the Job Object too. A failure here never fails the job; it is only logged.
+_kill_job_handle = None
+_kill_job_failed = False
+
+
+def _kill_on_close_job():
+    global _kill_job_handle, _kill_job_failed
+    import sys
+    if sys.platform != "win32" or _kill_job_failed:
+        return None
+    with _lock:
+        if _kill_job_handle is None:
+            import ctypes
+            from ctypes import wintypes
+
+            class BASIC(ctypes.Structure):
+                _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                            ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                            ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                            ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                            ("SchedulingClass", wintypes.DWORD)]
+
+            class EXTENDED(ctypes.Structure):
+                _fields_ = [("BasicLimitInformation", BASIC), ("IoInfo", ctypes.c_uint64 * 6),
+                            ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                            ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateJobObjectW.restype = wintypes.HANDLE
+            k.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+            k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+            h = k.CreateJobObjectW(None, None)
+            info = EXTENDED()
+            info.BasicLimitInformation.LimitFlags = 0x2000                 # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if not h or not k.SetInformationJobObject(h, 9, ctypes.byref(info), ctypes.sizeof(info)):
+                import logging                                           # 9 = JobObjectExtendedLimitInformation
+                logging.getLogger(__name__).warning("job processes will not end with the server (error %s)",
+                                                    ctypes.get_last_error())
+                if h:
+                    k.CloseHandle(h)
+                _kill_job_failed = True
+                return None
+            _kill_job_handle = h
+    return _kill_job_handle
+
+
+def _contain(p: subprocess.Popen) -> None:
+    h = _kill_on_close_job()
+    handle = getattr(p, "_handle", None)
+    if not h or not handle:
+        return
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    if not k.AssignProcessToJobObject(h, wintypes.HANDLE(int(handle))) and p.poll() is None:
+        import logging
+        logging.getLogger(__name__).warning("process %s will not end with the server (error %s)",
+                                            p.pid, ctypes.get_last_error())
+
+
 def _register(job_id: str, p: subprocess.Popen) -> None:
+    _contain(p)
     with _lock:
         _procs.setdefault(job_id, set()).add(p)
 
