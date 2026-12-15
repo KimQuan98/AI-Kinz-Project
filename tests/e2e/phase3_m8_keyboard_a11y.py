@@ -41,6 +41,15 @@ Parts (``--part``; the default runs all of them, each with its own server and da
             K4, K5, K7 on the M7 controls (Export manager states, transition inspector and picture controls) and the
                 editor's dialogs (shortcut guide, New / Rename / Delete sequence, Delete file, Apply Auto Edit).
 
+  errors  K10, each listed error path in the Video Studio (a 1600 x 1000 window): a failed upload (a file that is
+          not a media file), a refused save (another tab saved first), a failed render (the exports folder made
+          read-only), a refused delete (Delete permanently of a file a sequence uses), network loss (the browser
+          offline during an autosave) and a validation error (an Export range that is not a time). For each:
+            a visible role=alert, role=status or role=alertdialog region whose text gives the cause and the next
+            step (the words each path accepts are fixed below, before any run: CAUSE and NEXT); and no raw text
+            (a stack trace, an OS error, a file path, an exception name, a code_prefix:, "Failed to fetch", or a
+            bare HTTP status) in those regions or in the dialog or area that shows the error.
+
 Writes docs/screenshots/phase3/e2e-m8-s6-<part>-results.json.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m8_keyboard_a11y.py [--part pages] [--headed]
 """
@@ -48,6 +57,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -1344,7 +1354,163 @@ def part_editor(pw, tmp, results, headed):
     browser.close()
 
 
-PARTS = {"pages": part_pages, "editor": part_editor}
+# ════════════════════════════════════════════════ part: errors ════════════════════════════════════════════════
+
+# K10: the words that show a cause and a next step, per path (fixed before the first run; not tuned to results).
+CAUSE = {
+    "upload": ("not a ", "could not", "cannot", "can't", "unsupported", "not supported", "damaged", "unreadable",
+               "not recognised", "not recognized", "no video", "no audio"),
+    "save_conflict": ("saved somewhere else", "another tab", "changed elsewhere", "changed in another"),
+    "render": ("denied", "permission", "could not write", "cannot write", "can't write", "read-only", "not writable"),
+    "delete": ("used in",),
+    "network": ("cannot reach", "can't reach", "offline", "connection", "not connected", "lost"),
+    "validation": ("inside the sequence", "after the start", "h:mm:ss:ff", "not a valid time", "invalid time"),
+}
+NEXT = ("try again", "retry", "choose", "take it out", "check", "restore", "unlock", "reload", "load the", "pick",
+        "remove", "wait", "saved again", "convert", "close", "use ", "enter", "keep", "fix")
+RAW = re.compile(r"Traceback|File \"|\[WinError|\[Errno|Errno \d|[A-Za-z]:\\|(^|\s)/(tmp|home|usr|var|Users)/"
+                 r"|\b[a-z]+_[a-z_]+:|\b(TypeError|ValueError|OSError|PermissionError|KeyError|RuntimeError|Exception)\b"
+                 r"|Failed to fetch|NetworkError|^\s*\d{3}\b")
+MSGS = """(scope) => {
+  const vis = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e)
+    return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' }
+  const regions = [...document.querySelectorAll('[role=alert],[role=status],[role=alertdialog]')].filter(vis)
+    .map((e) => ({ role: e.getAttribute('role'), text: e.innerText.trim().replace(/\\s+/g, ' ').slice(0, 600) }))
+    .filter((x) => x.text)
+  const root = scope ? document.querySelector(scope) : null
+  return { regions, area: root ? root.innerText.replace(/\\s+/g, ' ').slice(0, 4000) : '' }
+}"""
+
+
+def part_errors(pw, tmp, results, headed):
+    import videolib
+    chk = results["checks"]
+    notes = results["notes"]
+    k10 = {}
+    notes["k10"] = k10
+    clean = videolib.build("clean", tmp)
+    broken = tmp / "broken.mp4"
+    broken.write_bytes(b"This is a text file, not a video.\n" * 200)
+    browser = pw.chromium.launch(channel="msedge", headless=not headed)
+    results["browser"] = browser.version
+    ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
+    page = ctx.new_page()
+    expected_console = {"on": False}
+
+    def on_console(m):
+        if m.type != "error":
+            return
+        (results.setdefault("expected_console", []) if expected_console["on"] else results["console_errors"]).append(m.text)
+    page.on("console", on_console)
+    page.on("response", lambda r: r.status >= 400 and results.setdefault("http_errors", []).append([r.status, r.request.method, r.url]))
+    shots = tmp / "k10"                                  # one picture per error path, in the data folder
+    shots.mkdir(parents=True, exist_ok=True)
+
+    def collect(path, scope=None):
+        m = page.evaluate(MSGS, scope)
+        page.screenshot(path=str(shots / f"{path}.png"))
+        good = [x["text"] for x in m["regions"]
+                if any(w in x["text"].lower() for w in CAUSE[path]) and any(w in x["text"].lower() for w in NEXT)
+                and not RAW.search(x["text"])]
+        raw = [x["text"] for x in m["regions"] if RAW.search(x["text"])]
+        if m["area"] and RAW.search(m["area"]):
+            raw.append(m["area"][:600])
+        k10[path] = {"regions": m["regions"], "scope": scope, "good": good, "raw": raw}
+        chk[f"K10_{path}_message_in_alert_or_status_with_cause_and_next_step"] = bool(good)
+        chk[f"K10_{path}_no_raw_or_code_only_text"] = not raw
+
+    hdr = register(page, "erin")
+    uid = page.request.get(f"{BASE}/api/v2/me").json()["id"]
+    pid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr, data={"name": "Errors", "kind": "video"}).json()["project"]["id"]
+    page.goto(f"{BASE}/studio/video?project={pid}")
+    page.wait_for_selector(".dropzone")
+
+    # 1. a failed upload: a text file named .mp4, with a real video
+    expected_console["on"] = True
+    page.set_input_files("input[type=file]", [str(clean), str(broken)])
+    page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 1", timeout=60000)
+    page.wait_for_function("() => /broken/.test(document.querySelector('.rail .form-error, .form-error')?.textContent ?? '')", timeout=60000)
+    page.wait_for_timeout(500)
+    expected_console["on"] = False
+    collect("upload", ".rail")
+    page.wait_for_function("() => !document.querySelector('.prep-badge')", timeout=300000)
+    mid = {m["filename"]: m["id"] for m in page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]}
+
+    s = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": "Errors"}).json()
+    sid, t = s["sequence"]["id"], s["timeline"]
+    tr = {x["id"]: x for x in t["tracks"]}
+    tr["t_v1"]["items"].append({"id": "c_v0", "media_id": mid["clean.mp4"], "link": "l_0", "start_us": 0, "in_us": 0, "out_us": 10 * S})
+    tr["t_a1"]["items"].append({"id": "c_a0", "media_id": mid["clean.mp4"], "link": "l_0", "start_us": 0, "in_us": 0, "out_us": 10 * S})
+    assert page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                            data={"base_revision": 1, "timeline": t, "reason": "manual"}).ok
+    page.goto(f"{BASE}/studio/video?project={pid}&seq={sid}")
+    page.wait_for_selector(".tl-lane")
+    page.wait_for_timeout(600)
+    export = page.locator(".stage-bar .stage-actions").get_by_role("button", name="Export", exact=True)
+    dlg = page.get_by_role("dialog", name="Export")
+
+    # 2. a validation error: an Export range that is not a time
+    export.click(); dlg.wait_for()
+    dlg.get_by_label("Part of it").check()
+    dlg.get_by_role("textbox", name="From", exact=True).fill("abc")
+    page.wait_for_timeout(400)
+    collect("validation", "[role=dialog][aria-label=Export]")
+    dlg.get_by_label("The whole sequence", exact=False).check()
+
+    # 3. a failed render: the exports folder read-only
+    exp_dir = tmp / "data" / "media" / str(uid) / pid / "exports"
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["icacls", str(exp_dir), "/deny", "*S-1-1-0:(OI)(CI)(W,D)"], capture_output=True)
+    try:
+        dlg.locator(".render-new select").first.select_option("wav")
+        dlg.get_by_role("button", name="Render", exact=True).click()
+        page.wait_for_selector(".render-row[data-status='failed']", timeout=300000)
+        page.wait_for_timeout(1000)
+        collect("render", "[role=dialog][aria-label=Export]")
+    finally:
+        subprocess.run(["icacls", str(exp_dir), "/remove:d", "*S-1-1-0"], capture_output=True)
+    dlg.get_by_role("button", name="Close export").click()
+
+    # 4. a refused delete: Delete permanently of a file the sequence uses
+    page.get_by_role("button", name="Select clean.mp4").click()
+    page.get_by_role("button", name="Delete selected…").click()
+    page.wait_for_selector("[role=dialog] .delete-choice")
+    page.wait_for_function("() => !/Checking what uses/.test(document.querySelector('[role=dialog]').textContent)", timeout=20000)
+    page.wait_for_timeout(300)
+    collect("delete", "[role=dialog]")
+    page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
+
+    # 5. network loss: an edit, then the browser offline when the autosave runs
+    clip = page.locator('.tl-clip[data-clip="c_v0"]')
+    clip.focus(); page.keyboard.press("Escape"); page.keyboard.press("Enter")
+    expected_console["on"] = True
+    ctx.set_offline(True)
+    page.keyboard.press(".")
+    page.wait_for_selector(".tl-banner.err", timeout=30000)
+    page.wait_for_timeout(500)
+    collect("network", ".save-state")
+    ctx.set_offline(False)
+    page.wait_for_function("() => /Saved/.test(document.querySelector('.save-state')?.textContent ?? '')", timeout=30000)
+    expected_console["on"] = False
+
+    # 6. a refused save: another tab saves first, then this tab saves
+    d = page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()
+    other = d["timeline"]
+    next(x for x in other["tracks"] if x["kind"] == "audio")["gain_db"] = -1.0
+    assert page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                            data={"base_revision": d["sequence"]["revision"], "timeline": other, "reason": "manual"}).ok
+    expected_console["on"] = True
+    clip.focus(); page.keyboard.press("Escape"); page.keyboard.press("Enter")
+    page.keyboard.press(",")
+    page.keyboard.press("Control+s")
+    page.wait_for_selector("[role=alertdialog]", timeout=30000)
+    page.wait_for_timeout(500)
+    expected_console["on"] = False
+    collect("save_conflict", "[role=alertdialog]")
+    browser.close()
+
+
+PARTS = {"pages": part_pages, "editor": part_editor, "errors": part_errors}
 
 
 def main() -> int:
