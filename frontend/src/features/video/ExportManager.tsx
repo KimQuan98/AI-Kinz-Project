@@ -303,7 +303,8 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
       const r = listRef.current?.find((x) => x.job.id === j.id)
       if (r && !ENDED.includes(r.job.status)) {
         const what = `${renderName(r)} ${j.status === 'completed' ? 'done' : j.status === 'failed' ? 'failed' : j.status}`
-        announce?.(j.status === 'failed' && j.error_summary ? `${what}: ${j.error_summary}` : what, j.status === 'failed')
+        // Polite for every outcome, a failure included (plan §8 K8).
+        announce?.(j.status === 'failed' && j.error_summary ? `${what}: ${j.error_summary}` : what)
       }
       load(); if (j.status === 'completed') onExported?.(); return
     }
