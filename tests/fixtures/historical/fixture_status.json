@@ -1,0 +1,22 @@
+{
+ "m3": {
+  "commit": "7f551b1ea068b3cf21cadc98c8259e0afd0a916f",
+  "status": "produced",
+  "why": "The M3 closeout, accepted in review together with 8dcc178"
+ },
+ "m5": {
+  "commit": "d035a5b21c05dac1b959d6f8fbcb4e13224615d1",
+  "status": "produced",
+  "why": "The last of the accepted M5 follow-ups"
+ },
+ "m6": {
+  "commit": "16fd1ea6a4d6c7abae70ad71eee0a1dbfaa0ffbf",
+  "status": "produced",
+  "why": "The formally accepted M6 baseline"
+ },
+ "m7": {
+  "commit": "96352a0829480ffead3aff02734e92a660853cda",
+  "status": "produced",
+  "why": "The formally accepted M7 HEAD"
+ }
+}

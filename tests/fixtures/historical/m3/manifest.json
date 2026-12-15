@@ -1,0 +1,386 @@
+{
+ "commit": "7f551b1ea068b3cf21cadc98c8259e0afd0a916f",
+ "environment": {
+  "commit": "7f551b1ea068b3cf21cadc98c8259e0afd0a916f",
+  "ffmpeg": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "frontend_built": false,
+  "pip_freeze": [
+   "annotated-types==0.8.0",
+   "anyio==4.16.0",
+   "attrs==26.1.0",
+   "bidict==0.24.1",
+   "blinker==1.9.0",
+   "certifi==2026.11.20",
+   "charset-normalizer==3.5.3",
+   "click==8.5.1",
+   "colorama==0.4.6",
+   "ffmpeg-python==0.2.0",
+   "Flask==3.1.3",
+   "Flask-Login==0.6.3",
+   "Flask-SocketIO==5.7.2",
+   "Flask-WTF==1.3.0",
+   "flatbuffers==26.12.11",
+   "future==1.0.0",
+   "h11==0.16.0",
+   "httpcore2==2.18.1",
+   "httpx2==2.18.1",
+   "idna==3.22",
+   "ImageIO==2.38.2",
+   "imageio-ffmpeg==0.8.2",
+   "itsdangerous==2.2.0",
+   "Jinja2==3.1.6",
+   "jiter==0.19.0",
+   "jsonschema==4.26.0",
+   "jsonschema-specifications==2025.9.1",
+   "lazy-loader==0.6",
+   "llvmlite==0.50.0",
+   "MarkupSafe==3.0.4",
+   "networkx==3.7",
+   "numba==0.68.1",
+   "numpy==2.5.5",
+   "onnxruntime==1.32.0",
+   "openai==3.61.0",
+   "opencv-python==5.1.0.95",
+   "packaging==26.4",
+   "pillow==13.0.0",
+   "pip==25.0.1",
+   "platformdirs==4.15.1",
+   "pooch==1.9.0",
+   "protobuf==7.37.0",
+   "pydantic==2.14.4",
+   "pydantic_core==2.50.5",
+   "pydub==0.25.1",
+   "PyJWT==2.15.1",
+   "PyMatting==1.1.16",
+   "PyQt6==6.12.1",
+   "PyQt6-Qt6==6.12.1",
+   "PyQt6_sip==13.13.1",
+   "python-engineio==4.15.3",
+   "python-socketio==5.18.1",
+   "referencing==0.37.0",
+   "rembg==2.0.88",
+   "requests==2.34.2",
+   "rpds-py==2026.9.1",
+   "scikit-image==0.26.0",
+   "scipy==1.18.1",
+   "simple-websocket==1.1.0",
+   "sniffio==1.3.1",
+   "tifffile==2026.12.12",
+   "tqdm==4.70.1",
+   "truststore==0.10.5",
+   "typing-inspection==0.4.5",
+   "typing_extensions==4.16.0",
+   "urllib3==2.8.0",
+   "Werkzeug==3.1.9",
+   "wsproto==1.3.2",
+   "WTForms==3.3.2"
+  ],
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "requirements_txt": [
+   "Flask==3.1.3",
+   "Werkzeug==3.1.9",
+   "Flask-Login==0.6.3",
+   "Flask-SocketIO==5.7.2",
+   "python-socketio==5.18.1",
+   "simple-websocket==1.1.0",
+   "Flask-WTF==1.3.0",
+   "WTForms==3.3.2",
+   "numpy==2.5.5",
+   "scipy==1.18.1",
+   "opencv-python==5.1.0.95",
+   "pillow==13.0.0",
+   "pydub==0.25.1",
+   "ffmpeg-python==0.2.0",
+   "imageio-ffmpeg==0.8.2",
+   "rembg[cpu]==2.0.88",
+   "onnxruntime==1.32.0",
+   "openai==3.61.0",
+   "PyJWT==2.15.1",
+   "requests==2.34.2",
+   "PyQt6==6.12.1"
+  ]
+ },
+ "files": {
+  "data/media/1/4af9478a323845759caec08150a37658/derived/88d7059eb979_filmstrip_20261215-112736_696286.jpg": {
+   "bytes": 7284,
+   "sha256": "63651f0a18bac3b59b6e4c089449109ab2aa5f1f060fbab42d6f8a0433f2d536"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/derived/88d7059eb979_proxy_20261215-112736_57a80c.mp4": {
+   "bytes": 82441,
+   "sha256": "83ca5c55699d038ed42e8d7d81ec50fb4402795259eafa9fb18dfc3184adbfbd"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/derived/88d7059eb979_waveform_20261215-112736_e21696.json": {
+   "bytes": 1651,
+   "sha256": "af75c28168dffec050f0d40ecd43dd9070f8ef3dd3cf3b812c35299dceabd448"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/derived/b6e381bf88d3_filmstrip_20261215-112737_895751.jpg": {
+   "bytes": 5914,
+   "sha256": "ca52f9fbe4d7f7cd408aa3bb0cb1219cfb2ff4eb938b1dbc7d19dba4446defad"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/derived/b6e381bf88d3_proxy_20261215-112737_38a729.mp4": {
+   "bytes": 77396,
+   "sha256": "6853802c1f4f19853675e1afc5149c3014a88dca29f5d01c6606871ce76a18bf"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/derived/b6e381bf88d3_waveform_20261215-112737_5c19b5.json": {
+   "bytes": 1251,
+   "sha256": "38116a8cbed68506300dcb4c65b697d1330c0ec18d55973af56023d76fcbf126"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/originals/A_20261215-112736_cd30a9.mp4": {
+   "bytes": 113681,
+   "sha256": "732b9ca651c6dcf2babbebcdd79a3a616752a2d0a975dc63475d45f0b41a5e24"
+  },
+  "data/media/1/4af9478a323845759caec08150a37658/originals/B_20261215-112736_e17591.mp4": {
+   "bytes": 108111,
+   "sha256": "3717047efde8ae7989e1a2389a83252bc1e20174e657c1079bd1edb958133366"
+  },
+  "data/studio.db": {
+   "bytes": 278528,
+   "sha256": "a17ecc2029dadb717e7d3db73ff8a8145845155aec0bc738532eab1d54544a1c"
+  },
+  "users.db": {
+   "bytes": 20480,
+   "sha256": "add0a7fe6d58fd92bea13f7e641865ff1d815cbbcc67bf8722c7789fcb3ce6ab"
+  }
+ },
+ "generated_at": "2026-12-15T03:27:38Z",
+ "generated_by": "tools/make_historical_fixtures.py",
+ "generator_commit": "a3d00645fa49dc4e5b1f5dbddf75aebe141408dd",
+ "media": {
+  "A.mp4": "88d7059eb979471e9a91e05f2fd1833c",
+  "B.mp4": "b6e381bf88d34b138351a4868649c383"
+ },
+ "milestone": "M3",
+ "project_id": "4af9478a323845759caec08150a37658",
+ "render_history": null,
+ "renders": [],
+ "revision": 4,
+ "revisions": [
+  {
+   "duration_us": null,
+   "label": null,
+   "pinned": false,
+   "reason": "autosave",
+   "revision": 4
+  },
+  {
+   "duration_us": null,
+   "label": null,
+   "pinned": true,
+   "reason": "manual",
+   "revision": 3
+  },
+  {
+   "duration_us": null,
+   "label": null,
+   "pinned": true,
+   "reason": "manual",
+   "revision": 2
+  },
+  {
+   "duration_us": null,
+   "label": null,
+   "pinned": true,
+   "reason": "create",
+   "revision": 1
+  }
+ ],
+ "sequence_id": "f1bb0d0e82064d1e90eab81f90deb328",
+ "steps": [
+  {
+   "reason": "created",
+   "revision": 1,
+   "what": "new sequence 640x360 at 30 fps"
+  },
+  {
+   "reason": "manual",
+   "revision": 2,
+   "what": "A on V1 and A1 (linked l_a)"
+  },
+  {
+   "reason": "manual",
+   "revision": 3,
+   "what": "B after A (linked l_b), dissolve + crossfade 10 frames, marker m_1"
+  },
+  {
+   "reason": "autosave",
+   "revision": 4,
+   "what": "trim: B out 3.5 s"
+  }
+ ],
+ "timeline": {
+  "markers": [
+   {
+    "at_us": 1000000,
+    "id": "m_1",
+    "label": "Historical marker"
+   }
+  ],
+  "master": {
+   "gain_db": 0.0,
+   "limiter": true,
+   "loudness_target": "off"
+  },
+  "schema": 1,
+  "settings": {
+   "background": "#000000",
+   "fps": {
+    "den": 1,
+    "num": 30
+   },
+   "height": 360,
+   "sample_rate": 48000,
+   "width": 640
+  },
+  "tracks": [
+   {
+    "hidden": false,
+    "id": "t_v1",
+    "items": [
+     {
+      "crop": {
+       "b": 0.0,
+       "l": 0.0,
+       "r": 0.0,
+       "t": 0.0
+      },
+      "effects": [],
+      "fit": "contain",
+      "id": "c_va",
+      "in_us": 0,
+      "link": "l_a",
+      "media_id": "88d7059eb979471e9a91e05f2fd1833c",
+      "opacity": 1.0,
+      "out_us": 6000000,
+      "speed": 1.0,
+      "start_us": 0,
+      "transform": {
+       "rotate": 0,
+       "scale": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "transition_in": null
+     },
+     {
+      "crop": {
+       "b": 0.0,
+       "l": 0.0,
+       "r": 0.0,
+       "t": 0.0
+      },
+      "effects": [],
+      "fit": "contain",
+      "id": "c_vb",
+      "in_us": 0,
+      "link": "l_b",
+      "media_id": "b6e381bf88d34b138351a4868649c383",
+      "opacity": 1.0,
+      "out_us": 3500000,
+      "speed": 1.0,
+      "start_us": 6000000,
+      "transform": {
+       "rotate": 0,
+       "scale": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      "transition_in": {
+       "duration_us": 333333,
+       "type": "dissolve"
+      }
+     }
+    ],
+    "kind": "video",
+    "locked": false,
+    "name": "Video 1"
+   },
+   {
+    "duck": null,
+    "gain_db": 0.0,
+    "id": "t_a1",
+    "items": [
+     {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_aa",
+      "in_us": 0,
+      "link": "l_a",
+      "media_id": "88d7059eb979471e9a91e05f2fd1833c",
+      "muted": false,
+      "out_us": 6000000,
+      "speed": 1.0,
+      "start_us": 0,
+      "transition_in": null
+     },
+     {
+      "effects": [],
+      "fade_in_us": 0,
+      "fade_out_us": 0,
+      "gain_db": 0.0,
+      "id": "c_ab",
+      "in_us": 0,
+      "link": "l_b",
+      "media_id": "b6e381bf88d34b138351a4868649c383",
+      "muted": false,
+      "out_us": 3500000,
+      "speed": 1.0,
+      "start_us": 6000000,
+      "transition_in": {
+       "duration_us": 333333,
+       "type": "crossfade"
+      }
+     }
+    ],
+    "kind": "audio",
+    "locked": false,
+    "muted": false,
+    "name": "Dialogue",
+    "role": "dialogue",
+    "solo": false
+   },
+   {
+    "duck": null,
+    "gain_db": 0.0,
+    "id": "t_a2",
+    "items": [],
+    "kind": "audio",
+    "locked": false,
+    "muted": false,
+    "name": "Music",
+    "role": "music",
+    "solo": false
+   },
+   {
+    "cues": [],
+    "hidden": false,
+    "id": "t_c1",
+    "kind": "caption",
+    "language": "en",
+    "locked": false,
+    "name": "Captions",
+    "style": {
+     "bold": false,
+     "box": false,
+     "box_color": "#000000",
+     "box_opacity": 0.6,
+     "color": "#FFFFFF",
+     "font": "Inter",
+     "margin_v": 60,
+     "max_chars_per_line": 42,
+     "outline": "#000000",
+     "outline_px": 3,
+     "position": "bottom",
+     "size": 54
+    }
+   }
+  ]
+ },
+ "user": {
+  "password": "secret123",
+  "username": "hist_m3"
+ },
+ "why": "The M3 closeout, accepted in review together with 8dcc178"
+}

@@ -6,3 +6,5 @@
 *.pdf binary
 # Vendored third-party files: keep the exact published bytes (hashes in static/vendor/SHA256SUMS)
 static/vendor/** -text
+# M8 S8 historical project fixtures: exact bytes (SHA-256 in each manifest.json)
+tests/fixtures/historical/** -text
