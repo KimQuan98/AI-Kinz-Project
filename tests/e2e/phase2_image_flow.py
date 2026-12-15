@@ -238,8 +238,10 @@ def c2_steps(page, proj, photo_path: Path, data_dir: Path, results: dict) -> Non
     note = page.locator(".rail-note span").first.inner_text()
     proj_after = api(f"/api/v2/projects/{pid}")["body"]["media"]
     removed_after = api(f"/api/v2/projects/{pid}/removed")
-    versions_status = api(f"/api/v2/media/{orig['id']}/versions")["status"]
-    file_status = page.evaluate("async (u) => (await fetch(u)).status", orig["url"])
+    # The two expected 404s are asked outside the page (same session), so that the
+    # browser does not log them as console errors of the page (first run, 110).
+    versions_status = page.request.get(f"{BASE}/api/v2/media/{orig['id']}/versions").status
+    file_status = page.request.get(BASE + orig["url"] if orig["url"].startswith("/") else orig["url"]).status
     left = project_files(data_dir, pid)
     notes["permanent_delete"] = {"offer": offer, "note": note, "media_after": len(proj_after),
                                  "removed_after": removed_after, "versions_status": versions_status,

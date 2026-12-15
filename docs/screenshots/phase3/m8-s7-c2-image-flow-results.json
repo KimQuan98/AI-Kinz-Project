@@ -1,0 +1,366 @@
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "upload_via_ui": true,
+    "analysis_findings": true,
+    "plan_has_wb_and_exposure": true,
+    "preview_rendered": true,
+    "preview_auto_refresh": true,
+    "version_created": true,
+    "original_unchanged": true,
+    "version_full_resolution": true,
+    "rename_version": true,
+    "export_download": true,
+    "generative_preview": true,
+    "c2_manual_lists_every_operation": true,
+    "c2_every_available_operation_previews": true,
+    "c2_version_removed_file_kept": true,
+    "c2_image_removed_and_restored_with_its_versions": true,
+    "c2_permanent_delete_of_an_image_with_versions": true
+  },
+  "findings_shown": [
+    "Blue colour cast",
+    "A little dark"
+  ],
+  "plan_steps": [
+    "White balance",
+    "Exposure",
+    "Highlights & shadows"
+  ],
+  "version_info": {
+    "hash": "6c3cbb134dfdfd3da930c61442f831482a3d9fec5e076dc69a5b7a4c721b4be7",
+    "versions": 1,
+    "label": "White balance + Exposure + Highlights & shadows",
+    "vsize": [
+      1500,
+      1000
+    ]
+  },
+  "export_download": [
+    "JPEG",
+    [
+      1080,
+      720
+    ]
+  ],
+  "c2": {
+    "manual_listing": [
+      {
+        "id": "denoise",
+        "label": "Noise reduction",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "white_balance",
+        "label": "White balance",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "auto_levels",
+        "label": "Auto levels",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "exposure",
+        "label": "Exposure",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "highlights_shadows",
+        "label": "Highlights & shadows",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "contrast",
+        "label": "Contrast",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "saturation",
+        "label": "Vibrance",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "sharpen",
+        "label": "Sharpen",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "ai_deblur",
+        "label": "AI deblur (Real-ESRGAN)",
+        "available": false,
+        "reason": "Needs PyTorch (requirements-ai.txt). Not installed on this computer.",
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "auto_retouch",
+        "label": "Auto retouch",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "face_blur",
+        "label": "Face blur",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "remove_background",
+        "label": "Remove background",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "replace_background",
+        "label": "Replace background",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "auto_crop",
+        "label": "Crop to ratio",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      },
+      {
+        "id": "upscale",
+        "label": "Upscale (Lanczos, not AI)",
+        "available": true,
+        "reason": null,
+        "rows_found": 1,
+        "ok": true
+      }
+    ],
+    "rows_not_in_registry": [],
+    "plan_emptied": true,
+    "previews": [
+      {
+        "id": "denoise",
+        "label": "Noise reduction",
+        "ok": true,
+        "plan": [
+          "Noise reduction"
+        ],
+        "seconds": 0.51,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "white_balance",
+        "label": "White balance",
+        "ok": true,
+        "plan": [
+          "White balance"
+        ],
+        "seconds": 0.2,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "auto_levels",
+        "label": "Auto levels",
+        "ok": true,
+        "plan": [
+          "Auto levels"
+        ],
+        "seconds": 0.04,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "exposure",
+        "label": "Exposure",
+        "ok": true,
+        "plan": [
+          "Exposure"
+        ],
+        "seconds": 0.03,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "highlights_shadows",
+        "label": "Highlights & shadows",
+        "ok": true,
+        "plan": [
+          "Highlights & shadows"
+        ],
+        "seconds": 0.06,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "contrast",
+        "label": "Contrast",
+        "ok": true,
+        "plan": [
+          "Contrast"
+        ],
+        "seconds": 0.05,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "saturation",
+        "label": "Vibrance",
+        "ok": true,
+        "plan": [
+          "Vibrance"
+        ],
+        "seconds": 0.05,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "sharpen",
+        "label": "Sharpen",
+        "ok": true,
+        "plan": [
+          "Sharpen"
+        ],
+        "seconds": 0.05,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "auto_retouch",
+        "label": "Auto retouch",
+        "ok": true,
+        "plan": [
+          "Auto retouch"
+        ],
+        "seconds": 0.32,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "face_blur",
+        "label": "Face blur",
+        "ok": true,
+        "plan": [
+          "Face blur"
+        ],
+        "seconds": 0.3,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "remove_background",
+        "label": "Remove background",
+        "ok": true,
+        "plan": [
+          "Remove background"
+        ],
+        "seconds": 0.55,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "replace_background",
+        "label": "Replace background",
+        "ok": true,
+        "plan": [
+          "Replace background"
+        ],
+        "seconds": 0.85,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "auto_crop",
+        "label": "Crop to ratio",
+        "ok": true,
+        "plan": [
+          "Crop to ratio"
+        ],
+        "seconds": 0.22,
+        "error": null,
+        "new_image": true
+      },
+      {
+        "id": "upscale",
+        "label": "Upscale (Lanczos, not AI)",
+        "ok": true,
+        "plan": [
+          "Upscale (Lanczos, not AI)"
+        ],
+        "seconds": 0.02,
+        "error": null,
+        "new_image": true
+      }
+    ],
+    "version_remove": {
+      "versions_before": [
+        "Morning fix",
+        "Sharpen"
+      ],
+      "versions_after": [
+        "Morning fix"
+      ],
+      "files_before": 4,
+      "files_after": 4,
+      "files_gone": []
+    },
+    "image_remove_restore": {
+      "originals_while_removed": [],
+      "originals_after_restore": [
+        "86b17505d3494c488abfb6a78d448395"
+      ],
+      "versions_after_restore": [
+        "Morning fix"
+      ],
+      "original_hash_equal": true
+    },
+    "permanent_delete": {
+      "offer": "Delete permanently\nDeletes the file and its 3 edited versions from this computer and frees 1.3 MB. This cannot be undone.\nDelete permanently",
+      "note": "Deleted \u201cmorning-coffee.jpg\u201d and 3 versions \u00b7 1.3 MB freed.",
+      "media_after": 0,
+      "removed_after": {
+        "status": 200,
+        "body": {
+          "media": []
+        }
+      },
+      "versions_status": 404,
+      "original_file_status": 404,
+      "files_left": []
+    }
+  },
+  "server_log_tail": "1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/versions HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/versions HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/file HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:31] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/usage HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"DELETE /api/v2/media/86b17505d3494c488abfb6a78d448395?permanent=1 HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/projects/abbed6778e5241e9ba75963b719ad7fa/removed HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/versions HTTP/1.1\" 404 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/media/86b17505d3494c488abfb6a78d448395/file HTTP/1.1\" 404 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/models HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/index-CNPXGIXL.css HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/index-DQ7aVG_Z.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/ModelCenterPage-D4KfYR5E.js HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/me HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/cpu-C5wo8Rh1.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/download-DYtRqDm2.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/capabilities HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:28:32] \"GET /api/v2/models HTTP/1.1\" 200 -\n"
+}
