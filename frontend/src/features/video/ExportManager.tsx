@@ -139,7 +139,7 @@ function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
                 <label className="ci-field"><span>To</span><input className="input sm" value={rout} onChange={(e) => setRout(e.target.value)} /></label>
               </div>
             )}
-            {rangeBad && <span className="small form-error">Use h:mm:ss:ff times inside the sequence, the end after the start.</span>}
+            {rangeBad && <span className="small form-error" role="status">This part is not valid: use h:mm:ss:ff times inside the sequence, with the end after the start.</span>}
           </fieldset>
           {gifLong && <p className="form-error" role="alert">A GIF can be at most {formats.gif.max_s} seconds: choose part of the sequence.</p>}
         </div>
