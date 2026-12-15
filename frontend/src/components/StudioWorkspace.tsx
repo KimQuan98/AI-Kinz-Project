@@ -2,7 +2,7 @@ import { FolderPlus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '../hooks/useAsync'
-import { api } from '../services/api'
+import { ApiError, api } from '../services/api'
 import type { Media, MediaType, Project, ProjectKind } from '../types/api'
 import { DeleteMediaDialog, DeleteProjectDialog, RemovedFiles } from './DeleteDialogs'
 import { NewProjectDialog } from './projects'
@@ -28,6 +28,16 @@ export interface WorkspaceRender {
  * Three-zone editing layout shared by Image Studio and Video Studio:
  * media rail (real project + upload + selection) | stage | assistant panel.
  */
+/** M8 S6 (K10): what to do after a refused upload, by the kind of refusal (the server's message gives the cause). */
+function uploadNextStep(e: unknown): string {
+  const status = e instanceof ApiError ? e.status : -1
+  if (status === 400 || status === 415 || status === 422)
+    return ' Choose another file, or convert it to a common format (MP4, MOV, MP3, WAV, PNG or JPG) and upload it again.'
+  if (status === 413) return ' Choose a smaller file, or shorten it, and upload it again.'
+  if (status === 0) return ' Check that the AI Kinz server is running, then try again.'
+  return ' Try again.'
+}
+
 export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChange, accept, formats, renderStage, renderFoot, renderAssistant, renderRailTop, renderBottom, renderThumb, renderThumbBadge, draggableMedia }: {
   kind: Extract<ProjectKind, 'image' | 'video'>
   mediaTypes: MediaType[]
@@ -99,7 +109,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
         detail.setData((d) => d && { ...d, media: [...d.media, m] })
         setSelectedId(m.id)
       } catch (e) {
-        setUploadErrors((errs) => [...errs, `${f.name}: ${e instanceof Error ? e.message : String(e)}`])
+        const next = ctl.signal.aborted ? '' : uploadNextStep(e)
+        setUploadErrors((errs) => [...errs, `${f.name}: ${e instanceof Error ? e.message : String(e)}${next}`])
       }
     }
     uploadAbort.current = null
