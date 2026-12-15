@@ -134,12 +134,14 @@ export default function VideoStudioPage() {
   }, { replace: true })
 
   // Facts for every file the editor may place or trim: the project's media
-  // (live) plus the sequence's own (which may include removed items).
+  // (live) plus the sequence's own (which may include removed items). A file removed
+  // in this view since the sequence loaded counts as removed straight away (S8-F2).
   const media = useMemo(() => {
     const map = new Map<string, MediaInfo & { url?: string; removed?: boolean }>()
     for (const m of seq.data?.media ?? []) {
       map.set(m.id, { id: m.id, media_type: m.media_type, duration_us: m.duration_us, has_video: m.has_video || m.media_type === 'image',
-        has_audio: m.has_audio, filename: m.filename, url: m.url, removed: m.removed, audio_channels: m.audio_channels ?? null })
+        has_audio: m.has_audio, filename: m.filename, url: m.url, removed: m.removed || !!ws?.removedMedia?.has(m.id),
+        audio_channels: m.audio_channels ?? null })
     }
     for (const m of ws?.projectMedia ?? []) if (m.media_type !== 'subtitle') map.set(m.id, infoOf(m))
     return map

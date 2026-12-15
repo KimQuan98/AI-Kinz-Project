@@ -19,6 +19,9 @@ export interface WorkspaceRender {
   projectMedia: Media[]
   /** Reload the project's media (e.g. after a job added a file: M6 S3 Extract audio). */
   reloadMedia?: () => void
+  /** Media removed from the project in this view and not restored since: a sequence that
+   *  uses one shows its clips as missing at once, without a reload (S8-F2). */
+  removedMedia?: ReadonlySet<string>
 }
 
 /**
@@ -60,6 +63,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
   const [removing, setRemoving] = useState<Media | null>(null)
   const [deletingProject, setDeletingProject] = useState(false)
   const [removedKey, setRemovedKey] = useState(0)
+  const [removedMedia, setRemovedMedia] = useState<ReadonlySet<string>>(() => new Set())
   const [note, setNote] = useState<string | null>(null)
 
   const usable = useMemo(
@@ -103,7 +107,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
     projects.reload()
   }
 
-  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [], reloadMedia: detail.reload }
+  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [], reloadMedia: detail.reload, removedMedia }
   const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}:${w.projectMedia.map((m) => m.id).join(',')}`
   const notify = useRef(onSelectionChange)
   useEffect(() => { notify.current = onSelectionChange })
@@ -190,7 +194,10 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
               )}
               {projectId && (
                 <RemovedFiles projectId={projectId} refreshKey={removedKey} onNote={setNote}
-                  onRestored={(m) => { detail.setData((d) => d && { ...d, media: [...d.media, m] }); setSelectedId(m.id); projects.reload() }} />
+                  onRestored={(m) => {
+                    detail.setData((d) => d && { ...d, media: [...d.media, m] }); setSelectedId(m.id); projects.reload()
+                    setRemovedMedia((s) => { const n = new Set(s); n.delete(m.id); return n })
+                  }} />
               )}
             </>
           )}
@@ -214,6 +221,7 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
           onRemoved={() => {
             const id = removing.id
             detail.setData((d) => d && { ...d, media: d.media.filter((x) => x.id !== id) })
+            setRemovedMedia((s) => new Set(s).add(id))
             setSelectedId(null); setRemovedKey((k) => k + 1); projects.reload()
             setNote(`Removed “${removing.filename}”. Its file is kept; restore it from “Removed files”.`)
           }}
