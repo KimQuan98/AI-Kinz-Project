@@ -454,8 +454,10 @@ export default function VideoStudioPage() {
   }, [analysis.byId, autoEdit.job, media, announce])
 
   const announceSave = seq.status
+  const seqName = useRef('')
+  useEffect(() => { seqName.current = s?.name ?? '' })
   useEffect(() => {
-    if (announceSave === 'saved' && seq.revision > 1) announce(`Saved, revision ${seq.revision}`)
+    if (announceSave === 'saved' && seq.revision > 1) announce(`Saved, revision ${seq.revision} of “${seqName.current}”`)
     if (announceSave === 'conflict' || announceSave === 'invalid') announce('Not saved', true)
   }, [announceSave, seq.revision, announce])
 
@@ -526,7 +528,7 @@ export default function VideoStudioPage() {
           </div>
           {exportFor && s && exportFor === s.id && savedDoc && (
             <ExportManager doc={savedDoc} sequenceId={s.id} sequenceName={s.name} revision={seq.revision}
-              saved={seq.status === 'saved'} onClose={() => setExportFor(null)} onExported={reloadMedia} />
+              saved={seq.status === 'saved'} onClose={() => setExportFor(null)} onExported={reloadMedia} announce={announce} />
           )}
           <div className="stage-canvas video-viewer">
             {view === 'rendered' && seqId && doc && s ? (

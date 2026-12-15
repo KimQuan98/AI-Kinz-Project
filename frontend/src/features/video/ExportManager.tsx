@@ -30,7 +30,7 @@ const QUALITY_LABEL: Record<string, string> = { high: 'High (larger file)', stan
 
 /** The render settings and the Render button (left side of the Export manager). */
 function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
-  doc: Timeline; sequenceId: string; revision: number; saved: boolean; onStarted: () => void
+  doc: Timeline; sequenceId: string; revision: number; saved: boolean; onStarted: (format: string) => void
 }) {
   const [formats, setFormats] = useState<RenderFormats | null>(null)
   const [loadErr, setLoadErr] = useState<string | null>(null)
@@ -78,7 +78,7 @@ function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
     if (range && !rangeBad) body.range = { in_us: range.in_us!, out_us: range.out_us! }
     try {
       await api.startRender(sequenceId, revision, body)
-      setQueued(true); onStarted()
+      setQueued(true); onStarted(body.format)
     } catch (e) {
       const code = e instanceof ApiError ? String(e.body.code ?? '') : ''
       const hint = code === 'needs_analysis' ? ' Analyse the dialogue files (Audio tab, “Analyse”) and try again.'
@@ -157,6 +157,8 @@ function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
 
 const FORMAT_LABEL: Record<string, string> = { mp4_h264: 'MP4 (H.264)', mp4_h265: 'MP4 (H.265)', webm_vp9: 'WebM (VP9)',
   mov_prores: 'MOV (ProRes 422)', m4a: 'M4A (AAC)', wav: 'WAV', mp3: 'MP3', gif: 'GIF' }
+/** The render as a person names it: “WAV render, revision 2”. */
+const renderName = (r: RenderEntry) => `${FORMAT_LABEL[r.settings.format] ?? r.settings.format} render, revision ${r.revision}`
 const STATUS_LABEL: Record<string, string> = { queued: 'Waiting', validating: 'Starting', scheduled: 'Waiting', processing: 'Rendering',
   completed: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted (the app stopped)' }
 
@@ -276,11 +278,15 @@ function RenderHistory({ fps, list, err, pending, checked, onCheck, onCancel, on
 }
 
 /** Export manager: render settings and the render history of the open sequence, in one large dialog. */
-export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, onClose, onExported }: {
+export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, onClose, onExported, announce }: {
   doc: Timeline; sequenceId: string; sequenceName: string; revision: number; saved: boolean
   onClose: () => void; onExported?: () => void
+  /** M8 S6 (K8): the page's live regions; a render's start, end and deletion are said there, naming the render. */
+  announce?: (text: string, assertive?: boolean) => void
 }) {
   const [list, setList] = useState<RenderEntry[] | null>(null)
+  const listRef = useRef<RenderEntry[] | null>(null)
+  useEffect(() => { listRef.current = list }, [list])
   const [err, setErr] = useState<string | null>(null)
   // Delete: tick finished renders, then confirm; the server deletes them all or none.
   const [sel, dispatch] = useReducer(selection, NO_SELECTION)
@@ -293,10 +299,17 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
   useEffect(() => onJobUpdate((j) => {
     if (!ids.has(j.id)) return
     dispatch({ type: 'job', id: j.id, status: j.status })   // a render that runs again leaves the selection
-    if (ENDED.includes(j.status)) { load(); if (j.status === 'completed') onExported?.(); return }
+    if (ENDED.includes(j.status)) {
+      const r = listRef.current?.find((x) => x.job.id === j.id)
+      if (r && !ENDED.includes(r.job.status)) {
+        const what = `${renderName(r)} ${j.status === 'completed' ? 'done' : j.status === 'failed' ? 'failed' : j.status}`
+        announce?.(j.status === 'failed' && j.error_summary ? `${what}: ${j.error_summary}` : what, j.status === 'failed')
+      }
+      load(); if (j.status === 'completed') onExported?.(); return
+    }
     setList((l) => l && applyJob(l, { id: j.id, status: j.status, progress: j.progress ?? undefined,
       current_step: j.current_step ?? undefined }))
-  }), [ids, load, onExported])
+  }), [ids, load, onExported, announce])
   // Retry: one request per render at a time (the gate answers at once, before React re-renders), the
   // button disabled meanwhile; the server queues the same render again and refuses a second request.
   const gate = useRef(new RetryGate())
@@ -318,6 +331,8 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
   const remove = async (jobIds: string[]) => {
     try {
       await api.deleteRenders(sequenceId, jobIds)
+      const gone = (listRef.current ?? []).filter((r) => jobIds.includes(r.job.id)).map(renderName)
+      announce?.(`Deleted ${gone.length === 1 ? gone[0] : `${gone.length} renders: ${gone.join('; ')}`}`)
       dispatch({ type: 'deleted' }); setErr(null)
       setList((l) => l && l.filter((r) => !jobIds.includes(r.job.id)))
       onExported?.()
@@ -341,7 +356,7 @@ export function ExportManager({ doc, sequenceId, sequenceName, revision, saved, 
       <div className="em-body">
         <section className="em-new" aria-label="New render">
           <h3 className="meta-title">New render</h3>
-          <RenderForm doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} onStarted={load} />
+          <RenderForm doc={doc} sequenceId={sequenceId} revision={revision} saved={saved} onStarted={(f) => { load(); announce?.(`${FORMAT_LABEL[f] ?? f} render of revision ${revision} started`) }} />
         </section>
         <section className="em-history" aria-label="Renders of this sequence">
           <h3 className="meta-title">Renders of this sequence</h3>
