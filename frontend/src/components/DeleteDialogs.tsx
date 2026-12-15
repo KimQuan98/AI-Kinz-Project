@@ -81,7 +81,7 @@ export function DeleteMediaDialog({ media, removed = false, onRemoved, onPurged,
                 this computer and frees <strong>{formatBytes(usage.size_bytes)}</strong>. This cannot be undone.</>
               : loadError ?? 'Checking what uses this file…'}
           </span>
-          {blocked && <span className="small delete-blocked" role="note">{blocked}</span>}
+          {blocked && <span className="small delete-blocked" role="status">{blocked}</span>}
           {confirmPurge ? (
             <div className="delete-confirm">
               <span className="small">Delete it for good?</span>
