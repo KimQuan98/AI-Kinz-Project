@@ -715,7 +715,7 @@ a { text-decoration: none; }
 <!-- ── LOGIN MODAL ── -->
 <div class="modal-overlay" id="loginModal" onclick="handleOverlayClick(event)">
   <div class="modal-box">
-    <button class="modal-close" onclick="closeModal()"><i class="bi bi-x-lg"></i></button>
+    <button type="button" class="modal-close" aria-label="Close" onclick="closeModal()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 
     <div class="modal-logo">
       <div class="icon-ring"><i class="bi bi-stars"></i></div>
@@ -749,8 +749,8 @@ a { text-decoration: none; }
                  class="form-control form-control-auth has-pw-toggle"
                  data-i18n-ph="modal.pw_ph"
                  placeholder="Enter your password" required autocomplete="current-password">
-          <button type="button" class="pw-toggle" onclick="togglePw()">
-            <i class="bi bi-eye-fill" id="pw-eye-icon"></i>
+          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePw(this)">
+            <i class="bi bi-eye-fill" id="pw-eye-icon" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -789,11 +789,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 {% if error %}document.addEventListener('DOMContentLoaded', openModal);{% endif %}
 
 /* ── Password eye toggle ── */
-function togglePw() {
+function togglePw(btn) {
   const input = document.getElementById('pw-input');
   const icon  = document.getElementById('pw-eye-icon');
   input.type = input.type === 'password' ? 'text' : 'password';
   icon.className = input.type === 'password' ? 'bi bi-eye-fill' : 'bi bi-eye-slash-fill';
+  if (btn) btn.setAttribute('aria-pressed', String(input.type === 'text'));
 }
 
 /* ── Dropdown: JS-managed show/hide with grace-period timer ── */

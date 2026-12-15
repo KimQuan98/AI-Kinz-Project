@@ -428,8 +428,8 @@ a { text-decoration: none; }
                  data-i18n-ph="reg.pw_ph"
                  placeholder="Create a password (min 6 chars)" required minlength="6"
                  oninput="updateStrength(this.value)" autocomplete="new-password">
-          <button type="button" class="pw-toggle" onclick="togglePw('pw1','eye1')">
-            <i class="bi bi-eye-fill" id="eye1"></i>
+          <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePw('pw1','eye1',this)">
+            <i class="bi bi-eye-fill" id="eye1" aria-hidden="true"></i>
           </button>
         </div>
         <div class="strength-wrap">
@@ -453,8 +453,8 @@ a { text-decoration: none; }
                  data-i18n-ph="reg.confirm_ph"
                  placeholder="Repeat your password" required minlength="6"
                  oninput="checkMatch()" autocomplete="new-password">
-          <button type="button" class="pw-toggle" onclick="togglePw('pw2','eye2')">
-            <i class="bi bi-eye-fill" id="eye2"></i>
+          <button type="button" class="pw-toggle" aria-label="Show the repeated password" aria-pressed="false" onclick="togglePw('pw2','eye2',this)">
+            <i class="bi bi-eye-fill" id="eye2" aria-hidden="true"></i>
           </button>
         </div>
         <p class="pw-hint" id="match-label"></p>
@@ -484,11 +484,12 @@ a { text-decoration: none; }
 <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 <script>
 /* ── Eye toggle ── */
-function togglePw(id, eyeId) {
+function togglePw(id, eyeId, btn) {
   const input = document.getElementById(id);
   const icon  = document.getElementById(eyeId);
   input.type = input.type === 'password' ? 'text' : 'password';
   icon.className = input.type === 'password' ? 'bi bi-eye-fill' : 'bi bi-eye-slash-fill';
+  if (btn) btn.setAttribute('aria-pressed', String(input.type === 'text'));
 }
 
 /* ── Password strength ── */
