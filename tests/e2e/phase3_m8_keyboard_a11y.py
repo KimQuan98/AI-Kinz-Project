@@ -20,6 +20,27 @@ Parts (``--part``; the default runs all of them, each with its own server and da
                 visible controls overlapping; the Video Studio stage bar is one row and shows Original and Export
                 as icons only exactly when the bar is 680 px or narrower (its container query), names kept.
 
+  editor  The Video Studio editor (a 1600 x 1000 window):
+            K2  a meaningful edit by keyboard only: two clips from the media bin, a trim (In 2 s), a split at 5 s, a
+                10-frame cross dissolve, scale 80 % and left/right +10 %, a black-and-white look, a caption added and
+                edited, the Dialogue track at -3 dB, Ctrl+S. A pointer call from the test raises, and the page counts
+                trusted pointer events (none allowed). The saved document equals the hand-written fixture.
+            K3  the Export manager by keyboard: Enter on the stage bar's Export, the focus on the format, focus order
+                and trap (the M6 ring check inside the dialog), WAV, Render, followed to Done, Space ticks it, Delete
+                selected, Cancel, Delete selected, Delete permanently, Escape, the focus back on Export.
+            K8  a MutationObserver on every aria-live / status / alert region records the text after: a save, a render
+                start and completion (done; failed, with the exports folder made read-only), and the deletion of a
+                render, a file and a sequence. Each must name the object. A region inserted with its text is listed
+                but not counted. Deleting the open sequence must leave no error (K10).
+            K6  every key of the guide (tests/fixtures/e2e/m6_keyboard_help.json) works when its condition holds, and
+                does nothing while typing in a time field, while a dialog is open, or (except playback, the playhead,
+                zoom and the guide) while an Auto Edit result is shown; every gesture of the guide works.
+            K12 locked tracks refuse a drag, a trim, a keyboard nudge and an Auto Edit plan, each with a visible
+                reason, and nothing changes.
+            K11 a marquee (Shift+drag), Ctrl+Shift+drag, Shift+click and Ctrl+click select as described.
+            K4, K5, K7 on the M7 controls (Export manager states, transition inspector and picture controls) and the
+                editor's dialogs (shortcut guide, New / Rename / Delete sequence, Delete file, Apply Auto Edit).
+
 Writes docs/screenshots/phase3/e2e-m8-s6-<part>-results.json.
 Usage:  .venv\\Scripts\\python tests\\e2e\\phase3_m8_keyboard_a11y.py [--part pages] [--headed]
 """
@@ -490,7 +511,837 @@ def part_pages(pw, tmp, results, headed):
     browser.close()
 
 
-PARTS = {"pages": part_pages}
+# ════════════════════════════════════════════════ part: editor ═══════════════════════════════════════════════
+
+# K8: every live region (aria-live, role=status, role=alert). Text is recorded when a region that was already in
+# the page changes: a region inserted together with its text is not reliably read by screen readers, so such
+# insertions are listed apart and do not count as an announcement.
+LIVE = """() => {
+  const SEL = '[aria-live]:not([aria-live=off]), [role=status], [role=alert]'
+  window.__live = []; window.__inserted = []
+  const known = new WeakSet()
+  const learn = () => document.querySelectorAll(SEL).forEach((r) => known.add(r))
+  learn()
+  const t0 = performance.now()
+  new MutationObserver((muts) => {
+    const seen = new Set()
+    for (const m of muts) {
+      const node = m.target.nodeType === 1 ? m.target : m.target.parentElement
+      const region = node && node.closest(SEL)
+      if (region && known.has(region)) seen.add(region)
+      for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue
+        const r = n.matches(SEL) ? n : null
+        if (r && !known.has(r) && r.textContent.trim()) window.__inserted.push([Math.round(performance.now() - t0), r.textContent.trim().slice(0, 200)])
+      }
+    }
+    for (const r of seen) {
+      const t = r.textContent.replace(/\\u00a0/g, ' ').trim()
+      if (t) window.__live.push([Math.round(performance.now() - t0), r.getAttribute('aria-live') || r.getAttribute('role'), t.slice(0, 200)])
+    }
+    learn()
+  }).observe(document.body, { subtree: true, childList: true, characterData: true })
+}"""
+
+# The pointer guard of the keyboard-only steps: trusted pointer, mouse and wheel events are counted in the page.
+POINTER_COUNT = """() => {
+  window.__ptr = []
+  for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'wheel', 'dblclick', 'contextmenu'])
+    window.addEventListener(t, (e) => { if (e.isTrusted) window.__ptr.push(t) }, true)
+}"""
+
+SNAP = """() => {
+  const tc = document.querySelector('.tl-tools .tl-timecode')?.textContent ?? ''
+  const items = [...document.querySelectorAll('.tl-clip, .tl-cue')].map((c) => (c.getAttribute('aria-label') || '').replace(/, selected/g, ''))
+  const sel = [...document.querySelectorAll('.tl-clip[aria-pressed=true], .tl-cue[aria-pressed=true]')].map((c) => c.dataset.clip || c.dataset.cue).sort()
+  const w = document.querySelector('.tl-clip')?.getBoundingClientRect().width ?? 0
+  return { tc, items, sel, width: Math.round(w * 10) / 10,
+           playing: !!document.querySelector('button[aria-label=Pause]'),
+           help: !!document.querySelector('.kbd-help'), save: document.querySelector('.save-state')?.textContent ?? '' }
+}"""
+
+
+class MouseUsed(AssertionError):
+    pass
+
+
+def guard_mouse(page, on):
+    """Refuse every pointer call from the test (Python side) while `on`; the page side counts trusted events."""
+    from playwright.sync_api import Locator
+    names = ("click", "dblclick", "hover", "tap", "drag_to", "check", "uncheck", "set_checked", "select_option", "fill")
+    if on:
+        def refuse(*_a, **_k):
+            raise MouseUsed("a pointer or form call was made in the keyboard-only steps")
+        page.__saved = {n: getattr(page.mouse, n) for n in ("click", "dblclick", "down", "up", "move", "wheel")}
+        for n in page.__saved:
+            setattr(page.mouse, n, refuse)
+        Locator.__saved = {n: getattr(Locator, n) for n in names}
+        for n in names:
+            setattr(Locator, n, refuse)
+    else:
+        for n, f in page.__saved.items():
+            setattr(page.mouse, n, f)
+        for n, f in Locator.__saved.items():
+            setattr(Locator, n, f)
+
+
+def tab_to(page, pred, limit=300, back=False):
+    """Press Tab (or Shift+Tab) until the focused element matches the JS expression `pred` (on `el`)."""
+    seen = []
+    for _ in range(limit):
+        page.keyboard.press("Shift+Tab" if back else "Tab")
+        if page.evaluate(f"() => {{ const el = document.activeElement; return !!el && !!({pred}) }}"):
+            return
+        seen.append(page.evaluate("() => { const e = document.activeElement; return e ? e.tagName + ':' + (e.getAttribute('aria-label') || e.textContent.trim().slice(0, 25)) : '-' }"))
+    raise AssertionError(f"Tab never reached: {pred}\nvisited: {list(dict.fromkeys(seen))[:60]}")
+
+
+def kb_select(page, value, limit=40):
+    """The focused <select>: arrow keys until it shows `value` (each step is a change, as a keyboard user makes it)."""
+    for key in ("ArrowDown", "ArrowUp"):
+        for _ in range(limit):
+            if page.evaluate("() => document.activeElement.value") == value:
+                return
+            page.keyboard.press(key); page.wait_for_timeout(120)
+    raise AssertionError(f"the select never showed {value}")
+
+
+def tc(us, fps):
+    nominal = max(1, round(fps["num"] / fps["den"]))
+    f = (us * fps["num"]) // (fps["den"] * S)
+    secs, ff = divmod(f, nominal)
+    return f"{secs // 3600}:{secs % 3600 // 60:02d}:{secs % 60:02d}:{ff:02d}"
+
+
+def goto_clip(page, cid, limit=20):
+    """Keyboard focus to clip `cid`: Tab into the timeline, then Ctrl+arrows (roving focus)."""
+    if not page.evaluate("() => !!document.activeElement?.dataset?.clip"):
+        tab_to(page, "el.dataset.clip")
+    for _ in range(limit):
+        where = page.evaluate(f"""() => {{
+          const a = document.activeElement, t = document.querySelector('.tl-clip[data-clip="{cid}"]')
+          if (!a?.dataset?.clip || !t) return null
+          if (a === t) return 'here'
+          const la = [...document.querySelectorAll('.tl-lane')].indexOf(a.closest('.tl-lane'))
+          const lt = [...document.querySelectorAll('.tl-lane')].indexOf(t.closest('.tl-lane'))
+          if (la !== lt) return la < lt ? 'down' : 'up'
+          return a.getBoundingClientRect().left < t.getBoundingClientRect().left ? 'right' : 'left'
+        }}""")
+        if where == "here":
+            return
+        page.keyboard.press({"down": "Control+ArrowDown", "up": "Control+ArrowUp", "right": "Control+ArrowRight",
+                             "left": "Control+ArrowLeft"}[where])
+        page.wait_for_timeout(80)
+    raise AssertionError(f"keyboard focus never reached clip {cid}")
+
+
+def live(page):
+    return page.evaluate("() => window.__live.slice()")
+
+
+def said_since(page, n):
+    return [t for _, _, t in live(page)[n:]]
+
+
+def part_editor(pw, tmp, results, headed):
+    import videolib
+    chk = results["checks"]
+    notes = results["notes"]
+    blocking = []
+    clean = videolib.build("clean", tmp)
+    tone = videolib.build("tone_wav", tmp)
+    quiet = videolib.build("long_silence", tmp)
+    browser = pw.chromium.launch(channel="msedge", headless=not headed)
+    results["browser"] = browser.version
+    ctx = browser.new_context(viewport={"width": 1600, "height": 1000})
+    page = ctx.new_page()
+    expected_console = {"on": False}
+
+    def on_console(m):
+        if m.type != "error":
+            return
+        (results.setdefault("expected_console", []) if expected_console["on"] else results["console_errors"]).append(m.text)
+    page.on("console", on_console)
+    page.on("response", lambda r: r.status >= 400 and results.setdefault("http_errors", []).append([r.status, r.request.method, r.url]))
+    page.on("filechooser", lambda _fc: None)
+    cdp = ctx.new_cdp_session(page)
+    cdp.send("Accessibility.enable"); cdp.send("DOM.enable")
+    axe_r, focus, names = {}, {}, {}
+    results["axe"], notes["focus"], notes["names"] = axe_r, focus, names   # kept as they fill, also if a step fails
+    hdr = register(page, "kai")
+    uid = page.request.get(f"{BASE}/api/v2/me").json()["id"]
+    pid = page.request.post(f"{BASE}/api/v2/projects", headers=hdr, data={"name": "Keys", "kind": "video"}).json()["project"]["id"]
+    page.goto(f"{BASE}/studio/video?project={pid}")
+    page.wait_for_selector(".dropzone")
+    page.set_input_files("input[type=file]", [str(clean), str(tone), str(quiet)])
+    page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 3", timeout=60000)
+    page.wait_for_function("() => !document.querySelector('.prep-badge')", timeout=300000)
+    media = page.request.get(f"{BASE}/api/v2/projects/{pid}").json()["media"]
+    mid = {m["filename"]: m["id"] for m in media}
+    names_by_id = {v: k for k, v in mid.items()}
+
+    def new_seq(name, items=(), caption=None, locked=()):
+        s = page.request.post(f"{BASE}/api/v2/projects/{pid}/sequences", headers=hdr, data={"name": name}).json()
+        sid, t = s["sequence"]["id"], s["timeline"]
+        if items or caption or locked:
+            tr = {x["id"]: x for x in t["tracks"]}
+            start = 0
+            for k, (fn, secs) in enumerate(items):
+                for tid, pre in (("t_v1", "c_v"), ("t_a1", "c_a")):
+                    tr[tid]["items"].append({"id": f"{pre}{k}", "media_id": mid[fn], "link": f"l_{k}", "start_us": start,
+                                             "in_us": 0, "out_us": secs * S})
+                start += secs * S
+            if caption:
+                ct = next(x for x in t["tracks"] if x["kind"] == "caption")
+                ct["cues"] = [{"id": f"q_{i}", "start_us": a, "end_us": b, "text": txt} for i, (a, b, txt) in enumerate(caption)]
+            for tid in locked:
+                tr[tid]["locked"] = True
+            r = page.request.put(f"{BASE}/api/v2/sequences/{sid}/timeline", headers=hdr,
+                                 data={"base_revision": 1, "timeline": t, "reason": "manual"})
+            assert r.ok, r.text()
+        return sid, s["timeline"]["settings"]["fps"]
+
+    def doc(sid):
+        return page.request.get(f"{BASE}/api/v2/sequences/{sid}").json()
+
+    def open_seq(sid):
+        page.goto(f"{BASE}/studio/video?project={pid}&seq={sid}")
+        page.wait_for_selector(".tl-lane")
+        page.wait_for_timeout(600)
+        page.evaluate(LIVE)
+
+    def wait_saved(timeout=20000):
+        page.wait_for_function("() => /Saved/.test(document.querySelector('.save-state')?.textContent ?? '')", timeout=timeout)
+
+    def snap():
+        return page.evaluate(SNAP)
+
+    # ═══ K2: a meaningful edit, keyboard only ═══
+    sid, fps = new_seq("Keys only")
+    frame = -(-fps["den"] * S // fps["num"])
+    open_seq(sid)
+    page.evaluate(POINTER_COUNT)
+    k2 = {}
+    guard_mouse(page, True)
+    try:
+        # 1. add clean.mp4 at the end, twice (A at 0 s, B at 20 s), from the media bin
+        for n in (1, 2):
+            tab_to(page, "el.classList.contains('thumb') && el.textContent.startsWith('Select clean.mp4')")
+            page.keyboard.press("Enter")
+            tab_to(page, "el.tagName === 'BUTTON' && el.textContent.includes('At the end')")
+            page.keyboard.press("Enter")
+            page.wait_for_function(f"() => document.querySelectorAll('.tl-clip').length === {2 * n}", timeout=10000)
+        ids = page.evaluate("() => [...document.querySelectorAll('.tl-clip')].map((c) => [c.dataset.clip, c.closest('.tl-lane').dataset.track, c.getBoundingClientRect().left])")
+        vids = sorted([c for c in ids if c[1] == "t_v1"], key=lambda c: c[2])
+        a_v, b_v = vids[0][0], vids[1][0]
+        # 2. trim: B's In to 2 s (the clip's time field)
+        goto_clip(page, b_v); page.keyboard.press("Enter")
+        tab_to(page, "el.tagName === 'INPUT' && el.closest('label')?.textContent.startsWith('In (time in the file)')")
+        page.keyboard.press("Control+a"); page.keyboard.type("2"); page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        # 3. split at 5 s: nothing selected, the playhead by keys, S
+        goto_clip(page, a_v); page.keyboard.press("Escape"); page.keyboard.press("Home")
+        for _ in range(5):
+            page.keyboard.press("Shift+ArrowRight")
+        page.keyboard.press("s")
+        page.wait_for_function("() => document.querySelectorAll('.tl-clip').length === 6", timeout=10000)
+        ids = page.evaluate("() => [...document.querySelectorAll('.tl-clip')].map((c) => [c.dataset.clip, c.closest('.tl-lane').dataset.track, c.getBoundingClientRect().left])")
+        vids = sorted([c for c in ids if c[1] == "t_v1"], key=lambda c: c[2])
+        a1_v = vids[0][0]
+        # 4. a 10-frame cross dissolve into B (the transition inspector)
+        goto_clip(page, b_v); page.keyboard.press("Escape"); page.keyboard.press("Enter")
+        tab_to(page, "el.tagName === 'SELECT' && !!el.closest('.tr-inspector')")
+        kb_select(page, "fade"); page.wait_for_timeout(300)
+        tab_to(page, "el.tagName === 'INPUT' && !!el.closest('.tr-inspector')")
+        page.keyboard.press("Control+a"); page.keyboard.type("10"); page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        # 5. position and size of B: scale 80 %, left / right +10 % (one key-up per slider: one command each)
+        for label, key, n in (("Scale", "ArrowLeft", 4), ("Left / right", "ArrowRight", 10)):
+            tab_to(page, f"el.type === 'range' && el.closest('fieldset')?.getAttribute('aria-label') === 'Position and size' && [...(el.labels || [])].some((l) => l.textContent.trim().startsWith({json.dumps(label)}))")
+            for _ in range(n):
+                page.keyboard.down(key)
+            page.keyboard.up(key); page.wait_for_timeout(250)
+        # 6. a look on A's first part: black and white
+        goto_clip(page, a1_v); page.keyboard.press("Escape"); page.keyboard.press("Enter")
+        tab_to(page, "el.tagName === 'SELECT' && el.closest('fieldset')?.getAttribute('aria-label') === 'Look and colour'")
+        kb_select(page, "bw"); page.wait_for_timeout(300)
+        # 7. a caption at 0 s: add, type, then edit its text
+        tab_to(page, "el.getAttribute('role') === 'tab' && el.textContent.trim() === 'Captions'")
+        page.keyboard.press("Enter"); page.wait_for_selector("[data-testid=add-caption]")
+        page.keyboard.press("Home"); page.wait_for_timeout(200)
+        tab_to(page, "el.dataset.testid === 'add-caption'")
+        page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        tab_to(page, "el.getAttribute('aria-label') === 'Caption 1 text'")
+        page.keyboard.press("Control+a"); page.keyboard.type("Typed with keys"); page.keyboard.press("Control+Enter")
+        page.wait_for_timeout(300)
+        tab_to(page, "el.getAttribute('aria-label') === 'Caption 1 text'", back=True)
+        page.keyboard.press("Control+a"); page.keyboard.type("Edited with keys"); page.keyboard.press("Control+Enter")
+        page.wait_for_timeout(300)
+        # 8. the Dialogue track's gain: −3 dB (six 0.5 dB steps)
+        tab_to(page, "el.getAttribute('aria-label') === 'Track settings: Dialogue'", back=True)
+        page.keyboard.press("Enter"); page.wait_for_selector(".track-inspector")
+        tab_to(page, "el.type === 'range' && !!el.closest('.track-inspector')")
+        for _ in range(6):
+            page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(300)
+        k2["gain_text"] = page.evaluate("() => document.activeElement.getAttribute('aria-valuetext')")
+        # 9. save from the timeline (Ctrl+S)
+        goto_clip(page, a1_v)
+        n_live = len(live(page))
+        rev_before = doc(sid)["sequence"]["revision"]
+        page.keyboard.press("Control+s")
+        wait_saved()
+        page.wait_for_timeout(1500)
+        k2["revision"] = [rev_before, doc(sid)["sequence"]["revision"]]
+        k2["save_said"] = said_since(page, n_live)
+        notes["k2"] = k2
+
+        # ═══ K3: the Export manager, keyboard only ═══
+        k3 = {}
+        tab_to(page, "!!el.closest('.stage-actions') && (el.getAttribute('aria-label') === 'Export' || el.textContent.trim() === 'Export')")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("[role=dialog][aria-label=Export]")
+        page.wait_for_timeout(500)
+        k3["initial_focus"] = page.evaluate("() => { const a = document.activeElement; return a.tagName + ':' + (a.closest('label')?.textContent.trim().slice(0, 20) ?? '') }")
+        blocking += axe(page, "Export manager (form, empty history)", axe_r)
+        names["Export manager (form)"] = names_check(page, cdp)
+        k3["order"] = []
+        page.evaluate("() => { window.__s6k = window.__s6k || 0 }")
+        focus["Export manager"] = focus_walk(page, within="[role=dialog][aria-label=Export]")
+        tab_to(page, "el.tagName === 'SELECT' && el.closest('label')?.textContent.trim().startsWith('Format')")
+        kb_select(page, "wav"); page.wait_for_timeout(200)
+        n_live = len(live(page))
+        tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Render'")
+        page.keyboard.press("Enter")
+        page.wait_for_selector(".render-row", timeout=20000)
+        blocking += axe(page, "Export manager (render running)", axe_r)
+        page.wait_for_selector(".render-row[data-status='completed']", timeout=300000)
+        page.wait_for_timeout(1500)
+        k3["render_said"] = said_since(page, n_live)
+        blocking += axe(page, "Export manager (render done)", axe_r)
+        names["Export manager (render done)"] = names_check(page, cdp)
+        tab_to(page, "el.classList.contains('rr-check')")
+        page.keyboard.press("Space"); page.wait_for_timeout(200)
+        k3["ticked"] = page.evaluate("() => document.activeElement.checked")
+        tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim().startsWith('Delete selected')")
+        page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        k3["confirm_focus"] = page.evaluate("() => document.activeElement.textContent.trim()")
+        blocking += axe(page, "Export manager (delete confirmation)", axe_r)
+        names["Export manager (delete confirmation)"] = names_check(page, cdp)
+        tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim() === 'Cancel'", back=True)
+        page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        k3["cancelled"] = page.locator(".rh-confirm").count() == 0 and page.locator(".render-row").count() == 1
+        tab_to(page, "el.tagName === 'BUTTON' && el.textContent.trim().startsWith('Delete selected')")
+        page.keyboard.press("Enter"); page.wait_for_timeout(300)
+        n_live = len(live(page))
+        k3["confirm_focus_2"] = page.evaluate("() => document.activeElement.textContent.trim()")
+        page.keyboard.press("Enter")
+        page.wait_for_function("() => !document.querySelector('.render-row')", timeout=20000)
+        page.wait_for_timeout(1500)
+        k3["delete_said"] = said_since(page, n_live)
+        page.keyboard.press("Escape"); page.wait_for_timeout(400)
+        k3["closed"] = page.locator("[role=dialog][aria-label=Export]").count() == 0
+        k3["focus_returned"] = page.evaluate("() => { const a = document.activeElement; return !!a.closest('.stage-actions') && (a.getAttribute('aria-label') === 'Export' || a.textContent.trim() === 'Export') }")
+        notes["k3"] = k3
+    finally:
+        guard_mouse(page, False)
+        notes["pointer_events_in_keyboard_steps"] = page.evaluate("() => window.__ptr.slice()")
+
+    # the saved document against the fixture (hand-written; ids by position)
+    d = doc(sid)
+    tl = d["timeline"]
+    fr10 = -(-10 * fps["den"] * S // fps["num"])
+
+    def norm_item(i):
+        o = {"file": names_by_id[i["media_id"]], "start_us": i["start_us"], "in_us": i["in_us"], "out_us": i["out_us"],
+             "linked": bool(i.get("link"))}
+        if i.get("transition_in"):
+            o["transition_in"] = i["transition_in"]
+        if i.get("effects"):
+            o["effects"] = i["effects"]
+        tf = i.get("transform")
+        if tf and (tf.get("scale", 1) != 1 or tf.get("x", 0) != 0 or tf.get("y", 0) != 0 or tf.get("rotate", 0) != 0):
+            o["transform"] = tf
+        return o
+    got = []
+    for t in tl["tracks"]:
+        row = {"kind": t["kind"], "name": t["name"]}
+        if t["kind"] == "audio":
+            row["gain_db"] = t["gain_db"]
+        if t["kind"] == "caption":
+            row["cues"] = [[c["start_us"], c["end_us"], c["text"]] for c in t["cues"]]
+        else:
+            row["items"] = [norm_item(i) for i in sorted(t["items"], key=lambda i: i["start_us"])]
+        got.append(row)
+    clip = lambda s, i, o, **kw: {"file": "clean.mp4", "start_us": s * S, "in_us": i * S, "out_us": o * S, "linked": True, **kw}
+    expected = [
+        {"kind": "video", "name": "Video 1", "items": [
+            clip(0, 0, 5, effects=[{"op": "look", "params": {"preset": "bw"}}]),
+            clip(5, 5, 20),
+            clip(20, 2, 20, transition_in={"type": "fade", "duration_us": fr10},
+                 transform={"scale": 0.8, "x": 0.1, "y": 0.0, "rotate": 0})]},
+        {"kind": "audio", "name": "Dialogue", "gain_db": -3.0, "items": [
+            clip(0, 0, 5), clip(5, 5, 20), clip(20, 2, 20, transition_in={"type": "crossfade", "duration_us": fr10})]},
+        {"kind": "audio", "name": "Music", "gain_db": 0.0, "items": []},
+        {"kind": "caption", "name": "Captions", "cues": [[0, 2 * S, "Edited with keys"]]},
+    ]
+    notes["k2_saved"] = got
+    notes["k2_expected"] = expected
+    chk["K2_keyboard_only_no_pointer_events"] = notes["pointer_events_in_keyboard_steps"] == []
+    chk["K2_saved_document_equals_the_fixture"] = got == expected
+    chk["K2_ctrl_s_saved_a_new_revision"] = k2["revision"][1] > k2["revision"][0]
+    k3 = notes["k3"]
+    chk["K3_export_opened_by_keyboard_focus_on_the_format"] = k3["initial_focus"].startswith("SELECT:Format")
+    chk["K3_export_focus_order_and_trap"] = focus["Export manager"]["stops"] > 3 and not focus["Export manager"]["bad"]
+    chk["K3_render_ticked_with_space_and_confirm_focused"] = (k3["ticked"] is True and k3["confirm_focus"].startswith("Delete")
+                                                               and k3["confirm_focus_2"].startswith("Delete"))
+    chk["K3_cancel_keeps_the_render"] = k3["cancelled"]
+    chk["K3_escape_closes_and_focus_returns_to_export"] = k3["closed"] and k3["focus_returned"]
+
+    # ═══ K8 (continued): a failed render, a deleted file, a deleted sequence ═══
+    sname = "Keys only"
+    k8 = {"save": k2["save_said"], "render": k3["render_said"], "render_delete": k3["delete_said"]}
+    exp_dir = tmp / "data" / "media" / str(uid) / pid / "exports"
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["icacls", str(exp_dir), "/deny", "*S-1-1-0:(OI)(CI)(W,D)"], capture_output=True)
+    try:
+        page.locator(".stage-bar .stage-actions").get_by_role("button", name="Export", exact=True).click()
+        dlg = page.get_by_role("dialog", name="Export")
+        dlg.wait_for()
+        dlg.locator(".render-new select").first.select_option("mp4_h264")
+        n_live = len(live(page))
+        dlg.get_by_role("button", name="Render", exact=True).click()
+        page.wait_for_selector(".render-row[data-status='failed']", timeout=300000)
+        page.wait_for_timeout(1500)
+        k8["render_failed"] = said_since(page, n_live)
+        blocking += axe(page, "Export manager (render failed)", axe_r)
+        dlg.get_by_role("button", name="Close export").click()
+    finally:
+        subprocess.run(["icacls", str(exp_dir), "/remove:d", "*S-1-1-0"], capture_output=True)
+    # a file: tone_wav.wav, deleted permanently from the media bin
+    page.get_by_role("button", name="Select tone_wav.wav").click()
+    page.get_by_role("button", name="Delete selected…").click()
+    page.wait_for_selector("[role=dialog]")
+    page.get_by_role("button", name="Delete permanently").click()
+    n_live = len(live(page))
+    page.get_by_role("button", name="Yes, delete").click()
+    page.wait_for_function("() => document.querySelectorAll('.rail-list .thumb').length === 2", timeout=20000)
+    page.wait_for_timeout(1500)
+    k8["media_delete"] = said_since(page, n_live)
+    # a sequence: "Old cut"
+    old_sid, _ = new_seq("Old cut")
+    open_seq(old_sid)                                   # a sequence's actions show when it is the open one
+    page.get_by_role("button", name="Delete Old cut").click()
+    page.wait_for_selector("[role=alertdialog], [aria-modal=true]")
+    n_live = len(live(page))
+    page.get_by_role("button", name="Delete", exact=True).click()
+    page.wait_for_timeout(2000)
+    k8["sequence_delete"] = said_since(page, n_live)
+    page.screenshot(path=str(tmp / "after-sequence-delete.png"))
+    k8["after_delete_alerts"] = page.evaluate("() => [...document.querySelectorAll('[role=alert]')].filter((e) => e.offsetParent).map((e) => e.textContent.trim().slice(0, 160))")
+    k8["inserted_regions_not_counted"] = page.evaluate("() => window.__inserted.slice(-20)")
+    notes["k8"] = k8
+    has = lambda said, *words: any(all(w.lower() in s.lower() for w in words) for s in said)
+    chk["K8a_save_announced_naming_the_sequence"] = has(k8["save"], "saved", sname)
+    chk["K8b_render_start_announced_naming_the_render"] = has(k8["render"], "WAV", "render") and any(
+        w in " ".join(k8["render"]).lower() for w in ("start", "queued", "rendering"))
+    chk["K8c_render_done_announced_naming_the_render"] = has(k8["render"], "WAV", "done") or has(k8["render"], "WAV", "finished")
+    chk["K8c_render_failed_announced_naming_the_render"] = has(k8["render_failed"], "MP4", "failed")
+    chk["K8d_render_deletion_announced_naming_it"] = has(k8["render_delete"], "WAV", "deleted")
+    chk["K8d_media_deletion_announced_naming_it"] = has(k8["media_delete"], "tone_wav.wav", "deleted")
+    chk["K8d_sequence_deletion_announced_naming_it"] = has(k8["sequence_delete"], "Old cut", "deleted")
+    # K10 (clear errors): deleting the open sequence is a success, so it must not end on an error.
+    k8["requests_failed_after_delete"] = [e for e in results.get("http_errors", []) if old_sid in e[2]]
+    chk["K10_deleting_the_open_sequence_shows_no_error"] = not k8["after_delete_alerts"] and not k8["requests_failed_after_delete"]
+
+    # ═══ K6: every shortcut works when its condition holds and does nothing otherwise ═══
+    k6 = {"works": {}, "off_in_text_field": {}, "off_in_dialog": {}, "off_in_auto_edit_result": {}, "on_in_auto_edit_result": {}}
+    notes["k6"] = k6
+    sc_sid, fps = new_seq("Shortcuts", items=[("clean.mp4", 10), ("clean.mp4", 10)], caption=[(2 * S, 4 * S, "Caption one"),
+                                                                                          (4 * S + 200_000, 5 * S, "Caption two")])
+    frame = -(-fps["den"] * S // fps["num"])
+    open_seq(sc_sid)
+    T = lambda us: tc(us, fps)
+    clip = lambda cid: page.locator(f".tl-clip[data-clip={cid}]")
+    label = lambda cid: clip(cid).get_attribute("aria-label") or ""
+    count = lambda: page.locator(".tl-clip").count()
+
+    def ready(cid="c_v0", home=True):
+        """Focus on a clip, nothing selected, playhead at 0 (stopped)."""
+        if page.locator(".kbd-help").count():
+            page.keyboard.press("Escape")
+        clip(cid).focus(); page.keyboard.press("k"); page.keyboard.press("Escape")
+        if home:
+            page.keyboard.press("Home")
+        page.wait_for_timeout(150)
+
+    def select(cid):
+        clip(cid).focus(); page.keyboard.press("Escape"); page.keyboard.press("Enter"); page.wait_for_timeout(150)
+
+    def moving(ms=700):
+        a = snap()["tc"]; page.wait_for_timeout(ms); return snap()["tc"] != a
+
+    def undo_all(n):
+        for _ in range(n):
+            page.keyboard.press("Control+z")
+        page.wait_for_timeout(200)
+
+    W = k6["works"]
+    ready(); page.evaluate("() => document.activeElement.blur()")
+    page.keyboard.press(" "); W["Space"] = moving(); page.keyboard.press(" "); page.wait_for_timeout(200); W["Space"] = W["Space"] and not moving(400)
+    ready(); page.keyboard.press("l"); W["L"] = moving()
+    page.keyboard.press("k"); page.wait_for_timeout(200); W["K"] = not moving(400)
+    page.keyboard.press("End"); page.keyboard.press("j"); a = snap()["tc"]; page.wait_for_timeout(700); W["J"] = snap()["tc"] < a
+    page.keyboard.press("k"); page.keyboard.press("Home"); page.keyboard.down("k"); page.keyboard.press("l"); page.keyboard.up("k")
+    st1 = snap()["tc"]; page.keyboard.down("k"); page.keyboard.press("j"); page.keyboard.up("k")
+    W["K held + L / J steps one frame"] = st1 == T(frame) and snap()["tc"] == T(0)
+    ready(); page.keyboard.press("ArrowRight"); r1 = snap()["tc"]; page.keyboard.press("ArrowLeft")
+    W["→ / ←"] = r1 == T(frame) and snap()["tc"] == T(0)
+    page.keyboard.press("Shift+ArrowRight"); r1 = snap()["tc"]; page.keyboard.press("Shift+ArrowLeft")
+    W["Shift+→ / Shift+←"] = r1 == T(S) and snap()["tc"] == T(0)
+    page.keyboard.press("End"); r1 = snap()["tc"]; page.keyboard.press("Home")
+    W["End / Home"] = r1 == T(20 * S) and snap()["tc"] == T(0)
+    select("c_v1")
+    for key, want in ((".", 10 * S + frame), (",", 10 * S), (">", 11 * S), ("<", 10 * S)):
+        page.keyboard.press(key); page.wait_for_timeout(150)
+        W[f"nudge {key}"] = f"{T(want)} to " in label("c_v1")
+    ready(); page.keyboard.press("Escape")
+    for _ in range(5):
+        page.keyboard.press("Shift+ArrowRight")
+    n0 = count(); page.keyboard.press("s"); page.wait_for_timeout(300); W["S"] = count() == n0 + 2; undo_all(1)
+    page.locator(".tl-cue[data-cue=q_0]").focus(); page.keyboard.press("Escape"); page.keyboard.press("Enter"); page.keyboard.press("e")
+    page.wait_for_timeout(500)
+    W["E"] = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === 'Caption 1 text'") and \
+        page.get_by_role("tab", name="Captions").get_attribute("aria-selected") == "true"
+    for key in ("Delete", "Backspace"):
+        select("c_v1"); n0 = count(); page.keyboard.press(key); page.wait_for_timeout(300)
+        W[key] = count() == n0 - 2 and f"{T(0)} to {T(10 * S)}" in label("c_v0"); undo_all(1)
+    for key in ("Shift+Delete", "Shift+Backspace"):
+        select("c_v0"); page.keyboard.press(key); page.wait_for_timeout(300)
+        W[key] = clip("c_v0").count() == 0 and f"{T(0)} to {T(10 * S)}" in label("c_v1"); undo_all(1)
+    page.wait_for_timeout(300)
+    for redo in ("Control+Shift+z", "Control+y"):
+        select("c_v1"); page.keyboard.press("."); page.wait_for_timeout(150)
+        page.keyboard.press("Control+z"); page.wait_for_timeout(150); u = f"{T(10 * S)} to " in label("c_v1")
+        page.keyboard.press(redo); page.wait_for_timeout(150); r = f"{T(10 * S + frame)} to " in label("c_v1")
+        W["Ctrl+Z"] = W.get("Ctrl+Z", True) and u
+        W[redo.replace("Control", "Ctrl")] = r
+        undo_all(1)
+    ready(); page.keyboard.press("Control+a"); page.wait_for_timeout(300)
+    W["Ctrl+A"] = len(snap()["sel"]) == 6                               # 4 clips and 2 captions
+    ready()
+    seen = []
+    for key in ("Control+ArrowRight", "Control+ArrowLeft", "Control+ArrowDown", "Control+ArrowUp"):
+        page.keyboard.press(key); page.wait_for_timeout(100)
+        seen.append(page.evaluate("() => document.activeElement?.dataset?.clip ?? null"))
+    W["Ctrl+→ ← ↓ ↑ (focus)"] = seen == ["c_v1", "c_v0", "c_a0", "c_v0"] and snap()["sel"] == []
+    ready(); page.keyboard.press("Enter"); s1 = snap()["sel"]; page.keyboard.press("Enter"); s2 = snap()["sel"]
+    W["Enter"] = s1 == ["c_a0", "c_v0"] or s1 == ["c_v0"]
+    W["Enter"] = W["Enter"] and s2 == []
+    page.keyboard.press(" "); s3 = snap()["sel"]; page.keyboard.press(" ")
+    W["Space on a focused clip selects, never plays"] = bool(s3) and not moving(400)
+    select("c_v0"); page.keyboard.press("Escape"); W["Escape"] = snap()["sel"] == []
+    for key, bigger in (("=", True), ("+", True), ("-", False)):
+        w0 = snap()["width"]; page.keyboard.press(key); page.wait_for_timeout(300); w1 = snap()["width"]
+        W[key] = (w1 > w0) if bigger else (w1 < w0)
+    page.keyboard.press("-")
+    page.keyboard.press("?"); page.wait_for_timeout(300); h = snap()["help"]; page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    W["?"] = h and not snap()["help"]
+    select("c_v1"); page.keyboard.press("."); page.wait_for_timeout(200)
+    r0 = doc(sc_sid)["sequence"]["revision"]; page.keyboard.press("Control+s"); wait_saved(); page.wait_for_timeout(800)
+    W["Ctrl+S"] = doc(sc_sid)["sequence"]["revision"] > r0
+    page.keyboard.press(","); page.wait_for_timeout(200); page.keyboard.press("Control+s"); wait_saved(); page.wait_for_timeout(500)
+
+    # every binding of the key map, from keymap.ts (the guide's source)
+    BINDINGS = [" ", "l", "k", "j", "ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight", "Home", "End", ",", ".",
+                "<", ">", "s", "e", "Delete", "Backspace", "Shift+Delete", "Shift+Backspace", "Control+z", "Control+Shift+z",
+                "Control+y", "Control+a", "Control+ArrowLeft", "Control+ArrowRight", "Control+ArrowUp", "Control+ArrowDown",
+                "Enter", "Escape", "=", "+", "-", "?", "Control+s"]
+    k6["bindings"] = BINDINGS
+    # The keys tested are the guide's keys: tests/fixtures/e2e/m6_keyboard_help.json is the guide as the user sees it
+    # (phase3_m6_keyboard_a11y compares the two) and vitest checks it against keymap.ts.
+    LABEL = {"Space": " ", "L": "l", "K": "k", "J": "j", "←": "ArrowLeft", "→": "ArrowRight", "Shift+←": "Shift+ArrowLeft",
+             "Shift+→": "Shift+ArrowRight", "Home": "Home", "End": "End", ",": ",", ".": ".", "Shift+, (<)": "<",
+             "Shift+. (>)": ">", "S": "s", "E": "e", "Delete": "Delete", "Backspace": "Backspace", "Shift+Delete": "Shift+Delete",
+             "Shift+Backspace": "Shift+Backspace", "Ctrl+Z": "Control+z", "Ctrl+Shift+Z": "Control+Shift+z", "Ctrl+Y": "Control+y",
+             "Ctrl+A": "Control+a", "Ctrl+←": "Control+ArrowLeft", "Ctrl+→": "Control+ArrowRight", "Ctrl+↑": "Control+ArrowUp",
+             "Ctrl+↓": "Control+ArrowDown", "Enter": "Enter", "Escape": "Escape", "=": "=", "+": "+", "−": "-", "?": "?",
+             "Ctrl+S": "Control+s"}
+    guide = json.loads((ROOT / "tests" / "fixtures" / "e2e" / "m6_keyboard_help.json").read_text(encoding="utf-8"))
+    guide_keys = [k for g in guide["groups"] for r in g["rows"] if not r["mouse"] for k in r["keys"]]
+    guide_gestures = [k for g in guide["groups"] for r in g["rows"] if r["mouse"] for k in r["keys"]]
+    k6["guide_keys_not_tested"] = [k for k in guide_keys if LABEL.get(k) not in BINDINGS]
+    k6["tested_keys_not_in_guide"] = [b for b in BINDINGS if b not in {LABEL.get(k) for k in guide_keys}]
+    k6["guide_gestures"] = guide_gestures
+
+    def editor_state():
+        s = snap()
+        return {k: s[k] for k in ("tc", "items", "sel", "width", "help", "playing")}
+
+    # off while typing in a text, number or time field (the clip's "Start on the timeline" field)
+    rev0 = doc(sc_sid)["sequence"]["revision"]
+    page.get_by_role("tab", name="Inspector").click(); page.wait_for_timeout(200)
+    for key in BINDINGS:
+        select("c_v1")
+        field = page.locator(".clip-inspector label.ci-field:has(> span:text-is('Start on the timeline')) input")
+        field.focus()
+        before = editor_state()
+        page.keyboard.press(key); page.wait_for_timeout(350)
+        after = editor_state()
+        k6["off_in_text_field"][key] = {"unchanged": after == before, "diff": None if after == before else
+                                        {k: [before[k], after[k]] for k in before if before[k] != after[k]}}
+        field.focus(); page.keyboard.press("Escape"); page.wait_for_timeout(100)
+    page.wait_for_timeout(2500)
+    k6["no_save_from_the_field"] = doc(sc_sid)["sequence"]["revision"] == rev0
+    # off while a dialog is open (the shortcut guide)
+    for key in BINDINGS:
+        ready()
+        page.keyboard.press("?"); page.wait_for_selector(".kbd-help")
+        before = editor_state()
+        page.keyboard.press(key); page.wait_for_timeout(350)
+        after = editor_state()
+        before.pop("help"); after.pop("help")
+        k6["off_in_dialog"][key] = {"unchanged": after == before, "diff": None if after == before else
+                                    {k: [before[k], after[k]] for k in before if before[k] != after[k]}}
+        if page.locator(".kbd-help").count():
+            page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    page.wait_for_timeout(2500)
+    k6["no_save_from_the_dialog"] = doc(sc_sid)["sequence"]["revision"] == rev0
+
+    # read-only while an Auto Edit result is shown: only playback, the playhead, zoom and the guide
+    q_sid, _ = new_seq("Quiet", items=[("long_silence.mp4" if "long_silence.mp4" in mid else next(n for n in mid if n.startswith("long_silence")), 20)])
+    open_seq(q_sid)
+    page.get_by_role("tab", name="Auto Edit").click()
+    page.get_by_role("button", name="Plan").click()
+    page.wait_for_selector("text=Show result", timeout=300000)
+    page.get_by_role("button", name="Show result").click()
+    page.wait_for_selector(".ae-preview", timeout=30000)
+    page.wait_for_timeout(500)
+    blocking += axe(page, "Auto Edit result shown (read-only timeline)", axe_r)
+    ALLOWED = {" ", "l", "k", "j", "ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight", "Home", "End", "=", "+", "-", "?"}
+    for key in BINDINGS:
+        page.locator(".tl-clip").first.focus(); page.keyboard.press("k"); page.keyboard.press("Escape")
+        page.keyboard.press("End")
+        for _ in range(3):
+            page.keyboard.press("Shift+ArrowLeft")                      # the playhead in the middle, stopped
+        page.wait_for_timeout(150)
+        if key in ALLOWED:
+            page.evaluate("() => document.activeElement.blur()")       # the page itself has the focus
+            if key == "k":
+                page.keyboard.press("l"); page.wait_for_timeout(300)
+            before = editor_state()
+            page.keyboard.press(key)
+            if key in (" ", "l", "j"):
+                a = snap()["tc"]; page.wait_for_timeout(700); after = editor_state(); works = after["tc"] != a
+            elif key == "k":
+                page.wait_for_timeout(200); works = not moving(400); after = editor_state()
+            else:
+                page.wait_for_timeout(300); after = editor_state(); works = after != before
+            k6["on_in_auto_edit_result"][key] = works
+            if page.locator(".kbd-help").count():
+                page.keyboard.press("Escape")
+            page.keyboard.press("k")
+        else:
+            before = editor_state()
+            page.keyboard.press(key); page.wait_for_timeout(400)
+            after = editor_state()
+            k6["off_in_auto_edit_result"][key] = {"unchanged": after["items"] == before["items"] and after["sel"] == before["sel"],
+                                                  "diff": None if after == before else {k: [before[k], after[k]] for k in before if before[k] != after[k]}}
+    page.keyboard.press("k")
+    page.locator(".ae-actions").get_by_role("button", name="Back to plan").click()
+    # the Auto Edit apply confirmation (a dialog of the editor)
+    page.get_by_role("button", name="Apply…").click()
+    page.wait_for_selector("[role=alertdialog]")
+    blocking += axe(page, "dialog: Apply Auto Edit", axe_r)
+    names["dialog: Apply Auto Edit"] = names_check(page, cdp)
+    focus["dialog: Apply Auto Edit"] = focus_walk(page, within="[role=alertdialog]")
+    page.keyboard.press("Escape")
+
+    def ok_all(d):
+        return all((v["unchanged"] if isinstance(v, dict) else v) for v in d.values())
+    chk["K6_every_guide_key_is_tested"] = not k6["guide_keys_not_tested"] and not k6["tested_keys_not_in_guide"]
+    chk["K6_every_shortcut_works_when_its_condition_holds"] = all(W.values()) and len(W) >= 30
+    chk["K6_no_shortcut_acts_while_typing_in_a_field"] = ok_all(k6["off_in_text_field"]) and k6["no_save_from_the_field"]
+    chk["K6_no_shortcut_acts_while_a_dialog_is_open"] = ok_all(k6["off_in_dialog"]) and k6["no_save_from_the_dialog"]
+    chk["K6_auto_edit_result_is_read_only_except_playback_playhead_zoom_guide"] = (
+        ok_all(k6["off_in_auto_edit_result"]) and all(k6["on_in_auto_edit_result"].get(k) for k in ALLOWED))
+
+    # ═══ K12: a locked track refuses a drag, a trim, a keyboard nudge and an Auto Edit plan, with the reason ═══
+    k12 = {}
+    notes["k12"] = k12
+    lk_sid, _ = new_seq("Locked", items=[(next(n for n in mid if n.startswith("long_silence")), 10), ("clean.mp4", 10)],
+                        locked=("t_v1", "t_a1"))
+    open_seq(lk_sid)
+    base = doc(lk_sid)
+    reason = lambda: page.evaluate("""() => [...document.querySelectorAll('.tl-banner, [role=alert], .form-error')]
+        .filter((e) => e.offsetParent !== null && /locked/i.test(e.textContent)).map((e) => e.textContent.trim().slice(0, 160))""")
+    MOVE_REASON = "is locked: its clips cannot be moved or trimmed"
+    bb = clip("c_v1").bounding_box()
+    page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); page.mouse.down()
+    for i in range(1, 9):
+        page.mouse.move(bb["x"] + bb["width"] / 2 + 15 * i, bb["y"] + bb["height"] / 2); page.wait_for_timeout(20)
+    k12["drag_reason"] = reason()
+    page.mouse.up(); page.wait_for_timeout(300)
+    open_seq(lk_sid)                                                   # a fresh page: no reason left from the last step
+    bb = clip("c_v1").bounding_box()
+    page.mouse.move(bb["x"] + bb["width"] - 2, bb["y"] + bb["height"] / 2); page.mouse.down()
+    for i in range(1, 9):
+        page.mouse.move(bb["x"] + bb["width"] - 2 - 10 * i, bb["y"] + bb["height"] / 2); page.wait_for_timeout(20)
+    k12["trim_reason"] = reason()
+    k12["trim_cursor_zone"] = page.evaluate("() => document.querySelector('.tl-clip[data-clip=c_v1]')?.style.cursor || getComputedStyle(document.querySelector('.tl-clip[data-clip=c_v1]')).cursor")
+    page.mouse.up(); page.wait_for_timeout(300)
+    open_seq(lk_sid)
+    select("c_v1"); page.keyboard.press("."); page.wait_for_timeout(300)
+    k12["nudge_reason"] = reason()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(1500)
+    k12["unchanged_after_pointer_and_keys"] = doc(lk_sid)["timeline"] == base["timeline"]
+    open_seq(lk_sid)
+    page.get_by_role("tab", name="Auto Edit").click()
+    page.get_by_role("button", name="Plan").click()
+    t_end = time.time() + 300
+    while time.time() < t_end:                                         # the plan job ends (failed: the tracks are locked)
+        jobs = page.request.get(f"{BASE}/api/v2/sequences/{lk_sid}/plans").json().get("jobs", [])
+        if jobs and all(j["status"] in ("completed", "failed", "cancelled", "interrupted") for j in jobs):
+            break
+        page.wait_for_timeout(500)
+    page.wait_for_timeout(1500)
+    k12["plan_jobs"] = [{k: j.get(k) for k in ("status", "error")} for j in jobs]
+    k12["auto_edit_reason"] = reason()
+    page.screenshot(path=str(tmp / "k12-auto-edit.png"))
+    after = doc(lk_sid)
+    k12["unchanged_after_plan"] = after["timeline"] == base["timeline"] and after["sequence"]["revision"] == base["sequence"]["revision"]
+    k12["plans"] = page.request.get(f"{BASE}/api/v2/sequences/{lk_sid}/plans").json().get("plans")
+    chk["K12_locked_track_refuses_a_drag_with_a_visible_reason"] = any(MOVE_REASON in r for r in k12["drag_reason"])
+    chk["K12_locked_track_refuses_a_trim_with_a_visible_reason"] = any(MOVE_REASON in r for r in k12["trim_reason"])
+    chk["K12_locked_track_refuses_a_keyboard_nudge_with_a_visible_reason"] = any("Video 1" in r and "locked" in r for r in k12["nudge_reason"])
+    chk["K12_locked_track_refuses_an_auto_edit_plan_with_a_visible_reason"] = bool(k12["auto_edit_reason"]) and k12["plans"] == []
+    chk["K12_nothing_changed"] = k12["unchanged_after_pointer_and_keys"] and k12["unchanged_after_plan"]
+
+    # ═══ K11 (new part): marquee, Ctrl+Shift marquee, Shift+click and Ctrl+click ═══
+    k11 = {}
+    notes["k11"] = k11
+    open_seq(sc_sid)
+    page.keyboard.press("Escape")
+    lane = page.locator(".tl-lane[data-track=t_v1]")
+    lb = lane.bounding_box()
+    c0, c1 = clip("c_v0").bounding_box(), clip("c_v1").bounding_box()
+    music = page.locator(".tl-lane[data-track=t_a2]").bounding_box()
+    # Shift+drag from an empty part of the Music track up across V1 and Dialogue, over the first clip only
+    page.keyboard.down("Shift")
+    page.mouse.move(c0["x"] + 5, music["y"] + music["height"] / 2); page.mouse.down()
+    page.mouse.move(c0["x"] + c0["width"] / 2, lb["y"] + 3, steps=8); page.mouse.up()
+    page.keyboard.up("Shift"); page.wait_for_timeout(200)
+    k11["marquee"] = snap()["sel"]
+    page.keyboard.down("Control"); page.keyboard.down("Shift")
+    page.mouse.move(c1["x"] + 5, music["y"] + music["height"] / 2); page.mouse.down()
+    page.mouse.move(c1["x"] + c1["width"] / 2, lb["y"] + 3, steps=8); page.mouse.up()
+    page.keyboard.up("Shift"); page.keyboard.up("Control"); page.wait_for_timeout(200)
+    k11["ctrl_shift_marquee_adds"] = snap()["sel"]
+    page.keyboard.press("Escape")
+    clip("c_v0").click(position={"x": 30, "y": 10}); page.wait_for_timeout(100)
+    clip("c_v1").click(position={"x": 30, "y": 10}, modifiers=["Shift"]); page.wait_for_timeout(100)
+    k11["shift_click_adds"] = snap()["sel"]
+    clip("c_v0").click(position={"x": 30, "y": 10}, modifiers=["Control"]); page.wait_for_timeout(100)
+    k11["ctrl_click_removes"] = snap()["sel"]
+    page.keyboard.press("Escape")
+    chk["K11_marquee_selects_the_clips_in_the_box"] = set(k11["marquee"]) == {"c_v0", "c_a0"}
+    chk["K11_ctrl_shift_marquee_adds_to_the_selection"] = set(k11["ctrl_shift_marquee_adds"]) == {"c_v0", "c_a0", "c_v1", "c_a1"}
+    chk["K11_shift_click_adds_and_ctrl_click_removes"] = (set(k11["shift_click_adds"]) >= {"c_v0", "c_v1"}
+                                                          and "c_v0" not in k11["ctrl_click_removes"] and "c_v1" in k11["ctrl_click_removes"])
+
+    # ═══ K6 (continued): the guide's mouse and trackpad gestures ═══
+    G = {}
+    k6["gestures"] = G
+    open_seq(sc_sid)
+    page.keyboard.press("Escape")
+    G["Shift+drag"] = chk["K11_marquee_selects_the_clips_in_the_box"]
+    G["Ctrl+Shift+drag"] = chk["K11_ctrl_shift_marquee_adds_to_the_selection"]
+    G["Shift+click or Ctrl+click"] = chk["K11_shift_click_adds_and_ctrl_click_removes"]
+    lab0, tc0 = label("c_v1"), snap()["tc"]
+    bb = clip("c_v1").bounding_box()
+    page.keyboard.down("Alt")
+    page.mouse.move(bb["x"] + 40, bb["y"] + bb["height"] / 2); page.mouse.down()
+    page.mouse.move(bb["x"] + 140, bb["y"] + bb["height"] / 2, steps=8); page.mouse.up()
+    page.keyboard.up("Alt"); page.wait_for_timeout(300)
+    G["Alt+drag on a clip"] = snap()["tc"] != tc0 and label("c_v1") == lab0
+    page.locator(".tl-cue[data-cue=q_0]").dblclick(); page.wait_for_timeout(500)
+    G["Double-click a caption"] = page.evaluate("() => document.activeElement?.getAttribute('aria-label') === 'Caption 1 text'") and \
+        page.get_by_role("tab", name="Captions").get_attribute("aria-selected") == "true"
+    lane_box = page.locator(".tl-lane[data-track=t_v1]").bounding_box()
+    page.mouse.move(lane_box["x"] + 200, lane_box["y"] + lane_box["height"] / 2)
+    w0 = snap()["width"]
+    page.keyboard.down("Control"); page.mouse.wheel(0, -300); page.keyboard.up("Control"); page.wait_for_timeout(400)
+    G["Ctrl+mouse wheel"] = snap()["width"] > w0
+    scroller = """() => { let e = document.querySelector('.tl-lane'); while (e && !(e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX))) e = e.parentElement; return e ? e.scrollLeft : null }"""
+    for _ in range(4):
+        page.keyboard.down("Control"); page.mouse.wheel(0, -300); page.keyboard.up("Control"); page.wait_for_timeout(150)
+    x0 = page.evaluate(scroller)
+    page.keyboard.down("Shift"); page.mouse.wheel(0, 400); page.keyboard.up("Shift"); page.wait_for_timeout(400)
+    G["Shift+mouse wheel"] = x0 is not None and page.evaluate(scroller) != x0
+    # caption groups: a 30-minute caption-only sequence at the lowest zoom (as phase3_m6_caption_lowzoom), where three
+    # touching 0.2 s captions at 100 s are too close to tell apart and are drawn as one group
+    g_sid, _ = new_seq("Groups", caption=[(100 * S, 100 * S + 200_000, "One"), (100 * S + 200_000, 100 * S + 400_000, "Two"),
+                                          (100 * S + 400_000, 100 * S + 600_000, "Three"), (1798 * S, 1800 * S, "End")])
+    open_seq(g_sid)
+    cover = """() => { const e = document.querySelector('[data-cue-cluster~=q_0]') || document.querySelector('.tl-cue[data-cue=q_0]')
+                       return e ? Math.round(e.getBoundingClientRect().width * 10) / 10 : null }"""
+
+    def lowest_zoom():
+        page.evaluate("() => document.activeElement && document.activeElement.blur()")
+        for _ in range(25):
+            page.keyboard.press("-")
+        page.wait_for_timeout(500)
+    lowest_zoom()
+    k6["caption_group_shown"] = page.locator("[data-cue-cluster~=q_0]").count() == 1
+    w0 = page.evaluate(cover)
+    if k6["caption_group_shown"]:
+        page.locator("[data-cue-cluster~=q_0]").click(); page.wait_for_timeout(500)
+        by_click = page.evaluate(cover) > w0
+        lowest_zoom()
+        w0 = page.evaluate(cover)
+        page.locator("[data-cue-cluster~=q_0]").focus(); page.keyboard.press("Enter"); page.wait_for_timeout(500)
+        by_enter = page.evaluate(cover) > w0
+        k6["caption_group"] = {"by_click": by_click, "by_enter": by_enter}
+        G["Click a caption group (or Enter on it)"] = by_click and by_enter
+    else:
+        G["Click a caption group (or Enter on it)"] = False
+    chk["K6_every_guide_gesture_works"] = set(G) == set(guide_gestures) and all(G.values())
+
+    # ═══ K4, K5, K7 on the editor's M7 controls and dialogs ═══
+    open_seq(sc_sid)
+    select("c_v1")
+    page.get_by_role("tab", name="Inspector").click(); page.wait_for_timeout(300)
+    blocking += axe(page, "M7 transition inspector and picture controls (clip selected)", axe_r)
+    names["M7 clip inspector"] = names_check(page, cdp)
+    page.locator(".tl-clip[data-clip=c_v0]").focus()
+    page.keyboard.press("?"); page.wait_for_selector(".kbd-help"); page.wait_for_timeout(300)
+    focus["dialog: Keyboard shortcuts"] = focus_walk(page, within="[aria-modal=true]")
+    page.keyboard.press("Escape")
+    for state, opener, within in (
+            ("dialog: New sequence", lambda: page.get_by_role("button", name="New", exact=True).click(), "[role=dialog]"),
+            ("dialog: Rename sequence", lambda: page.get_by_role("button", name="Rename Shortcuts").click(), "[role=dialog]"),
+            ("dialog: Delete sequence", lambda: page.get_by_role("button", name="Delete Shortcuts").click(), "[role=alertdialog], [role=dialog]"),
+            ("dialog: Delete file", lambda: (page.get_by_role("button", name="Select clean.mp4").click(),
+                                             page.get_by_role("button", name="Delete selected…").click()), "[role=dialog]")):
+        opener()
+        page.wait_for_selector(within, timeout=10000); page.wait_for_timeout(300)
+        blocking += axe(page, state, axe_r)
+        names[state] = names_check(page, cdp)
+        focus[state] = focus_walk(page, within=within)
+        page.keyboard.press("Escape"); page.wait_for_timeout(300)
+    editor_focus = {k: v for k, v in focus.items()}
+    chk["K4_focus_ring_at_every_tab_stop_of_the_editor_dialogs_and_export"] = all(v["stops"] > 0 and not v["bad"] for v in editor_focus.values())
+    chk["K5_every_control_of_the_editor_states_has_a_name"] = all(not v["missing_name"] and not v["icon_only_without_aria_label"]
+                                                                  for v in names.values())
+    chk["K7_axe_no_serious_or_critical_on_the_editor_and_m7_states"] = not blocking
+
+    results["axe"] = axe_r
+    results["axe_blocking"] = blocking
+    results["notes"]["focus"] = focus
+    results["notes"]["names"] = names
+    browser.close()
+
+
+PARTS = {"pages": part_pages, "editor": part_editor}
 
 
 def main() -> int:

@@ -1,0 +1,1049 @@
+{
+  "part": "editor",
+  "commit": "3aad2a6",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)",
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+  ],
+  "checks": {
+    "K2_keyboard_only_no_pointer_events": true,
+    "K2_saved_document_equals_the_fixture": true,
+    "K2_ctrl_s_saved_a_new_revision": true,
+    "K3_export_opened_by_keyboard_focus_on_the_format": false,
+    "K3_export_focus_order_and_trap": false,
+    "K3_render_ticked_with_space_and_confirm_focused": true,
+    "K3_cancel_keeps_the_render": true,
+    "K3_escape_closes_and_focus_returns_to_export": true,
+    "K8a_save_announced_naming_the_sequence": false,
+    "K8b_render_start_announced_naming_the_render": false,
+    "K8c_render_done_announced_naming_the_render": false,
+    "K8c_render_failed_announced_naming_the_render": false,
+    "K8d_render_deletion_announced_naming_it": false,
+    "K8d_media_deletion_announced_naming_it": false,
+    "K8d_sequence_deletion_announced_naming_it": false,
+    "K10_deleting_the_open_sequence_shows_no_error": false,
+    "K6_every_guide_key_is_tested": true,
+    "K6_every_shortcut_works_when_its_condition_holds": true,
+    "K6_no_shortcut_acts_while_typing_in_a_field": true,
+    "K6_no_shortcut_acts_while_a_dialog_is_open": true,
+    "K6_auto_edit_result_is_read_only_except_playback_playhead_zoom_guide": true,
+    "K12_locked_track_refuses_a_drag_with_a_visible_reason": true,
+    "K12_locked_track_refuses_a_trim_with_a_visible_reason": true,
+    "K12_locked_track_refuses_a_keyboard_nudge_with_a_visible_reason": true,
+    "K12_locked_track_refuses_an_auto_edit_plan_with_a_visible_reason": true,
+    "K12_nothing_changed": true,
+    "K11_marquee_selects_the_clips_in_the_box": true,
+    "K11_ctrl_shift_marquee_adds_to_the_selection": true,
+    "K11_shift_click_adds_and_ctrl_click_removes": true,
+    "K6_every_guide_gesture_works": true,
+    "K4_focus_ring_at_every_tab_stop_of_the_editor_dialogs_and_export": false,
+    "K5_every_control_of_the_editor_states_has_a_name": true,
+    "K7_axe_no_serious_or_critical_on_the_editor_and_m7_states": true
+  },
+  "notes": {
+    "focus": {
+      "Export manager": {
+        "stops": 8,
+        "bad": [
+          {
+            "name": "MP4 (H.264 + AAC)MP4 (H.265 + AAC)WebM (",
+            "tag": "SELECT",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          },
+          {
+            "name": "High (larger file)StandardSmall (smaller",
+            "tag": "SELECT",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          },
+          {
+            "name": "Same as the sequence2160p1080p720p480p",
+            "tag": "SELECT",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          },
+          {
+            "name": "Burned into the pictureAs a subtitle tra",
+            "tag": "SELECT",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          },
+          {
+            "name": "As set in the mixOff (no normalisation)−",
+            "tag": "SELECT",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          },
+          {
+            "name": "Render",
+            "tag": "BUTTON",
+            "carrier": null,
+            "ring": true,
+            "inset": false,
+            "ext": 4,
+            "cut": [
+              "em-new"
+            ],
+            "visible": true,
+            "shown": true,
+            "opacity": 1
+          }
+        ]
+      },
+      "dialog: Apply Auto Edit": {
+        "stops": 2,
+        "bad": []
+      },
+      "dialog: Keyboard shortcuts": {
+        "stops": 2,
+        "bad": []
+      },
+      "dialog: New sequence": {
+        "stops": 4,
+        "bad": []
+      },
+      "dialog: Rename sequence": {
+        "stops": 3,
+        "bad": []
+      },
+      "dialog: Delete sequence": {
+        "stops": 2,
+        "bad": []
+      },
+      "dialog: Delete file": {
+        "stops": 2,
+        "bad": []
+      }
+    },
+    "names": {
+      "Export manager (form)": {
+        "interactive": 125,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Export manager (render done)": {
+        "interactive": 115,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Export manager (delete confirmation)": {
+        "interactive": 117,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Apply Auto Edit": {
+        "interactive": 93,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "M7 clip inspector": {
+        "interactive": 139,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: New sequence": {
+        "interactive": 153,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Rename sequence": {
+        "interactive": 145,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Delete sequence": {
+        "interactive": 144,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Delete file": {
+        "interactive": 145,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      }
+    },
+    "k2": {
+      "gain_text": "-3.0 decibels",
+      "revision": [
+        1,
+        2
+      ],
+      "save_said": [
+        "Saving…",
+        "Saved · rev 2",
+        "Saved, revision 2",
+        "Playhead 0:00:00:00"
+      ]
+    },
+    "k3": {
+      "initial_focus": "BUTTON:",
+      "order": [],
+      "render_said": [
+        "Starting",
+        "Rendering — Reading the files",
+        "Rendering — Mixing the audio",
+        "Rendering — Writing the file",
+        "Rendering — Checking the output",
+        "Rendering — Checking output",
+        "Done"
+      ],
+      "ticked": true,
+      "confirm_focus": "Delete permanently",
+      "cancelled": true,
+      "confirm_focus_2": "Delete permanently",
+      "delete_said": [],
+      "closed": true,
+      "focus_returned": true
+    },
+    "pointer_events_in_keyboard_steps": [],
+    "k2_saved": [
+      {
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "file": "clean.mp4",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true,
+            "effects": [
+              {
+                "op": "look",
+                "params": {
+                  "preset": "bw"
+                }
+              }
+            ]
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 5000000,
+            "in_us": 5000000,
+            "out_us": 20000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 20000000,
+            "in_us": 2000000,
+            "out_us": 20000000,
+            "linked": true,
+            "transition_in": {
+              "duration_us": 333334,
+              "type": "fade"
+            },
+            "transform": {
+              "rotate": 0,
+              "scale": 0.8,
+              "x": 0.1,
+              "y": 0.0
+            }
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "name": "Dialogue",
+        "gain_db": -3.0,
+        "items": [
+          {
+            "file": "clean.mp4",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 5000000,
+            "in_us": 5000000,
+            "out_us": 20000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 20000000,
+            "in_us": 2000000,
+            "out_us": 20000000,
+            "linked": true,
+            "transition_in": {
+              "duration_us": 333334,
+              "type": "crossfade"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "name": "Music",
+        "gain_db": 0.0,
+        "items": []
+      },
+      {
+        "kind": "caption",
+        "name": "Captions",
+        "cues": [
+          [
+            0,
+            2000000,
+            "Edited with keys"
+          ]
+        ]
+      }
+    ],
+    "k2_expected": [
+      {
+        "kind": "video",
+        "name": "Video 1",
+        "items": [
+          {
+            "file": "clean.mp4",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true,
+            "effects": [
+              {
+                "op": "look",
+                "params": {
+                  "preset": "bw"
+                }
+              }
+            ]
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 5000000,
+            "in_us": 5000000,
+            "out_us": 20000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 20000000,
+            "in_us": 2000000,
+            "out_us": 20000000,
+            "linked": true,
+            "transition_in": {
+              "type": "fade",
+              "duration_us": 333334
+            },
+            "transform": {
+              "scale": 0.8,
+              "x": 0.1,
+              "y": 0.0,
+              "rotate": 0
+            }
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "name": "Dialogue",
+        "gain_db": -3.0,
+        "items": [
+          {
+            "file": "clean.mp4",
+            "start_us": 0,
+            "in_us": 0,
+            "out_us": 5000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 5000000,
+            "in_us": 5000000,
+            "out_us": 20000000,
+            "linked": true
+          },
+          {
+            "file": "clean.mp4",
+            "start_us": 20000000,
+            "in_us": 2000000,
+            "out_us": 20000000,
+            "linked": true,
+            "transition_in": {
+              "type": "crossfade",
+              "duration_us": 333334
+            }
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "name": "Music",
+        "gain_db": 0.0,
+        "items": []
+      },
+      {
+        "kind": "caption",
+        "name": "Captions",
+        "cues": [
+          [
+            0,
+            2000000,
+            "Edited with keys"
+          ]
+        ]
+      }
+    ],
+    "k8": {
+      "save": [
+        "Saving…",
+        "Saved · rev 2",
+        "Saved, revision 2",
+        "Playhead 0:00:00:00"
+      ],
+      "render": [
+        "Starting",
+        "Rendering — Reading the files",
+        "Rendering — Mixing the audio",
+        "Rendering — Writing the file",
+        "Rendering — Checking the output",
+        "Rendering — Checking output",
+        "Done"
+      ],
+      "render_delete": [],
+      "render_failed": [
+        "Starting",
+        "Rendering — Starting",
+        "Rendering — Reading the files",
+        "Rendering — Rendering segment 1 of 1",
+        "Rendering — Audio mix: reused",
+        "Rendering — Writing the file",
+        "Rendering — Checking the output",
+        "Rendering — Checking output",
+        "Failed"
+      ],
+      "media_delete": [],
+      "sequence_delete": [],
+      "after_delete_alerts": [
+        "Something went wrongSequence not found. Try again"
+      ],
+      "inserted_regions_not_counted": [
+        [
+          66,
+          "Something went wrongSequence not found. Try again"
+        ]
+      ],
+      "requests_failed_after_delete": [
+        [
+          404,
+          "GET",
+          "http://127.0.0.1:5091/api/v2/sequences/e07c03f49e7d4ae78e4759d5b9c42095"
+        ],
+        [
+          404,
+          "GET",
+          "http://127.0.0.1:5091/api/v2/sequences/e07c03f49e7d4ae78e4759d5b9c42095/plans"
+        ]
+      ]
+    },
+    "k6": {
+      "works": {
+        "Space": true,
+        "L": true,
+        "K": true,
+        "J": true,
+        "K held + L / J steps one frame": true,
+        "→ / ←": true,
+        "Shift+→ / Shift+←": true,
+        "End / Home": true,
+        "nudge .": true,
+        "nudge ,": true,
+        "nudge >": true,
+        "nudge <": true,
+        "S": true,
+        "E": true,
+        "Delete": true,
+        "Backspace": true,
+        "Shift+Delete": true,
+        "Shift+Backspace": true,
+        "Ctrl+Z": true,
+        "Ctrl+Shift+z": true,
+        "Ctrl+y": true,
+        "Ctrl+A": true,
+        "Ctrl+→ ← ↓ ↑ (focus)": true,
+        "Enter": true,
+        "Space on a focused clip selects, never plays": true,
+        "Escape": true,
+        "=": true,
+        "+": true,
+        "-": true,
+        "?": true,
+        "Ctrl+S": true
+      },
+      "off_in_text_field": {
+        " ": {
+          "unchanged": true,
+          "diff": null
+        },
+        "l": {
+          "unchanged": true,
+          "diff": null
+        },
+        "k": {
+          "unchanged": true,
+          "diff": null
+        },
+        "j": {
+          "unchanged": true,
+          "diff": null
+        },
+        "ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Home": {
+          "unchanged": true,
+          "diff": null
+        },
+        "End": {
+          "unchanged": true,
+          "diff": null
+        },
+        ",": {
+          "unchanged": true,
+          "diff": null
+        },
+        ".": {
+          "unchanged": true,
+          "diff": null
+        },
+        "<": {
+          "unchanged": true,
+          "diff": null
+        },
+        ">": {
+          "unchanged": true,
+          "diff": null
+        },
+        "s": {
+          "unchanged": true,
+          "diff": null
+        },
+        "e": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+Shift+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+y": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+a": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowUp": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowDown": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Enter": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Escape": {
+          "unchanged": true,
+          "diff": null
+        },
+        "=": {
+          "unchanged": true,
+          "diff": null
+        },
+        "+": {
+          "unchanged": true,
+          "diff": null
+        },
+        "-": {
+          "unchanged": true,
+          "diff": null
+        },
+        "?": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+s": {
+          "unchanged": true,
+          "diff": null
+        }
+      },
+      "off_in_dialog": {
+        " ": {
+          "unchanged": true,
+          "diff": null
+        },
+        "l": {
+          "unchanged": true,
+          "diff": null
+        },
+        "k": {
+          "unchanged": true,
+          "diff": null
+        },
+        "j": {
+          "unchanged": true,
+          "diff": null
+        },
+        "ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Home": {
+          "unchanged": true,
+          "diff": null
+        },
+        "End": {
+          "unchanged": true,
+          "diff": null
+        },
+        ",": {
+          "unchanged": true,
+          "diff": null
+        },
+        ".": {
+          "unchanged": true,
+          "diff": null
+        },
+        "<": {
+          "unchanged": true,
+          "diff": null
+        },
+        ">": {
+          "unchanged": true,
+          "diff": null
+        },
+        "s": {
+          "unchanged": true,
+          "diff": null
+        },
+        "e": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+Shift+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+y": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+a": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowUp": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowDown": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Enter": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Escape": {
+          "unchanged": true,
+          "diff": null
+        },
+        "=": {
+          "unchanged": true,
+          "diff": null
+        },
+        "+": {
+          "unchanged": true,
+          "diff": null
+        },
+        "-": {
+          "unchanged": true,
+          "diff": null
+        },
+        "?": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+s": {
+          "unchanged": true,
+          "diff": null
+        }
+      },
+      "off_in_auto_edit_result": {
+        ",": {
+          "unchanged": true,
+          "diff": null
+        },
+        ".": {
+          "unchanged": true,
+          "diff": null
+        },
+        "<": {
+          "unchanged": true,
+          "diff": null
+        },
+        ">": {
+          "unchanged": true,
+          "diff": null
+        },
+        "s": {
+          "unchanged": true,
+          "diff": null
+        },
+        "e": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Delete": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Shift+Backspace": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+Shift+z": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+y": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+a": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowLeft": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowRight": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowUp": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+ArrowDown": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Enter": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Escape": {
+          "unchanged": true,
+          "diff": null
+        },
+        "Control+s": {
+          "unchanged": true,
+          "diff": null
+        }
+      },
+      "on_in_auto_edit_result": {
+        " ": true,
+        "l": true,
+        "k": true,
+        "j": true,
+        "ArrowLeft": true,
+        "ArrowRight": true,
+        "Shift+ArrowLeft": true,
+        "Shift+ArrowRight": true,
+        "Home": true,
+        "End": true,
+        "=": true,
+        "+": true,
+        "-": true,
+        "?": true
+      },
+      "bindings": [
+        " ",
+        "l",
+        "k",
+        "j",
+        "ArrowLeft",
+        "ArrowRight",
+        "Shift+ArrowLeft",
+        "Shift+ArrowRight",
+        "Home",
+        "End",
+        ",",
+        ".",
+        "<",
+        ">",
+        "s",
+        "e",
+        "Delete",
+        "Backspace",
+        "Shift+Delete",
+        "Shift+Backspace",
+        "Control+z",
+        "Control+Shift+z",
+        "Control+y",
+        "Control+a",
+        "Control+ArrowLeft",
+        "Control+ArrowRight",
+        "Control+ArrowUp",
+        "Control+ArrowDown",
+        "Enter",
+        "Escape",
+        "=",
+        "+",
+        "-",
+        "?",
+        "Control+s"
+      ],
+      "guide_keys_not_tested": [],
+      "tested_keys_not_in_guide": [],
+      "guide_gestures": [
+        "Alt+drag on a clip",
+        "Double-click a caption",
+        "Shift+drag",
+        "Ctrl+Shift+drag",
+        "Shift+click or Ctrl+click",
+        "Ctrl+mouse wheel",
+        "Shift+mouse wheel",
+        "Click a caption group (or Enter on it)"
+      ],
+      "no_save_from_the_field": true,
+      "no_save_from_the_dialog": true,
+      "gestures": {
+        "Shift+drag": true,
+        "Ctrl+Shift+drag": true,
+        "Shift+click or Ctrl+click": true,
+        "Alt+drag on a clip": true,
+        "Double-click a caption": true,
+        "Ctrl+mouse wheel": true,
+        "Shift+mouse wheel": true,
+        "Click a caption group (or Enter on it)": true
+      },
+      "caption_group_shown": true,
+      "caption_group": {
+        "by_click": true,
+        "by_enter": true
+      }
+    },
+    "k12": {
+      "drag_reason": [
+        "“Video 1” is locked: its clips cannot be moved or trimmed. Unlock the track first.×"
+      ],
+      "trim_reason": [
+        "“Video 1” is locked: its clips cannot be moved or trimmed. Unlock the track first.×"
+      ],
+      "trim_cursor_zone": "not-allowed",
+      "nudge_reason": [
+        "“Video 1” is locked."
+      ],
+      "unchanged_after_pointer_and_keys": true,
+      "plan_jobs": [
+        {
+          "status": "failed",
+          "error": "ripple_tracks: track 'Video 1' is locked; unlock it to cut it"
+        }
+      ],
+      "auto_edit_reason": [
+        "ripple_tracks: track 'Video 1' is locked; unlock it to cut it"
+      ],
+      "unchanged_after_plan": true,
+      "plans": []
+    },
+    "k11": {
+      "marquee": [
+        "c_a0",
+        "c_v0"
+      ],
+      "ctrl_shift_marquee_adds": [
+        "c_a0",
+        "c_a1",
+        "c_v0",
+        "c_v1"
+      ],
+      "shift_click_adds": [
+        "c_v0",
+        "c_v1"
+      ],
+      "ctrl_click_removes": [
+        "c_v1"
+      ]
+    }
+  },
+  "browser": "159.0.4402.55",
+  "axe": {
+    "Export manager (form, empty history)": [],
+    "Export manager (render running)": [],
+    "Export manager (render done)": [],
+    "Export manager (delete confirmation)": [],
+    "Export manager (render failed)": [],
+    "Auto Edit result shown (read-only timeline)": [],
+    "dialog: Apply Auto Edit": [],
+    "M7 transition inspector and picture controls (clip selected)": [],
+    "dialog: New sequence": [],
+    "dialog: Rename sequence": [],
+    "dialog: Delete sequence": [],
+    "dialog: Delete file": []
+  },
+  "http_errors": [
+    [
+      404,
+      "GET",
+      "http://127.0.0.1:5091/api/v2/sequences/e07c03f49e7d4ae78e4759d5b9c42095"
+    ],
+    [
+      404,
+      "GET",
+      "http://127.0.0.1:5091/api/v2/sequences/e07c03f49e7d4ae78e4759d5b9c42095/plans"
+    ]
+  ],
+  "axe_blocking": [],
+  "seconds": 166.3,
+  "passed": 22,
+  "total": 33
+}
