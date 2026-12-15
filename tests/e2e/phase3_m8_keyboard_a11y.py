@@ -818,6 +818,7 @@ def part_editor(pw, tmp, results, headed):
         k3["render_said"] = said_since(page, n_live)
         blocking += axe(page, "Export manager (render done)", axe_r)
         names["Export manager (render done)"] = names_check(page, cdp)
+        focus["Export manager (render listed)"] = focus_walk(page, within="[role=dialog][aria-label=Export]")
         tab_to(page, "el.classList.contains('rr-check')")
         page.keyboard.press("Space"); page.wait_for_timeout(200)
         k3["ticked"] = page.evaluate("() => document.activeElement.checked")
@@ -890,7 +891,8 @@ def part_editor(pw, tmp, results, headed):
     chk["K2_ctrl_s_saved_a_new_revision"] = k2["revision"][1] > k2["revision"][0]
     k3 = notes["k3"]
     chk["K3_export_opened_by_keyboard_focus_on_the_format"] = k3["initial_focus"].startswith("SELECT:Format")
-    chk["K3_export_focus_order_and_trap"] = focus["Export manager"]["stops"] > 3 and not focus["Export manager"]["bad"]
+    chk["K3_export_focus_order_and_trap"] = all(focus[k]["stops"] > 3 and not focus[k]["bad"]
+                                                for k in ("Export manager", "Export manager (render listed)"))
     chk["K3_render_ticked_with_space_and_confirm_focused"] = (k3["ticked"] is True and k3["confirm_focus"].startswith("Delete")
                                                                and k3["confirm_focus_2"].startswith("Delete"))
     chk["K3_cancel_keeps_the_render"] = k3["cancelled"]
