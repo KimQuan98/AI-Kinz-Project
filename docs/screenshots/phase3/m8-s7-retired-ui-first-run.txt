@@ -1,0 +1,46 @@
+........................................................................ [ 84%]
+...F......F..                                                            [100%]
+================================== FAILURES ===================================
+__________________ test_nothing_served_links_to_the_old_app ___________________
+
+make_user = <function make_user.<locals>._make at 0x000001E41D45A2A0>
+anon = <FlaskClient <Flask 'web_server'>>
+
+    def test_nothing_served_links_to_the_old_app(make_user, anon):
+        texts = served_texts(make_user, anon)
+        assert any(k.startswith("source ") for k in texts)
+        hits = {k: sorted(set(m.group(0) for m in OLD_LINK.finditer(t))) for k, t in texts.items()}
+>       assert {k: v for k, v in hits.items() if v} == {}
+E       AssertionError: assert {'source fron...': ['/api/v']} == {}
+E         
+E         Left contains 2 more items:
+E         {'source frontend/src/services/api.ts': ['/api/v'],
+E          'source frontend/src/types/api.ts': ['/api/v']}
+E         Use -v to get more diff
+
+tests\test_retired_ui.py:145: AssertionError
+_________________ test_no_live_code_refers_to_the_desktop_app _________________
+
+    def test_no_live_code_refers_to_the_desktop_app():
+        files = list(live_files())
+        assert any(rel == "processors.py" for rel, _ in files)          # the scan sees the kept engine
+        hits = {}
+        for rel, p in files:
+            for n, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if DESKTOP.search(line):
+                    hits.setdefault(rel, []).append(f"{n}: {line.strip()[:120]}")
+>       assert hits == {}
+E       assert {'generator.p..., pattern))']} == {}
+E         
+E         Left contains 2 more items:
+E         {'generator.py': ["22: if hasattr(sys, '_MEIPASS'):",
+E                           '24: hits = glob.glob(os.path.join(sys._MEIPASS, pattern))'],
+E          'processors.py': ['205: # \u2500\u2500 FFmpeg path resolution (works in dev + '
+E                            'PyInstaller bundle) \u2500',
+E                            '209: # PyInstaller bundle: MEIPASS contains the extracted '...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests\test_retired_ui.py:215: AssertionError
+2 failed, 83 passed in 19.85s
+exit=1
