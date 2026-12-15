@@ -1,0 +1,49 @@
+{
+  "console_errors": [],
+  "checks": {
+    "drag_from_bin_linked": true,
+    "move_snaps_to_edge": true,
+    "trim_end_with_linked_sound": true,
+    "split_at_playhead": true,
+    "ripple_delete_closes_gap": true,
+    "undo": true,
+    "redo": true,
+    "clip_fade_in": true,
+    "clip_speed": true,
+    "add_track": true,
+    "quick_preview_plays_proxy": true,
+    "quick_preview_follows_edit": true,
+    "ctrl_wheel_zooms_around_pointer": true,
+    "fast_wheel_spin_stays_anchored": true,
+    "zoom_stops_at_limit": true,
+    "shift_wheel_scrolls_time": true,
+    "plain_wheel_does_not_zoom": true,
+    "zoom_creates_no_revision": true,
+    "zoom_to_fit": true,
+    "fit_creates_no_revision": true,
+    "reload_restores_edit": true,
+    "reload_restores_zoom": true,
+    "reload_creates_no_revision": true,
+    "keeps_working_after_reload": true
+  },
+  "broll_drop_start": 13000000,
+  "trimmed_out": 8000000,
+  "quick_preview": {
+    "src": "http://127.0.0.1:5063/api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/derivatives/proxy?v=f5285f6e1375",
+    "t": 5.771264,
+    "paused": false,
+    "timecode": "0:00:01:23 / 0:00:20:00"
+  },
+  "quick_preview_seek": {
+    "src": "http://127.0.0.1:5063/api/v2/media/5a47ca4ed1fb4e8a88dfe481d36fb975/derivatives/proxy?v=f867ca569176",
+    "t": 2
+  },
+  "zoom_anchor_drift_px": 0,
+  "zoom_widths": [
+    209.875,
+    138
+  ],
+  "fast_spin_drift_px": 0.28,
+  "limit_drift_px": 1,
+  "server_log_tail": "GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/derivatives/proxy?v=f5285f6e1375 HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:07] \"GET /api/v2/media/b21c4e0e432b4a8c9c0938f62350195f/file HTTP/1.1\" 206 -\n127.0.0.1 - - [15/Dec/2026 20:51:08] \"GET /api/v2/sequences/03011a6e81054bd7adc4a99d2db22945 HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 20:51:08] \"GET /api/v2/sequences/03011a6e81054bd7adc4a99d2db22945 HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 20:51:10] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 20:51:10] \"PUT /api/v2/sequences/03011a6e81054bd7adc4a99d2db22945/timeline HTTP/1.1\" 200 -\n127.0.0.1 - - [15/Dec/2026 20:51:10] \"GET /api/v2/sequences/03011a6e81054bd7adc4a99d2db22945 HTTP/1.1\" 200 -\n"
+}
