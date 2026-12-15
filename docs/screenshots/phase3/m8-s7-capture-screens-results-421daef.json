@@ -1,0 +1,24 @@
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "register_button_clickable": true,
+    "signed_in_root_opens_studio": true,
+    "upload_.png": 201,
+    "upload_.mp4": 201,
+    "render_02-home": true,
+    "render_03-projects": true,
+    "render_04-image-studio": true,
+    "render_05-video-studio": true,
+    "render_06-generator": true,
+    "render_07-queue": true,
+    "render_08-model-center": true,
+    "render_09-settings": true,
+    "video_playback": true,
+    "create_project_dialog": true
+  },
+  "sign_in_pages_console_errors": [],
+  "stuck_requests": {},
+  "video_width_played": 960,
+  "server_log_tail": "GET /api/v2/media/f596d7fd3b404818b1b722775a616593/file HTTP/1.1\" 206 -\n127.0.0.1 - - [16/Dec/2026 07:58:30] \"GET /api/v2/media/f596d7fd3b404818b1b722775a616593/metadata HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:31] \"GET /api/v2/media/f596d7fd3b404818b1b722775a616593/derivatives/proxy?v=dee77eaf7f95 HTTP/1.1\" 206 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/projects HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/index-DQ7aVG_Z.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/index-CNPXGIXL.css HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/ProjectsPage-C_7l0Bcc.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/rotate-ccw-Bi7l41Ly.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/DeleteDialogs-CPgYcjsB.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/me HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/projects HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/media/14fae77f4e1e427e98c3796673cc71c2/file HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/csrf HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"POST /api/v2/projects HTTP/1.1\" 201 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/ImageStudioPage-DfCMEIHF.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/StudioWorkspace-KQ91fPs2.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/download-DYtRqDm2.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/circle-check-Cueerq7u.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/wand-sparkles-CEdO3Tpd.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/ImageStudioPage-ZHsNKKuL.css HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/cpu-C5wo8Rh1.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/index-DQ7aVG_Z.js HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/index-CNPXGIXL.css HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2 HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/capabilities HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/me HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /studio/favicon.svg HTTP/1.1\" 304 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/activity HTTP/1.1\" 200 -\n127.0.0.1 - - [16/Dec/2026 07:58:32] \"GET /api/v2/media/14fae77f4e1e427e98c3796673cc71c2/file HTTP/1.1\" 304 -\n"
+}

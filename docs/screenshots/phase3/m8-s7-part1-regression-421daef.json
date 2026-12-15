@@ -1,0 +1,111 @@
+{
+  "stage": "M8 S7, first part (C2, D1, D2, E1, K4, S7-F1)",
+  "what": "§13.1 regression after commits 110-114: the full pytest, then the browser suites in the same area",
+  "commit": "421daef",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "browser": "Microsoft Edge (Playwright channel msedge, headless) 159.0.4402.55",
+  "procedure": ".venv\\Scripts\\python tests\\e2e\\<suite>.py, PYTHONIOENCODING=utf-8, each with its own server and temporary data folder, one after another; frontend build from e573ab1 (no frontend change since); tracked screenshots and results the suites overwrite restored with git checkout",
+  "pytest": {
+    "commit": "421daef",
+    "command": ".venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider",
+    "result": "1909 passed, 38 skipped",
+    "exit_code": 0,
+    "seconds": 1320,
+    "count_note": "1824 at 4c47833 + 85 tests of tests/test_retired_ui.py = 1909",
+    "skips_plan_13_3": {
+      "total": 37,
+      "AIKINZ_TEST_ASR": 20,
+      "AIKINZ_TEST_SILERO": 12,
+      "AIKINZ_TEST_YUNET": 5,
+      "note": "the 37 real-model tests of plan §13.3; not run here (the ASR run with whisper_base is in the closeout, Q-S7-3)"
+    },
+    "skips_m8_opt_in": {
+      "total": 1,
+      "AIKINZ_M8_EVIDENCE": 1,
+      "note": "test_remove_silence_regression.py evidence writer (S2), an M8-specific opt-in skip, counted apart"
+    }
+  },
+  "frontend": {
+    "note": "no frontend file changed in S7 so far; last checked at e573ab1: tsc exit 0, oxlint 0 warnings, Vitest 457 passed, build OK"
+  },
+  "runs": [
+    {
+      "suite": "tests/e2e/phase3_m1_flow.py",
+      "criterion": "§13.1 (sign-in and the Studio shell)",
+      "exit_code": 0,
+      "seconds_wall": 26,
+      "passed": 14,
+      "total": 14,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/upload_progress_check.py",
+      "criterion": "L4 (upload)",
+      "exit_code": 0,
+      "seconds_wall": 24,
+      "passed": 6,
+      "total": 6,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/delete_flow_check.py",
+      "criterion": "§13.1 (media delete, touched by C2)",
+      "exit_code": 0,
+      "seconds_wall": 14,
+      "passed": 8,
+      "total": 8,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase2_image_flow.py",
+      "criterion": "C2",
+      "exit_code": 0,
+      "seconds_wall": 42,
+      "passed": 16,
+      "total": 16,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_file": "m8-s7-c2-image-flow-results-421daef.json"
+    },
+    {
+      "suite": "tests/e2e/m8_s1_signout.py",
+      "criterion": "D2 (sign-out)",
+      "exit_code": 0,
+      "seconds_wall": 4,
+      "passed": null,
+      "total": null,
+      "console_errors": null,
+      "failed_checks": [],
+      "results_note": "suite output: \"ok\": true (both sign-out paths end the session)"
+    },
+    {
+      "suite": "tests/e2e/m8_s2_scope_scan.py",
+      "criterion": "K4 (scope labels in the browser)",
+      "exit_code": 0,
+      "seconds_wall": 27,
+      "passed": 14,
+      "total": 14,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/capture_screens.py",
+      "criterion": "D2 (kept parts, screenshots)",
+      "exit_code": 0,
+      "seconds_wall": 31,
+      "passed": 14,
+      "total": 14,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_file": "m8-s7-capture-screens-results-421daef.json"
+    }
+  ]
+}
