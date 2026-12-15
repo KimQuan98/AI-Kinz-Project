@@ -284,8 +284,17 @@ a { text-decoration: none; }
 .input-group-icon { position: relative; }
 .input-group-icon > .bi { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; z-index: 2; }
 .input-group-icon input { padding-left: 36px !important; }
-.input-group-icon input.has-pw-toggle { padding-right: 42px !important; }
-.pw-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; z-index: 3; padding: 4px; line-height: 1; font-size: 14px; transition: color .15s; }
+/* The show-password button sits beside the field, joined to it, not on top of it (M8 S6, K9): the field
+   stops where the button starts, and the two are drawn as one box. */
+.input-group-icon input.has-pw-toggle { width: calc(100% - 40px); padding-right: 12px !important;
+  border-right: none !important; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.pw-toggle {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 40px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 1.5px solid var(--border); border-left: none; border-radius: 0 9px 9px 0;
+  color: var(--muted); cursor: pointer; z-index: 3; font-size: 14px; transition: color .15s, border-color .15s;
+}
+.input-group-icon:focus-within .pw-toggle { border-color: var(--brand-b); }
 .pw-toggle:hover { color: var(--text); }
 .btn-auth { background: linear-gradient(135deg, var(--brand-b), #3b82f6); border: none; color: #fff; font-weight: 700; padding: 11px 20px; border-radius: 9px; font-size: 14px; width: 100%; cursor: pointer; box-shadow: 0 3px 14px rgba(26,108,245,.3); transition: opacity .15s, transform .1s, box-shadow .15s; }
 .btn-auth:hover  { opacity: .9; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(26,108,245,.4); }
