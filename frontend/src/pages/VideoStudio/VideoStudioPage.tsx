@@ -594,7 +594,9 @@ export default function VideoStudioPage() {
               </div>
             )}
             {(seq.status === 'invalid' || seq.status === 'retrying') && seq.message && (
-              <div className="tl-banner err" role="alert"><AlertTriangle size={14} /> {seq.message}</div>
+              <div className="tl-banner err" role="alert"><AlertTriangle size={14} /> {seq.message}
+                {/* M8 S6 (K10): what happens next, and what to do */}
+                {seq.status === 'retrying' && ' Your changes are kept in this tab and saved again automatically when the server answers.'}</div>
             )}
             {previewing && (
               <div className="tl-banner ae-banner" role="status">
