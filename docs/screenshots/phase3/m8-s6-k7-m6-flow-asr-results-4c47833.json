@@ -1,0 +1,1571 @@
+{
+  "console_errors": [],
+  "checks": {
+    "s1_no_engine_shows_unavailable": true,
+    "s1_graphemes_python_equals_browser": true,
+    "s2_vtt_import_with_report": true,
+    "s2_import_undo_redo": true,
+    "s2_import_checkpoint": true,
+    "caption_bulk_delete_ticked_one_undo": true,
+    "s3_lane_drag_move_and_trim": true,
+    "s3_time_fields_type_and_nudge": true,
+    "s3_split_merge_delete_add": true,
+    "s4_overlay_cap_height_within_3pct_per_family": true,
+    "ux_overlay_within_3pct_all_12_families_regular_and_bold": true,
+    "s4_mixed_latin_and_chinese_cue": true,
+    "s4_style_panel_and_regional_warning": true,
+    "s4_line_counts_match_python": true,
+    "s5_export_srt_vtt_round_trip": true,
+    "s2_import_checkpoint_while_save_in_flight": true,
+    "ux_handles_cue_below_old_threshold": true,
+    "ux_handles_visible_below_body_with_resize_cursor": true,
+    "ux_handle_right_changes_end": true,
+    "ux_handle_left_changes_start": true,
+    "ux_body_moves_keeping_duration": true,
+    "ux_frame_grid_and_neighbour_clamp": true,
+    "ux_handles_keyboard_named_slider": true,
+    "ux_handles_saved": true,
+    "ux_locked_track_not_editable": true,
+    "ux_touching_setup_low_zoom": true,
+    "ux_touching_no_handle_over_a_neighbour_body": true,
+    "ux_touching_press_on_b_is_b": true,
+    "ux_touching_c_moves_with_b_selected": true,
+    "ux_touching_b_moves_keeping_duration": true,
+    "ux_touching_b_handles_work": true,
+    "ux_very_narrow_floor_only_into_free_space": true,
+    "ux_very_narrow_press_on_e_is_e": true,
+    "ux_very_narrow_e_moves_and_handles_work": true,
+    "ux_touching_saved_timeline_as_expected": true,
+    "ux_language_dropdown_names_and_other_last": true,
+    "ux_language_listed_stores_code_and_regional_warning": true,
+    "ux_language_other_custom_code": true,
+    "ux_language_disabled_on_locked_track": true,
+    "ux_fonts_only_needed_faces_are_fetched": true,
+    "ux_font_menu_12_families_in_4_groups": true,
+    "s4_real_progress_then_transcript": true,
+    "s4r_low_confidence_words_underlined": true,
+    "s4r_generate_dialog_warns_clips_do_not_follow": true,
+    "s4_generated_captions_inside_clip_within_rules": true,
+    "s4_generate_is_one_undoable_edit": true,
+    "s4_generate_checkpoint": true,
+    "s4r_spoken_language_label_and_hint": true,
+    "s4r_wrong_language_is_warned": true,
+    "s4r_use_detected_language_retranscribes": true,
+    "s4_cancel_stops_child": true,
+    "s4_cancel_saves_nothing": true,
+    "s4_clear_during_run_leaves_nothing": true,
+    "box_selects_3_clips_on_2_tracks": true,
+    "box_add_with_ctrl_shift_and_escape_cancels": true,
+    "plain_drag_still_moves_the_playhead": true,
+    "bin_drop_at_the_playhead_still_works": true,
+    "tracks_rename_and_reorder": true,
+    "locked_reorder_refused": true,
+    "reload_restores_tracks": true,
+    "caption_conflict_other_tab_notified": true,
+    "caption_conflict_409_opens_dialog": true,
+    "caption_conflict_keep_mine_saves_b": true,
+    "axe_m6_flow_states_no_serious_or_critical": true,
+    "other_user_gets_404": true
+  },
+  "notes": {
+    "graphemes": {
+      "js": [
+        5,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        3,
+        2,
+        3,
+        1,
+        4,
+        8,
+        10,
+        5,
+        1,
+        4,
+        7,
+        1,
+        5,
+        3,
+        2,
+        2,
+        3
+      ],
+      "py": [
+        5,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        3,
+        2,
+        3,
+        1,
+        4,
+        8,
+        10,
+        5,
+        1,
+        4,
+        7,
+        1,
+        5,
+        3,
+        2,
+        2,
+        3
+      ]
+    },
+    "import": {
+      "report": "NOTE, STYLE and REGION blocks were skipped. (first at line 3)Cue settings (position, alignment, size\u2026) were ignored. (first at line 5)Formatting tags (<i>, <b>, <font>, voices, inline times\u2026) were removed; the plain text was kept. (first at line 5)Times were moved to the sequence's frame grid (at most half a frame).",
+      "texts": [
+        "Hello there & welcome",
+        "Second line\nand more",
+        "\u4e2d\u6587 caption",
+        "The last one"
+      ],
+      "undo": 0,
+      "redo": 4,
+      "labels": [
+        [
+          4,
+          "autosave",
+          null,
+          false
+        ],
+        [
+          3,
+          "manual",
+          "Captions imported from lines.vtt",
+          true
+        ],
+        [
+          2,
+          "manual",
+          null,
+          true
+        ],
+        [
+          1,
+          "create",
+          null,
+          true
+        ]
+      ]
+    },
+    "bulk_delete": {
+      "range": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "mixed": true,
+      "all": " Delete selected (4)",
+      "kept": [
+        "The last one"
+      ],
+      "undo": 4,
+      "redo": 1
+    },
+    "editing": {
+      "after_drag": [
+        {
+          "end_us": 2000000,
+          "id": "q_bz3o9c6e",
+          "start_us": 500000,
+          "text": "Hello there & welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_6t79j30g",
+          "start_us": 2000000,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_geh9ag77",
+          "start_us": 4500000,
+          "text": "\u4e2d\u6587 caption"
+        },
+        {
+          "end_us": 9500000,
+          "id": "q_tzh25ofq",
+          "start_us": 7500000,
+          "text": "The last one"
+        }
+      ],
+      "after_fields": [
+        {
+          "end_us": 2000000,
+          "id": "q_bz3o9c6e",
+          "start_us": 500000,
+          "text": "Hello there and welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_6t79j30g",
+          "start_us": 2533334,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_geh9ag77",
+          "start_us": 4500000,
+          "text": "\u4e2d\u6587 caption"
+        },
+        {
+          "end_us": 9500000,
+          "id": "q_tzh25ofq",
+          "start_us": 7500000,
+          "text": "The last one"
+        }
+      ],
+      "split": 5,
+      "merge": 4,
+      "playhead": "0:00:04:15",
+      "final": [
+        {
+          "end_us": 2000000,
+          "id": "q_bz3o9c6e",
+          "start_us": 500000,
+          "text": "Hello there\nand welcome"
+        },
+        {
+          "end_us": 4000000,
+          "id": "q_6t79j30g",
+          "start_us": 2533334,
+          "text": "Second line\nand more"
+        },
+        {
+          "end_us": 5500000,
+          "id": "q_5sdw94d0",
+          "start_us": 4500000,
+          "text": "New caption"
+        },
+        {
+          "end_us": 6000000,
+          "id": "q_geh9ag77",
+          "start_us": 5500000,
+          "text": "\u4e2d\u6587 caption"
+        }
+      ]
+    },
+    "overlay": {
+      "Inter|HHHH": {
+        "browser_h": 119.54,
+        "libass_h": 120,
+        "ratio_h": 0.9962,
+        "browser_w": 461.68,
+        "libass_w": 462,
+        "ratio_w": 0.9993,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Inter"
+      },
+      "Noto Sans|HHHH": {
+        "browser_h": 94.81,
+        "libass_h": 94,
+        "ratio_h": 1.0086,
+        "browser_w": 365.5,
+        "libass_w": 365,
+        "ratio_w": 1.0014,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Noto Sans"
+      },
+      "Noto Sans SC|HHHH": {
+        "browser_h": 100.31,
+        "libass_h": 101,
+        "ratio_h": 0.9931,
+        "browser_w": 373.74,
+        "libass_w": 375,
+        "ratio_w": 0.9966,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Noto Sans SC"
+      },
+      "Inter|Hi \u4e2d\u6587": {
+        "browser_h": 134.66,
+        "libass_h": 135,
+        "ratio_h": 0.9975,
+        "browser_w": 465.8,
+        "libass_w": 466,
+        "ratio_w": 0.9996,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Inter"
+      },
+      "Inter|HHHH|bold": {
+        "browser_h": 119.54,
+        "libass_h": 120,
+        "ratio_h": 0.9962,
+        "browser_w": 472.67,
+        "libass_w": 472,
+        "ratio_w": 1.0014,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Inter"
+      },
+      "Roboto|HHHH": {
+        "browser_h": 108.55,
+        "libass_h": 108,
+        "ratio_h": 1.0051,
+        "browser_w": 409.47,
+        "libass_w": 406,
+        "ratio_w": 1.0085,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Roboto"
+      },
+      "Roboto|HHHH|bold": {
+        "browser_h": 108.55,
+        "libass_h": 108,
+        "ratio_h": 1.0051,
+        "browser_w": 410.84,
+        "libass_w": 407,
+        "ratio_w": 1.0094,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Roboto"
+      },
+      "Open Sans|HHHH": {
+        "browser_h": 98.93,
+        "libass_h": 99,
+        "ratio_h": 0.9993,
+        "browser_w": 381.98,
+        "libass_w": 382,
+        "ratio_w": 1.0,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Open Sans"
+      },
+      "Open Sans|HHHH|bold": {
+        "browser_h": 98.93,
+        "libass_h": 99,
+        "ratio_h": 0.9993,
+        "browser_w": 401.22,
+        "libass_w": 400,
+        "ratio_w": 1.0031,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Open Sans"
+      },
+      "Lato|HHHH": {
+        "browser_h": 101.68,
+        "libass_h": 101,
+        "ratio_h": 1.0067,
+        "browser_w": 406.72,
+        "libass_w": 406,
+        "ratio_w": 1.0018,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Lato"
+      },
+      "Lato|HHHH|bold": {
+        "browser_h": 103.05,
+        "libass_h": 102,
+        "ratio_h": 1.0103,
+        "browser_w": 412.21,
+        "libass_w": 412,
+        "ratio_w": 1.0005,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Lato"
+      },
+      "Montserrat|HHHH": {
+        "browser_h": 90.69,
+        "libass_h": 90,
+        "ratio_h": 1.0076,
+        "browser_w": 390.23,
+        "libass_w": 386,
+        "ratio_w": 1.011,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Montserrat"
+      },
+      "Montserrat|HHHH|bold": {
+        "browser_h": 89.31,
+        "libass_h": 90,
+        "ratio_h": 0.9924,
+        "browser_w": 395.73,
+        "libass_w": 394,
+        "ratio_w": 1.0044,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Montserrat"
+      },
+      "Poppins|HHHH": {
+        "browser_h": 79.69,
+        "libass_h": 79,
+        "ratio_h": 1.0088,
+        "browser_w": 296.79,
+        "libass_w": 295,
+        "ratio_w": 1.0061,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Poppins"
+      },
+      "Poppins|HHHH|bold": {
+        "browser_h": 79.69,
+        "libass_h": 80,
+        "ratio_h": 0.9962,
+        "browser_w": 318.78,
+        "libass_w": 318,
+        "ratio_w": 1.0024,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Poppins"
+      },
+      "Nunito Sans|HHHH": {
+        "browser_h": 97.56,
+        "libass_h": 98,
+        "ratio_h": 0.9955,
+        "browser_w": 399.85,
+        "libass_w": 401,
+        "ratio_w": 0.9971,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Nunito Sans"
+      },
+      "Nunito Sans|HHHH|bold": {
+        "browser_h": 98.93,
+        "libass_h": 98,
+        "ratio_h": 1.0095,
+        "browser_w": 409.47,
+        "libass_w": 410,
+        "ratio_w": 0.9987,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Nunito Sans"
+      },
+      "Noto Sans|HHHH|bold": {
+        "browser_h": 94.81,
+        "libass_h": 94,
+        "ratio_h": 1.0086,
+        "browser_w": 379.24,
+        "libass_w": 380,
+        "ratio_w": 0.998,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Noto Sans"
+      },
+      "Oswald|HHHH": {
+        "browser_h": 94.81,
+        "libass_h": 95,
+        "ratio_h": 0.998,
+        "browser_w": 250.08,
+        "libass_w": 248,
+        "ratio_w": 1.0084,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Oswald"
+      },
+      "Oswald|HHHH|bold": {
+        "browser_h": 94.81,
+        "libass_h": 95,
+        "ratio_h": 0.998,
+        "browser_w": 272.06,
+        "libass_w": 272,
+        "ratio_w": 1.0002,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Oswald"
+      },
+      "Merriweather|HHHH": {
+        "browser_h": 97.56,
+        "libass_h": 97,
+        "ratio_h": 1.0057,
+        "browser_w": 410.84,
+        "libass_w": 411,
+        "ratio_w": 0.9996,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Merriweather"
+      },
+      "Merriweather|HHHH|bold": {
+        "browser_h": 97.56,
+        "libass_h": 97,
+        "ratio_h": 1.0057,
+        "browser_w": 421.83,
+        "libass_w": 420,
+        "ratio_w": 1.0044,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Merriweather"
+      },
+      "Playfair Display|HHHH": {
+        "browser_h": 101.68,
+        "libass_h": 100,
+        "ratio_h": 1.0168,
+        "browser_w": 417.71,
+        "libass_w": 416,
+        "ratio_w": 1.0041,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Playfair Display"
+      },
+      "Playfair Display|HHHH|bold": {
+        "browser_h": 100.31,
+        "libass_h": 100,
+        "ratio_h": 1.0031,
+        "browser_w": 443.82,
+        "libass_w": 444,
+        "ratio_w": 0.9996,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Playfair Display"
+      },
+      "Noto Sans SC|HHHH|bold": {
+        "browser_h": 101.68,
+        "libass_h": 102,
+        "ratio_h": 0.9969,
+        "browser_w": 392.98,
+        "libass_w": 394,
+        "ratio_w": 0.9974,
+        "frame_px": [
+          786,
+          1400
+        ],
+        "data_font": "Noto Sans SC"
+      }
+    },
+    "export": {
+      "srt": {
+        "status": 200,
+        "rev": "10",
+        "disp": "attachment; filename=\"Captions-Captions.srt\"",
+        "equal": true,
+        "round_trip": true
+      },
+      "vtt": {
+        "status": 200,
+        "rev": "10",
+        "disp": "attachment; filename=\"Captions-Captions.vtt\"",
+        "equal": true,
+        "round_trip": true
+      }
+    },
+    "checkpoint_race": {
+      "save_held": true,
+      "puts_while_held": [
+        [
+          "autosave",
+          null
+        ]
+      ],
+      "puts": [
+        [
+          "autosave",
+          null
+        ],
+        [
+          "manual",
+          "Captions imported from race.vtt"
+        ]
+      ],
+      "revisions": [
+        [
+          4,
+          "manual",
+          "Captions imported from race.vtt",
+          true
+        ],
+        [
+          3,
+          "autosave",
+          null,
+          false
+        ],
+        [
+          2,
+          "manual",
+          null,
+          true
+        ],
+        [
+          1,
+          "create",
+          null,
+          true
+        ]
+      ],
+      "cues": [
+        [
+          1000000,
+          2000000,
+          "Race one"
+        ],
+        [
+          3000000,
+          4000000,
+          "Race two"
+        ]
+      ]
+    },
+    "caption_handles": {
+      "narrow_px": 13,
+      "pps": 12.55,
+      "handles": [
+        {
+          "edge": "start",
+          "opacity": "1",
+          "cursor": "ew-resize",
+          "below": true,
+          "side": true,
+          "w": 8
+        },
+        {
+          "edge": "end",
+          "opacity": "1",
+          "cursor": "ew-resize",
+          "below": true,
+          "side": true,
+          "w": 8
+        }
+      ],
+      "h0": [
+        30000000,
+        31000000
+      ],
+      "h1": [
+        30000000,
+        33000000
+      ],
+      "h2": [
+        27000000,
+        33000000
+      ],
+      "h3": [
+        28000000,
+        34000000
+      ],
+      "h4": [
+        21000000,
+        34000000
+      ],
+      "h5": [
+        22033334,
+        34000000
+      ],
+      "kb_focus": {
+        "role": "slider",
+        "edge": "start",
+        "label": "Start of caption \u201cShort one\u201d",
+        "text": "0:00:21:00. Left and Right arrows: one frame; with Shift: one second"
+      },
+      "names": [
+        "Start of caption \u201cShort one\u201d",
+        "End of caption \u201cShort one\u201d"
+      ],
+      "locked_handles": 0,
+      "locked_after": {
+        "q_l": [
+          50000000,
+          51000000
+        ]
+      }
+    },
+    "caption_handles_touching": {
+      "pps": 12.6,
+      "drawn_widths": {
+        "t_a": 13,
+        "t_b": 12,
+        "t_c": 13,
+        "n_d": 2,
+        "n_e": 3,
+        "n_f": 4
+      },
+      "hit_with_a": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 12,
+            "handle_hits": [],
+            "foreign": [
+              "1187:t_c"
+            ],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_a_again": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 12,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_b": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [
+              "1290:n_e"
+            ],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_d": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 25,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 2,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 3,
+            "handle_hits": [],
+            "foreign": [
+              "1293:n_f"
+            ],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "hit_with_e": {
+        "cues": {
+          "t_a": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_b": {
+            "cols": 25,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "t_c": {
+            "cols": 13,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_d": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_e": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          },
+          "n_f": {
+            "cols": 4,
+            "handle_hits": [],
+            "foreign": [],
+            "centre": true
+          }
+        },
+        "overlaps": []
+      },
+      "a_handles_pointer_events": [
+        "auto",
+        "auto"
+      ],
+      "steps": {
+        "0": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            62000000,
+            63000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "1_b_boxed": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            62000000,
+            63000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "2_c_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61000000,
+            62000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "3_b_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            62000000,
+            63000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "4_b_start": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63000000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "5_b_end": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "6_e_boxed": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            70400000,
+            70600000
+          ]
+        },
+        "7_f_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70200000,
+            70400000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "8_e_moved": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70700000,
+            70900000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "9_e_end": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70700000,
+            71300000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        },
+        "10_e_start": {
+          "t_a": [
+            60000000,
+            61000000
+          ],
+          "t_b": [
+            61500000,
+            63500000
+          ],
+          "t_c": [
+            64000000,
+            65000000
+          ],
+          "n_d": [
+            70000000,
+            70200000
+          ],
+          "n_e": [
+            70300000,
+            71300000
+          ],
+          "n_f": [
+            71400000,
+            71600000
+          ]
+        }
+      },
+      "expected_final": {
+        "t_a": [
+          60000000,
+          61000000
+        ],
+        "t_b": [
+          61500000,
+          63500000
+        ],
+        "t_c": [
+          64000000,
+          65000000
+        ],
+        "n_d": [
+          70000000,
+          70200000
+        ],
+        "n_e": [
+          70300000,
+          71300000
+        ],
+        "n_f": [
+          71400000,
+          71600000
+        ]
+      },
+      "tolerance_us": 112699.07936507936
+    },
+    "language": {
+      "options": [
+        "English",
+        "Bahasa Melayu",
+        "Chinese (Simplified)",
+        "Chinese (Traditional)",
+        "Cantonese",
+        "Tamil",
+        "Indonesian",
+        "Thai",
+        "Vietnamese",
+        "Japanese",
+        "Korean",
+        "Hindi",
+        "Arabic",
+        "Spanish",
+        "French",
+        "German",
+        "Portuguese (Brazil)",
+        "Other\u2026"
+      ],
+      "steps": {
+        "zh-Hant": [
+          "zh-Hant",
+          1
+        ],
+        "ko": [
+          "ko",
+          1
+        ],
+        "ms": [
+          "ms",
+          0
+        ]
+      },
+      "invalid_msg": "\u201cenglish\u201d is not a standard language code. Use a code such as fil, sw or pt-PT.",
+      "custom_saved": "fil",
+      "reopened": [
+        "__other__",
+        "fil"
+      ]
+    },
+    "fonts_on_demand": {
+      "first": [
+        "Roboto-Regular.ttf"
+      ],
+      "second": [
+        "NotoSansSC-Regular.otf",
+        "Roboto-Regular.ttf"
+      ],
+      "third": [
+        "NotoSansSC-Regular.otf",
+        "Oswald-Regular.ttf",
+        "Roboto-Regular.ttf"
+      ],
+      "groups": [
+        [
+          "Sans-serif",
+          8
+        ],
+        [
+          "Condensed / display",
+          1
+        ],
+        [
+          "Serif",
+          2
+        ],
+        [
+          "CJK",
+          1
+        ]
+      ],
+      "sample": "Oswald loaded"
+    },
+    "low_confidence": {
+      "words": 128,
+      "underlined": 1
+    },
+    "transcribe_progress": {
+      "percent_seen": [
+        0,
+        10,
+        15,
+        21,
+        30,
+        36,
+        41,
+        47,
+        54,
+        59,
+        67,
+        73,
+        77,
+        84,
+        90,
+        97,
+        99
+      ],
+      "words": 128
+    },
+    "generate": {
+      "summary": "10 captions from 74 of 128 words in 1 clip \u00b7 up to 2 lines of 42 characters, 1\u20137 s, 17 characters/s.",
+      "cues": 10,
+      "first": [
+        {
+          "end_us": 4366667,
+          "id": "q_6rf0fiv1",
+          "start_us": 2000000,
+          "text": "A quiet garden explained a warm blanket,"
+        },
+        {
+          "end_us": 5866667,
+          "id": "q_2avo5vj2",
+          "start_us": 4733334,
+          "text": "for the first time."
+        },
+        {
+          "end_us": 9633334,
+          "id": "q_rhwlglpx",
+          "start_us": 7133334,
+          "text": "A friendly teacher admired the tall tower,"
+        }
+      ]
+    },
+    "language_check": {
+      "mismatch_text": "You selected Chinese, but the speech appears to be English (en, 100%). Transcribing with the wrong language may produce incorrect text and unreliable word timings.Use detected language",
+      "zh": {
+        "detected": "en",
+        "method": "check",
+        "min_probability": 0.8,
+        "probability": 0.9996,
+        "requested": "zh",
+        "requested_probability": 0.0,
+        "status": "mismatch"
+      },
+      "en": {
+        "detected": "en",
+        "method": "check",
+        "min_probability": 0.8,
+        "probability": 0.9996,
+        "requested": "en",
+        "requested_probability": 0.9996,
+        "status": "match"
+      }
+    },
+    "transcribe_cancel": {
+      "children": [
+        26120,
+        29212,
+        34148
+      ],
+      "clear_children": [
+        4836,
+        17816,
+        21148
+      ],
+      "after_clear_job": {
+        "cancel_requested": true,
+        "error": null,
+        "id": "36be36bfe40a4f349d529e585a175957",
+        "model": "whisper_base",
+        "progress": 15.838962210941906,
+        "session": {
+          "caption_track_id": "t_c1",
+          "sequence_id": "2c6afd5dc99a4802bd51bf6bc9c89845"
+        },
+        "status": "cancelled",
+        "step": "Transcribing"
+      }
+    },
+    "box": {
+      "first": [
+        "c_t",
+        "c_v1",
+        "c_v2"
+      ],
+      "empty": [],
+      "added": [
+        "c_t",
+        "c_v2"
+      ],
+      "after_cancel": [
+        "c_t",
+        "c_v2"
+      ]
+    },
+    "tracks": {
+      "before_refused": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "after_refused": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Dialogue, audio track",
+        "Music, audio track",
+        "Captions, caption track"
+      ],
+      "refused": " \u201cOverlay\u201d is locked, so it cannot be moved. Unlock it first.",
+      "heads": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Score, audio track",
+        "Dialogue, audio track",
+        "Captions, caption track"
+      ],
+      "heads_after_reload": [
+        "Video 1, video track",
+        "Overlay, video track, locked",
+        "Score, audio track",
+        "Dialogue, audio track",
+        "Captions, caption track"
+      ],
+      "saved": [
+        [
+          "video",
+          "Video 1",
+          false
+        ],
+        [
+          "video",
+          "Overlay",
+          true
+        ],
+        [
+          "audio",
+          "Score",
+          false
+        ],
+        [
+          "audio",
+          "Dialogue",
+          false
+        ],
+        [
+          "caption",
+          "Captions",
+          false
+        ]
+      ]
+    },
+    "caption_conflict": {
+      "cue": "q_conflict",
+      "rev_before": 5,
+      "rev_at_409": 6,
+      "b_text_before_edit": "Before the conflict",
+      "dialog": "Changed in another tab\n\n\u201cBoxes\u201d was saved somewhere else (revision 6) after this tab loaded it. Nothing has been merged. Choose which version to keep; the other one stays in the history either way.\n\nLoad the other version\nSave mine as a copy\nKeep mine",
+      "revisions": [
+        [
+          7,
+          "keep_mine"
+        ],
+        [
+          6,
+          "autosave"
+        ],
+        [
+          5,
+          "manual"
+        ]
+      ],
+      "saved_text": "Edited in tab B",
+      "expected_console": [
+        "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+      ]
+    }
+  },
+  "axe": {
+    "Captions tab, speech-to-text unavailable": [],
+    "transcription panel with a transcript": [],
+    "generate-captions dialog": [],
+    "spoken-language mismatch warning": [],
+    "clear-transcript confirm during a run": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          "section[aria-label=\"Import captions\"] > h4"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ]
+  },
+  "expected_console": [
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+  ],
+  "axe_blocking": [],
+  "passed": 65,
+  "total": 65
+}

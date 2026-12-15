@@ -1,0 +1,318 @@
+{
+  "stage": "M8 S6 (review corrections)",
+  "what": "§13.1 regression after the S6 review corrections: S6-F21 (K8, failed render announced in the polite region) and S6-F15 narrowed (§4.0). Same suites, order and procedure as m8-s6-regression-runs.json (ab4d846), plus the full pytest and the K7 coverage runs at this commit",
+  "commit": "4c47833",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "browser": "Microsoft Edge (Playwright channel msedge, headless) 159.0.4402.55",
+  "procedure": ".venv\\Scripts\\python tests\\e2e\\<suite>.py [args], PYTHONIOENCODING=utf-8, each with its own server and temporary data folder, after npm run build at e573ab1 (no frontend change after it); results copied before the tracked screenshots and results the suites overwrite were restored with git checkout",
+  "runs": [
+    {
+      "suite": "tests/e2e/phase3_m8_keyboard_a11y.py --part pages",
+      "criterion": "K4, K5, K7, K9",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 89,
+      "passed": 10,
+      "total": 10,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring",
+      "commit_in_results": "4c47833",
+      "app_code_dirty_in_results": false
+    },
+    {
+      "suite": "tests/e2e/phase3_m8_keyboard_a11y.py --part editor",
+      "criterion": "K2-K8, K10-K12",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 167,
+      "passed": 34,
+      "total": 34,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring",
+      "commit_in_results": "4c47833",
+      "app_code_dirty_in_results": false
+    },
+    {
+      "suite": "tests/e2e/phase3_m8_keyboard_a11y.py --part errors",
+      "criterion": "K10",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 23,
+      "passed": 12,
+      "total": 12,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring",
+      "commit_in_results": "4c47833",
+      "app_code_dirty_in_results": false
+    },
+    {
+      "suite": "tests/e2e/phase3_m6_keyboard_a11y.py",
+      "criterion": "K1, K7",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 103,
+      "passed": 30,
+      "total": 30,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m1_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 25,
+      "passed": 14,
+      "total": 14,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m3_flow.py",
+      "criterion": "K11",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 43,
+      "passed": 24,
+      "total": 24,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m6_clip_move.py",
+      "criterion": "K11",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 79,
+      "passed": 31,
+      "total": 31,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m6_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 163,
+      "passed": 53,
+      "total": 53,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m6_audio_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 58,
+      "passed": 25,
+      "total": 25,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m7_render_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 33,
+      "passed": 53,
+      "total": 53,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase3_m8_full_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 152,
+      "passed": 37,
+      "total": 37,
+      "console_errors": null,
+      "failed_checks": [],
+      "results_note": "suite output \"run 1: 37/37 OK in 149.2 s\"; the tracked results file was restored"
+    },
+    {
+      "suite": "tests/e2e/phase3_m8_recovery.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 88,
+      "passed": 32,
+      "total": 32,
+      "console_errors": null,
+      "failed_checks": [],
+      "results_note": "suite output \"run 1: 32/32 in 85.6 s\"; the tracked results file was restored"
+    },
+    {
+      "suite": "tests/e2e/phase3_m8_historical.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 27,
+      "passed": 29,
+      "total": 29,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/upload_progress_check.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 23,
+      "passed": 6,
+      "total": 6,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/m8_s3_quick_preview.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 47,
+      "passed": 24,
+      "total": 24,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/delete_flow_check.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 14,
+      "passed": 8,
+      "total": 8,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/phase2_image_flow.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 28,
+      "passed": 11,
+      "total": 11,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/m8_s1_signout.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 4,
+      "passed": null,
+      "total": null,
+      "console_errors": null,
+      "failed_checks": [],
+      "results_note": "suite output: \"ok\": true (both sign-out paths end the session)"
+    },
+    {
+      "suite": "tests/e2e/m8_s2_scope_scan.py",
+      "criterion": "§13.1 regression",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 27,
+      "passed": 14,
+      "total": 14,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring"
+    },
+    {
+      "suite": "tests/e2e/m8_s5_signin_look.py",
+      "criterion": "§13.1 (S5); K13 E6",
+      "results_file": null,
+      "exit_code": 1,
+      "seconds_wall": 18,
+      "passed": 15,
+      "total": 18,
+      "console_errors": 0,
+      "failed_checks": [
+        "FAIL login_pixel_identical",
+        "FAIL register_pixel_identical",
+        "FAIL forgot-password_pixel_identical"
+      ],
+      "results_note": "the suite's own tracked results file was restored after the run; counts read from the copy made before restoring",
+      "note": "Expected: compares the sign-in pages with the S5 baseline pixel by pixel; S6-F3, F6, F7 and F8 change them on purpose. Not rebaselined. See the report, K13 E6."
+    }
+  ],
+  "k7_coverage_runs": [
+    {
+      "suite": "tests/e2e/phase3_m6_flow.py (AIKINZ_TEST_ASR=whisper_base)",
+      "criterion": "K7 (the 5 M6 flow axe states, 4 of them need a real speech model)",
+      "results_file": "m8-s6-k7-m6-flow-asr-results-4c47833.json",
+      "exit_code": 0,
+      "seconds_wall": 199,
+      "passed": 65,
+      "total": 65,
+      "console_errors": 0,
+      "failed_checks": [],
+      "note": "1 moderate heading-order in \"clear-transcript confirm during a run\", the finding accepted in M6 (recorded for the M8 gate)"
+    },
+    {
+      "suite": "tests/e2e/phase3_m5_flow.py",
+      "criterion": "K7 (the M5 Apply Auto Edit confirmation axe state)",
+      "results_file": null,
+      "exit_code": 0,
+      "seconds_wall": 44,
+      "passed": 23,
+      "total": 23,
+      "console_errors": 0,
+      "failed_checks": [],
+      "results_note": "counts from the suite output (\"23/23  console errors: 0\", PASS axe_apply_confirm_no_serious_or_critical)"
+    }
+  ],
+  "failing_first": [
+    {
+      "commit": "6954d89",
+      "what": "K8c polite-region check added before the fix",
+      "results_file": "m8-s6-editor-results-k8-polite-before-fix.json",
+      "result": "33/34, FAIL K8c_render_failed_announced_in_a_polite_region (the failure was announced in the assertive region)"
+    },
+    {
+      "commit": "3f6cf72",
+      "what": "tests/test_m8_job_failure_scope.py added before the fix",
+      "result": "3 failed: a failed read reported as \"Could not write the result into the project's folder…\"; JobType has no plain_output_write_error (TypeError); the video render does not opt in (AttributeError)"
+    }
+  ],
+  "pytest": {
+    "commit": "4c47833",
+    "command": ".venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider",
+    "result": "1824 passed, 38 skipped",
+    "exit_code": 0,
+    "seconds": 1280,
+    "skips": "20 AIKINZ_TEST_ASR, 12 AIKINZ_TEST_SILERO, 5 AIKINZ_TEST_YUNET, 1 M8 evidence (as at 5d2acae)",
+    "count_note": "1822 at 5d2acae - 3 failure_text tests removed with that function + 2 output_write_text tests + 3 job-failure scope tests = 1824"
+  },
+  "frontend": {
+    "commit": "e573ab1",
+    "tsc": "exit 0",
+    "oxlint": "0 warnings",
+    "vitest": "457 passed (23 files)",
+    "build": "built",
+    "note": "3f6cf72 and 4c47833 change no frontend file"
+  }
+}
