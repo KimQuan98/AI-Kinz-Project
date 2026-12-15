@@ -107,7 +107,13 @@ export function SequenceList({ projectId, selectedId, onSelect, refreshKey, onDe
         <ConfirmDialog title="Delete sequence?" confirmLabel="Delete" danger
           message={<>“{deleting.name}” will be removed from this project. Your media files are not affected.</>}
           onClose={() => setDeleting(null)}
-          onConfirm={async () => { await api.deleteSequence(deleting.id); list.reload(); onSelect(null); onDeleted?.(deleting.name) }} />
+          onConfirm={async () => {
+            await api.deleteSequence(deleting.id)
+            // M8 S6 (K10): drop it from the list first, or the open-the-first effect reopens the deleted sequence.
+            const gone = deleting.id
+            list.setData((d) => d && { ...d, sequences: d.sequences.filter((x) => x.id !== gone) })
+            list.reload(); onSelect(null); onDeleted?.(deleting.name)
+          }} />
       )}
     </div>
   )
