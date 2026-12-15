@@ -938,7 +938,8 @@ def part_editor(pw, tmp, results, headed):
     page.wait_for_timeout(2000)
     k8["sequence_delete"] = said_since(page, n_live)
     page.screenshot(path=str(tmp / "after-sequence-delete.png"))
-    k8["after_delete_alerts"] = page.evaluate("() => [...document.querySelectorAll('[role=alert]')].filter((e) => e.offsetParent).map((e) => e.textContent.trim().slice(0, 160))")
+    # an alert that says something (the page's own assertive live region is always there, empty when quiet)
+    k8["after_delete_alerts"] = page.evaluate("() => [...document.querySelectorAll('[role=alert]')].filter((e) => e.offsetParent && e.textContent.trim()).map((e) => e.textContent.trim().slice(0, 160))")
     k8["inserted_regions_not_counted"] = page.evaluate("() => window.__inserted.slice(-20)")
     notes["k8"] = k8
     has = lambda said, *words: any(all(w.lower() in s.lower() for w in words) for s in said)
