@@ -35,6 +35,20 @@ function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
   const [formats, setFormats] = useState<RenderFormats | null>(null)
   const [loadErr, setLoadErr] = useState<string | null>(null)
   useEffect(() => { loadFormats().then(setFormats).catch((e) => setLoadErr(e instanceof Error ? e.message : String(e))) }, [])
+  // The dialog asks for the focus on the format (ModalDialog initial), but the form appears only once the formats
+  // have loaded, after the dialog took the focus (its close button). Move it to the format then, unless the user
+  // has already moved it (M8 S6, K3).
+  const formatRef = useRef<HTMLSelectElement>(null)
+  const placed = useRef(false)
+  useEffect(() => {
+    if (!formats || placed.current || !formatRef.current) return
+    placed.current = true
+    const dlg = formatRef.current.closest('[role=dialog]')
+    const a = document.activeElement
+    if (dlg && (!a || a === document.body || a === dlg || (a instanceof HTMLElement && a.getAttribute('aria-label') === 'Close export'))) {
+      formatRef.current.focus()
+    }
+  }, [formats])
   const hasCaptions = doc.tracks.some((t) => t.kind === 'caption' && !t.hidden && t.cues.length)
   const [s, setS] = useState<RenderSettings>({ format: 'mp4_h264', quality: 'standard', resolution: 'sequence',
     captions: hasCaptions ? 'burn' : 'none', loudness: 'sequence' })
@@ -80,7 +94,7 @@ function RenderForm({ doc, sequenceId, revision, saved, onStarted }: {
       {formats && (
         <div className="render-form">
           <label className="ci-field"><span>Format</span>
-            <select className="select" value={s.format} onChange={(e) => pick(e.target.value)}>
+            <select ref={formatRef} className="select" value={s.format} onChange={(e) => pick(e.target.value)}>
               {formats.formats.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
             </select>
           </label>
