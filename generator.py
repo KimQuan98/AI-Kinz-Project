@@ -18,12 +18,6 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 def _get_ffmpeg() -> str:
-    import sys, glob
-    if hasattr(sys, '_MEIPASS'):
-        for pattern in ('ffmpeg*.exe', 'ffmpeg'):
-            hits = glob.glob(os.path.join(sys._MEIPASS, pattern))
-            if hits:
-                return hits[0]
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()

@@ -202,16 +202,9 @@ def _esrgan_tile(model, tensor, device, tile: int = 512, overlap: int = 32):
     return output / weight.clamp(min=1)
 
 
-# ── FFmpeg path resolution (works in dev + PyInstaller bundle) ─
+# ── FFmpeg path resolution ─
 
 def _ffmpeg_exe() -> str:
-    import sys, glob
-    # PyInstaller bundle: MEIPASS contains the extracted FFmpeg binary
-    if hasattr(sys, '_MEIPASS'):
-        for pattern in ('ffmpeg*.exe', 'ffmpeg'):
-            hits = glob.glob(os.path.join(sys._MEIPASS, pattern))
-            if hits:
-                return hits[0]
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
@@ -220,12 +213,6 @@ def _ffmpeg_exe() -> str:
 
 
 def _ffprobe_exe() -> str:
-    import sys, glob
-    if hasattr(sys, '_MEIPASS'):
-        for pattern in ('ffprobe*.exe', 'ffprobe'):
-            hits = glob.glob(os.path.join(sys._MEIPASS, pattern))
-            if hits:
-                return hits[0]
     ffmpeg = _ffmpeg_exe()
     candidate = str(Path(ffmpeg).parent / "ffprobe.exe")
     if os.path.exists(candidate):
