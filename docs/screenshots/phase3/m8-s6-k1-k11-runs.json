@@ -1,0 +1,44 @@
+{
+  "stage": "M8 S6",
+  "what": "K1 (the M6 keyboard suite, unchanged) and K11 (phase3_m3_flow and phase3_m6_clip_move, unchanged), re-run one after another",
+  "commit": "ebfeccd",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "browser": "Microsoft Edge (Playwright channel msedge, headless) 159.0.4402.55",
+  "procedure": ".venv\\Scripts\\python tests\\e2e\\<suite>.py, each with its own server and temporary data folder; the suites' own results JSON copied to the file named here; the tracked screenshots and results the suites overwrite were restored afterwards",
+  "runs": [
+    {
+      "suite": "tests/e2e/phase3_m6_keyboard_a11y.py",
+      "criterion": "K1",
+      "results_file": "m8-s6-k1-m6-keyboard-results.json",
+      "exit_code": 0,
+      "seconds_wall": 100,
+      "passed": 30,
+      "total": 30,
+      "console_errors": 0,
+      "failed_checks": []
+    },
+    {
+      "suite": "tests/e2e/phase3_m3_flow.py",
+      "criterion": "K11",
+      "results_file": "m8-s6-k11-m3-flow-results.json",
+      "exit_code": 0,
+      "seconds_wall": 43,
+      "passed": 24,
+      "total": 24,
+      "console_errors": 0,
+      "failed_checks": []
+    },
+    {
+      "suite": "tests/e2e/phase3_m6_clip_move.py",
+      "criterion": "K11",
+      "results_file": "m8-s6-k11-m6-clip-move-results.json",
+      "exit_code": 0,
+      "seconds_wall": 80,
+      "passed": 31,
+      "total": 31,
+      "console_errors": 0,
+      "failed_checks": []
+    }
+  ]
+}
