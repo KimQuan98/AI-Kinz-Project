@@ -1,6 +1,31 @@
 # Phase 4: AI Generator, preparation plan
 
-Revision 3, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`. This is a planning document only.
+Revision 4, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`. This is a planning document only.
+
+## Changes in revision 4
+
+This revision answers the independent review of revision 3 (`41fe03b`). It closes four races and ambiguities. Accepted decisions and the feature scope are unchanged. §12 maps each point to its section.
+
+1. **Permission check-then-act race (§5.3, "Serialising permission changes"):**
+   - one in-process **permission gate**, a readers-writer lock with writer preference: every protected action holds the read side from its permission check until its commit, and every live role change holds the write side from the users-database commit until its cancellation sweep has committed in the studio database;
+   - the gate is the only coupling between the two separate databases;
+   - `tools/set_role.py` now writes roles **only while the server is stopped**, so no role can change outside the gate (a necessary correction to revision 3, where the tool could also run against a live server);
+   - a start-up sweep, run before the worker threads start, re-checks every queued and active generation job;
+   - pause-point concurrency tests.
+2. **Output-file TOCTOU race (§4.4 item 3, "Collecting outputs without a race"):**
+   - the worker and every process it started are terminated (a per-job Job Object) **before** any output is opened;
+   - every output is opened **by handle**, with no-follow semantics (`FILE_FLAG_OPEN_REPARSE_POINT`) and a share mode that denies write and delete; every check is made on that handle;
+   - bytes are copied from that handle into a new parent-created file (`CREATE_NEW`); content validation runs on that copy, not on the worker's file; the copy is moved into the library without replacing anything;
+   - job tmp folders get a restrictive ACL;
+   - hostile tests try to swap the file during the copy.
+3. **Rate limits count accepted requests (§5.4):**
+   - a durable `generation_admissions` table, with one row per accepted request, written in the same transaction as the job;
+   - an explicit policy: every accepted request counts whatever its outcome; refused requests do not;
+   - checking and admission in one `BEGIN IMMEDIATE` transaction, so concurrent requests cannot share the same remaining allowance.
+4. **Exposure and double counting (§5.5, §4.6):**
+   - `exposure_bound` is renamed `exposure_max_estimate`, and is described as an **estimated maximum under recorded pricing and request assumptions, not a guaranteed maximum charge**;
+   - provider-side retries, billing rules and pricing changes can exceed it;
+   - each submission contributes exactly **one** counted amount to committed spend, chosen by a fixed rule; when a provider-reported charge and an owner-entered amount both exist, the larger one counts and the mismatch is shown.
 
 ## Changes in revision 3
 
@@ -396,6 +421,30 @@ The adapter interface:
    - **Size:** each file is under the per-feature size cap, and the total of all outputs is under the per-job cap. Sizes are checked with `os.lstat` before the file is opened, and again while it is copied.
    - **Leftovers:** anything in the folder that is not named, or that fails a check, is discarded with the folder.
    - **Tests:** a fake worker that claims `..\..\x.png`, an absolute path, a path to an original, a symlink and a junction pointing outside, a hard link to an original, a `.png` that is really an executable or text, a file over the cap, too many outputs, a 10 MiB result message, malformed JSON, and a result for another job id. Each is refused, and the original's hash, size and modified time stay unchanged.
+   - **Collecting outputs without a race (revision 4).** Path checks alone leave a gap: between a check and the copy, a hostile worker could swap a validated file, or the folder itself, for a symlink, junction or hard link. The parent closes the gap in four layers. Each layer would be enough against the swap on its own; together they also cover a worker that left helper processes behind. The name and path checks above remain a first filter only. The handle-based checks below are authoritative, and the content checks above run on the staging copy.
+     1. **Nothing hostile is still running.** Each worker runs in its own **per-job Job Object**, nested inside the process-wide one (Windows 8+), without `JOB_OBJECT_LIMIT_BREAKAWAY_OK`, so every process it starts stays in that job. When the worker's result message arrives, or the worker exits, the parent calls `TerminateJobObject` on the per-job object and waits until its active process count is 0. Only then does it open any output. G1 verifies the nesting on the owner's Windows build. If nesting is unavailable, the parent kills the worker's registered process tree and refuses to collect while any process of that job is still alive.
+     2. **Handle-based opening, no-follow.** Each output is opened once, with `CreateFileW(GENERIC_READ, FILE_SHARE_READ only, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN)` through `ctypes`:
+        - `FILE_FLAG_OPEN_REPARSE_POINT` opens a link itself, never its target;
+        - the share mode refuses `FILE_SHARE_WRITE` and `FILE_SHARE_DELETE`, so while the handle is open the file cannot be written, renamed, deleted or replaced by anyone.
+        Every check is made **on that handle**, never on the path again:
+        - `GetFileInformationByHandleEx`: no reparse point (`FileAttributeTagInfo`), not a directory, exactly one link (`FileStandardInfo.NumberOfLinks == 1`);
+        - `GetFinalPathNameByHandleW`: the final path must lie inside the job tmp folder's final path, recorded when the parent created that folder.
+        The job tmp folder itself is opened the same way when it is created, and held open with delete sharing denied until collection ends, so it cannot be renamed or swapped for a junction.
+     3. **Copy, then validate the copy.**
+        - The parent creates a new staging file with `CREATE_NEW` (it fails if anything already exists there), under a random name in a parent-only staging folder on the library volume that is never passed to the worker.
+        - It copies bytes **from the open handle** into it, counting bytes against the size cap as it goes, and stops when the cap is exceeded.
+        - Every content check (magic bytes, Pillow or FFmpeg, dimensions, frames, duration) runs on the **staging copy**. The worker's file is never read again after the copy.
+        - The copy is then moved to its final `storage.unique_path` with `MoveFileExW` **without** `MOVEFILE_REPLACE_EXISTING` (§5.3 output commit), so it can never replace an existing file, and stored originals in particular.
+        - The worker's files are never opened for writing, so nothing is ever written through a link.
+     4. **Restrictive folder permissions.** The job tmp folder is created fresh by the parent, with a random name. Its ACL has inheritance switched off and grants access only to the server's Windows account and SYSTEM, so other local accounts cannot plant links in it.
+        - The worker runs as the same account, so the ACL does not restrict the worker. Layers 1–3 do that.
+        - G0 also evaluates running the worker with a restricted token (low integrity level, or an AppContainer) that can write only to its tmp folder. This is a possible extra layer, not relied on.
+     - **Hostile tests (G3, Windows):**
+       - a test-only hook pauses the parent **during the copy**, after it has opened the handle, while a separate attacker thread (same account) tries to replace the output with a junction, a symlink (where the test account may create one; otherwise skipped and counted) or a hard link to an original, to rename it, to delete it, and to replace the tmp folder with a junction. Every attempt fails with a sharing violation, and the copy contains only the original bytes;
+       - the same swap made **before** the handle is opened: the handle sees a reparse point or a link count of 2, and the output is refused;
+       - a worker that starts a grandchild which keeps rewriting the output: the grandchild is gone before collection begins;
+       - a staging name that already exists: `CREATE_NEW` fails, and nothing is overwritten;
+       - in every case, each original's SHA-256, size and modified time are unchanged, and no file outside the job tmp folder and the staging folder was read or written.
 4. **Execution time:**
    - the lane time limit plus a per-feature limit from the registry;
    - a heartbeat at least every 30 s (the worker reports diffusion steps); no heartbeat for 120 s is treated as a hang.
@@ -435,7 +484,7 @@ prepared ──(send)──► sending ──(response with remote id)──► 
 4. **Recovery at start-up, for rows in `sending`:**
    - **The provider supports idempotency keys:** the same request is re-sent with the **same key**. The provider guarantees that this returns the original task and does not create or charge a second one. This is the only case where anything is re-sent, and it is never a new charge.
    - **The provider supports lookup by client id:** the provider is asked for the task with that id. If it is found, the row moves to `submitted` and normal polling continues. If the provider definitely reports that no such task exists, the row moves to `failed` ("not accepted by the provider").
-   - **Neither, or the provider gives no definite answer:** the row moves to **`uncertain`**. The job becomes `interrupted`, using the existing status (no change to the `jobs` CHECK), with the reason "The request may have reached <provider> and may have been charged. AI Kinz did not resend it." The UI shows an **Uncertain submissions** notice with the time, provider, prompt, the estimate and the exposure bound (or "amount unknown", §5.5), and offers *Check your provider account* and *Generate again* (a new request with a new key, after a confirmation that names the possible double charge). **Nothing is ever resubmitted automatically.**
+   - **Neither, or the provider gives no definite answer:** the row moves to **`uncertain`**. The job becomes `interrupted`, using the existing status (no change to the `jobs` CHECK), with the reason "The request may have reached <provider> and may have been charged. AI Kinz did not resend it." The UI shows an **Uncertain submissions** notice with the time, provider, prompt, the estimate and the estimated maximum exposure (or "amount unknown"; never called a guaranteed maximum, §5.5), and offers *Check your provider account* and *Generate again* (a new request with a new key, after a confirmation that names the possible double charge). **Nothing is ever resubmitted automatically.**
 5. **Recovery for `submitted` rows:** polling and fetching resume using the stored remote id. Nothing is re-sent.
 6. Cloud job types are `retry_safe=False`. A manual retry is a new journal row with a new key, after the same confirmation.
 
@@ -464,15 +513,21 @@ A provider counts as supporting **idempotency** only if items 1–6 are all conf
   - `state` (`prepared` | `sending` | `submitted` | `uncertain` | `completed` | `failed` | `cancelled`);
   - `remote_id`;
   - `estimated_cost`, `estimated_currency`;
-  - `exposure_bound` (the largest charge the request could incur at the recorded price list, or empty when it cannot be bounded, §5.5);
+  - `exposure_max_estimate` (an estimated maximum under the recorded prices and request assumptions, not a guaranteed maximum charge; empty when it cannot be estimated, §5.5);
+  - `counted_cost` and `counted_basis` (the one amount this submission contributes to committed spend, and which rule chose it, §5.5);
   - `reported_cost` (a charge the provider states directly), `usage_json` and `calculated_cost` (provider-reported usage × the recorded price list), `cost_currency`;
   - `resolution` (`open` | `provider_confirmed` | `owner_confirmed_charged` | `owner_confirmed_not_charged`), and the owner-entered charge if one was given;
   - `created_at`, `updated_at`.
-- Both use per-owner composite keys like every table.
+- **`generation_admissions`** (revision 4, the durable rate-limit record, §5.4):
+  - `id`, `owner_user_id`, `rate_class` (`local` | `cloud` | `motion`), `feature`, `job_id`, `admitted_at`;
+  - written in the same transaction as the job; never updated or deleted when the job fails or is cancelled;
+  - pruned only once older than 48 hours, after the longest window has passed.
+- All three use per-owner composite keys like every table.
 - **Users database** (`aikinz_users.db`, P4-Q4):
   - a `role` column (`owner` | `trusted` | `standard`, default `standard`);
   - a `local_generation` flag (default 0);
-  - both added with `ALTER TABLE … ADD COLUMN`, without a table rebuild;
+  - a `perm_version` counter (default 0), incremented on every role or flag change (§5.3, revision 4);
+  - all three added with `ALTER TABLE … ADD COLUMN`, without a table rebuild;
   - a partial unique index `one_owner ON users(role) WHERE role = 'owner'`, and a `BEFORE DELETE` trigger that aborts deleting the owner row (§5.3);
   - a `role_changes` audit table: who, whom, old role, new role, how (tool or web), and when.
 
@@ -561,11 +616,12 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - the `BEFORE DELETE` trigger refuses deleting the owner row;
   - every role write runs in one `BEGIN IMMEDIATE` transaction, so two tool runs cannot interleave.
 - **`tools/set_role.py`, the only way to assign or move ownership:**
+  - **Server stopped (revision 4):** every role write in the tool runs only while the AI Kinz server is stopped. The tool takes the server's instance lock itself, and refuses with "Stop AI Kinz first" if it cannot. G1 verifies that the existing instance lock can be tested from another process; if it cannot, a lock file in the data folder is added for both. So every live role change goes through the web app and the permission gate below.
   - **Bootstrap:** `--bootstrap-owner <username>` works only while no owner exists. Once one exists it refuses, so it cannot create a second owner or replace the current one.
   - **Transfer:** `--transfer-owner <username>` needs the **current owner's username and password**, typed at the prompt and checked against the stored hash. In one transaction the old owner becomes `trusted` and the target becomes `owner`. The target must be an existing account.
   - **Transfer is refused while the current owner has unresolved cloud submissions** (`sending`, `submitted` or `uncertain`, §4.5), or running cloud jobs, so paid work never changes hands half-way. Cloud keys stay with the Windows account, and the tool reminds the operator to replace or remove them.
   - **No self-promotion:** the tool and the web app never let an account raise its own role. A transfer always names a different target account.
-  - Trusted and standard changes are also possible in the tool, but only with the current owner's password.
+  - Trusted and standard changes are also possible in the tool, but only with the current owner's password and with the server stopped.
   - Every change is written to `role_changes`.
 - **In the web app:**
   - no route sets or clears `owner`;
@@ -592,6 +648,32 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownership transfer is refused while cloud work is unresolved (above).
 
 **Tests:** permission withdrawn while queued (cancelled at the sweep, or at check 2 if the sweep is bypassed); withdrawn while running (process killed, no output committed); withdrawn between the end of the worker and the commit (output discarded); role restored before the job starts (the job runs normally).
+
+**Serialising permission changes (revision 4).** A fresh check alone still leaves a window: a role could change just after the check and before the protected action commits. And `aikinz_users.db` and the studio (job and media) database are separate files, so no single database transaction can cover both. The race is closed in the one place both are used: the server process.
+
+- **One process writes roles while the server runs.** The server is a single process (instance lock). The role tool works only while the server is stopped (above). So while the server runs, every role or `local_generation` change goes through the owner's web route, inside that process.
+- **The permission gate:** a process-wide readers-writer lock, `permissions.gate`, with writer preference so that a role change cannot be starved. It is a small class on `threading.Condition`, with no new package.
+  - **Read side (protected actions).** Each of these holds the read side **from its permission check until its studio-database commit**:
+    1. **Submission:** check → (in one `BEGIN IMMEDIATE` studio transaction) rate and queue admission (§5.4), job row, journal row → commit → release.
+    2. **Worker start:** check → move the job from claimed to `processing` and record the `perm_version` that was checked → commit → release. Preprocessing and GPU work happen after release, and they are covered by the sweep below.
+    3. **Output commit:** the output is first copied and validated into a staging file in the library volume (§4.4) **without** the gate. Then: check → atomic rename of the staged file to its final unique path → media row and `generations` row → commit → release. If the check fails, the staged file is deleted and nothing becomes visible. The gate is held only for a rename and a small transaction, never for a large copy.
+  - **Write side (role changes).** The owner's role route holds the write side **from before its users-database transaction until its studio-database sweep has committed**:
+    1. users database: update `role` / `local_generation`, increment that user's `perm_version`, add a `role_changes` row → commit;
+    2. studio database: cancel the user's queued generation jobs, mark their running ones for cancellation → commit;
+    3. release, then kill the marked jobs' processes through `procs.kill_job`. A killed job can no longer reach check 3, because check 3 needs the read side and re-reads the role.
+  - **The result:** every protected action is ordered either wholly before a role change (it was authorised when it committed, and the sweep then cancels or kills whatever it started) or wholly after it (its check sees the new role and refuses). No action can commit under authorisation that has already been withdrawn.
+- **Crash between the two commits.** If the server stops after the users-database commit and before the sweep commits, the **start-up sweep** fixes it. It runs in `recover_after_restart`, **before any worker thread starts**: every queued or active generation job is re-checked against the current role, and jobs that are no longer permitted are cancelled with the same reason.
+- **Cloud sends.** Cloud is owner-only, and the owner role can change only through the tool with the server stopped. So no role change can happen while a paid request is in flight, and the gate is never held across a network call.
+- **Deadlock avoidance:** fixed lock order (gate, then the studio-database transaction, never the reverse); no gate holder waits on a worker thread; the gate is not re-entrant, and nested acquisition is asserted against in tests.
+- **Concurrency tests** (test-only pause hooks, `threading.Event`, no sleeps):
+  1. Submission paused after its check; revocation started in another thread. The revocation waits for the submission's commit, and its sweep then cancels the new job. The new job never reaches `processing`.
+  2. Revocation holding the write side, paused between its two commits; a submission started. The submission waits, then is refused with 403; no job or journal row exists.
+  3. Worker start paused after its check; revocation. Ordered as in test 1, and the job is killed before it commits output.
+  4. Output commit paused after its check, before the rename; revocation. The revocation waits; the commit completes, because it was authorised when it committed. Reversed order: the commit's check refuses, the staged file is deleted, and no media row exists.
+  5. Server killed between the two revocation commits; restart. The start-up sweep cancels the job before any worker thread claims it.
+  6. The tool refuses to write a role while the server holds its instance lock.
+  7. A writer is not starved by a steady stream of readers.
+  8. 50 random interleavings of submissions, worker starts, commits and role changes. Invariant: no job is admitted, started or committed after a revocation of the same user has committed.
 
 | Action | Owner | Trusted | Standard |
 |---|---|---|---|
@@ -631,7 +713,21 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
   | `AIKINZ_GEN_RATE_MOTION_PER_MIN` | 6 | every user, F5a motion effects (CPU) |
 
   - Standard users have no generation access, so they have no generation rate.
-  - Windows are sliding (per minute: the last 60 s; per day: the last 24 h), counted from `generations` and journal rows per owner, so a restart does not reset them.
+  - Windows are sliding (per minute: the last 60 s; per day: the last 24 h).
+  - **What is counted (revision 4).** Rev 3 counted `generations` and journal rows. That would have missed local requests that are queued, running, failed or cancelled, because a `generations` row exists only after a success. The source of truth is now the `generation_admissions` table (§4.6):
+    - **Policy: every accepted request counts, whatever happens to it afterwards.** That covers queued, running, completed, failed, cancelled by the user, cancelled by a permission withdrawal, timed out, and interrupted by a restart. A request counts from the moment it is admitted.
+    - **Not counted:** requests refused before admission (401/403/422/429, a queue limit, the disk reserve, or a spending refusal), because no admission row is ever written for them.
+    - Each "Generate" press that creates N jobs (e.g. variations) counts as N.
+    - A manual retry or "Generate again" is a new admission.
+  - **Atomic check and admit.** The rate and queue check and the admission happen in **one studio-database `BEGIN IMMEDIATE` transaction**: count the user's admissions in each window and their queued and running jobs; refuse with 429 if any limit is reached; otherwise insert the admission row, the job row and (for cloud) the journal row; commit. `BEGIN IMMEDIATE` takes SQLite's write lock at the start, so two concurrent requests cannot both read the same remaining allowance. The whole transaction runs inside the permission gate's read side (§5.3). G1 checks that the existing job-creation code can join this transaction; if it cannot, the admission code calls a repository function that takes a connection already in a transaction.
+  - **Durability:** the rows live in the studio database, so restarts, crashes and job deletion do not reset the count.
+  - **Tests:**
+    - 20 concurrent submissions against a per-minute limit of 4: exactly 4 are admitted and 16 refused with 429;
+    - failed, cancelled, queued, running and interrupted requests each still count;
+    - refused requests do not count;
+    - a restart does not reset the count;
+    - the sliding-window boundaries, tested with a controllable clock;
+    - deleting a job or its media does not remove its admission.
   - A request over a limit is refused with 429, a plain message and the time until the next allowed request.
   - Values are clamped to 0 (off) … 1000, and a value outside the range falls back to the default with a log line.
   - The numbers are starting proposals for review. G0 measurements may change the GPU ones.
@@ -654,18 +750,35 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 | **Estimated cost** | The registry's cost function × the official price list recorded in G0 (with its date), for the validated parameters | `estimated_cost` | "Estimated: about …" |
 | **Provider-reported charge** | A charge amount the provider states directly in its response or billing API | `reported_cost` | "Charged (reported by <provider>): …" |
 | **Calculated cost** | Usage the provider reports (tokens, seconds, units deducted) × the recorded price list | `usage_json`, `calculated_cost` | "Calculated from reported usage: … (your provider's bill may differ)" |
-| **Uncertain exposure** | A submission whose outcome is unknown (`sending` after a crash, or `uncertain`, §4.5) | `exposure_bound`, `resolution = open` | "Unknown: may have been charged, up to … / amount unknown" |
+| **Uncertain exposure** | A submission whose outcome is unknown (`sending` after a crash, or `uncertain`, §4.5) | `exposure_max_estimate`, `resolution = open` | "Unknown: may have been charged. Estimated maximum under current prices: … (not a guaranteed limit) / amount unknown" |
 
 - An estimate is never shown as a charge, and a calculated cost is never shown as the provider's bill.
 - When the provider reports neither a charge nor usage, the UI says "Actual charge: see your provider account".
 
 **Uncertain submissions are not estimates.** The final charge of an uncertain submission is unknown. It may be zero, the estimate, more than the estimate (for example retries on the provider's side, or a longer output), or more than one charge.
-- **The app never treats the estimate as a guaranteed figure for it.** For spending protection it counts the **exposure bound**: the largest charge the validated request could incur at the recorded prices (e.g. maximum duration × the highest applicable per-second rate).
-- If no bound can be computed from the official pricing, the exposure is **unbounded**.
+- **The app never treats the estimate as a guaranteed figure for it.** For spending protection it counts the **estimated maximum exposure** (`exposure_max_estimate`, revision 4 wording).
+- **What the estimated maximum exposure is:** the largest charge the validated request could incur **under the recorded price list and the request assumptions** (for example, the requested maximum duration × the highest applicable per-second rate for that model and mode, × the number of outputs requested).
+- **What it is not:** it is **an estimate, not a guaranteed maximum provider charge**. The real charge can exceed it because of:
+  - retries on the provider's side;
+  - billing rules the recorded price list does not capture (minimum charges, rounding, surcharges, failed-task charges);
+  - price changes after the list was recorded;
+  - currency conversion;
+  - a provider producing more output than requested.
+  The UI and this document always call it "estimated maximum", never "maximum" or "limit".
+- If it cannot be estimated from the official pricing, the exposure is **unbounded**.
 
 **Spending protection** (owner settings: a cap per provider per month, plus an optional overall cap):
-- **Committed spend** = reported charges, plus calculated costs where there is no reported charge, plus estimates for completed requests with neither, plus owner-entered charges for resolved submissions, plus the **exposure bound of every unresolved submission** (`prepared` after send, `sending`, `submitted`, `uncertain`).
-- **Before every cloud submission:** committed spend + this request's exposure bound must be within the remaining allowance. Otherwise the request is refused with a plain message: "Unresolved requests could already use your remaining allowance. Check them in Uncertain submissions."
+- **One counted amount per submission (revision 4).** Each journal row contributes exactly **one** amount to committed spend, its `counted_cost`. One function computes it whenever the row changes, and records the rule it used in `counted_basis`. Figures are never added together within one submission. The rule, in order:
+  1. **Unresolved** (`prepared` after send, `sending`, `submitted`, `uncertain` with `resolution = open`): the estimated maximum exposure. If that is unbounded, the provider is blocked (below).
+  2. **The provider reported a charge and the owner entered an amount:** the **larger** of the two. Both are shown, with "These differ: please check your provider bill" when they differ by more than rounding.
+  3. **Provider-reported charge only:** that charge.
+  4. **Owner-entered amount only** (`owner_confirmed_charged` with an amount): that amount.
+  5. **Calculated cost** from reported usage, when neither of the above exists.
+  6. **`owner_confirmed_charged` without an amount:** the estimated maximum exposure. If it is unbounded, the owner must enter an amount to resolve the submission.
+  7. **`owner_confirmed_not_charged`, or `failed` / `cancelled` before sending:** 0. But if the provider later reports a charge for the row, rule 2 or 3 applies, and the conflict is shown.
+  8. **Completed with nothing reported:** the estimate.
+- **Committed spend** = the sum of `counted_cost` over the provider's journal rows in the period. Each submission is counted once, so a provider charge and an owner amount for the same submission are never both added.
+- **Before every cloud submission:** committed spend + this request's estimated maximum exposure must be within the remaining allowance. This check runs inside the same `BEGIN IMMEDIATE` admission transaction as §5.4, so two concurrent submissions cannot both use the same remaining allowance. Otherwise the request is refused with a plain message: "Unresolved requests could already use your remaining allowance. Check them in Uncertain submissions."
 - **While any unresolved submission for a provider is unbounded,** no new submission to that provider is allowed until the owner resolves it.
 - **Resolving:** the owner checks the provider account and marks each uncertain submission "charged" (optionally entering the amount) or "not charged". A row becomes `provider_confirmed` automatically when a later lookup or poll confirms it.
 - A request whose estimate exceeds the confirmation threshold still needs an explicit confirmation, as before.
@@ -678,7 +791,9 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 
 **Tests:**
 - each figure is stored and shown separately;
-- an uncertain submission counts at its bound, not its estimate;
+- an uncertain submission counts at its estimated maximum exposure, not its estimate, and is never labelled a guaranteed maximum;
+- every rule of the counted-amount order, including a provider charge and an owner amount on the same row (the larger counts once, never the sum) and a late provider charge on a row marked "not charged";
+- two concurrent submissions against an allowance that fits only one: exactly one is admitted;
 - an unbounded uncertain submission blocks the next submission to that provider;
 - a refusal when the exposure would exceed the allowance;
 - resolution updates committed spend;
@@ -688,7 +803,9 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 
 - Phase 3 job types, lanes, routes and schemas stay unchanged. The only shared-code changes are:
   - the lane table and claiming (§4.3), test-first, keeping today's query when no new types are registered;
-  - the users-database columns (§4.6).
+  - the users-database columns (§4.6);
+  - (revision 4) `procs`: an optional per-job nested Job Object, used only by generation workers. Phase 3 children keep today's path unchanged;
+  - (revision 4) `recover_after_restart`: a call to the generation start-up sweep, which touches only generation job types and runs before the worker threads start.
 - The core `requirements.txt` gains nothing for local generation.
 - Every new route joins `tests/test_security_sweep.py` and `docs/SECURITY.md`.
 - The full Phase 3 regression is a gate for every stage.
@@ -731,10 +848,15 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 | X13 | A safety classifier adds a model and false refusals | Open: G0 |
 | X14 | Owner-only cloud may feel limiting if the app is shared | Accepted for now (P4-Q3) |
 | X15 | Provider charges exceed the local cap (uncertain submissions, price changes, use of the key outside AI Kinz) | **Residual, by nature**: the cap only stops new requests (§5.5); the owner is told to set a limit in the provider account too |
-| X16 | Exposure bounds cannot be computed for some providers, so one uncertain submission blocks that provider until resolved | Accepted: safer than guessing; open until G0 shows each provider's pricing |
+| X16 | Estimated maximum exposure cannot be computed for some providers, so one uncertain submission blocks that provider until resolved | Accepted: safer than guessing; open until G0 shows each provider's pricing |
 | X17 | Owner lockout (lost password and no recovery), or a mistaken transfer | Reduced: forgot-password flow, the offline recovery mode, the `role_changes` audit (§5.3); residual: needs the operator at the computer |
 | X18 | Worker output escapes or a disguised file type | Reduced: parent-side containment, link, type and size checks with hostile-worker tests (§4.4 item 3) |
 | X19 | Mislabelling AI upscaling as plain enhancement | Reduced: F3d is a separate feature labelled AI-enhanced (§2.2, §5.7); Phase 3 operations unchanged |
+| X20 | Permission check-then-act race across two databases | Reduced (revision 4): the permission gate, server-stopped tool writes and the start-up sweep (§5.3). Residual: preprocessing and GPU work that started before a revocation run until the kill lands, a few seconds; nothing from them is committed |
+| X21 | Output swapped for a link between check and copy | Reduced (revision 4): the per-job Job Object is terminated first; handle-based no-follow opening with write and delete sharing denied; copy-then-validate; `CREATE_NEW` and no-replace moves (§4.4). Open: G1 must verify nested Job Objects on the owner's Windows build |
+| X22 | Rate limits bypassed by requests that never produce a `generations` row, or by concurrent requests | Reduced (revision 4): the durable `generation_admissions` table and atomic admission (§5.4) |
+| X23 | The estimated maximum exposure is read as a guarantee, or a charge is counted twice | Reduced (revision 4): wording, one counted amount per submission (§5.5); residual by nature: see X15 |
+| X24 | The gate serialises role changes against generation admissions and commits, which could add latency | Accepted: it is held only for small transactions and a rename, never for copies or network calls; measured in G1 |
 
 **Assumptions:**
 - **A1.** The Studio stays a local Flask server with a browser UI during Phase 4.
@@ -746,6 +868,8 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 - **A7.** At `1b09627` there is no account deletion or deactivation feature. §5.3 covers how one must behave if it is ever added.
 - **A8.** The owner is also the operator of the computer, so offline owner recovery (§5.3) is in the right hands.
 - **A9.** Provider documentation can answer the six idempotency questions, or the provider will answer them in writing. Where neither happens, the provider is "neither" (§4.5).
+- **A10.** The Studio server stays a single process, enforced by its instance lock, and the job workers are threads inside it. The permission gate (§5.3) relies on this. A multi-process server would need a cross-process lock instead, which would be a design change.
+- **A11.** The Windows APIs named in §4.4 (nested Job Objects, `FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`, `GetFinalPathNameByHandleW`, `MoveFileExW`) are reachable through `ctypes` with no new package. G1 verifies this.
 
 ## 7. Testing strategy and release gates
 
@@ -763,9 +887,10 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 - **Keys:** owner-only routes; the planted-key search; *Test* never calls a generation endpoint without confirmation; the Credential Manager round trip (Windows-only test).
 - **Idempotency (revision 3):** the fake provider simulates each of the six §4.5 behaviours, both the good answer and the bad one: an expired key, a key seen from another account, concurrent duplicates, a replay with a changed body, a replay while the task is still processing, and a replay that returns a new task id. An adapter marked "neither" never replays.
 - **Permissions:** every cell of the §5.3 table, for every route; self-promotion refused; the role is read fresh for every request; the three check points and the revocation cases of §5.3; the exactly-one-owner tests of §5.3; a standard user can still start a Phase 3 model download (P4-Q13).
-- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original), and the hostile-worker output tests of §4.4 item 3.
-- **Limits:** queue, rate (each §5.4 default, sliding windows, surviving a restart), quota and disk-reserve refusals.
-- **Costs:** the §5.5 tests: four separate figures; uncertain submissions at their bound; unbounded exposure blocks; the allowance refusal; resolution; the "does not guarantee" wording.
+- **Permission races (revision 4):** the eight pause-point concurrency tests of §5.3.
+- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original), the hostile-worker output tests of §4.4 item 3, and the swap-during-copy tests of revision 4.
+- **Limits:** queue, rate (each §5.4 default, sliding windows, surviving a restart, the admission policy, and 20 concurrent submissions against a limit of 4), quota and disk-reserve refusals.
+- **Costs:** the §5.5 tests: four separate figures; uncertain submissions at their estimated maximum exposure; one counted amount per submission (no double counting); unbounded exposure blocks; the allowance refusal, including two concurrent submissions; resolution; the "does not guarantee" wording.
 - **Labels and policy:** metadata present per label; motion effects never AI-labelled; prompt and output policy fixtures.
 - **Browser suites (new ports):** each feature component with the fake provider; into the Image Studio and the timeline; owner settings; keyboard and axe.
 - **Release gate for every stage:**
@@ -823,7 +948,7 @@ All fourteen questions now have a review response. The rate-limit defaults propo
 
 ## 11. Confirmation
 
-Revision 3 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded and no G0 experiment was run. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
+Revision 4 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded and no G0 experiment was run. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
 
 ## 12. Review item → section map
 
@@ -851,3 +976,8 @@ Revision 3 changes only this document on `phase4/plan`. No application code was 
 | 5 Exactly one owner | §4.6, §5.3, §7, X17, A7, A8 |
 | 6 F3a classification | §2.2 (F3a, F3d, classification table), §5.7, X19 |
 | 7 P4-Q13, P4-Q14 | §10, §5.3, §5.4 |
+| **Review of 41fe03b** | |
+| 1 Permission check-then-act race | §5.3 "Serialising permission changes" (gate, server-stopped tool, start-up sweep, 8 concurrency tests), §4.6 `perm_version`, §7, X20, X24, A10 |
+| 2 Worker output TOCTOU race | §4.4 item 3 "Collecting outputs without a race" (per-job Job Object, handle-based no-follow, copy-then-validate, restrictive ACL, swap tests), §7, X21, A11 |
+| 3 Rate limits count accepted requests | §5.4 "What is counted" and "Atomic check and admit", §4.6 `generation_admissions`, §7, X22 |
+| 4 Exposure wording and double counting | §5.5 (estimated maximum exposure; one counted amount per submission), §4.6 `exposure_max_estimate`, `counted_cost`, §4.5, §7, X23 |
