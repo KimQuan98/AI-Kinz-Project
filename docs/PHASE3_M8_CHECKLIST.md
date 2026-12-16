@@ -1,6 +1,6 @@
 # Phase 3 / M8: acceptance checklist audit (S7, before the re-lock)
 
-Status of the 102 rows of the approved plan revision 7, §15.1 (`m8/plan` `d785352`, `docs/PHASE3_M8_PLAN.md`). Audited on 2026-12-16 at `m8/impl` `4aca71d` against committed evidence only. Nothing was re-run for this audit, and no criterion, threshold or test expectation was changed.
+Status of the 102 rows of the approved plan revision 7, §15.1 (`m8/plan` `d785352`, `docs/PHASE3_M8_PLAN.md`). Audited on 2026-12-16 at `m8/impl` `4aca71d` against committed evidence only, and brought up to date at `3c54532` after the independent review of the audit accepted C1 and K4 (commit 165; the K4 report statement is present at `3c54532`). Nothing was re-run for this audit, and no criterion, threshold or test expectation was changed.
 
 **This is not the completed checklist.** The checklist is completed only at the M8 closeout, after the `filelock` re-lock, the judged audits and the final §13.2 regression (on or after 2026-12-25, Q-S7-1 option A). S7 and M8 are not accepted.
 
@@ -19,8 +19,8 @@ The final §13.2 regression (L1) re-runs the suites behind every row. A row mark
 
 | Status | Rows | Count |
 |---|---|---|
-| Complete | A1–A9, B1–B13, C2, D1, D2, E1, F1–F13, G1–G13, H1–H15, I1, K1–K3, K5, K6, M1–M10, U1–U8 | **91** |
-| Proven, for review | C1, K4 | **2** |
+| Complete | A1–A9, B1–B13, C1, C2, D1, D2, E1, F1–F13, G1–G13, H1–H15, I1, K1–K6, M1–M10, U1–U8 | **93** |
+| Proven, for review | none | **0** |
 | Interim | I2, L3, L4 | **3** |
 | Open, on or after 2026-12-25 | J1, J2, J3, J4, L1 | **5** |
 | Open, at the closeout | L2 | **1** |
@@ -73,7 +73,7 @@ Evidence files are in `docs/screenshots/phase3/` unless another path is given.
 
 | # | Status | Evidence |
 |---|---|---|
-| C1 | Proven, for review | The plan's backend tests ("the 70 `test_image_*.py` tests", 70 functions, 150 cases with parameters) pass: 150 passed at `ed760aa` (`m8-s7-named-suites-ed760aa.json`), and again at `ae88019` and `cd039bf` (`m8-s7-f3-*-c1-*.txt`). **Question for the review:** the row says "Image Studio backend unchanged". The owner-approved S7-F3 added one route and its rules (`24a51c6`, `33b3efd`, `cd039bf`) and the new `test_image_version_restore.py`. The 70 existing functions are unchanged and pass. The review is asked to confirm that the approved S7-F3 addition does not count against "unchanged" |
+| C1 | Complete | The existing Image Studio backend functionality and the original test suite remain compatible: the 70 existing `test_image_*.py` functions are unchanged since `96352a0` and pass (150 cases with parameters: 150 passed at `ed760aa`, `m8-s7-named-suites-ed760aa.json`; again at `ae88019` and `cd039bf`, `m8-s7-f3-*-c1-*.txt`). The backend source did change: the owner-approved S7-F3 added one route and its rules (`24a51c6`, `33b3efd`, `cd039bf`), an additive change with its own tests (`test_image_version_restore.py`). Accepted as complete by the independent review of the audit at `3c54532` (2026-12-16) |
 | C2 | Complete | `phase2_image_flow.py` 17/17, 0 console errors, 0 foreign requests, at `ae88019` (142) and `cd039bf` (146); S7-F3 accepted by the independent review of `7598165..47b6c34`; recorded complete in 159 (`63100ad`) |
 | D1 | Complete | `tests/test_retired_ui.py` (the 34 pairs from `c99ef68` answer 404; no old files or links), 85 passed at `421daef` (`m8-s7-part1-regression-421daef.json`) |
 | D2 | Complete | `test_retired_ui.py` (kept parts), `test_security.py`, `test_logout.py`, `m8_s1_signout.py` ok, `capture_screens.py` 14/14 at `421daef` |
@@ -148,7 +148,7 @@ All from `phase3_m8_keyboard_a11y.py` (`pages` 10/10, `editor` 34/34, `errors` 1
 | K1 | Complete | `test_scope_labels.py` (28/28 at S2) |
 | K2 | Complete | `test_scope_labels.py`, the Vitest scan and `m8_s2_scope_scan.py` 14/14 (S2) |
 | K3 | Complete | `test_scope_labels.py`, §2.10 group B |
-| K4 | Proven, for review | `test_retired_ui.py` (no file, folder or route named after Reels, Shorts or Phase 4; the only text is the accepted vertical preset label), 85 passed at `421daef`; `m8_s2_scope_scan.py` 14/14 at `421daef`. The row's other evidence, the report statement, is written at the closeout |
+| K4 | Complete | `test_retired_ui.py` (no file, folder or route named after Reels, Shorts or Phase 4; the only text is the accepted vertical preset label), 85 passed at `421daef`; `m8_s2_scope_scan.py` 14/14 at `421daef`; the report statement "no Reels & Shorts or Phase 4 work" is present at `3c54532` (`PHASE3_REPORT.md`, section "D1, D2, E1, K4", "K4, Reels & Shorts and Phase 4", and the S7 lists). Accepted as complete by the independent review of the audit at `3c54532` (2026-12-16) |
 | K5 | Complete | `test_scope_labels.py`, §2.10 group E and completeness (23 ids) |
 | K6 | Complete | `test_scope_labels.py`, §2.10 groups C and D |
 
@@ -184,6 +184,8 @@ All from `phase3_m8_keyboard_a11y.py` (`pages` 10/10, `editor` 34/34, `errors` 1
 | U8 | Complete | `test_cutplan.py::test_locked_track_is_refused_not_narrowed`, `test_auto_edit_planner.py::test_locked_dialogue_track_refuses_the_plan`; gaps closed in `34afa12`, `4e97d8a`, `6fde569`, `0662d44`; browser part K12 in S6 |
 
 ## Notes for the review
+
+**Review decision (2026-12-16) on the audit at `3c54532`:** C1 and K4 are accepted as complete (above). The L2 screenshot reading (closeout requirement 5) has not been ruled on. I2, L3 and L4 stay interim, and J1–J4, L1 and L2 stay open, as listed. S7 and M8 are not accepted.
 
 1. **The full pytest hang (disclosed).** On 2026-12-16 one full pytest run at `db0c76b` stopped making progress at 71% (1447 of 2018 tests) for 77 minutes and was stopped. The rerun on the same code passed (1980 passed, 38 skipped, `m8-share-full-pytest-63100ad.txt`). The cause is not known. The final §13.2 run uses `-o faulthandler_timeout=600`, which prints the stack of any test running longer than 600 s and changes no result.
 2. **Advisory count.** Q-S7-1 speaks of 32 advisory records (the plan's count). The accepted S2 audit documents 35 rows (30 pip-audit, 4 `filelock` found by hand, 1 `rembg` found by hand). All 35 are kept.
