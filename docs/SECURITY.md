@@ -178,7 +178,7 @@ Cloud generation (DALL·E 3, Kling) is **disabled** until keys can be stored in 
 
 ## Route table (M8 S1)
 
-Every rule–method pair of the running app (`app.url_map`, methods minus HEAD and OPTIONS): **89 rules, 91 pairs**. Some paths have a separate GET rule and POST rule, so there are 76 distinct paths. `tests/test_security_sweep.py` holds the same table (`CLASSIFICATION`) and fails if the app gains, loses or changes a pair. For every pair:
+Every rule–method pair of the running app (`app.url_map`, methods minus HEAD and OPTIONS): **90 rules, 92 pairs** (89 and 91 before M8 S7-F3 added `POST /api/v2/versions/<vid>/restore`, row 67). Some paths have a separate GET rule and POST rule, so there are 77 distinct paths. `tests/test_security_sweep.py` holds the same table (`CLASSIFICATION`) and fails if the app gains, loses or changes a pair. For every pair:
 
 - **Behaviour.** Every GET is safe: the sweep hashes the database and data folder before and after each GET. Every POST, PUT, PATCH and DELETE is state-changing and needs the CSRF token and the Origin/Referer check above. No view is exempt from CSRF.
 - **Ids.** For every id kind a rule takes, another signed-in user gets 404, never 403, and the owner's rows and files are unchanged.
@@ -254,31 +254,32 @@ Classes: `public`; `public-redirect` (a fixed redirect for every caller); `login
 | 64 | POST | `/api/v2/media/<mid>/video-analyze` | login-api | media | none | 401 JSON |
 | 65 | PATCH | `/api/v2/versions/<vid>` | login-api | version | none | 401 JSON |
 | 66 | DELETE | `/api/v2/versions/<vid>` | login-api | version | none | 401 JSON |
-| 67 | GET | `/api/v2/plans/<pid>` | login-api | plan | none | 401 JSON |
-| 68 | POST | `/api/v2/plans/<pid>/apply` | login-api | plan | none | 401 JSON |
-| 69 | POST | `/api/v2/plans/<pid>/discard` | login-api | plan | none | 401 JSON |
-| 70 | POST | `/api/v2/plans/<pid>/preview` | login-api | plan | none | 401 JSON |
-| 71 | POST | `/api/v2/plans/<pid>/sequences` | login-api | plan | none | 401 JSON |
-| 72 | GET | `/api/v2/previews/<key>` | login-api | preview | owner-file | 401 JSON |
-| 73 | GET | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
-| 74 | PATCH | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
-| 75 | DELETE | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
-| 76 | GET | `/api/v2/sequences/<sid>/captions/<track_id>.<fmt>` | login-api | sequence, track, format | owner-file | 401 JSON |
-| 77 | POST | `/api/v2/sequences/<sid>/captions/from-transcript` | login-api | sequence | none | 401 JSON |
-| 78 | POST | `/api/v2/sequences/<sid>/captions/parse` | login-api | sequence | none | 401 JSON |
-| 79 | GET | `/api/v2/sequences/<sid>/duck-envelope` | login-api | sequence | none | 401 JSON |
-| 80 | POST | `/api/v2/sequences/<sid>/duplicate` | login-api | sequence | none | 401 JSON |
-| 81 | GET | `/api/v2/sequences/<sid>/plan-preflight` | login-api | sequence | none | 401 JSON |
-| 82 | GET | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
-| 83 | POST | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
-| 84 | POST | `/api/v2/sequences/<sid>/preview` | login-api | sequence | none | 401 JSON |
-| 85 | POST | `/api/v2/sequences/<sid>/render` | login-api | sequence | none | 401 JSON |
-| 86 | GET | `/api/v2/sequences/<sid>/renders` | login-api | sequence | none | 401 JSON |
-| 87 | POST | `/api/v2/sequences/<sid>/renders/delete` | login-api | sequence | none | 401 JSON |
-| 88 | POST | `/api/v2/sequences/<sid>/restore` | login-api | sequence | none | 401 JSON |
-| 89 | GET | `/api/v2/sequences/<sid>/revisions` | login-api | sequence | none | 401 JSON |
-| 90 | GET | `/api/v2/sequences/<sid>/revisions/<int:rev>` | login-api | sequence, revision | none | 401 JSON |
-| 91 | PUT | `/api/v2/sequences/<sid>/timeline` | login-api | sequence | none | 401 JSON |
+| 67 | POST | `/api/v2/versions/<vid>/restore` | login-api | version | none | 401 JSON |
+| 68 | GET | `/api/v2/plans/<pid>` | login-api | plan | none | 401 JSON |
+| 69 | POST | `/api/v2/plans/<pid>/apply` | login-api | plan | none | 401 JSON |
+| 70 | POST | `/api/v2/plans/<pid>/discard` | login-api | plan | none | 401 JSON |
+| 71 | POST | `/api/v2/plans/<pid>/preview` | login-api | plan | none | 401 JSON |
+| 72 | POST | `/api/v2/plans/<pid>/sequences` | login-api | plan | none | 401 JSON |
+| 73 | GET | `/api/v2/previews/<key>` | login-api | preview | owner-file | 401 JSON |
+| 74 | GET | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 75 | PATCH | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 76 | DELETE | `/api/v2/sequences/<sid>` | login-api | sequence | none | 401 JSON |
+| 77 | GET | `/api/v2/sequences/<sid>/captions/<track_id>.<fmt>` | login-api | sequence, track, format | owner-file | 401 JSON |
+| 78 | POST | `/api/v2/sequences/<sid>/captions/from-transcript` | login-api | sequence | none | 401 JSON |
+| 79 | POST | `/api/v2/sequences/<sid>/captions/parse` | login-api | sequence | none | 401 JSON |
+| 80 | GET | `/api/v2/sequences/<sid>/duck-envelope` | login-api | sequence | none | 401 JSON |
+| 81 | POST | `/api/v2/sequences/<sid>/duplicate` | login-api | sequence | none | 401 JSON |
+| 82 | GET | `/api/v2/sequences/<sid>/plan-preflight` | login-api | sequence | none | 401 JSON |
+| 83 | GET | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
+| 84 | POST | `/api/v2/sequences/<sid>/plans` | login-api | sequence | none | 401 JSON |
+| 85 | POST | `/api/v2/sequences/<sid>/preview` | login-api | sequence | none | 401 JSON |
+| 86 | POST | `/api/v2/sequences/<sid>/render` | login-api | sequence | none | 401 JSON |
+| 87 | GET | `/api/v2/sequences/<sid>/renders` | login-api | sequence | none | 401 JSON |
+| 88 | POST | `/api/v2/sequences/<sid>/renders/delete` | login-api | sequence | none | 401 JSON |
+| 89 | POST | `/api/v2/sequences/<sid>/restore` | login-api | sequence | none | 401 JSON |
+| 90 | GET | `/api/v2/sequences/<sid>/revisions` | login-api | sequence | none | 401 JSON |
+| 91 | GET | `/api/v2/sequences/<sid>/revisions/<int:rev>` | login-api | sequence, revision | none | 401 JSON |
+| 92 | PUT | `/api/v2/sequences/<sid>/timeline` | login-api | sequence | none | 401 JSON |
 
 **Socket.IO** (`/socket.io/`, not in `url_map`): login required (no session → refused); a handshake with a foreign `Origin` is refused; `studio:job` events go only to the room `user:<id>`; a room join or subscribe sent by the client does nothing (`tests/test_socket_origin.py`, against a running server).
 
