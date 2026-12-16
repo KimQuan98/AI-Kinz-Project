@@ -1,4 +1,4 @@
-# AI Kinz: Architecture (Phase 3 in progress: M1–M7 built and formally accepted; M8 in planning, not authorised)
+# AI Kinz: Architecture (Phase 3 in progress: M1–M7 formally accepted; M8 in progress: S1–S6 and S8 formally accepted, S7 in progress)
 
 ```
  Browser
@@ -29,7 +29,49 @@
   └─ processors.py / generator.py   processing engine
 
  The original v1 web app and the PyQt6 desktop app were removed on 2026-12-03 (still in git history).
+ Their routes answer 404 and no live code refers to them (tests/test_retired_ui.py, M8 S7).
+ tools/  lock_asr.py (ASR lock, 14-day rule) · run_audits.py (dependency audits) · make_historical_fixtures.py
 ```
+
+## Integration and hardening (Phase 3, M8)
+
+M8 added no feature. It tested the whole app and corrected what the tests found. Details and evidence are in `PHASE3_REPORT.md` ("M8: …" sections) and the plan in `PHASE3_M8_PLAN.md`. What changed in the code:
+
+- **Requests (S1):**
+  - `/logout` is a POST with the CSRF token. `Origin: null` is refused (403) on state-changing requests.
+  - JSON bodies must be objects (`api.json_object()`), and wrong-typed fields are refused, not converted.
+  - Revision numbers outside SQLite's 64-bit range give a 4xx.
+  - Windows path aliases are refused in `/static/`, `/studio/` and `storage.resolve_media` (`storage.unsafe_segment`).
+  - Every route is listed in `SECURITY.md`, one row per rule and method.
+- **Timeline saves (S2):** `PUT /timeline` refuses any change to a track that is locked in the stored revision. That covers its items, its place, its caption style and its language. An explicit unlock in the same save is allowed.
+- **Scope labels (S2):** Phase 4 items carry `phase=4` in the capability report. `subtitles` reports the libass check.
+- **`processors.remove_silence` (S2):** it keeps pieces only around sound, joins them in order, copies an all-silent input, and removes the output of a failed FFmpeg run.
+- **Dependencies (S2, S7):**
+  - `tools/lock_asr.py` judges the 14-day release rule against the committed baseline.
+  - `tools/run_audits.py` runs npm audit and pip-audit from a separate, version-pinned audit environment, and reads the upstream GitHub advisories by hand. It keeps the two kinds of result apart. It exits 1 if any part, the manual check included, did not complete (S7-F4).
+- **Quick preview (S3):** `twoPlayer.ts` seeks a paused picture only when it is more than 1 ms off (`pictureNeedsSeek`). It reloads an element whose source changed, also within the same clip (`Slot.src`).
+- **Render (S4):**
+  - subtitle language tags are mapped per container (`render.container_language`);
+  - crops are exact (`:exact=1`);
+  - a mix too loud for the loudness pass gets a headroom gain and is measured again (`render.needs_headroom`, `headroom_gain_db`).
+- **Sign-in pages (S5, S6):**
+  - Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 are served from `static/vendor/`, with `SHA256SUMS`; no CDN.
+  - The pages pass the keyboard and accessibility checks of S6.
+- **Recovery (S8):**
+  - Jobs changed by start-up recovery are sent to their owner when the owner's socket connects (`sockets.remember_recovered`).
+  - Each job's processes run in a Windows Job Object with `KILL_ON_JOB_CLOSE` (`jobs/procs.py`), so they end when the server process dies.
+  - A removed file's clips show as missing at once.
+- **Keyboard and accessibility (S6):**
+  - The pages announce saves, renders and deletions through persistent live regions.
+  - Every progress bar has a name.
+  - A failed move of a render's finished output into the project folder is described without paths (`JobType.plain_output_write_error`, set for `video.render` only).
+- **Desktop leftovers (S7):** the PyInstaller-bundle FFmpeg lookup is removed from `processors.py` and `generator.py`. FFmpeg comes from `imageio_ffmpeg`, else PATH.
+- **Tests added in M8:**
+  - historical projects from M3, M5, M6 and M7 (`tests/fixtures/historical/`, made by `tools/make_historical_fixtures.py`);
+  - restart and recovery tests;
+  - the whole-flow, parity, keyboard, accessibility and performance browser suites in `tests/e2e/`.
+
+No database schema or migration changed in M8.
 
 ## Data locations
 
