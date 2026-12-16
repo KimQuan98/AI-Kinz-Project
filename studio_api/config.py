@@ -92,12 +92,41 @@ def allowed_hosts() -> set:
             hosts.add(own)
     extra = os.environ.get("AIKINZ_ALLOWED_HOSTS", "")
     hosts |= {h.strip() for h in extra.split(",") if h.strip()}
+    hosts |= {netloc for _, netloc in public_origins()}
     return hosts
+
+
+def public_origins() -> list:
+    """AIKINZ_PUBLIC_ORIGINS: exact public origins the studio is reached at through a tunnel, for example a
+    Cloudflare quick tunnel ("https://name.trycloudflare.com"), comma-separated. Each is (origin, host):
+    the host goes into the Host allow-list and the origin, exactly, into the Origin allow-list. An entry
+    must be http(s)://host[:port] with an optional trailing "/"; anything else (a wildcard, a path, a
+    query, a user name, another scheme, "null", a wildcard address) is ignored. Read on every call."""
+    out = []
+    for raw in os.environ.get("AIKINZ_PUBLIC_ORIGINS", "").split(","):
+        entry = raw.strip().lower()
+        if entry.endswith("/") and entry.count("/") == 3:
+            entry = entry[:-1]
+        scheme, sep, netloc = entry.partition("://")
+        if not sep or scheme not in ("http", "https") or not netloc:
+            continue
+        if any(c in netloc for c in "/?#@*\\ \t") or netloc.startswith(":"):
+            continue
+        name, _, port = netloc.rpartition(":") if not netloc.endswith("]") and ":" in netloc else (netloc, "", "")
+        if port and not (port.isdigit() and 0 < int(port) < 65536):
+            continue
+        if not name or host_header_name(name) is None:
+            continue
+        out.append((f"{scheme}://{netloc}", netloc))
+    return out
 
 
 def allowed_origins() -> list:
     """Origins allowed for state-changing requests and Socket.IO."""
-    origins = [f"http://{h}" for h in sorted(allowed_hosts())]
+    public = public_origins()
+    tunnel_hosts = {netloc for _, netloc in public}
+    origins = [f"http://{h}" for h in sorted(allowed_hosts() - tunnel_hosts)]
+    origins += [o for o, _ in public if o not in origins]
     if DEV_MODE:
         origins.append(VITE_DEV_ORIGIN)
     return origins
