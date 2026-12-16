@@ -116,6 +116,7 @@ CLASSIFICATION = [
     ("POST", "/api/v2/media/<mid>/video-analyze", API, NONE),
     ("PATCH", "/api/v2/versions/<vid>", API, NONE),
     ("DELETE", "/api/v2/versions/<vid>", API, NONE),
+    ("POST", "/api/v2/versions/<vid>/restore", API, NONE),       # M8 S7-F3
     ("GET", "/api/v2/plans/<pid>", API, NONE),
     ("POST", "/api/v2/plans/<pid>/apply", API, NONE),
     ("POST", "/api/v2/plans/<pid>/discard", API, NONE),
@@ -179,7 +180,7 @@ def test_inventory_matches_the_classification_table(app):
     assert len(CLASSIFICATION) == len(table), "duplicate rows in the table"
     assert pairs - table == set(), f"pairs missing from the table: {sorted(pairs - table)}"
     assert table - pairs == set(), f"table rows the app does not have: {sorted(table - pairs)}"
-    assert (len(rules), len(pairs)) == (89, 91)
+    assert (len(rules), len(pairs)) == (90, 92)                # 89, 91 before S7-F3 (+ POST /versions/<vid>/restore)
 
 
 def test_no_get_is_state_changing_and_every_state_change_is_csrf_protected(app):
