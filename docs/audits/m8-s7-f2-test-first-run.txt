@@ -1,0 +1,106 @@
+FF                                                                       [100%]
+================================== FAILURES ===================================
+________________________ test_relative_out_inside_root ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000022F90633050>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000022FB063DAF0>
+stubbed = (WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_relative_out_inside_root0/audit-venv'), WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_relative_out_inside_root0/repo'))
+
+    def test_relative_out_inside_root(monkeypatch, capsys, stubbed):
+        venv, root = stubbed
+        rel = Path("docs") / "audits" / "x.json"
+>       assert run_main(monkeypatch, venv, rel) == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\test_run_audits_out.py:54: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\test_run_audits_out.py:48: in run_main
+    return run_audits.main()
+           ^^^^^^^^^^^^^^^^^
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tools\run_audits.py:339: in main
+    "out": str(a.out.relative_to(ROOT))}, indent=1))
+               ^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('docs/audits/x.json')
+other = WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_relative_out_inside_root0/repo')
+walk_up = False, _deprecated = ()
+
+    def relative_to(self, other, /, *_deprecated, walk_up=False):
+        """Return the relative path to another path identified by the passed
+        arguments.  If the operation is not possible (because this is not
+        related to the other path), raise ValueError.
+    
+        The *walk_up* parameter controls whether `..` may be used to resolve
+        the path.
+        """
+        if _deprecated:
+            msg = ("support for supplying more than one positional argument "
+                   "to pathlib.PurePath.relative_to() is deprecated and "
+                   "scheduled for removal in Python {remove}")
+            warnings._deprecated("pathlib.PurePath.relative_to(*args)", msg,
+                                 remove=(3, 14))
+        other = self.with_segments(other, *_deprecated)
+        for step, path in enumerate([other] + list(other.parents)):
+            if self.is_relative_to(path):
+                break
+            elif not walk_up:
+>               raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+E               ValueError: 'docs\\audits\\x.json' is not in the subpath of 'C:\\Users\\User\\AppData\\Local\\Temp\\pytest-of-User\\pytest-518\\test_relative_out_inside_root0\\repo'
+
+C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:682: ValueError
+____________________________ test_out_outside_root ____________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000022FB063CDA0>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000022F90633440>
+stubbed = (WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_out_outside_root0/audit-venv'), WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_out_outside_root0/repo'))
+tmp_path = WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_out_outside_root0')
+
+    def test_out_outside_root(monkeypatch, capsys, stubbed, tmp_path):
+        venv, root = stubbed
+        out = tmp_path / "elsewhere" / "x.json"
+>       assert run_main(monkeypatch, venv, out) == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\test_run_audits_out.py:64: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\test_run_audits_out.py:48: in run_main
+    return run_audits.main()
+           ^^^^^^^^^^^^^^^^^
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tools\run_audits.py:339: in main
+    "out": str(a.out.relative_to(ROOT))}, indent=1))
+               ^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_out_outside_root0/elsewhere/x.json')
+other = WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-518/test_out_outside_root0/repo')
+walk_up = False, _deprecated = ()
+
+    def relative_to(self, other, /, *_deprecated, walk_up=False):
+        """Return the relative path to another path identified by the passed
+        arguments.  If the operation is not possible (because this is not
+        related to the other path), raise ValueError.
+    
+        The *walk_up* parameter controls whether `..` may be used to resolve
+        the path.
+        """
+        if _deprecated:
+            msg = ("support for supplying more than one positional argument "
+                   "to pathlib.PurePath.relative_to() is deprecated and "
+                   "scheduled for removal in Python {remove}")
+            warnings._deprecated("pathlib.PurePath.relative_to(*args)", msg,
+                                 remove=(3, 14))
+        other = self.with_segments(other, *_deprecated)
+        for step, path in enumerate([other] + list(other.parents)):
+            if self.is_relative_to(path):
+                break
+            elif not walk_up:
+>               raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+E               ValueError: 'C:\\Users\\User\\AppData\\Local\\Temp\\pytest-of-User\\pytest-518\\test_out_outside_root0\\elsewhere\\x.json' is not in the subpath of 'C:\\Users\\User\\AppData\\Local\\Temp\\pytest-of-User\\pytest-518\\test_out_outside_root0\\repo'
+
+C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:682: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_run_audits_out.py::test_relative_out_inside_root - ValueErr...
+FAILED tests/test_run_audits_out.py::test_out_outside_root - ValueError: 'C:\...
+2 failed in 0.82s
+exit=1
