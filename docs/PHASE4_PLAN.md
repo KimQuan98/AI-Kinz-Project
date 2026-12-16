@@ -1,6 +1,18 @@
 # Phase 4: AI Generator, preparation plan
 
-Revision 5, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`; revision 4 is `4ff7ba8`. This is a planning document only.
+Revision 6, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`; revision 4 is `4ff7ba8`; revision 5 is `9167e97`. This is a planning document only.
+
+## Changes in revision 6
+
+The independent review of `9167e97` accepted the revision 5 direction at planning level and raised one technical point: environment variables and a test-only socket guard do not stop worker code from opening network connections at run time. Revision 6 answers it; every other revision 5 decision is preserved.
+
+1. **Runtime enforcement is defined** (§4.5 "Network isolation of the generation worker"). The worker is cut off from the network by the operating system, not by its own settings: it runs in a Windows **AppContainer with no network capabilities**, so the Windows Filtering Platform refuses every socket it or any of its child processes opens, loopback included. The per-job Job Object also allows the worker no child processes.
+2. **Windows mechanisms evaluated** (§4.5 table): environment variables, an in-process socket guard, a low integrity level, AppContainer, a Windows Firewall outbound rule, a separate Windows account, Windows Sandbox or a Hyper-V VM, and WSL2. AppContainer is the proposed mechanism; a Windows Firewall block rule on the runtime's own interpreter is the fallback if G0 finds CUDA cannot run inside an AppContainer; the others are rejected with reasons.
+3. **Downloads are separated from generation** (§4.5 "Downloads are a separate process"): model and runtime downloads run only in a download helper process, started by an owner click, outside every generation job, connecting only to allow-listed hosts. The worker never downloads; its model folders are read-only to it.
+4. **Fail safe, and no unverified claim** (§4.5 "Checked before every job"): before every job the parent confirms the isolation on the actual process. If it cannot be confirmed, generation is unavailable with the reason; there is no unisolated mode in Phase 4. The UI and documents say "network-isolated (verified)" only when the checks pass, and never call the worker "offline" otherwise. Known limits are documented (X31, X32).
+5. **Tests and verification evidence** (§4.5 "Tests and evidence", §7, §8 G0 and G2): hostile probes through the real launcher (Python sockets, a raw `ctypes` connect, DNS, and a child `curl.exe`), token checks, fail-safe tests, and owner-run evidence on the reference machine during a real CUDA generation. The socket guard remains only as a unit-test aid.
+6. **Preserved:** all other revision 5 architecture and feature decisions.
+7. **P4-Q15 to Q18 remain open owner decisions** (§10): the table now gives "Recommendation (not approved)" for each, and §9 states that they are not part of the decision record. New proposed decision D7 (network isolation), awaiting review.
 
 ## Changes in revision 5
 
@@ -286,7 +298,7 @@ F5a and F5b are separate items in the UI, the capability report, the metadata an
 5. **Quality:** a fixed prompt and input set, judged by the owner against written acceptance criteria. No paid tool is used for comparison.
 6. **Disk and download size**, and whether the download is ungated (no account or token, P4-Q18).
 7. **Runtime dependencies** and their advisories; the 14-day rule.
-8. **Offline operation:** the model runs with no network access and sends no telemetry.
+8. **Offline operation:** the model runs with no network access and sends no telemetry. Revision 6: the model and its runtime must also work inside the network-isolated worker of §4.5 (AppContainer, with CUDA); G0 records the result.
 9. **Maintenance:** an official repository, pinned revisions that stay available, and a mirroring plan if a repository disappears (hashes are kept, so a re-download can be verified).
 10. **Hardware tiers:** which settings fit 8, 12 and 16 GB of VRAM, and which steps run on the CPU only (for example LaMa).
 
@@ -382,7 +394,7 @@ Feature components (React)               Flask Studio API                    Wor
 TextToImagePanel, ImageToImagePanel,     generation_api.py                    heavy  (1 thread)  FFmpeg, Phase 3 work, F5a,
 CleanupTools (in Image Studio),   ──►    permission gate and check (§5.3),──►                    video joins for chaining
 VideoGenPanel, MotionEffectsPanel        registry validation and fit (§4.2),  light  (1 thread)  Phase 3 light work
-  read options from the registry         atomic admission (§5.4)              gpu    (exactly 1) local worker process (offline)
+  read options from the registry         atomic admission (§5.4)              gpu    (exactly 1) local worker (network-isolated, §4.5)
   ◄── Socket.IO job progress (existing)  generations rows (§4.6)              output collected, validated, committed
 ```
 
@@ -515,7 +527,7 @@ The `remote` lane of revisions 2–4 is removed with the cloud providers (Append
         - The worker's files are never opened for writing, so nothing is ever written through a link.
      4. **Restrictive folder permissions.** The job tmp folder is created fresh by the parent, with a random name. Its ACL has inheritance switched off and grants access only to the server's Windows account and SYSTEM, so other local accounts cannot plant links in it.
         - The worker runs as the same account, so the ACL does not restrict the worker. Layers 1–3 do that.
-        - G0 also evaluates running the worker with a restricted token (low integrity level, or an AppContainer) that can write only to its tmp folder. This is a possible extra layer, not relied on.
+        - Revision 6: the worker runs in an AppContainer for network isolation (§4.5). The job tmp folder's ACL then also grants the AppContainer's SID read and write access, and the runtime and bundle folders grant it read access only. A side effect is that the worker can no longer read the user's other files; this is an extra layer for output safety, not relied on — layers 1–3 still apply.
      - **Hostile tests (G3, Windows):**
        - a test-only hook pauses the parent **during the copy**, after it has opened the handle, while a separate attacker thread (same account) tries to replace the output with a junction, a symlink (where the test account may create one; otherwise skipped and counted) or a hard link to an original, to rename it, to delete it, and to replace the tmp folder with a junction. Every attempt fails with a sharing violation, and the copy contains only the original bytes;
        - the same swap made **before** the handle is opened: the handle sees a reparse point or a link count of 2, and the output is refused;
@@ -552,6 +564,7 @@ The `remote` lane of revisions 2–4 is removed with the cloud providers (Append
 - generation bundles join the model manager (pinned revision, SHA-256 per file);
 - weights come only from allow-listed public hosts (for example Hugging Face and the model's official GitHub releases), **free of charge and without an account token**. Models that are gated behind an account or token are recorded in G0, and are not used unless a separate decision allows them (P4-Q18);
 - they are **owner-only** (§5.3);
+- they run in the separate download helper, never in a generation worker (revision 6, §4.5);
 - each bundle records its own size cap, under a global evaluation ceiling of 40 GB (P4-Q8);
 - disk safeguards are in §5.4.
 
@@ -567,18 +580,64 @@ The `remote` lane of revisions 2–4 is removed with the cloud providers (Append
 | No suitable GPU at all | GPU features show as unavailable with the reason. CPU-capable features (for example LaMa removal) stay available if they pass their gates (P4-Q17) | — |
 | A job fails (out of memory, crash, timeout) | A plain message. *Try again* repeats the same request; *Try a lighter setting* or *Try <approved model>* are offered only where they exist, each as an explicit click | No automatic retry, and no automatic switch of model or provider |
 | A model fails its hash or licence check | The model is blocked, with the reason, until the owner re-installs it or the record is completed | — |
+| Network isolation cannot be confirmed (revision 6) | "Unavailable: network isolation could not be confirmed on this computer", with the reason | No job starts, and there is no unisolated mode |
 
-**Offline worker.**
-- The worker starts with the Hugging Face and Transformers offline settings on (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`) and with no proxy settings. It loads models only from the verified bundle folder.
-- A test runs the worker with a socket guard that fails on any outbound connection.
-- The only network activity in Phase 4 is an owner-started model or runtime download from allow-listed hosts (§4.4).
-
-**Tests:**
-- every row of the table above;
+**Tests (availability and fallback):**
+- every row of the table above, including the network-isolation row;
 - a test that no code path selects another engine without an explicit user choice;
 - the closed registry-kind test;
-- the worker socket guard;
-- a scan that the generation package imports no HTTP client (the model manager's downloader is the one exception, and it lives outside the worker).
+- a scan that the generation package imports no HTTP client (the downloader is the one exception, and it lives in the download helper, outside the worker).
+
+#### Network isolation of the generation worker (revision 6)
+
+**Why settings are not enough.** `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and removing proxy settings only stop libraries that read them. Any other library, native extension, `ctypes` call or child process could still open a connection. An in-process socket guard is just as easy to bypass, and in revision 5 it ran only in a test. Revision 6 therefore relies on the operating system to refuse the worker's connections. The settings stay as a first layer; they are not the enforcement.
+
+**Windows mechanisms evaluated** (Windows 11 Home on the reference machine; every row is *to verify* in G0):
+
+| Mechanism | What enforces it | Admin rights | Child processes | Loopback | GPU / CUDA | Verdict |
+|---|---|---|---|---|---|---|
+| `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, no proxy | The libraries themselves, if they cooperate | No | Inherit the settings only | Not affected | No effect | **Kept as a first layer only**; not enforcement |
+| In-process socket guard (replacing Python's `socket`) | Python code inside the worker | No | Not covered | Not covered | No effect | **Unit-test aid only**: `ctypes`, native code and child processes bypass it |
+| Low integrity level (restricted token) | Mandatory integrity control | No | Inherited | — | Works | **Rejected for networking:** it limits writes, not sockets |
+| **AppContainer with no capabilities** (no `internetClient`, `internetClientServer` or `privateNetworkClientServer`) | The Windows Filtering Platform, for every socket of the process | **No**: `CreateAppContainerProfile` and `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`, through `ctypes` | **Covered:** children run in the same AppContainer | **Blocked** (no loopback exemption is ever registered) | **Unknown:** CUDA inside an AppContainer must be proven in G0 | **Proposed mechanism** (D7) |
+| Windows Firewall outbound block rule for the runtime's own interpreter | The Windows Filtering Platform, by program path | **Yes, once**, at owner-started setup (a UAC prompt) | **Not covered** if a child uses another executable; closed by the Job Object limit below | **Not filtered** (X32) | Works | **Fallback** only if G0 shows CUDA cannot run in an AppContainer |
+| Separate Windows account plus firewall rules | Account and firewall | Yes | Covered | Not filtered | Works | Rejected: a second account and password to manage on a home computer, for no gain over AppContainer |
+| Windows Sandbox or a Hyper-V VM | Virtualisation | Yes | Covered | Covered | **No CUDA**; not available on Windows 11 Home | Rejected |
+| WSL2 | A Linux VM with its own network | Yes (install) | Covered | — | CUDA works, but networking is on by default and a second OS would need its own isolation | Rejected: adds a second system to secure |
+
+**The proposed design (D7, awaiting review).**
+1. **Dedicated runtime interpreter.** The generation runtime (D5) is a full, separate Python installation of its own, not a `venv`. A Windows `venv` `python.exe` is a small launcher that starts the base interpreter as another process, so neither an AppContainer grant nor a firewall rule could rely on its path. The runtime folder is used only by the worker.
+2. **AppContainer launch.** The parent creates one AppContainer profile for AI Kinz generation with **no capabilities**. It grants that profile's SID read and execute access on the runtime folder, read access on each verified bundle folder, and read and write access only on the job's tmp folder (§4.4 layer 4). It starts the worker suspended, inside the per-job Job Object (§4.4 item 3, layer 1), and resumes it only after the checks below pass.
+3. **No child processes.** The per-job Job Object sets `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` to 1, so the worker cannot start any other program, whether `curl.exe`, PowerShell or a second interpreter. If G0 finds a required library that must start a helper process (for example a compiler for just-in-time kernels), that is recorded, and the limit is raised only for that named executable, which is then itself inside the same AppContainer.
+4. **Fallback mode, only if G0 requires it.** If CUDA cannot run inside an AppContainer on the reference machine, the fallback is an outbound **block** rule in Windows Defender Firewall for the runtime interpreter's exact path, created once by the owner at runtime setup through an elevated helper. A block rule overrides any allow rule. The process limit in point 3 covers children. Its documented limit is loopback (X32). Choosing the fallback is a G0 finding that comes back for review; it is not decided here.
+5. **Settings as a first layer.** The offline settings and the removal of proxy variables stay, and the worker loads models only from the verified bundle folder.
+
+**Checked before every job, failing safe.** The parent starts generation only when every check passes; otherwise the job does not start, and the feature shows "Unavailable: network isolation could not be confirmed on this computer" with the reason in the job log.
+- **AppContainer mode:** on the suspended worker, the parent reads the process token (`GetTokenInformation`): `TokenIsAppContainer` is 1, the AppContainer SID is the expected one, and `TokenCapabilities` is empty. It also confirms that the Job Object's process limit is 1.
+- **Firewall mode:** the rule exists, is enabled, is outbound, blocks, and names the exact interpreter path. Windows Defender Firewall is on for the Domain, Private and Public profiles, and Windows Security Center reports it as the active firewall. If a third-party firewall has replaced it, the rule may be ignored, so isolation counts as not confirmed.
+- **Functional probe**, at runtime setup, at every app start and after the runtime or Windows changes: a probe program, started exactly as a worker is, tries to (a) connect to a TCP listener the parent opens on `127.0.0.1`, (b) connect to `192.0.2.1:443` (an address reserved for documentation, which belongs to no real computer), and (c) resolve a host name. It passes only when every attempt fails immediately with the access-denied error that the Windows Filtering Platform returns (the exact codes are recorded in G0). A timeout, any other error or a success means isolation is not confirmed. Nothing in the probe can reach a real service. In firewall mode, (a) is expected to succeed and is reported as the X32 limit, not as a pass.
+- **What the product says:** "Network-isolated (verified <date and time>)" only after these checks pass. The UI, the documents and the reports never call the worker "offline" or "isolated" without that verification.
+- **No unisolated mode in Phase 4.** If isolation cannot be established on a computer, generation stays unavailable there and the limitation is documented. Running without isolation would need a separate owner decision and a new review.
+
+**Downloads are a separate process.**
+- Model bundles and the generation runtime are downloaded only by a **download helper**, a separate process started by an owner click (§5.3), using the core interpreter, never the runtime interpreter, and never inside a generation job.
+- Before every request and after every redirect it checks that the host is on the allow-list (§4.4, §5.5) and uses HTTPS. Each file is checked against its pinned SHA-256 before it is marked verified.
+- The runtime is installed from hash-locked wheels only (`--require-hashes`, `--only-binary :all:`), so no package build script runs during installation.
+- The worker cannot download: it has no network, its bundle and runtime folders are read-only to it, and a missing file is an error, never a download. No code path in the worker calls the downloader (static scan).
+- Downloads and generation never share a process. Phase 3 downloads (Whisper and the others) are unchanged (P4-Q13).
+
+**Tests and evidence (revision 6).**
+- **Default suite, Windows, no traffic leaves the computer:**
+  - the probe above, through the real launcher, plus a hostile worker that tries a Python socket, a raw `ctypes` `connect`, a UDP send to the TEST-NET address, a DNS lookup, and starting `C:\Windows\System32\curl.exe`. Every connection fails with the blocked error, and the child process is refused by the Job Object limit;
+  - token checks: the launched worker is an AppContainer process with no capabilities; a launcher deliberately given `internetClient` is refused by the parent before the worker resumes;
+  - fail safe: the AppContainer cannot be created; the probe times out; the probe connects; in firewall mode the rule is missing, disabled or has the wrong path, or the firewall is off or not the active product. In each case no job starts and the feature shows the unavailable reason;
+  - downloads: the helper refuses a host off the allow-list, a redirect to one, plain HTTP and a hash mismatch (against a local fake server); the worker package does not import the downloader.
+- **Verification evidence (owner-run on the reference machine; feasibility in G0, final in G2):**
+  - a real CUDA generation inside the isolated worker, with the probe results;
+  - sampling of `Get-NetTCPConnection` and `Get-NetUDPEndpoint` for the worker's process id throughout the run, which must show none;
+  - optionally, if the owner enables it, Windows Filtering Platform audit events (5157) showing the hostile attempts blocked.
+  The evidence goes into the G0 and G2 reports.
+- The revision 5 socket guard stays only as a unit-test aid for code that has no Windows launcher; it is not counted as enforcement.
 
 ### 4.6 Data model (migration 0009 and a users-database change; at implementation only, each needs approval then)
 
@@ -782,7 +841,8 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 - **Tests:**
   - a dependency scan fails if `requirements-gen.lock.txt` or the core requirements contain a client package for a paid AI service (for example `openai`, `stability-sdk`, `google-cloud-aiplatform`, `runwayml`);
   - the closed registry-kind test (§4.2);
-  - the worker socket guard (§4.5).
+  - the network-isolation tests and evidence (§4.5, revision 6).
+- **No network from generation:** the worker runs network-isolated, verified before every job; only the owner-started download helper connects, to allow-listed hosts (§4.5).
 - The cost-accounting design of revisions 3–4 (four figures, estimated maximum exposure, one counted amount per submission) is kept unchanged in Appendix A.3, for reference only.
 
 ### 5.6 Protecting the existing backend
@@ -843,6 +903,8 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 | **X28** | Some good models are gated or need an account token | Reduced: ungated models preferred; separate decision (P4-Q18) |
 | **X29** | Chained long videos drift or lose consistency | Accepted: G0 sets the maximum length that meets the quality bar; the UI states it (§3.5) |
 | **X30** | Large first-time downloads (tens of GB) | Reduced: owner-only installs, sizes shown before install, disk reserve (§5.4) |
+| **X31** (revision 6) | CUDA or a required library does not work inside an AppContainer, or a library must start helper programs | Open until G0: the firewall fallback (§4.5 point 4) comes back for review; helper programs are named and kept inside the same container; if neither works, generation is unavailable and the limitation is documented |
+| **X32** (revision 6) | In the firewall fallback, loopback traffic is not filtered, so the worker could reach a service on this computer | Reduced: the worker has no session or key for the Studio server, which needs a signed-in session; the limit is stated in the UI and the report. Not present in AppContainer mode |
 
 **Assumptions:**
 - **A1.** The Studio stays a local Flask server with a browser UI during Phase 4.
@@ -858,6 +920,7 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 - **A11.** The Windows APIs named in §4.4 (nested Job Objects, `FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`, `GetFinalPathNameByHandleW`, `MoveFileExW`) are reachable through `ctypes` with no new package. G1 verifies this.
 - **A12.** Suitable models with permissive code and weight licences exist for F1, F2, F3b, F3c, F3d and at least F5b. If G0 finds none for a feature, that feature is reported as unavailable, not filled with a paid service.
 - **A13.** The chosen models can be downloaded free of charge, ungated, from public hosts.
+- **A14.** (Revision 6.) The Windows APIs for AppContainer launch and token inspection (`CreateAppContainerProfile`, `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`, `GetTokenInformation`) are reachable through `ctypes` with no new package. G0 verifies this together with CUDA inside the container.
 
 ## 7. Testing strategy and release gates
 
@@ -865,7 +928,8 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - local generation is tested with a deterministic fake worker that produces fixture outputs and progress;
   - real-model tests are opt-in (`AIKINZ_TEST_GEN_MODEL`), run by the owner on the reference machine, and counted apart.
 - **Lanes:** the seven tests of §4.3.
-- **No fallback and offline (revision 5):** every row of the §4.5 table; no engine switch without an explicit choice; the closed registry-kind test; the worker socket guard; the dependency scan for paid-service clients (§5.5).
+- **No fallback (revision 5):** every row of the §4.5 table; no engine switch without an explicit choice; the closed registry-kind test; the dependency scan for paid-service clients (§5.5).
+- **Network isolation (revision 6):** the hostile probes through the real launcher, the token checks, the fail-safe cases and the download-helper tests of §4.5; the owner-run verification evidence in G0 and G2. The socket guard is a unit-test aid only.
 - **Licences:** every registry entry and every component it loads has a complete §3.3 record; the registry refuses an incomplete one.
 - **Hardware fit:** with faked hardware reports, "Best for this computer" picks the expected tier; nothing that does not fit is offered as the default.
 - **No shrinking:** tiled and crop-and-composite results keep the original resolution, and pixels outside the mask are unchanged (§4.4).
@@ -885,9 +949,9 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 
 | Stage | Content | Depends on | Acceptance (summary) |
 |---|---|---|---|
-| **G0** Local evaluation | Outside the repo, in a throwaway environment: official licence records for code, weights, components and libraries (§3.3); ungated check; one pinned torch+CUDA build proven on the RTX 5070 Ti; ONNX/DirectML alternative; measurements of the §3.2 candidates per tier (VRAM, RAM, speed, disk); owner-judged quality on a fixed set; chaining feasibility and the longest acceptable length (§3.5); safety classifier | **M8 formally accepted, plus separate owner approval for installs and downloads** (P4-Q1) | G0 report; this plan updated |
+| **G0** Local evaluation | Outside the repo, in a throwaway environment: official licence records for code, weights, components and libraries (§3.3); ungated check; one pinned torch+CUDA build proven on the RTX 5070 Ti; ONNX/DirectML alternative; measurements of the §3.2 candidates per tier (VRAM, RAM, speed, disk); owner-judged quality on a fixed set; chaining feasibility and the longest acceptable length (§3.5); safety classifier; network isolation feasibility: CUDA inside an AppContainer, probe error codes, helper processes (§4.5, X31) | **M8 formally accepted, plus separate owner approval for installs and downloads** (P4-Q1) | G0 report; this plan updated |
 | **G1** Foundation | Lane table and claiming (test-first); registry with closed kinds and validation; `generations` and `generation_admissions` tables; users-database roles and the role tool; permissions and the gate; F5a motion effects in its own panel; capability text per §5.6 (flagged); content policy document; security sweep rows | G0, authorisation | §4.3 tests; Phase 3 regression green; F5a end to end; roles enforced |
-| **G2** Runtime and model manager | Generation runtime and lock; owner-only generation bundles; hardware fit and "Best for this computer"; worker contract and race-free collection; offline worker; unavailable states (§4.5) | G0, G1 | Worker-contract and hostile tests; no-fallback tests; originals intact |
+| **G2** Runtime and model manager | Generation runtime and lock; owner-only generation bundles; hardware fit and "Best for this computer"; worker contract and race-free collection; network-isolated worker, per-job checks and download helper (§4.5); unavailable states (§4.5) | G0, G1 | Worker-contract and hostile tests; no-fallback tests; isolation tests and owner-run evidence; originals intact |
 | **G3** Local images | F1, F2; content filter; labels | G2 | G0 speed, VRAM and quality gates |
 | **G4** Editing, restoration, upscaling | F3a in the existing tools; F3d tiled AI upscaling; F3b restoration; F3c click-to-select, removal and fill as Image Studio versions, crop-and-composite | G3 | Labels correct per kind; versions and undo; full resolution kept |
 | **G5** Video | F4 and F5b local; chaining to longer clips; interpolation and upscaling of generated clips | G3, P4-Q10 | Gates met, or honestly reported as unavailable |
@@ -906,6 +970,9 @@ The cloud stage of revisions 1–4 (former G2, keys and adapters) is removed.
 | D4 | Lane table with explicit per-lane claiming; GPU exactly 1; Phase 3 behaviour preserved; isolation tests | **Approved**; the remote lane is removed from scope (revision 5) |
 | D5 | Isolated, hash-locked local runtime; the core never imports torch | **Approved** |
 | D6 | Owner-only cloud keys in Credential Manager | **Withdrawn from scope** (revision 5): no keys are stored. The approved design is kept in Appendix A.2 |
+| D7 | The generation worker is network-isolated by the operating system: an AppContainer with no capabilities, one process per job, checked before every job; fail safe with no unisolated mode; downloads only in a separate owner-started helper; firewall fallback only if G0 requires it | **Proposed (revision 6)**; awaiting review |
+
+P4-Q15 to Q18 are open owner decisions. They are not part of this record, and their recommendations in §10 are not approved.
 
 Approval of a design decision does not authorise implementation or G0 (§0).
 
@@ -927,16 +994,16 @@ Approval of a design decision does not authorise implementation or G0 (§0).
 | P4-Q12 | Implementation branch | `phase4/impl` from the formally accepted M8 implementation head | §0 |
 | P4-Q13 | Existing model downloads owner-only? | **No (final).** Existing Phase 3 permissions are preserved. Only new Phase 4 generation model installations are owner-only | §5.3, §7 |
 | P4-Q14 | Starting limits | **Approved provisionally (final)** for the GPU: one global running worker; per user at most 1 running and 5 waiting. The remote parts no longer apply (revision 5). The rate-limit defaults proposed in §5.4 still need review | §4.3, §5.4 |
-| **P4-Q15** (new) | May weights under OpenRAIL-family licences (e.g. SDXL), which allow commercial use with use restrictions, be used with owner sign-off, or only permissive (Apache, MIT, BSD) weights? | Open. Proposal: permissive by default; OpenRAIL only with sign-off, and its use restrictions shown to users | §3.2, §3.3 |
-| **P4-Q16** (new) | May G1 change the visible texts: the `dalle3`/`kling` detail, the Generator page provider lists, and the Settings API-key notice? | Open. Proposal: yes, as one flagged change with the assertions it touches listed | §4.7, §5.6 |
-| **P4-Q17** (new) | Hardware floor: NVIDIA CUDA only at first, or should G0 also evaluate DirectML/ONNX for AMD and Intel GPUs? | Open. Proposal: CUDA first; DirectML evaluated in G0 for the CPU and ONNX-capable models (LaMa, Real-ESRGAN) | §3.1, §4.5 |
-| **P4-Q18** (new) | Models gated behind a free account or token: exclude, or allow later? | Open. Proposal: exclude in Phase 4; a later separate decision could allow an owner-only free token | §3.3, §4.4, §5.1 |
+| **P4-Q15** (new) | May weights under OpenRAIL-family licences (e.g. SDXL), which allow commercial use with use restrictions, be used with owner sign-off, or only permissive (Apache, MIT, BSD) weights? | **Open, owner decision.** Recommendation (not approved): permissive by default; OpenRAIL only with sign-off, and its use restrictions shown to users | §3.2, §3.3 |
+| **P4-Q16** (new) | May G1 change the visible texts: the `dalle3`/`kling` detail, the Generator page provider lists, and the Settings API-key notice? | **Open, owner decision.** Recommendation (not approved): yes, as one flagged change with the assertions it touches listed | §4.7, §5.6 |
+| **P4-Q17** (new) | Hardware floor: NVIDIA CUDA only at first, or should G0 also evaluate DirectML/ONNX for AMD and Intel GPUs? | **Open, owner decision.** Recommendation (not approved): CUDA first; DirectML evaluated in G0 for the CPU and ONNX-capable models (LaMa, Real-ESRGAN) | §3.1, §4.5 |
+| **P4-Q18** (new) | Models gated behind a free account or token: exclude, or allow later? | **Open, owner decision.** Recommendation (not approved): exclude in Phase 4; a later separate decision could allow an owner-only free token | §3.3, §4.4, §5.1 |
 
-P4-Q1 to Q14 have review responses; P4-Q15 to Q18 are open.
+P4-Q1 to Q14 have review responses. P4-Q15 to Q18 stay open until the owner explicitly approves them; the plan does not treat any recommendation as decided.
 
 ## 11. Confirmation
 
-Revision 5 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded, no G0 experiment was run and no paid API call was made. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
+Revision 6 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded, no G0 experiment was run and no paid API call was made. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
 
 ## 12. Review item → section map
 
@@ -981,6 +1048,14 @@ Revision 5 changes only this document on `phase4/plan`. No application code was 
 | 9 No silent paid fallback | §2.1 principle 4, §4.5, §7 |
 | 10 One click; never split, trim or shrink | §2.1, §4.4, §3.5, §7 |
 | Deferred direction: four advanced editing capabilities | §2.3, Appendix B (no Phase 4 scope or stage change) |
+| **Review of 9167e97** | |
+| 1 How the worker is prevented from connecting at run time | §4.5 "The proposed design" and "Checked before every job", D7 |
+| 2 Windows Firewall, AppContainer and other mechanisms evaluated | §4.5 mechanism table, A14 |
+| 3 Downloads separate from generation | §4.5 "Downloads are a separate process", §4.4 downloads, §5.5 |
+| 4 Fail safely; document limits; no unverified offline claim | §4.5 "Checked before every job", availability table, X31, X32 |
+| 5 Tests and verification evidence for the enforcement | §4.5 "Tests and evidence", §7, §8 G0 and G2 |
+| 6 Other revision 5 decisions preserved | Unchanged sections; "Changes in revision 6" item 6 |
+| P4-Q15 to Q18 stay open owner decisions | §9 note, §10 |
 
 ## Appendix A. Deferred: optional external providers (out of scope; not implemented, not activated)
 
