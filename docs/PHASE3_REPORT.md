@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15; **formally accepted (2026-12-16, independent review at `20b8f2f`)**. History: it was first submitted at `6c6bfba`. The review asked for two corrections, each made failing first: a failed render is now announced in the polite region (S6-F21, `e573ab1`), and S6-F15 is narrowed to the video render's output write (`4c47833`). The suite `phase3_m8_keyboard_a11y.py` passes at `4c47833` (pages 10/10, editor 34/34, errors 12/12). Findings S6-F1 to S6-F21 are corrected. The review's K13 decisions are recorded: E4 corrected, the others accepted. It was resubmitted at `20b8f2f` and accepted there (section "M8: S6 keyboard, accessibility and UI"). S7 (Image Studio, retired UI, regression and closeout) is unblocked; its breakdown awaits owner approval, and its implementation has not started. M8 is accepted only as a whole, after S7. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15; **formally accepted (2026-12-16, independent review at `20b8f2f`)**. History: it was first submitted at `6c6bfba`. The review asked for two corrections, each made failing first: a failed render is now announced in the polite region (S6-F21, `e573ab1`), and S6-F15 is narrowed to the video render's output write (`4c47833`). The suite `phase3_m8_keyboard_a11y.py` passes at `4c47833` (pages 10/10, editor 34/34, errors 12/12). Findings S6-F1 to S6-F21 are corrected. The review's K13 decisions are recorded: E4 corrected, the others accepted. It was resubmitted at `20b8f2f` and accepted there (section "M8: S6 keyboard, accessibility and UI"). S7 (Image Studio, retired UI, regression and closeout): breakdown approved and S7 authorised on 2026-12-16 (Q-S7-1 option A: the `filelock` re-lock, the judged audits and the final §13.2 regression on or after 2026-12-25; Q-S7-2: L1 with the accepted E6 exception; Q-S7-3: ASR with `whisper_base`, Silero and YuNet stay skipped). **In progress, not accepted**: C2, D1, D2, E1 and K4 tested, finding S7-F1 corrected (`421daef`) (section "M8: S7 Image Studio, retired UI, regression and closeout"). M8 is accepted only as a whole, after S7. |
 
 ## Feature status (updated every milestone)
 
@@ -7808,6 +7808,148 @@ After the runs, the tracked screenshots and results that the suites overwrite we
 - All S6 evidence, results, findings S6-F1 to S6-F21, the test corrections and the K13 decisions stand as recorded. In particular, the S5 sign-in look baseline is unchanged (E6), and Q10 and Q11 stay "Awaiting owner" (E3).
 - The disclosures stand: the intermittent M6 box-selection failure, the order-dependent pytest failure and the open Q14 backup gap.
 - S7 is unblocked. Its breakdown goes to the owner first, and its implementation does not start until the owner approves it. M8 stays in progress and is accepted only as a whole, after S7 passes independent review.
+
+## M8: S7 Image Studio, retired UI, regression and closeout (in progress; S7 not accepted)
+
+### Authorisation and decisions (2026-12-16)
+
+The owner approved the S7 breakdown on 2026-12-16 and authorised S7 to start, under plan revision 7 (`m8/plan` `d785352`, unchanged). This is not acceptance of S7 or M8. M8 stays in progress and is accepted only as a whole, after the independent review of the completed S7 closeout.
+
+**Q-S7-1, timing: option A.**
+- The other S7 work goes ahead now.
+- The `filelock` re-lock is not done before 2026-12-25. On or after that date it is done under the existing §12 procedure.
+- After the re-lock, the fresh automated and manual audits run, then the final §13.2 regression.
+- Until then every advisory record and its documented exposure is kept. No policy bypass or exception is authorised.
+
+**Q-S7-2, L1 and E6: approved.** L1 may count as green with the already accepted E6 exception. The S5 sign-in result stays visible as 15/18, with the three expected pixel differences named (Login, Register, Forgot password; see S6, K13 E6). The S5 screenshots are not overwritten or rebaselined, the failures are not suppressed, and no threshold changes.
+
+**Q-S7-3, the model tests.**
+- The 20 ASR tests run with the available `whisper_base` model.
+- No Silero or YuNet model paths are provided for this run. The 12 Silero and 5 YuNet tests may stay skipped, each with its actual reason from the pytest skip report.
+- The `AIKINZ_M8_EVIDENCE` skip (the S2 evidence writer) is identified separately, as an M8-specific opt-in skip.
+
+**Clarification: the 37 plan-defined tests and the 1 M8 skip are counted apart.** §13.3 of the plan lists 37 real-model tests: 20 ASR, 12 Silero and 5 YuNet. The full run's 38 skips are those 37 plus 1 M8 evidence-writer skip (`test_remove_silence_regression.py`, `AIKINZ_M8_EVIDENCE`). The breakdown, the manifests and this report keep the two apart. The plan and its criteria are not changed.
+
+**Two notes for the review.**
+- **Advisory count.** The decision speaks of "all 32 advisory records". 32 is the plan's count (30 pip-audit and 2 found by hand). The S2 audit, accepted on 2026-12-11, documents **35 rows**: 30 pip-audit, 4 `filelock` advisories found only by hand, and 1 `rembg` advisory found only by hand and accepted in the S2 review. All 35 rows are kept as documented, with their sources and exposure. None is dropped.
+- **Model files on this machine.** `~/.aikinz/models` holds the Silero VAD and YuNet model files. Following Q-S7-3, the pytest opt-in variables for them are not set, and their 17 tests stay skipped. Separately, `phase2_image_flow.py` copies that YuNet file into its own throwaway data folder, as it has done since Phase 2. So in the browser run, Auto retouch and Face blur are available and are among the operations C2 previews.
+
+### Starting state
+
+S7 started from `e40b459`: the accepted S6 baseline `20b8f2f` plus the acceptance record (commit 109). `phase3/video-studio` is at `96352a0` and `m8/plan` at `d785352`. S1–S6 and S8 are formally accepted. The starting state was checked on 2026-12-16; it was given in the approved breakdown.
+
+### Commits so far
+
+| Branch | # | Commit | What |
+|---|---|---|---|
+| `m8/impl` | 110 | `60caefa` | C2, test only: `phase2_image_flow.py` extended (five `c2_*` checks; the 11 existing checks unchanged), with its first results. All 16 checks true, but the run exited 1 on 2 console errors (`m8-s7-c2-image-flow-results-first-run.json`) |
+| `m8/impl` | 111 | `3dcda86` | Test correction, C2: the two expected 404s are asked outside the page. 16/16, exit 0 (`m8-s7-c2-image-flow-results.json`) |
+| `m8/impl` | 112 | `f813a06` | D1, D2, E1, K4, test only: new `tests/test_retired_ui.py`, with its first result. 83 passed, 2 failed (`m8-s7-retired-ui-first-run.txt`) |
+| `m8/impl` | 113 | `70ee1ca` | Test correction: the old-link pattern no longer matches "/api/v2" followed by a space. 84 passed, 1 failed (S7-F1) |
+| `m8/impl` | 114 | `421daef` | S7-F1: the PyInstaller-bundle FFmpeg lookup removed from `processors.py` and `generator.py` |
+| `m8/impl` | 115 | `c94bc4b` | Evidence only: the §13.1 regression of this part at `421daef` (`m8-s7-part1-regression-421daef.json`) |
+| `m8/impl` | 116 | this commit | This section and the status row |
+
+The approval named the retired-UI test commit 111. It is 112, because the C2 test correction (111) came first. The order is otherwise as approved: failing first, then one commit per correction.
+
+### C2: the Image Studio browser flow, extended (plan §11.1)
+
+`tests/e2e/phase2_image_flow.py` keeps its 11 checks and their steps. Five new checks run after the Manual tab; each starts False and is set only once proven.
+
+| Check | What it proves | Result at `421daef` |
+|---|---|---|
+| `c2_manual_lists_every_operation` | The Manual tab lists each of the 15 operations of `GET /api/v2/image/operations` once. Each available one has its "Add" button; each unavailable one shows "Unavailable" and the registry's reason | **pass**. Here 14 are available. AI deblur is unavailable ("Needs PyTorch …"), shown with its reason |
+| `c2_every_available_operation_previews` | Each available operation, alone in an empty plan, is added from the Manual tab and previewed: a new, loaded preview image and no preview error | **pass**, 14 of 14 (0.02 s to 0.84 s each) |
+| `c2_version_removed_file_kept` | V2 (Sharpen) is applied, then removed in the UI. V1 ("Morning fix") stays, and no file leaves the project's folder (4 files before and after) | **pass** |
+| `c2_image_removed_and_restored_with_its_versions` | The image is removed from the project and restored from "Removed files". It comes back with V1, and the original is byte-identical | **pass** |
+| `c2_permanent_delete_of_an_image_with_versions` | The dialog names the versions ("and its 3 edited versions"). After the delete: no media and nothing removed in the project; the versions and the original's file answer 404; the project's folder is empty. Note: "Deleted “morning-coffee.jpg” and 3 versions · 1.3 MB freed." (V1, the removed V2 and the export) | **pass** |
+
+**Interpretation, for the review.** §11.1 says "version rename, delete and restore". Image Studio has no restore for a single removed version: removing a version is final in the UI and in the API. The only restore it offers is for an image removed from the project, which brings the image back with its versions. That is what C2 checks. No restore feature was added (no new features in M8).
+
+### D1, D2, E1, K4: `tests/test_retired_ui.py`
+
+The docstring states every check. 85 tests:
+
+**D1, the old routes.**
+- The 34 rule–method pairs that `c99ef68` removed from `web_server.py` answer 404 signed in. `test_security.py` checks 10 of them.
+- Signed out, the old `/api/`, `/files/` and `/preview/` paths get the accepted login guard's 401 "Login required" (S1, B2). The anonymous POST and DELETE requests carry a valid token and the app's Origin, so that the guard answers and not the CSRF check.
+- None of the 34 pairs is in `app.url_map`.
+
+**D1, the old files and links.**
+- `app.py`, `main.py`, `engine.py`, `screenshot_app.py`, `preset_manager.py`, `build/` and `templates/index.html` are gone.
+- Only the three sign-in templates are rendered, and `/index.html` answers 404.
+- No served page, built bundle or frontend source links to an `/api/` path outside `/api/v2`, or to `/files/` or `/preview/`.
+
+**D2, the kept parts.**
+- `/` gives 302 to `/studio`. Signed out, `/studio` gives 302 to `/login?next=/studio`.
+- `/favicon.ico` gives 301 to `/static/favicon.svg`, which is served.
+- The three sign-in pages are served, each loading `i18n.js`; Login and Register also carry a CSRF token.
+- The language switcher offers English, 简体中文 and Español through `setLang`, and `i18n.js` defines all three.
+- With `test_security.py`, `test_logout.py`, `m8_s1_signout.py` (ok) and `capture_screens.py` (14/14), that is the whole of D2.
+
+**E1, the desktop app.**
+- No live code (everything except `docs/`, `tests/`, built and vendored files and Markdown) contains "PyQt", "PyInstaller", "_MEIPASS", "sys.frozen", "main.py" or a "build/" path.
+- History in the docs is allowed (§11.3).
+
+**K4, Reels & Shorts and Phase 4.**
+- No file, folder or route is named after Reels, Shorts or Phase 4.
+- The only "Reels"/"Shorts" text in live code is the existing vertical preset's label, "Vertical 1080 × 1920 · 30 fps (Shorts, Reels, TikTok)" (accepted behaviour).
+
+**Result:** 85 passed at `421daef`. The first run (112) had 2 failures: one test-pattern false positive, corrected in 113, and one finding, S7-F1.
+
+### Findings and corrections
+
+| # | Found by | What was wrong | Correction |
+|---|---|---|---|
+| S7-F1 | E1 (`test_no_live_code_refers_to_the_desktop_app`, failing in 112 and 113) | Code from the desktop app removed in `c99ef68` was still live: `processors.py` (`_ffmpeg_exe`, `_ffprobe_exe`) and `generator.py` (`_get_ffmpeg`) first looked for FFmpeg inside a PyInstaller bundle (`sys._MEIPASS`), under a "PyInstaller bundle" comment | `114` (`421daef`): those branches, their comment and the now-unused local imports are removed. FFmpeg still comes from `imageio_ffmpeg`, else PATH. `sys._MEIPASS` exists only inside a PyInstaller bundle, and none can be built since `c99ef68`, so no reachable behaviour changes (§4.0: small and contained). The processor suites (I2) pass |
+
+### Test corrections (disclosed)
+
+These change only the S7 tests, never an accepted suite, criterion or threshold. Each is its own test-only commit.
+- **111 (`3dcda86`).** After the permanent delete, C2 proves that the original's versions and file answer 404. It first fetched them inside the page, and Chromium logs a failed fetch as a page console error. That gave 2 console errors on a run whose 16 checks were all true. The two probes now use Playwright's request client (the same session, outside the page). With that change the run has 0 console errors and 0 foreign requests, so the app made neither request. The suite still fails on any console error the page itself produces.
+- **113 (`70ee1ca`).** The old-link pattern `/api/(?!v2/)` matched "/api/v2 routes" in two comments. It is now `/api/(?!v2\b)`. It still matches every old route and any other version (`/api/v3`, `/api/v20`).
+
+### Regression of this part (§13.1), at `421daef`
+
+Manifest: `m8-s7-part1-regression-421daef.json`. Edge 159.0.4402.55, headless, one suite after another. No frontend file has changed in S7, so the build from `e573ab1` was used (last checked there: tsc 0, oxlint 0, Vitest 457, build OK).
+
+| Command | Result |
+|---|---|
+| `.venv/Scripts/python -m pytest -rs tests -q -p no:cacheprovider` | **1909 passed, 0 failed, 38 skipped**, exit 0, 1320 s: 1824 at `4c47833` plus the 85 of `test_retired_ui.py`. Skips, counted apart: **the 37 real-model tests of §13.3** (20 `AIKINZ_TEST_ASR`, 12 `AIKINZ_TEST_SILERO`, 5 `AIKINZ_TEST_YUNET`), and **1 M8-specific opt-in skip** (`AIKINZ_M8_EVIDENCE`, the S2 evidence writer). The ASR run with `whisper_base` is in the closeout regression (Q-S7-3) |
+| `phase2_image_flow.py` (C2) | 16/16, 0 console errors |
+| `capture_screens.py` (D2) | 14/14, 0 console errors (sign-in pages included) |
+| `m8_s1_signout.py` (D2) | ok |
+| `delete_flow_check.py`, `phase3_m1_flow.py`, `upload_progress_check.py` (L4), `m8_s2_scope_scan.py` (K4) | 8/8, 14/14, 6/6, 14/14; 0 console errors |
+
+After the runs, the tracked screenshots and results that the suites overwrite were restored with `git checkout`.
+
+### Still to do in S7 (as approved)
+
+1. The evidence of the named suites, each reported separately:
+   - C1: the 70 `test_image_*.py` functions (150 collected cases), unchanged since `96352a0`;
+   - I2: the processor suites;
+   - L3: the caption tests and the six `phase3_m6_caption_*` browser suites;
+   - L4: `test_video_prepare.py`, `phase3_m2_flow.py` and `upload_progress_check.py`.
+2. The audits before the re-lock: recorded, not judged.
+3. **On or after 2026-12-25:** the `filelock` re-lock under §12 step 3. Then the fresh automated and manual audits (the judged J1–J4 result), then the final §13.2 regression. That regression includes the 20 ASR tests with `whisper_base` and the S5 sign-in look at 15/18 (E6).
+4. The docs (L2), the completed 102-row checklist, and the M8 closeout section, submitted for independent review.
+
+### Disclosures kept
+
+- The intermittent M6 box-selection failure (`box_selects_3_clips_on_2_tracks`). This part did not run `phase3_m6_flow`.
+- The order-dependent pytest failure (`test_render_retry` then `test_image_edit`). It did not occur in the default order.
+- The Q14 backup gap: no backup before a migration. S7 adds no backup work.
+- E6: `m8_s5_signin_look.py` stays at 15/18 against the unchanged S5 baseline.
+- Unchanged:
+  - `m8/plan` (`d785352`, plan revision 7) and `phase3/video-studio` (`96352a0`);
+  - the accepted S1–S6 and S8 work;
+  - the S5 baseline and all thresholds;
+  - the database schema and migrations;
+  - the ASR lock (no re-lock before 2026-12-25);
+  - the Quick Preview loop-seam race (still excluded).
+- `Testing123.mp4` was not processed. There is no Reels & Shorts or Phase 4 work. No commit was amended, rebased or force-pushed.
+
+**Status:** S7 is in progress and not accepted. M8 is not accepted.
 
 ## Housekeeping outside M6: the old apps were removed (2026-12-03)
 
