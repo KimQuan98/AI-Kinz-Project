@@ -1,0 +1,67 @@
+# AIKINZ_PUBLIC_ORIGINS (sharing through a tunnel), test first. Commit under test: 47b6c34
+# .venv/Scripts/python.exe -m pytest tests/test_public_origin.py -v -p no:cacheprovider
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\.venv\Scripts\python.exe
+rootdir: C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 15 items
+
+tests/test_public_origin.py::test_unset_leaves_the_lists_unchanged PASSED [  6%]
+tests/test_public_origin.py::test_a_public_origin_adds_its_host_and_exactly_itself FAILED [ 13%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[quiet-river.trycloudflare.com] PASSED [ 20%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://*.trycloudflare.com] PASSED [ 26%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://a.example/studio] PASSED [ 33%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://a.example?x=1] PASSED [ 40%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://user@a.example] PASSED [ 46%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[ftp://a.example] PASSED [ 53%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[null] PASSED [ 60%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://] PASSED [ 66%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://a b.example] PASSED [ 73%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[http://0.0.0.0] PASSED [ 80%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[https://a.example#f] PASSED [ 86%]
+tests/test_public_origin.py::test_a_malformed_entry_adds_nothing[javascript:alert(1)] PASSED [ 93%]
+tests/test_public_origin.py::test_requests_through_the_public_origin FAILED [100%]
+
+================================== FAILURES ===================================
+____________ test_a_public_origin_adds_its_host_and_exactly_itself ____________
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C68ECB5A00>
+
+    def test_a_public_origin_adds_its_host_and_exactly_itself(default_binding, monkeypatch):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", f" {PUBLIC.upper()}/ , https://studio.example:8443")
+>       assert config.allowed_hosts() == {"127.0.0.1:5000", "localhost:5000", HOST, "studio.example:8443"}
+E       AssertionError: assert {'127.0.0.1:5...calhost:5000'} == {'127.0.0.1:5...example:8443'}
+E         
+E         Extra items in the right set:
+E         'quiet-river-1234.trycloudflare.com'
+E         'studio.example:8443'
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           {...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests\test_public_origin.py:38: AssertionError
+___________________ test_requests_through_the_public_origin ___________________
+
+app = <Flask 'web_server'>
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001C6AECF0200>
+
+    def test_requests_through_the_public_origin(app, default_binding, monkeypatch):
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", PUBLIC)
+        c = app.test_client()
+>       assert c.get("/login", base_url=PUBLIC).status_code == 200                       # Host accepted
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 400 == 200
+E        +  where 400 = <WrapperTestResponse streamed [400 BAD REQUEST]>.status_code
+E        +    where <WrapperTestResponse streamed [400 BAD REQUEST]> = get('/login', base_url='https://quiet-river-1234.trycloudflare.com')
+E        +      where get = <FlaskClient <Flask 'web_server'>>.get
+
+tests\test_public_origin.py:66: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_public_origin.py::test_a_public_origin_adds_its_host_and_exactly_itself
+FAILED tests/test_public_origin.py::test_requests_through_the_public_origin
+======================== 2 failed, 13 passed in 0.53s =========================
