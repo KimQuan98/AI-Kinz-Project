@@ -8,6 +8,7 @@ generated on first run and stored in the data directory (outside the repo).
 from __future__ import annotations
 
 import ipaddress
+import re
 import os
 import secrets
 from pathlib import Path
@@ -101,7 +102,9 @@ def public_origins() -> list:
     Cloudflare quick tunnel ("https://name.trycloudflare.com"), comma-separated. Each is (origin, host):
     the host goes into the Host allow-list and the origin, exactly, into the Origin allow-list. An entry
     must be http(s)://host[:port] with an optional trailing "/"; anything else (a wildcard, a path, a
-    query, a user name, another scheme, "null", a wildcard address) is ignored. Read on every call."""
+    query, a user name, another scheme, "null", a wildcard address) is ignored. An explicit port must be
+    1-65535 in ASCII digits without a leading zero, as a browser writes it in an Origin; an empty port
+    ("https://a.example:") is ignored. Read on every call."""
     out = []
     for raw in os.environ.get("AIKINZ_PUBLIC_ORIGINS", "").split(","):
         entry = raw.strip().lower()
@@ -112,8 +115,8 @@ def public_origins() -> list:
             continue
         if any(c in netloc for c in "/?#@*\\ \t") or netloc.startswith(":"):
             continue
-        name, _, port = netloc.rpartition(":") if not netloc.endswith("]") and ":" in netloc else (netloc, "", "")
-        if port and not (port.isdigit() and 0 < int(port) < 65536):
+        name, colon, port = netloc.rpartition(":") if not netloc.endswith("]") and ":" in netloc else (netloc, "", "")
+        if colon and not (re.fullmatch(r"[1-9][0-9]{0,4}", port) and int(port) < 65536):
             continue
         if not name or host_header_name(name) is None:
             continue
