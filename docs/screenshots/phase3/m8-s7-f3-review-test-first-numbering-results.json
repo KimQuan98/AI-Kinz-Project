@@ -1,0 +1,106 @@
+{
+  "commit": "df9b240",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "console_errors": [],
+  "checks": {
+    "N1_strip_keeps_V3_after_V1_and_V2_removed": false,
+    "N2_selected_display_and_compare_say_version_3": false,
+    "N3_removed_list_numbers_V2_and_V1": true,
+    "N4_restore_V2_strip_display_list_and_announcement_agree": false
+  },
+  "notes": {
+    "made": [
+      [
+        "c86eca5e2b6740cfb4a3319c451cc962",
+        "One",
+        "2026-12-16T04:26:25.494515Z"
+      ],
+      [
+        "6d47a652f5064be8bfdc32bb44293a7e",
+        "Two",
+        "2026-12-16T04:26:26.942055Z"
+      ],
+      [
+        "b82431741e91455ea8cfc98e7400632f",
+        "Three",
+        "2026-12-16T04:26:28.589428Z"
+      ]
+    ],
+    "N1_N2_state": {
+      "strip": [
+        "Original",
+        "V1"
+      ],
+      "selected": [
+        "V1"
+      ],
+      "showing": "Version 1 · Three",
+      "stage_bar": "Quay · Version 1 · Three",
+      "panel": "Version 1",
+      "removed_rows": [],
+      "removed_buttons": [],
+      "toggle": "Removed versions (2)"
+    },
+    "N2_compare_labels": [
+      "Original",
+      "Version 1"
+    ],
+    "N3_state": {
+      "strip": [
+        "Original",
+        "V1"
+      ],
+      "selected": [
+        "V1"
+      ],
+      "showing": "Version 1 · Three",
+      "stage_bar": "Quay · Version 1 · Three",
+      "panel": "Version 1",
+      "removed_rows": [
+        "V2 · Two",
+        "V1 · One"
+      ],
+      "removed_buttons": [
+        "Restore V2",
+        "Restore V1"
+      ],
+      "toggle": "Removed versions (2)"
+    },
+    "N4_state": {
+      "strip": [
+        "Original",
+        "V1",
+        "V2"
+      ],
+      "selected": [
+        "V1"
+      ],
+      "showing": "Version 1 · Two",
+      "stage_bar": "Quay · Version 1 · Two",
+      "panel": "Version 1",
+      "removed_rows": [
+        "V1 · One"
+      ],
+      "removed_buttons": [
+        "Restore V1"
+      ],
+      "toggle": "Removed versions (1)",
+      "said": [
+        [
+          "polite",
+          "Restored “V1 · Two”."
+        ]
+      ],
+      "api_versions": [
+        "Two",
+        "Three"
+      ]
+    }
+  },
+  "browser": "159.0.4402.55",
+  "seconds": 17.8,
+  "passed": 1,
+  "total": 4
+}

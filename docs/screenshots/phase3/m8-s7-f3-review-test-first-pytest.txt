@@ -1,0 +1,80 @@
+# M8 S7-F3 review corrections, tests first. Commit under test: df9b240 (application code unchanged since 24a51c6)
+# .venv/Scripts/python.exe -m pytest tests/test_image_version_restore.py -v -p no:cacheprovider
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\.venv\Scripts\python.exe
+rootdir: C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 11 items
+
+tests/test_image_version_restore.py::test_a_removed_version_is_listed_and_restored PASSED [  9%]
+tests/test_image_version_restore.py::test_restore_refusals PASSED        [ 18%]
+tests/test_image_version_restore.py::test_media_restore_refuses_a_version PASSED [ 27%]
+tests/test_image_version_restore.py::test_original_restore_unchanged_and_needed_first PASSED [ 36%]
+tests/test_image_version_restore.py::test_removed_list_order_and_missing_files PASSED [ 45%]
+tests/test_image_version_restore.py::test_purged_version_is_not_restorable PASSED [ 54%]
+tests/test_image_version_restore.py::test_half_restored_state_is_recovered PASSED [ 63%]
+tests/test_image_version_restore.py::test_second_restore_is_refused PASSED [ 72%]
+tests/test_image_version_restore.py::test_restore_requires_original_and_version_in_the_same_project FAILED [ 81%]
+tests/test_image_version_restore.py::test_restore_requires_the_source_to_be_a_live_original FAILED [ 90%]
+tests/test_image_version_restore.py::test_restore_refused_while_the_project_is_removed PASSED [100%]
+
+================================== FAILURES ===================================
+_______ test_restore_requires_original_and_version_in_the_same_project ________
+
+setup = (<conftest.User object at 0x0000013384BD9D60>, {'audio_channels': None, 'created_at': '2026-12-16T04:26:51.194005Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x00000133A9B1AD50>)
+
+    def test_restore_requires_original_and_version_in_the_same_project(setup):
+        """The original and the version's media must belong to the same owner and project, checked by the restore
+        itself (not left to how versions are made). A mismatched version is not offered, not restored and nothing
+        is changed."""
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+        other_pid = u.post("/api/v2/projects", base_url=BASE, json={"name": "W", "kind": "image"}).get_json()["project"]["id"]
+        # The original now belongs to another (live) project of the same owner, with its file there too, so it is a
+        # valid original of that project. The version's media row and file stay in the first project, so the version's
+        # file is still found: only the project check can refuse it.
+        src = media_path(u.id, orig["id"])
+        sql("UPDATE media_assets SET project_id=?, storage_relpath=replace(storage_relpath, ?, ?) WHERE id=?",
+            (other_pid, orig["project_id"], other_pid, orig["id"]))
+        dst = media_path(u.id, orig["id"])
+        assert dst != src
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        assert u.get(orig["url"], base_url=BASE).status_code == 200
+        before = rows(v1["id"])
+    
+>       assert [x["id"] for x in removed(u, orig)] == []
+E       AssertionError: assert ['13a544073a9...5f6f83855420'] == []
+E         
+E         Left contains one more item: '13a544073a934b4db7885f6f83855420'
+E         
+E         Full diff: (-: missing in left side, +: extra in left side)
+E         - []
+E         + [
+E         +     '13a544073a934b4db7885f6f83855420',
+E         + ]
+
+tests\test_image_version_restore.py:205: AssertionError
+___________ test_restore_requires_the_source_to_be_a_live_original ____________
+
+setup = (<conftest.User object at 0x00000133A9ACB4A0>, {'audio_channels': None, 'created_at': '2026-12-16T04:26:51.785515Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x0000013384BDA1B0>)
+
+    def test_restore_requires_the_source_to_be_a_live_original(setup):
+        """The version's source must be an original (not another version) of the same owner."""
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+        sql("UPDATE versions SET source_media_id=? WHERE id=?", (v2["media"]["id"], v1["id"]))
+        before = rows(v1["id"])
+>       assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+E       AssertionError: assert 200 == 404
+E        +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+E        +    where <WrapperTestResponse streamed [200 OK]> = post('/api/v2/versions/fb287eba530a4107b43be448559a7422/restore', base_url='http://localhost')
+E        +      where post = <conftest.User object at 0x00000133A9ACB4A0>.post
+
+tests\test_image_version_restore.py:218: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_image_version_restore.py::test_restore_requires_original_and_version_in_the_same_project
+FAILED tests/test_image_version_restore.py::test_restore_requires_the_source_to_be_a_live_original
+========================= 2 failed, 9 passed in 6.69s =========================

@@ -17,8 +17,10 @@ If the owner chooses another shape, these tests change with it, in their own
 commit, before the implementation.
 """
 import hashlib
+import shutil
 
 from conftest import BASE
+from studio_api.db import connect
 from test_image_versions import drain, media_path, setup, vers, worker  # noqa: F401 (fixtures)
 
 
@@ -125,3 +127,103 @@ def test_purged_version_is_not_restorable(setup):
     assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
     assert u.delete(f"/api/v2/media/{orig['id']}?permanent=1", base_url=BASE).get_json()["ok"] is True
     assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+
+
+# Added with the independent review of S7-F3 (corrections 2 to 4), before the changes they test.
+
+def rows(vid):
+    """The version row and its media row, as stored."""
+    c = connect()
+    v = dict(c.execute("SELECT * FROM versions WHERE id=?", (vid,)).fetchone())
+    m = dict(c.execute("SELECT * FROM media_assets WHERE id=?", (v["output_media_id"],)).fetchone())
+    c.close()
+    return v, m
+
+
+def sql(q, args=()):
+    c = connect()
+    with c:
+        c.execute(q, args)
+    c.close()
+
+
+def test_half_restored_state_is_recovered(setup):
+    """The state the generic media restore could leave before S7-F3: the version row removed, its media row live
+    again, the file present. The version is offered, and the dedicated restore makes both rows live."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    path = media_path(u.id, v1["media"]["id"])
+    h1 = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    sql("UPDATE media_assets SET deleted_at=NULL WHERE id=?", (v1["media"]["id"],))
+    v, m = rows(v1["id"])
+    assert v["deleted_at"] is not None and m["deleted_at"] is None          # the half-restored state
+
+    assert [x["id"] for x in removed(u, orig)] == [v1["id"]]
+    r = u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE)
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()["version"]["media"]["id"] == v1["media"]["id"]
+    v, m = rows(v1["id"])
+    assert v["deleted_at"] is None and m["deleted_at"] is None and m["purged_at"] is None
+    assert [x["id"] for x in vers(u, orig)] == [v1["id"], v2["id"]]
+    assert removed(u, orig) == []
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == h1
+
+
+def test_second_restore_is_refused(setup):
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 200
+    before = rows(v1["id"])
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+    assert rows(v1["id"]) == before
+    assert [x["id"] for x in vers(u, orig)] == [v1["id"], v2["id"]]
+
+
+def test_restore_requires_original_and_version_in_the_same_project(setup):
+    """The original and the version's media must belong to the same owner and project, checked by the restore
+    itself (not left to how versions are made). A mismatched version is not offered, not restored and nothing
+    is changed."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    other_pid = u.post("/api/v2/projects", base_url=BASE, json={"name": "W", "kind": "image"}).get_json()["project"]["id"]
+    # The original now belongs to another (live) project of the same owner, with its file there too, so it is a
+    # valid original of that project. The version's media row and file stay in the first project, so the version's
+    # file is still found: only the project check can refuse it.
+    src = media_path(u.id, orig["id"])
+    sql("UPDATE media_assets SET project_id=?, storage_relpath=replace(storage_relpath, ?, ?) WHERE id=?",
+        (other_pid, orig["project_id"], other_pid, orig["id"]))
+    dst = media_path(u.id, orig["id"])
+    assert dst != src
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
+    assert u.get(orig["url"], base_url=BASE).status_code == 200
+    before = rows(v1["id"])
+
+    assert [x["id"] for x in removed(u, orig)] == []
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+    assert rows(v1["id"]) == before
+    assert [x["id"] for x in vers(u, orig)] == [v2["id"]]
+
+
+def test_restore_requires_the_source_to_be_a_live_original(setup):
+    """The version's source must be an original (not another version) of the same owner."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    sql("UPDATE versions SET source_media_id=? WHERE id=?", (v2["media"]["id"], v1["id"]))
+    before = rows(v1["id"])
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+    assert rows(v1["id"]) == before
+
+
+def test_restore_refused_while_the_project_is_removed(setup):
+    u, orig, _, _ = setup
+    v1, _v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    assert u.delete(f"/api/v2/projects/{orig['project_id']}", base_url=BASE).status_code == 200
+    before = rows(v1["id"])
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+    assert rows(v1["id"]) == before
