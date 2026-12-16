@@ -1,6 +1,34 @@
 # Phase 4: AI Generator, preparation plan
 
-Revision 4, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`. This is a planning document only.
+Revision 5, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`; revision 4 is `4ff7ba8`. This is a planning document only.
+
+## Changes in revision 5
+
+**Owner decision (2026-12-16):** AI Kinz Studio is built **without depending on paid AI services**. Generation is local and free: free, locally run models and open-source software, used only where their licences permit our intended use. Kling, OpenAI, Stability AI, Google Veo, Runway and other paid cloud providers are neither required nor implemented. We build our own comparable workflows; we do not reproduce any proprietary model, and we do not claim the same quality. §12 maps each of the owner's ten points to its section.
+
+1. **Local, free generation is the required and only architecture in scope** (§0, §2, D2 revised). Registry kinds are `local` and `ffmpeg` only, and the set is closed by a test (§4.2).
+2. **Paid cloud integrations are out of the roadmap** (§8): the former G2 "owner cloud keys and cloud adapters" stage is removed. No paid provider is a dependency.
+3. **Removed from the required scope:**
+   - API-key storage (former §5.1), cloud spending caps and cost accounting (former §5.5), the cloud submission journal (former §4.5), paid-provider adapters and their tests;
+   - the `remote` lane and its settings (§4.3, §5.2), and the cloud rate limits (§5.4);
+   - the `generation_submissions` table (§4.6).
+   The reviewed designs are **kept, unchanged, in Appendix A** for reference only. They are not implemented or activated.
+4. **Extensibility without activation:** adding an external provider later would need a new registry kind, which needs a separate owner decision and a new review (§4.2, Appendix A).
+5. **Model evaluation refocused on local models** (§3.1, §3.2): licences, Blackwell compatibility, VRAM and RAM, speed, quality, disk, offline operation and hardware tiers.
+6. **New §3.5 "Building comparable functionality ourselves":** for each commercial capability, our local approach, its building blocks and its honest limits, including longer videos made by chaining clips.
+7. **Preserved unchanged:** the security, roles, permission gate, worker isolation and race-free output collection, rate limits and admissions, original-media protection, labels and content policy of revisions 2–4 (§4.4, §5.3, §5.4, §5.7). Cloud-only references inside them are removed.
+8. **Free software versus free weights** (§3.3): code, weights, component models (text encoders, VAEs, classifiers) and runtime libraries each get their own licence check, including commercial-use rights for outputs; "free of charge" is not treated as "free to use".
+9. **No silent paid fallback** (new §4.5): when a local model is missing, does not fit the hardware, or fails, the feature shows as unavailable with the reason, or offers another *approved local* model as an explicit choice. There is no network provider to fall back to, and the worker runs offline.
+10. **One click and never split, trim or shrink** (§2.1, §4.4): tiling, crop-and-composite and internal copies handle large media; "Best for this computer" picks the model.
+
+Other consequences:
+- D4 keeps lane-specific claiming, with the remote lane removed;
+- D6 (keys) is withdrawn from scope;
+- P4-Q3, Q5, Q6 and the remote part of Q14 are superseded;
+- new questions P4-Q15 to Q18;
+- the dalle3 and kling capability ids stay `disabled`, with new detail text that needs approval (§5.6).
+
+**Deferred product direction (owner, 2026-12-16):** four advanced editing capabilities are recorded for a **future, dedicated Advanced Video Editing phase**, to be planned only after Phase 4 is completed and formally accepted (Appendix B). They are not in Phase 4 scope. They are not designed here, and they do not change any Phase 4 stage.
 
 ## Changes in revision 4
 
@@ -96,18 +124,24 @@ This revision answers the independent review of revision 1 (`282ede6`). §12 map
 ## 0. Status and boundaries
 
 - **What the owner authorised (2026-12-16):** preparing the Phase 4 plan while Phase 3 M8 is paused.
-  - **Neither implementation nor G0 is authorised.** No application code changes; no package installs, model downloads or G0 experiments.
+  - **Neither implementation nor G0 is authorised.** No application code changes; no package installs, model downloads, G0 experiments or paid API calls.
   - Phase 3 and M8 branches are not modified, merged or rebased.
   - Phase 4 implementation begins only after M8 is formally accepted **and** the owner explicitly authorises it.
 - **What this document changes:** nothing in the application. Only this file, on `phase4/plan`.
 - **Branches left as they are:** `m8/impl` `1b09627`, `m8/plan` `d785352`, `phase3/video-studio` `96352a0`.
-- **Owner's cost rule:** the project avoids spending money.
-  - Every Phase 4 default is free for the owner: open models on the user's own computer, the FFmpeg engine, and cloud providers **only with a key the owner supplies for their own account** (§5.1).
-  - There is no owner-paid generation and no payment infrastructure (P4-Q2). **AI Kinz funds no generation for anyone and takes no payments.**
-  - **Owner-supplied cloud keys still cost money.** A cloud request made with the owner's own API key is charged directly to the owner's provider account by the provider. AI Kinz only estimates and tracks; it cannot stop or reverse a provider charge (§5.5).
+- **Product direction (revision 5, owner decision):**
+  - AI Kinz builds its own generation features on **free, locally run models and open-source software**.
+  - No paid AI service is required, integrated or activated: not Kling, OpenAI, Stability AI, Google Veo, Runway or any other.
+  - The cloud designs of revisions 2–4 are kept in Appendix A for reference only. Using any external provider in future needs a separate owner decision and review.
+- **What "free" means in this plan:**
+  - no fee for the software or the model weights;
+  - **and** licences that permit the intended use, including commercial use of outputs where the owner intends it (§3.3).
+  - Running costs on the user's own computer (electricity, disk space, GPU time) are the user's own, and they are shown honestly as time and size.
+- **Comparable, not identical:** we build our own workflows around suitable local models. We do not reproduce proprietary models, and we never claim the same output quality as commercial tools (§3.5).
+- **No spending, no payments:** AI Kinz has no payment or billing infrastructure and makes no paid calls (P4-Q2, §5.5).
 - **Facts versus assumptions:**
   - Facts about this repository were read from the code at `1b09627` (§1).
-  - Prices, licences and model sizes come from a web search on 2026-12-16. Most of those sources are third-party summaries that disagree with each other, so every such figure is marked *to verify*. G0 replaces each one with the official source (§3.3).
+  - Licences, VRAM figures and model sizes come from a web search on 2026-12-16. Most of those sources are third-party summaries that disagree with each other, so every such figure is marked *to verify*. G0 replaces each one with the official source (§3.3).
   - Nothing here is a measurement on this computer.
 
 ## 1. What exists today (facts at 1b09627)
@@ -172,10 +206,10 @@ This revision answers the independent review of revision 1 (`282ede6`). §12 map
 | # | Problem | Consequence |
 |---|---|---|
 | L1 | The Stable Diffusion loader sets `safety_checker = None` | Phase 4 needs its own content policy (§5.7) |
-| L2 | Results fetched with `urlretrieve` from any URL: no host check, no size cap, no validation | Allow-listed hosts, caps, validation (§4.5) |
+| L2 | Results fetched with `urlretrieve` from any URL: no host check, no size cap, no validation | Allow-listed hosts, caps, validation (§4.4) |
 | L3 | `from_pretrained(model_id)`: no revision pin, no hash | Pinned, hashed bundles |
 | L4 | The Kling token refresh (`attempt % 750 == 749`) can never run within its 180-attempt loop | The code was never tested |
-| L5 | `dall-e-3` and `kling-v1` are hard-coded | Model ids live in the registry |
+| L5 | `dall-e-3` and `kling-v1` are hard-coded | Model ids live in the registry; paid providers are out of scope (revision 5) |
 | L6 | No tests | — |
 
 ### 1.5 The owner's computer (read 2026-12-16; not a benchmark)
@@ -190,29 +224,31 @@ This revision answers the independent review of revision 1 (`282ede6`). §12 map
 
 ### 2.1 Product principles (owner's standing rules)
 
-1. One click where possible: working defaults, and an Advanced section that is closed by default.
-2. **Never make the user split, trim or shrink their media.** If a model needs a smaller input, the app prepares its own temporary copy for that request (§4.4) and says so. The original is never changed.
-3. Free first (§0).
-4. Honest labels: a provider shows as available only after a real check, and AI output is labelled as AI output (§5.7).
-5. Generated media is ordinary project media: it opens in the Image Studio, goes on the timeline and exports.
+1. **One click where possible:** working defaults, "Best for this computer" model choice (§4.4), and an Advanced section that is closed by default.
+2. **Never make the user split, trim or shrink their media.** If a model needs a smaller input, the app prepares its own temporary copy for that request, using tiling or crop-and-composite where that keeps full resolution (§4.4), and says so. The original is never changed.
+3. **Local and free only (revision 5).** Every feature runs on the user's computer with free software and free weights whose licences allow our use (§0, §3.3). No paid service is required or used.
+4. **No silent fallback (revision 5).** A missing, unsuitable or failed model never leads to a paid or network service. The feature shows as unavailable, or another approved local model is offered as an explicit choice (§4.5).
+5. **Honest labels and claims:** a model shows as available only after a real check; AI output is labelled as AI output (§5.7); quality is never claimed to equal a commercial tool (§3.5).
+6. **Generated media is ordinary project media:** it opens in the Image Studio, goes on the timeline and exports.
+7. **Conventional editing stays conventional:** cutting, joining, transitions, titles, audio and colour use FFmpeg and the existing Phase 1–3 processing, not AI models.
 
 ### 2.2 Features
 
-Engines: the free local engine first; cloud only with the owner's own key (§5.1). Every model is subject to G0 and the licence checks of §3.3.
+Engines: local models in the isolated generation runtime (§4.4), and FFmpeg. Every model is subject to G0 and the licence checks of §3.3. All candidates are *to verify*.
 
-| Id | Feature | Nature | Local (free) | Cloud (owner's key) |
-|---|---|---|---|---|
-| F1 | Text to image | Generative | FLUX.1 [schnell] or FLUX.2 [klein] 4B; SDXL as an alternative | OpenAI image API, Stability, Google (G0 picks) |
-| F2 | Image to image | Generative | The same family, image-to-image mode | OpenAI image edit, Stability |
-| F3a | **Basic enhancement** | Traditional processing only: brightness, contrast, levels, sharpening, and resizing by resampling. Nothing is invented. Labelled "Enhanced" | Existing Image Studio operations, e.g. `upscale` (Lanczos, already labelled "not AI") | — |
-| F3d | **AI upscaling** | A neural network enlarges the picture and may reconstruct plausible detail that was not in the original. Labelled **"AI-enhanced"**, with the disclosure "AI upscaling can add detail that was not in the original" | Real-ESRGAN ×4 or another model that passes G0 and §3.3 | — |
-| F3b | **Restoration** | Model-based reconstruction of damaged detail (old photos, faces). Labelled "AI-restored", because a model invents plausible detail | One face or photo restoration model with commercial-use rights (G0; CodeFormer is reported non-commercial and is excluded) | — |
-| F3c | **Generative editing** | New content inside a picture: remove an object or text, generative fill, extend the canvas. Labelled "AI-generated"; the content policy applies | LaMa for removal; the local image model's inpainting for fill | OpenAI edit, Stability inpaint/outpaint |
-| F4 | Text to video | Generative | Wan 2.2 TI2V-5B, if G0 shows it is practical on 16 GB (P4-Q10) | Kling, Google Veo, Runway (G0 picks) |
-| F5a | **Motion effects** (Ken Burns, slideshow) | **Not AI.** FFmpeg pans, zooms and transitions over the user's own pictures. Never called "AI video" and never labelled AI-generated | FFmpeg (exists; CPU) | — |
-| F5b | **AI image to video** | Generative: a model invents motion and new frames | Wan 2.2 TI2V-5B image mode; CogVideoX only if Wan fails G0 | Kling |
-| F6 | Workflows and integration | Open in Image Studio, add to timeline, use as background, variations, regenerate, history | — | — |
-| F7 | Extensibility | A new provider is one adapter plus one registry entry, plus a feature component if it adds a new kind of control | — | — |
+| Id | Feature | Nature | Local approach (candidates) |
+|---|---|---|---|
+| F1 | Text to image | Generative | FLUX.1 [schnell] or FLUX.2 [klein] 4B; SDXL as an alternative (P4-Q15) |
+| F2 | Image to image | Generative | The same family, image-to-image mode; optional structure guidance (edges or depth) where a licence-clean control model exists |
+| F3a | **Basic enhancement** | Traditional processing only: brightness, contrast, levels, sharpening, and resizing by resampling. Nothing is invented. Labelled "Enhanced" | Existing Image Studio operations, e.g. `upscale` (Lanczos, already labelled "not AI") |
+| F3d | **AI upscaling** | A neural network enlarges the picture and may reconstruct plausible detail that was not in the original. Labelled **"AI-enhanced"**, with the disclosure "AI upscaling can add detail that was not in the original" | Real-ESRGAN ×4 in tiles, or another model that passes G0 and §3.3 |
+| F3b | **Restoration** | Model-based reconstruction of damaged detail (old photos, faces). Labelled "AI-restored", because a model invents plausible detail | One face or photo restoration model with commercial-use rights (G0; CodeFormer is reported non-commercial and is excluded) |
+| F3c | **Generative editing** | New content inside a picture: remove an object or text, generative fill, extend the canvas. Labelled "AI-generated"; the content policy applies | LaMa for removal; the local image model's inpainting for fill and extension; click-to-select with a segmentation model (SAM family, licence to verify) |
+| F4 | Text to video | Generative | Wan 2.2 TI2V-5B if G0 shows it is practical on 16 GB; a smaller approved model as the lighter option; longer results by chaining (§3.5) (P4-Q10) |
+| F5a | **Motion effects** (Ken Burns, slideshow) | **Not AI.** FFmpeg pans, zooms and transitions over the user's own pictures. Never called "AI video" and never labelled AI-generated | FFmpeg (exists; CPU) |
+| F5b | **AI image to video** | Generative: a model invents motion and new frames | Wan 2.2 TI2V-5B image mode; CogVideoX only if Wan fails G0 and its licence passes |
+| F6 | Workflows and integration | Open in Image Studio, add to timeline, use as background, variations, regenerate, history | — |
+| F7 | Extensibility | A new **local** model is one registry entry, one worker handler and its licence record, plus a feature component if it adds a new kind of control. External providers are not part of F7 (§4.2, Appendix A) | — |
 
 **Label classification for F3** (revision 3). The label follows what the processing can do, not which tool was used:
 
@@ -229,70 +265,113 @@ F5a and F5b are separate items in the UI, the capability report, the metadata an
 
 ### 2.3 Out of scope
 
+- **Paid cloud AI providers, API keys, spending caps and billing** (revision 5). The earlier designs are kept in Appendix A for reference only.
 - Owner-paid generation and payment infrastructure (P4-Q2).
+- Reproducing or imitating any proprietary model, product or brand.
 - Training and fine-tuning.
 - Text-to-speech and music generation.
 - Likeness and face-swap features.
 - Reels & Shorts (parked).
 - Desktop packaging.
+- The four advanced video editing capabilities of Appendix B: an effects library, smart media search, keyframes and graphs, colour wheels and auto adjust. They are a deferred product direction for a future phase.
 
-## 3. Provider and model evaluation
+## 3. Local model evaluation
 
 ### 3.1 Criteria (scored in G0)
 
-1. Licences (§3.3).
-2. Quality, on a fixed prompt set reviewed by the owner.
-3. Speed and peak VRAM and RAM on the RTX 5070 Ti.
-4. Hardware floor.
-5. Download and disk size.
-6. Runtime dependencies and their advisories.
-7. Cloud price from the official page, and how the provider reports actual usage (§5.5).
-8. API stability and deprecation dates; support for idempotency keys or lookup by client id (§4.5).
-9. Data retention and training on customer data.
+1. **Licences** (§3.3): code, weights, component models and runtime libraries, and commercial-use rights for outputs.
+2. **Hardware compatibility:** a pinned PyTorch + CUDA build that supports the RTX 5070 Ti (Blackwell, sm_120) on Windows; or ONNX Runtime with CUDA or DirectML; any custom CUDA kernels the model needs.
+3. **Memory:** peak VRAM and RAM per resolution, length and setting tier, including low-memory modes (offload, quantised weights, tiling).
+4. **Speed:** time per image, per second of video, and per upscale, on the reference machine.
+5. **Quality:** a fixed prompt and input set, judged by the owner against written acceptance criteria. No paid tool is used for comparison.
+6. **Disk and download size**, and whether the download is ungated (no account or token, P4-Q18).
+7. **Runtime dependencies** and their advisories; the 14-day rule.
+8. **Offline operation:** the model runs with no network access and sends no telemetry.
+9. **Maintenance:** an official repository, pinned revisions that stay available, and a mirroring plan if a repository disappears (hashes are kept, so a re-download can be verified).
+10. **Hardware tiers:** which settings fit 8, 12 and 16 GB of VRAM, and which steps run on the CPU only (for example LaMa).
 
 ### 3.2 Candidates from the 2026-12-16 desk research (all *to verify*)
 
-**Local, images.**
+**Images.**
 - FLUX.1 [schnell]: reported Apache-2.0.
-- FLUX.2 [klein] 4B: reported Apache-2.0. Its 9B variant and FLUX.1/FLUX.2 [dev] are reported non-commercial, so they are excluded.
-- SDXL 1.0: CreativeML Open RAIL++-M; commercial use with use restrictions.
+- FLUX.2 [klein] 4B: reported Apache-2.0. Its 9B variant and FLUX.1/FLUX.2 [dev] (including FLUX.1 Fill [dev]) are reported non-commercial, so they are excluded.
+- SDXL 1.0 and SDXL inpainting: CreativeML Open RAIL++-M; commercial use with use restrictions (P4-Q15).
 - SD 3.5: Community Licence, reported free only below US$1M revenue, so it is not a default.
+- Text encoders and VAEs that these pipelines load (for example T5 or CLIP variants) are checked separately (§3.3).
 
-**Local, video.**
+**Video.**
 - Wan 2.2 TI2V-5B: reported Apache-2.0. Reported VRAM needs range from 8 GB (quantised, offloaded) to 24 GB.
-- LTX: licence differs by version, reported free below US$10M revenue.
+- A smaller Wan variant (e.g. 1.3B) as a lighter option, if its licence and quality pass.
+- LTX-Video: licence differs by version, some reported free only below US$10M revenue, so it is not a default.
+- CogVideoX: licence differs by size (to re-check).
 - HunyuanVideo: territory exclusions reported, so it is excluded.
-- CogVideoX-5B: to re-check.
 
-**Local, cleanup.**
+**Editing, restoration, upscaling and helpers.**
 - LaMa: reported Apache-2.0, ONNX, works on CPU.
-- GFPGAN: reported Apache-2.0.
+- A SAM-family segmentation model for click-to-select: licence to verify.
+- GFPGAN: reported Apache-2.0 code; the weights and their helper models (face detection, parsing) are to be checked separately.
 - CodeFormer: reported non-commercial, so it is excluded.
+- Real-ESRGAN: reported BSD-3-Clause; already used by Phase 3 `ai_deblur`.
+- RIFE frame interpolation: reported MIT; the weights are to be checked.
+- A safety classifier for §5.7: to choose in G0.
 
-**Cloud.**
-- OpenAI image API:
-  - billed per token; summaries suggest about US$0.005–0.21 per 1024² image;
-  - model names and retirement dates are changing quickly, and the current status of DALL·E 3 was not found.
-- Kling:
-  - prepaid units per second of output; summaries suggest about US$0.04–0.24 per second;
-  - one summary says API packs start at US$700.
-
-**D2 (approved conditionally):** free local generation first; cloud only through the owner's own key at first (§5.1).
+**D2 (revised, revision 5):** local, free generation only. No paid provider is in scope.
 
 ### 3.3 Licence verification (required for every model, before the registry may list it)
 
-Each model gets a licence record. A missing or unclear item blocks the model:
+**Free software is not the same as free weights.**
+- **Free and open-source software:** code under an OSI-approved licence (for example MIT, BSD or Apache-2.0). It allows use, change and redistribution, including commercial use.
+- **Open weights:** model files anyone can download. Their licence may be:
+  - permissive (Apache-2.0, MIT);
+  - open but with use restrictions (the OpenRAIL family);
+  - non-commercial;
+  - limited by revenue or territory.
+  Open code does not make the weights open, and the reverse is also true.
+- **Free of charge is not the same as free to use.** A model can cost nothing to download and still forbid commercial use.
 
+**Each model gets a licence record.** A missing or unclear item blocks the model:
 1. **Code licence:** the inference code we run or adapt (repository, licence file, commit).
-2. **Weight licence:** the licence of the exact weight files at the pinned revision. It is often different from the code licence.
-3. **Commercial-use rights for outputs:** whether the owner may sell or ship outputs, and any revenue threshold, territory exclusion, attribution duty or acceptable-use policy that is passed on to users.
-4. **Provider terms (cloud):** output ownership, data retention and use for training.
+2. **Weight licence:** the licence of the exact weight files at the pinned revision.
+3. **Component models:** every other set of weights the pipeline loads (text encoders, VAEs, schedulers with weights, control models, face detectors, the safety classifier), each with its own licence at its pinned revision.
+4. **Runtime libraries:** PyTorch, diffusers, transformers, accelerate and the others in `requirements-gen.lock.txt`, with their licences. Any copyleft licence is flagged for review.
+5. **Commercial-use rights for outputs:** whether the owner may sell or ship outputs, and any revenue threshold, territory exclusion or attribution duty.
+6. **Use restrictions passed on to users:** for example an OpenRAIL use policy. They are shown in the app's terms and in the Model Center.
+7. **Download terms:** whether the files are gated, or need an account or token (P4-Q18).
 
-The record keeps the official URL, the date read, the SHA-256 of the licence text as read, and a reviewer sign-off. A test makes sure every registry entry has a complete record.
+**Default acceptance rule:**
+- permissive code **and** permissive weights are acceptable after sign-off;
+- OpenRAIL-family weights only with explicit owner sign-off (P4-Q15);
+- non-commercial, revenue-limited or territory-limited weights are excluded.
+
+The record keeps the official URL, the date read, the SHA-256 of the licence text as read, and a reviewer sign-off. Records live in the repository (for example `docs/licences/<model>.json`). A test makes sure every registry entry, and every component it loads, has a complete record. The registry refuses any model whose record is incomplete.
 
 ### 3.4 Sources consulted (third-party; G0 replaces each with the official page)
 
-pricepertoken.com/gpt-image-pricing; costgoat.com/pricing/openai-images; aitokenprice.com/image-generation-pricing; developersdigest.tech (image and video pricing, Oct 2026); costgoat.com/pricing/kling; costperclip.com/tools/klingapi; renderful.ai/blog/kling-api-pricing; eesel.ai/blog/kling-ai-pricing; ltx.io/compare/open-weights-video-models (published by Lightricks); spheron.network/blog/ai-video-generation-gpu-guide; thecascadehub.com; techiehub.blog; localaimaster.com; en.wikipedia.org/wiki/Flux_(text-to-image_model); artificialguy.com/blog/flux-licensing-commercial-use; valuestreamai.com/free-models/flux-2-dev; topuseai.com.
+ltx.io/compare/open-weights-video-models (published by Lightricks); spheron.network/blog/ai-video-generation-gpu-guide; thecascadehub.com; techiehub.blog; localaimaster.com; en.wikipedia.org/wiki/Flux_(text-to-image_model); artificialguy.com/blog/flux-licensing-commercial-use; valuestreamai.com/free-models/flux-2-dev; topuseai.com. The cloud pricing sources used in revisions 1–4 are listed in Appendix A.4.
+
+### 3.5 Building comparable functionality ourselves (revision 5)
+
+The aim is to give users the same *kinds* of result that commercial tools offer, built from our own software and local models. We do not reproduce any proprietary model, and we do not claim identical quality. G0 measures each workflow, and the owner judges its quality against written criteria.
+
+| Commercial capability (examples) | Our local approach | Building blocks | Honest limits |
+|---|---|---|---|
+| Text to image (cloud image APIs) | F1: prompt → local diffusion model; presets for common shapes (square, portrait, 16:9); seed and variations | FLUX or SDXL family, our worker, registry presets | Slower than cloud on one GPU; quality depends on the model chosen in G0 |
+| Image to image, style change | F2: source + prompt + strength; optional structure guidance | Same family, image-to-image; a control model only if licence-clean | Less fine control than some commercial editors |
+| Object and text removal, generative fill, canvas extension | F3c: click-to-select or brush, then remove (LaMa) or fill (inpainting), done in a crop and composited back at full resolution | Segmentation model, LaMa, inpainting pipeline, our compositing | Large or complex fills may need several tries (variations) |
+| Photo and face restoration | F3b | GFPGAN-class model with face detection | Restoration invents detail, so it is labelled AI-restored |
+| AI upscaling | F3d, tiled | Real-ESRGAN | May add detail that was not there, so it is labelled AI-enhanced |
+| Text to video (e.g. Kling) | F4: prompt → short clip at the model's native length and resolution | Wan 2.2 TI2V-5B or a lighter approved model | Native clips are short (a few seconds, to verify); motion and coherence are below the best commercial tools |
+| Image to video (e.g. Kling) | F5b: picture + prompt → short clip | Same model, image mode | As above |
+| Longer generated videos | **Chaining:** generate clip 1; take its last frame as the image for clip 2 (image to video), and so on; join with FFmpeg crossfades; optional frame interpolation (RIFE) for smoothness and AI upscaling for size. One click: the user picks a length and the app plans the clips | Our job chain, F5b, FFmpeg, RIFE, Real-ESRGAN | Drift and loss of consistency grow with length. G0 sets the longest length that meets the quality bar, and the UI states it |
+| Camera moves over still pictures | F5a motion effects (not AI) | FFmpeg | Not generative; never labelled AI |
+| Conventional editing (cut, join, transitions, titles, audio) | Existing Phase 1–3 tools | FFmpeg and existing processing | — |
+
+**How a workflow becomes "one click":**
+- the app chooses the model and setting tier that fits the computer (§4.4);
+- it plans tiles, crops or clip chains itself;
+- it shows a time estimate before Generate;
+- the progress reports the steps;
+- the result lands in the project with its label.
 
 ## 4. Architecture and technical design
 
@@ -300,78 +379,77 @@ pricepertoken.com/gpt-image-pricing; costgoat.com/pricing/openai-images; aitoken
 
 ```text
 Feature components (React)               Flask Studio API                    Worker lanes (one process)
-TextToImagePanel, ImageToImagePanel,     generation_api.py                    heavy  (1 thread)  FFmpeg, Phase 3 work, F5a
-CleanupTools (in Image Studio),   ──►    permission check (§5.3),     ──►     light  (1 thread)  Phase 3 light work
-VideoGenPanel, MotionEffectsPanel        registry validation (§4.2),          gpu    (exactly 1) local worker process
-  read options from the registry         limits and cost check (§5.4-5.5)     remote (N threads) cloud adapters
-  ◄── Socket.IO job progress (existing)  journal + generations rows (§4.6)    output validated, moved, recorded
+TextToImagePanel, ImageToImagePanel,     generation_api.py                    heavy  (1 thread)  FFmpeg, Phase 3 work, F5a,
+CleanupTools (in Image Studio),   ──►    permission gate and check (§5.3),──►                    video joins for chaining
+VideoGenPanel, MotionEffectsPanel        registry validation and fit (§4.2),  light  (1 thread)  Phase 3 light work
+  read options from the registry         atomic admission (§5.4)              gpu    (exactly 1) local worker process (offline)
+  ◄── Socket.IO job progress (existing)  generations rows (§4.6)              output collected, validated, committed
 ```
 
-New code lives in `studio_api/generation/`:
+There is no remote lane, cloud adapter, key store or cost module. New code lives in `studio_api/generation/`:
 - `registry.py`;
 - `jobs.py`;
 - `local_worker.py` (the child process);
-- `adapters/` (one per cloud provider);
-- `journal.py` (§4.5);
-- `keys.py`;
-- `costs.py`;
-- `permissions.py`;
+- `handlers/` (one per local model family);
+- `collect.py` (race-free output collection, §4.4);
+- `admissions.py` (§5.4);
+- `permissions.py` (§5.3);
 - `generation_api.py`.
 
-The frontend gets `features/generation/`, with one component per feature.
+The model manager `studio_api/models.py` gains generation bundles (§4.4). The frontend gets `features/generation/`, with one component per feature.
 
-### 4.2 Provider registry, and the UI kept separate (D3, revised)
+### 4.2 Model registry, and the UI kept separate (D3)
 
 **The registry (server-side, authoritative) holds:**
-- provider `id`, `kind` (`local` | `cloud` | `ffmpeg`) and supported features (F1 … F5b);
-- **availability**, from real checks (runtime installed, bundle installed and verified, key present, permission granted);
-- **model selection**: the allowed model ids and revisions, and the default per feature. They are chosen by the owner in configuration, never by the browser;
-- **parameter validation**: for each feature, the allowed sizes, durations, counts, strength, steps and seed range, per provider and model. Every request is validated here before a job is created (422 with a code). The browser's options are only a convenience.
-- licence record (§3.3), cost function (§5.5), API and result host allow-lists, and idempotency support (§4.5).
+- the engine `id`, its `kind` and the supported features (F1 … F5b). **`kind` is `local` or `ffmpeg` only.** The set is closed: a test fails if any other kind is registered, and no code path reaches a network provider;
+- **availability**, from real checks: generation runtime installed, bundle installed and verified, hardware fit (§4.4), permission granted;
+- **model selection**: the approved model ids, revisions and setting tiers, and "Best for this computer" per feature. They are chosen by the owner in configuration, never by the browser;
+- **parameter validation**: for each feature, the allowed sizes, durations, counts, strength, steps and seed range, per model and tier. Every request is validated here before a job is created (422 with a code). The browser's options are only a convenience;
+- the licence record (§3.3) and measured resource needs (§3.1).
 
-The registry exposes `GET /api/v2/generation/providers`: for each feature, the available providers with their allowed parameter ranges.
+The registry exposes `GET /api/v2/generation/providers`, kept under that name for stability: for each feature, the available local engines with their allowed parameter ranges, and for unavailable ones the reason (§4.5).
 
 **The UI does not generate itself from the registry.** Each feature has its own component, designed for its workflow:
 - the text-to-image panel;
 - the image-to-image panel with its source picker and strength slider;
-- the cleanup brush inside the Image Studio;
-- the video panel;
+- the cleanup brush and click-to-select inside the Image Studio;
+- the video panel, with length and the chaining plan;
 - the motion-effects panel.
 
-Components read option lists and ranges from the endpoint, so a new provider for an existing feature needs no page change. A new feature, or a control that doesn't exist yet, gets a component of its own.
+Components read option lists and ranges from the endpoint, so a new local model for an existing feature needs no page change. A new feature, or a control that doesn't exist yet, gets a component of its own.
 
-The adapter interface:
-- `check()`;
+The local engine interface:
+- `check()`: runtime, bundle and hashes;
+- `fits(hardware, params)`: measured needs against the computer;
 - `validate(params)`;
-- `estimate(params)`;
-- `submit(params, inputs, idem_key)`;
-- `lookup(idem_key)` (optional);
-- `poll(remote_id)`;
-- `fetch(remote_id, dest)`;
-- `cancel(remote_id)`;
-- `usage(response)`, which reports actual usage when the provider gives it.
+- `estimate_time(params, hardware)`;
+- `build_request(params, inputs)`: the JSON the worker receives;
+- `outputs_spec(params)`: kinds, sizes and counts that the parent enforces (§4.4).
 
-### 4.3 Job lanes and lane-specific claiming (D4, revised)
+**Extensibility without activation.** An external provider would need a new `kind`, which the closed-set test forbids. Adding one would need a separate owner decision, a new review, and the designs in Appendix A. Nothing in Phase 4 prepares or activates it.
 
-**Lane table** (replaces `LANES`). A job type declares its lane, which is one of these four:
+### 4.3 Job lanes and lane-specific claiming (D4)
+
+**Lane table** (replaces `LANES`). A job type declares its lane, which is one of these three:
 
 | Lane | Threads | CPU budget | Time limit | Claims |
 |---|---|---|---|---|
-| `heavy` | 1 (unchanged) | `HEAVY_THREADS` (unchanged) | `AIKINZ_HEAVY_MAX_RUNTIME_S` (unchanged) | every queued type **not registered to light, gpu or remote**, including unregistered types (unchanged meaning) |
+| `heavy` | 1 (unchanged) | `HEAVY_THREADS` (unchanged) | `AIKINZ_HEAVY_MAX_RUNTIME_S` (unchanged) | every queued type **not registered to light or gpu**, including unregistered types (unchanged meaning) |
 | `light` | 1 (unchanged) | `LIGHT_THREADS` (unchanged) | unchanged | only light types (unchanged) |
 | `gpu` | **exactly 1, not configurable** | small (the worker mostly waits on the GPU; G0 sets it) | `AIKINZ_GPU_MAX_RUNTIME_S` | only gpu types |
-| `remote` | `AIKINZ_REMOTE_CONCURRENCY`, default 2, range 1–8 | 1 | `AIKINZ_REMOTE_MAX_RUNTIME_S` | only remote types |
+
+The `remote` lane of revisions 2–4 is removed with the cloud providers (Appendix A.4). The lane table could take another lane later, through a separate decision.
 
 **Claiming:**
 - `Worker.claim(lane)` becomes explicit per lane:
-  - `light`, `gpu` and `remote` call `claim_next(include_types=types_of(lane))`; an empty list claims nothing;
-  - `heavy` calls `claim_next(exclude_types=types_of("light") ∪ types_of("gpu") ∪ types_of("remote"))`.
-- With no gpu or remote types registered, this is **exactly today's query**, so Phase 3 behaviour is unchanged by construction.
+  - `light` and `gpu` call `claim_next(include_types=types_of(lane))`; an empty list claims nothing;
+  - `heavy` calls `claim_next(exclude_types=types_of("light") ∪ types_of("gpu"))`.
+- With no gpu types registered, this is **exactly today's query**, so Phase 3 behaviour is unchanged by construction.
 - Unknown types keep going to the heavy lane and failing cleanly, as `test_runner_lanes.py` expects.
-- `claim_next` itself, its fairness order and its atomic `UPDATE … RETURNING` are not changed. Several remote threads may claim at once safely, because the update only succeeds on a row still `queued`.
+- `claim_next` itself, its fairness order and its atomic `UPDATE … RETURNING` are not changed.
 
 **Threads:**
-- `Worker.start` starts the heavy, light and gpu threads once each, and the remote lane's N threads;
+- `Worker.start` starts the heavy, light and gpu threads once each;
 - all share the one instance lock, stop signal and wake signal;
 - a wake signal goes to every lane, as now.
 
@@ -382,13 +460,12 @@ The adapter interface:
 
 **Tests (G1, written first):**
 1. Every Phase 3 test in `test_runner_lanes.py` passes unchanged.
-2. With heavy, light, gpu, remote and unknown types all queued, each lane claims only its own; heavy claims heavy and unknown.
+2. With heavy, light, gpu and unknown types all queued, each lane claims only its own; heavy claims heavy and unknown.
 3. With 3 gpu jobs queued, at most one is ever in `validating`/`scheduled`/`processing` (a concurrent claim test using threads and a barrier).
-4. With `AIKINZ_REMOTE_CONCURRENCY=3`, exactly 3 remote jobs run at once and a 4th waits; the setting is clamped to 1–8.
-5. A long gpu job and a long remote job never delay a heavy or light job (starvation test with blocking fake handlers).
-6. Each lane's time limit and CPU budget apply to its own jobs.
-7. Owner fairness is preserved within each lane.
-8. `register_job_type` refuses unknown lanes.
+4. A long gpu job never delays a heavy or light job (starvation test with blocking fake handlers).
+5. Each lane's time limit and CPU budget apply to its own jobs.
+6. Owner fairness is preserved within each lane.
+7. `register_job_type` refuses unknown lanes, including `remote`.
 
 ### 4.4 Local models and the worker contract
 
@@ -456,13 +533,461 @@ The adapter interface:
    - running out of memory becomes a plain message with a suggestion, such as a smaller size;
    - any crash becomes `failed` with the worker's last log lines in the job log, never in the browser.
 
+**Never asking the user to shrink their media (revision 5, principle 2).** Models have native input sizes, but the user is never asked to make their media smaller:
+- **Images larger than a model's working size** are processed by the parent and worker on copies:
+  - upscaling and restoration run in overlapping tiles and are blended back together;
+  - inpainting, removal and fill process a crop around the masked area at the model's working size, then composite the result back into a full-resolution copy, so the rest of the picture is untouched pixel for pixel;
+  - image-to-image works on an internally resized copy and states the output size it will produce.
+- **Video inputs** (a still taken from a clip for image to video) are extracted into the job folder. The source clip is never cut.
+- Where a model's output is shorter or smaller than a user might expect (for example a few seconds of generated video), the UI states the model's real limits before Generate. Longer results are built automatically by the methods in §3.5, not by asking the user to do anything.
+
+**Hardware fit and one-click model choice (revision 5).**
+- Each model's registry entry records its measured peak VRAM and RAM per setting tier, from G0, and its minimum.
+- Before a job, the registry compares that with the computer (free VRAM read through the worker's runtime check, RAM, disk).
+- "Best for this computer" is the default choice: the highest-quality approved model and setting that fits.
+- If nothing fits, the feature shows as unavailable with the reason (§4.5).
+- Low-memory modes (CPU offload, quantised weights, tiling) are separate approved settings with their own measurements and licence checks, never silent switches.
+
 **Downloads:**
 - generation bundles join the model manager (pinned revision, SHA-256 per file);
+- weights come only from allow-listed public hosts (for example Hugging Face and the model's official GitHub releases), **free of charge and without an account token**. Models that are gated behind an account or token are recorded in G0, and are not used unless a separate decision allows them (P4-Q18);
 - they are **owner-only** (§5.3);
 - each bundle records its own size cap, under a global evaluation ceiling of 40 GB (P4-Q8);
 - disk safeguards are in §5.4.
 
-### 4.5 Cloud submissions: the journal and uncertain submissions
+### 4.5 Availability, failure handling and no paid fallback (revision 5)
+
+**There is nothing paid to fall back to.** The registry holds only `local` and `ffmpeg` engines (§4.2), and Phase 4 contains no client for any external AI service. On top of that, the behaviour in each situation is explicit:
+
+| Situation | What the user sees | What never happens |
+|---|---|---|
+| Generation runtime not installed | The feature shows "Not set up on this computer". The owner sees *Set up* with the download size; others see "Ask the owner to set this up" | No network service is used instead |
+| Model not installed | "Model not installed". The owner sees *Install* with size, licence summary and disk check; others see "Ask the owner" | No automatic download, and no other provider |
+| Hardware does not fit | "Needs about X GB of GPU memory; this computer has Y". If an approved lighter model or tier fits, it is offered as a choice, with its quality and speed notes | No silent switch to another model, and no paid service |
+| No suitable GPU at all | GPU features show as unavailable with the reason. CPU-capable features (for example LaMa removal) stay available if they pass their gates (P4-Q17) | — |
+| A job fails (out of memory, crash, timeout) | A plain message. *Try again* repeats the same request; *Try a lighter setting* or *Try <approved model>* are offered only where they exist, each as an explicit click | No automatic retry, and no automatic switch of model or provider |
+| A model fails its hash or licence check | The model is blocked, with the reason, until the owner re-installs it or the record is completed | — |
+
+**Offline worker.**
+- The worker starts with the Hugging Face and Transformers offline settings on (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`) and with no proxy settings. It loads models only from the verified bundle folder.
+- A test runs the worker with a socket guard that fails on any outbound connection.
+- The only network activity in Phase 4 is an owner-started model or runtime download from allow-listed hosts (§4.4).
+
+**Tests:**
+- every row of the table above;
+- a test that no code path selects another engine without an explicit user choice;
+- the closed registry-kind test;
+- the worker socket guard;
+- a scan that the generation package imports no HTTP client (the model manager's downloader is the one exception, and it lives outside the worker).
+
+### 4.6 Data model (migration 0009 and a users-database change; at implementation only, each needs approval then)
+
+- **`generations`:**
+  - `id`, `owner_user_id`, `project_id`, `job_id`, `output_media_id`;
+  - `feature` (F1 … F5b), `engine_id` (a registry entry of kind `local` or `ffmpeg`), `model_id`, `model_revision`, `setting_tier`;
+  - `prompt`, `negative_prompt`, `params_json`, `seed`;
+  - `label` (`ai_generated` | `ai_restored` | `ai_enhanced` | `enhanced` | `motion_effect`);
+  - `created_at`.
+- **`generation_submissions`** (the cloud journal of revisions 2–4) is **not created**. It is out of scope with the paid providers (Appendix A.1).
+- **`generation_admissions`** (revision 4, the durable rate-limit record, §5.4):
+  - `id`, `owner_user_id`, `rate_class` (`local` | `motion`), `feature`, `job_id`, `admitted_at`;
+  - written in the same transaction as the job; never updated or deleted when the job fails or is cancelled;
+  - pruned only once older than 48 hours, after the longest window has passed.
+- Both new tables use per-owner composite keys like every table.
+- **Users database** (`aikinz_users.db`, P4-Q4):
+  - a `role` column (`owner` | `trusted` | `standard`, default `standard`);
+  - a `local_generation` flag (default 0);
+  - a `perm_version` counter (default 0), incremented on every role or flag change (§5.3, revision 4);
+  - all three added with `ALTER TABLE … ADD COLUMN`, without a table rebuild;
+  - a partial unique index `one_owner ON users(role) WHERE role = 'owner'`, and a `BEFORE DELETE` trigger that aborts deleting the owner row (§5.3);
+  - a `role_changes` audit table: who, whom, old role, new role, how (tool or web), and when.
+
+### 4.7 Frontend and workflow
+
+- The **Generator page** keeps its mode tabs. Each tab shows its feature component:
+  - the prompt;
+  - a source picker where needed;
+  - size or shape, and for video the length with its clip plan;
+  - the model, defaulting to "Best for this computer";
+  - one **Generate** button;
+  - the time estimate.
+  Advanced settings (seed, steps, strength, setting tier) are closed by default.
+- **Unavailable features** show their reason and the one next step (§4.5).
+- **Motion effects** (F5a) have their own panel, outside the AI tabs, worded "Motion effect from your pictures (not AI-generated)".
+- **Running:** the existing progress events (steps, clip n of m), Cancel, and the Queue page.
+- **Results:** Open in Image Studio, Add to timeline, Use as background, Variations, Regenerate, Download, Delete; the label badge (§5.7).
+- **History** tab.
+- **Cleanup** (F3a/F3b/F3c/F3d) lives inside the Image Studio as versions, with its own tool panel: click-to-select and a brush for removal and fill.
+- **Settings:** Users and permissions (owner only, §5.3). There is no API-key or spending section. The existing "API key storage arrives in Phase 4" notice is replaced, in a flagged change, by "AI Kinz runs its AI models on this computer. No account or API key is needed" (P4-Q16).
+- **Model Center:** generation bundles show size, licence summary ("Commercial use of outputs: yes / with conditions"), minimum VRAM and the disk check. Install and Remove are owner-only.
+- The Phase 3 quality bar applies: keyboard, axe, and large files.
+
+## 5. Security and configuration
+
+### 5.1 No API keys or external accounts (revision 5)
+
+- Phase 4 stores **no API keys** and needs **no external account**. There is no key store, no Credential Manager code, and no key route.
+- Model downloads use public, ungated files from allow-listed hosts, without a token (§4.4; gated models need P4-Q18).
+- The Credential Manager design of revisions 2–4 (former §5.1, D6) is kept unchanged in Appendix A.2, for reference only.
+- The security rules that still apply: no secrets in the database, logs, job events or responses. The worker receives no credentials of any kind.
+
+### 5.2 Environment configuration
+
+New `AIKINZ_*` variables in `studio_api/config.py`, with safe defaults:
+- `AIKINZ_GEN_ENABLED` = 0;
+- `AIKINZ_GEN_RUNTIME` (path of the generation environment);
+- `AIKINZ_GEN_MAX_BUNDLE_GB` = 40 (a provisional evaluation ceiling);
+- `AIKINZ_GEN_DISK_RESERVE_GB` = 20;
+- `AIKINZ_GPU_MAX_RUNTIME_S`;
+- the queue and rate-limit variables listed in §5.4.
+
+The cloud variables of revisions 2–4 (`AIKINZ_GEN_CLOUD`, `AIKINZ_REMOTE_CONCURRENCY`, `AIKINZ_REMOTE_MAX_RUNTIME_S`) are removed.
+
+### 5.3 Roles and permissions (P4-Q4)
+
+**Roles** live in `aikinz_users.db`:
+- **owner**: exactly one account;
+- **trusted**: set by the owner;
+- **standard**: the default for every account, including every self-registered account.
+
+The first owner is set **outside the web app**, with a command-line tool run by the operator (`tools/set_role.py`). No web route can make anyone owner. Only the owner can change trusted and standard roles. A user can never change their own role.
+
+**Exactly one owner (revision 3).**
+- **In the database:**
+  - the partial unique index `one_owner` makes a second owner row impossible, whatever code path tries;
+  - the `BEFORE DELETE` trigger refuses deleting the owner row;
+  - every role write runs in one `BEGIN IMMEDIATE` transaction, so two tool runs cannot interleave.
+- **`tools/set_role.py`, the only way to assign or move ownership:**
+  - **Server stopped (revision 4):** every role write in the tool runs only while the AI Kinz server is stopped. The tool takes the server's instance lock itself, and refuses with "Stop AI Kinz first" if it cannot. G1 verifies that the existing instance lock can be tested from another process; if it cannot, a lock file in the data folder is added for both. So every live role change goes through the web app and the permission gate below.
+  - **Bootstrap:** `--bootstrap-owner <username>` works only while no owner exists. Once one exists it refuses, so it cannot create a second owner or replace the current one.
+  - **Transfer:** `--transfer-owner <username>` needs the **current owner's username and password**, typed at the prompt and checked against the stored hash. In one transaction the old owner becomes `trusted` and the target becomes `owner`. The target must be an existing account.
+  - **No self-promotion:** the tool and the web app never let an account raise its own role. A transfer always names a different target account.
+  - Trusted and standard changes are also possible in the tool, but only with the current owner's password and with the server stopped.
+  - Every change is written to `role_changes`.
+- **In the web app:**
+  - no route sets or clears `owner`;
+  - the owner's Users page changes only `trusted` ↔ `standard` and the `local_generation` flag;
+  - the owner cannot demote themselves on the web.
+- **Owner deletion and deactivation.** At `1b09627` there is no account deletion or deactivation feature (`auth.py` has login, register, logout and forgot password only). If one is added later:
+  - the owner account can be neither deleted nor deactivated until ownership has been transferred (the trigger and the feature's own check);
+  - a deactivated trusted user is treated as a revoked user (below).
+- **Lost owner password:** the existing forgot-password flow applies. If the owner account cannot be recovered that way, `--recover-owner <username>` runs only with the server stopped (the instance lock is free) and an explicit `--i-am-the-operator` confirmation. It does a transfer in one transaction and records it as `how = recovery`.
+- **The honest limit:** anyone who can write `aikinz_users.db` as the owner's Windows account can change roles directly, (A5). The database constraints stop mistakes and application bugs; they do not stop the operator.
+- **Tests:** a second-owner insert is refused by the index; owner delete is refused by the trigger; bootstrap is refused once an owner exists; transfer with a wrong password is refused; self-promotion through the tool and every web route is refused; concurrent tool runs cannot produce two owners or none.
+
+**Permission checks at three points (revision 3).** Permission is never taken from the job row or the session. It is read fresh from `aikinz_users.db` at each point:
+1. **At submission:** by the route, before the job row is created (403).
+2. **When the worker starts the job:** after `claim_next` and before any preprocessing, model load or GPU work. If permission is gone, the job ends as `cancelled` with the reason "Permission for this feature was withdrawn before it started". No GPU work is done.
+3. **Before output is committed:** after validation and before the media row, the `generations` row and the move into the library. If permission is gone, the output is discarded and the job ends as `cancelled` with the same kind of reason.
+
+**When the owner withdraws permission** (a trusted user loses `local_generation`, or is set to `standard`):
+- in the same request, every **queued** generation job of that user is cancelled;
+- every **running** GPU job of that user is cancelled through the existing cancel path (`procs.kill_job`), which frees the GPU;
+- check 2 catches any job claimed between the change and the sweep, and check 3 catches any job that finishes in that moment, so no queued or running job can complete under the old permission;
+- the user sees a plain reason on each job.
+
+**Tests:** permission withdrawn while queued (cancelled at the sweep, or at check 2 if the sweep is bypassed); withdrawn while running (process killed, no output committed); withdrawn between the end of the worker and the commit (output discarded); role restored before the job starts (the job runs normally).
+
+**Serialising permission changes (revision 4).** A fresh check alone still leaves a window: a role could change just after the check and before the protected action commits. And `aikinz_users.db` and the studio (job and media) database are separate files, so no single database transaction can cover both. The race is closed in the one place both are used: the server process.
+
+- **One process writes roles while the server runs.** The server is a single process (instance lock). The role tool works only while the server is stopped (above). So while the server runs, every role or `local_generation` change goes through the owner's web route, inside that process.
+- **The permission gate:** a process-wide readers-writer lock, `permissions.gate`, with writer preference so that a role change cannot be starved. It is a small class on `threading.Condition`, with no new package.
+  - **Read side (protected actions).** Each of these holds the read side **from its permission check until its studio-database commit**:
+    1. **Submission:** check → (in one `BEGIN IMMEDIATE` studio transaction) rate and queue admission (§5.4), admission row, job row → commit → release.
+    2. **Worker start:** check → move the job from claimed to `processing` and record the `perm_version` that was checked → commit → release. Preprocessing and GPU work happen after release, and they are covered by the sweep below.
+    3. **Output commit:** the output is first copied and validated into a staging file in the library volume (§4.4) **without** the gate. Then: check → atomic rename of the staged file to its final unique path → media row and `generations` row → commit → release. If the check fails, the staged file is deleted and nothing becomes visible. The gate is held only for a rename and a small transaction, never for a large copy.
+  - **Write side (role changes).** The owner's role route holds the write side **from before its users-database transaction until its studio-database sweep has committed**:
+    1. users database: update `role` / `local_generation`, increment that user's `perm_version`, add a `role_changes` row → commit;
+    2. studio database: cancel the user's queued generation jobs, mark their running ones for cancellation → commit;
+    3. release, then kill the marked jobs' processes through `procs.kill_job`. A killed job can no longer reach check 3, because check 3 needs the read side and re-reads the role.
+  - **The result:** every protected action is ordered either wholly before a role change (it was authorised when it committed, and the sweep then cancels or kills whatever it started) or wholly after it (its check sees the new role and refuses). No action can commit under authorisation that has already been withdrawn.
+- **Crash between the two commits.** If the server stops after the users-database commit and before the sweep commits, the **start-up sweep** fixes it. It runs in `recover_after_restart`, **before any worker thread starts**: every queued or active generation job is re-checked against the current role, and jobs that are no longer permitted are cancelled with the same reason.
+- **Long operations.** The gate is never held across a model download, a worker run or a large copy; only across a permission check and a small transaction (and a rename).
+- **Deadlock avoidance:** fixed lock order (gate, then the studio-database transaction, never the reverse); no gate holder waits on a worker thread; the gate is not re-entrant, and nested acquisition is asserted against in tests.
+- **Concurrency tests** (test-only pause hooks, `threading.Event`, no sleeps):
+  1. Submission paused after its check; revocation started in another thread. The revocation waits for the submission's commit, and its sweep then cancels the new job. The new job never reaches `processing`.
+  2. Revocation holding the write side, paused between its two commits; a submission started. The submission waits, then is refused with 403; no job or admission row exists.
+  3. Worker start paused after its check; revocation. Ordered as in test 1, and the job is killed before it commits output.
+  4. Output commit paused after its check, before the rename; revocation. The revocation waits; the commit completes, because it was authorised when it committed. Reversed order: the commit's check refuses, the staged file is deleted, and no media row exists.
+  5. Server killed between the two revocation commits; restart. The start-up sweep cancels the job before any worker thread claims it.
+  6. The tool refuses to write a role while the server holds its instance lock.
+  7. A writer is not starved by a steady stream of readers.
+  8. 50 random interleavings of submissions, worker starts, commits and role changes. Invariant: no job is admitted, started or committed after a revocation of the same user has committed.
+
+| Action | Owner | Trusted | Standard |
+|---|---|---|---|
+| Use Phase 1–3 features (unchanged) | ✔ | ✔ | ✔ |
+| F5a motion effects (FFmpeg, CPU) | ✔ | ✔ | ✔ (normal job limits) |
+| F3a basic enhancement (existing Image Studio) | ✔ | ✔ | ✔ (unchanged) |
+| Local generation F1, F2, F3b, F3c, F3d, F4, F5b (GPU) | ✔ | only with `local_generation=1`, set by the owner | ✘ |
+| Install or remove **generation** models | ✔ | ✘ | ✘ |
+| Change roles and permissions | ✔ | ✘ | ✘ |
+
+**Enforcement:**
+- on the server, in one `permissions.require(action)` check on every generation route and job creation, using the role read from the database for each request (never cached in the session);
+- the browser only hides controls;
+- tests cover every cell of the table, for every route, plus attempts to change one's own role.
+
+**Existing model downloads (P4-Q13: decided No).** Today any signed-in user can download the existing small models (YuNet, Silero, Whisper). **That stays exactly as it is.** Phase 3 permissions and behaviour are not changed. Only the new Phase 4 generation model installations are owner-only. A test asserts that a standard user can still start an allow-listed Phase 3 download, and cannot install a generation bundle.
+
+### 5.4 Generation-specific limits and storage protection
+
+- **Queue limits** (separate from, and inside, the existing 50 per owner):
+  - per user: 1 running and 5 waiting GPU jobs;
+  - the GPU lane takes jobs fairly between users, as `claim_next` already does.
+  - These are the **provisionally approved starting defaults** (P4-Q14), not permanent limits: one global GPU worker; per user, at most 1 running and 5 waiting GPU jobs. They are configurable (`AIKINZ_GEN_GPU_WAITING_PER_USER` = 5; the running limit follows the GPU lane's single thread). The remote parts of P4-Q14 (concurrency 2, range 1–8, owner 2 running and 10 waiting) no longer apply, because the remote lane is out of scope (revision 5, Appendix A).
+- **Rate limits (revision 3: explicit, configurable defaults, proposed for review before implementation):**
+
+  | Variable | Default | Applies to |
+  |---|---|---|
+  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_TRUSTED` | 4 | trusted users, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_TRUSTED` | 100 | trusted users, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_OWNER` | 10 | owner, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_OWNER` | 500 | owner, local generation requests |
+  | `AIKINZ_GEN_RATE_MOTION_PER_MIN` | 6 | every user, F5a motion effects (CPU) |
+
+  - Standard users have no generation access, so they have no generation rate.
+  - Windows are sliding (per minute: the last 60 s; per day: the last 24 h).
+  - **What is counted (revision 4).** Rev 3 counted `generations` and journal rows. That would have missed local requests that are queued, running, failed or cancelled, because a `generations` row exists only after a success. The source of truth is now the `generation_admissions` table (§4.6):
+    - **Policy: every accepted request counts, whatever happens to it afterwards.** That covers queued, running, completed, failed, cancelled by the user, cancelled by a permission withdrawal, timed out, and interrupted by a restart. A request counts from the moment it is admitted.
+    - **Not counted:** requests refused before admission (401/403/422/429, a queue limit, an unavailable model, or the disk reserve), because no admission row is ever written for them.
+    - Each "Generate" press that creates N jobs (e.g. variations) counts as N.
+    - A manual retry or "Generate again" is a new admission.
+  - **Atomic check and admit.** The rate and queue check and the admission happen in **one studio-database `BEGIN IMMEDIATE` transaction**: count the user's admissions in each window and their queued and running jobs; refuse with 429 if any limit is reached; otherwise insert the admission row and the job row; commit. `BEGIN IMMEDIATE` takes SQLite's write lock at the start, so two concurrent requests cannot both read the same remaining allowance. The whole transaction runs inside the permission gate's read side (§5.3). G1 checks that the existing job-creation code can join this transaction; if it cannot, the admission code calls a repository function that takes a connection already in a transaction.
+  - **Durability:** the rows live in the studio database, so restarts, crashes and job deletion do not reset the count.
+  - **Tests:**
+    - 20 concurrent submissions against a per-minute limit of 4: exactly 4 are admitted and 16 refused with 429;
+    - failed, cancelled, queued, running and interrupted requests each still count;
+    - refused requests do not count;
+    - a restart does not reset the count;
+    - the sliding-window boundaries, tested with a controllable clock;
+    - deleting a job or its media does not remove its admission.
+  - A request over a limit is refused with 429, a plain message and the time until the next allowed request.
+  - Values are clamped to 0 (off) … 1000, and a value outside the range falls back to the default with a log line.
+  - The numbers are starting proposals for review. G0 measurements may change the GPU ones.
+- **Storage protection:**
+  - before every job, and again before the output is moved, free space must be at least the expected output size plus `AIKINZ_GEN_DISK_RESERVE_GB`;
+  - a per-user quota for generated media (configurable, owner unlimited by default);
+  - output size caps per feature;
+  - a model download needs the bundle size × 1.10 plus the reserve;
+  - the Model Center shows disk use per bundle and offers Remove.
+- **Abuse:** standard users have no GPU generation access at all (§5.3). Trusted users' GPU use is bounded by the limits above.
+
+### 5.5 No paid activity, by construction (revision 5)
+
+- **No paid calls:** there is no adapter, SDK or HTTP client for any paid AI service in Phase 4 (§4.2, §4.5).
+- **No billing:** no API keys, spending caps, cost estimates, or payment or billing infrastructure. There is nothing to cap.
+- **Free downloads only:** the model manager's allow-list contains only free public hosts; ungated files only (P4-Q18).
+- **Honest running costs:** the UI shows what a job costs the user in *time* (the estimate before Generate) and *disk* (bundle and output sizes). It never implies a money charge, because none exists.
+- **Tests:**
+  - a dependency scan fails if `requirements-gen.lock.txt` or the core requirements contain a client package for a paid AI service (for example `openai`, `stability-sdk`, `google-cloud-aiplatform`, `runwayml`);
+  - the closed registry-kind test (§4.2);
+  - the worker socket guard (§4.5).
+- The cost-accounting design of revisions 3–4 (four figures, estimated maximum exposure, one counted amount per submission) is kept unchanged in Appendix A.3, for reference only.
+
+### 5.6 Protecting the existing backend
+
+- Phase 3 job types, lanes, routes and schemas stay unchanged. The only shared-code changes are:
+  - the lane table and claiming (§4.3), test-first, keeping today's query when no new types are registered;
+  - the users-database columns (§4.6);
+  - (revision 4) `procs`: an optional per-job nested Job Object, used only by generation workers. Phase 3 children keep today's path unchanged;
+  - (revision 4) `recover_after_restart`: a call to the generation start-up sweep, which touches only generation job types and runs before the worker threads start.
+- The core `requirements.txt` gains nothing for local generation.
+- Every new route joins `tests/test_security_sweep.py` and `docs/SECURITY.md`.
+- The full Phase 3 regression is a gate for every stage.
+- **Capability id compatibility (P4-Q6):**
+  - the 7 existing ids stay in the report, with the same ids and the same `phase=4` field, until a later approved change removes them, because tests and pages read them;
+  - **revision 5:** no `openai_images` id is added (it was a cloud provider id). `dalle3` and `kling` stay in the report with their current status `disabled`, so the existing assertions (`test_scope_labels.py:39`, `test_v2_api.py:115`) are unchanged. Only their detail text changes, from "Disabled until API keys can be stored securely (Phase 4)" to "Not part of AI Kinz: paid cloud services are not used. Local generation is used instead." This is a visible text change, so it needs owner approval in G1 (P4-Q16). The Generator page stops offering them as providers in the same flagged change;
+  - `sd` stays the local text-to-image id, and `cogvideox` the local image-to-video id, whatever model G0 selects; their detail text names the actual model;
+  - `test_scope_labels.py` (K1, K6), `test_v2_api.py`, `GeneratorPage.tsx`, `HomePage.tsx` and `scopeLabels.test.ts` are updated only in the stage that changes the report, and each changed assertion is flagged for review.
+
+### 5.7 Content policy and labels (P4-Q7, P4-Q11)
+
+- **Standard content filtering**, written down as `docs/PHASE4_CONTENT_POLICY.md` in G1, for review:
+  - the categories refused, such as sexual content involving minors, sexual content involving real people, and other categories that the review sets;
+  - a prompt check before any job;
+  - an output check on local results with a safety classifier (its licence goes through §3.3);
+  - not switchable by standard or trusted users.
+  - Tests: a fixed prompt set that must be refused, one that must be allowed, and classifier checks on fixture images.
+- **Labels:**
+  - every output gets metadata (a PNG text chunk, or an MP4 tag) and a UI badge for its label: `AI-generated` (F1, F2, F3c, F4, F5b), `AI-restored` (F3b), `AI-enhanced` (F3d, with the disclosure that detail may have been added), `Enhanced` (F3a, traditional processing only) or `Motion effect` (F5a, no AI label);
+  - the label is also stored in `generations.label`; the badge, the metadata and the stored label must always agree (a test checks all three for every feature);
+  - no AI-model output is ever labelled `Enhanced` or `Motion effect`;
+  - C2PA is evaluated separately.
+
+## 6. Risks (unresolved) and assumptions
+
+| # | Risk | Status after revision 5 |
+|---|---|---|
+| X1 | PyTorch on Blackwell (sm_120) under Windows | Open: G0 |
+| X2 | Video models may be too slow or too large for 16 GB | Open: G0, P4-Q10 |
+| X3 | Licence misreading | Reduced by §3.3 (code, weights, components, libraries); open until G0 records exist |
+| X4 | Open-model churn: repositories change or disappear | Reduced: pinned revisions and hashes; mirroring plan (§3.1 item 9); open |
+| X5, X6, X12, X14, X15, X16, X23 | Cloud double charges, key leakage, idempotency support, owner-only cloud, charges above caps, unbounded exposure, exposure wording | **Out of scope** with the paid providers (revision 5); kept in Appendix A with the designs |
+| X7 | Strangers using the GPU over the public link | Reduced: roles (§5.3), standard users have no generation access |
+| X8 | Disk exhaustion by bundles or outputs | Reduced: §5.4 safeguards |
+| X9 | torch stack advisories | Open: separate lock, 14-day rule, audits |
+| X10 | Harmful content | Reduced: §5.7 policy; open until the policy is reviewed |
+| X11 | Phase 3 regressions from the lane change | Reduced: §4.3 design and tests |
+| X13 | A safety classifier adds a model and false refusals | Open: G0 |
+| X17 | Owner lockout (lost password and no recovery), or a mistaken transfer | Reduced: forgot-password flow, the offline recovery mode, the `role_changes` audit (§5.3); residual: needs the operator at the computer |
+| X18 | Worker output escapes or a disguised file type | Reduced: parent-side containment, link, type and size checks with hostile-worker tests (§4.4 item 3) |
+| X19 | Mislabelling AI upscaling as plain enhancement | Reduced: F3d is a separate feature labelled AI-enhanced (§2.2, §5.7); Phase 3 operations unchanged |
+| X20 | Permission check-then-act race across two databases | Reduced (revision 4): the permission gate, server-stopped tool writes and the start-up sweep (§5.3). Residual: preprocessing and GPU work that started before a revocation run until the kill lands, a few seconds; nothing from them is committed |
+| X21 | Output swapped for a link between check and copy | Reduced (revision 4): the per-job Job Object is terminated first; handle-based no-follow opening with write and delete sharing denied; copy-then-validate; `CREATE_NEW` and no-replace moves (§4.4). Open: G1 must verify nested Job Objects on the owner's Windows build |
+| X22 | Rate limits bypassed by requests that never produce a `generations` row, or by concurrent requests | Reduced (revision 4): the durable `generation_admissions` table and atomic admission (§5.4) |
+| X24 | The gate serialises role changes against generation admissions and commits, which could add latency | Accepted: it is held only for small transactions and a rename, never for copies, downloads or worker runs; measured in G1 |
+| **X25** | Local quality is below the best commercial tools | **Accepted by the owner** (revision 5): honest wording (§3.5); owner-judged quality gates in G0 |
+| **X26** | Users without a suitable NVIDIA GPU cannot use GPU features | Reduced: hardware fit and clear "unavailable" reasons (§4.5); CPU-capable features stay; DirectML evaluation (P4-Q17) |
+| **X27** | A component model (text encoder, VAE, helper) carries a stricter licence than the main model | Reduced: component records (§3.3 item 3); open until G0 |
+| **X28** | Some good models are gated or need an account token | Reduced: ungated models preferred; separate decision (P4-Q18) |
+| **X29** | Chained long videos drift or lose consistency | Accepted: G0 sets the maximum length that meets the quality bar; the UI states it (§3.5) |
+| **X30** | Large first-time downloads (tens of GB) | Reduced: owner-only installs, sizes shown before install, disk reserve (§5.4) |
+
+**Assumptions:**
+- **A1.** The Studio stays a local Flask server with a browser UI during Phase 4.
+- **A2.** The RTX 5070 Ti is the reference machine for local gates.
+- **A3.** (Revisions 2–4: cloud video APIs are asynchronous.) No longer relevant; Appendix A.
+- **A4.** Public registration (Option B) stays on, so the role model is needed.
+- **A5.** The server runs under the owner's own Windows account. Anyone who can write its data files as that account can change roles directly (§5.3).
+- **A6.** The only Phase 3 shared-code changes are those in §5.6.
+- **A7.** At `1b09627` there is no account deletion or deactivation feature. §5.3 covers how one must behave if it is ever added.
+- **A8.** The owner is also the operator of the computer, so offline owner recovery (§5.3) is in the right hands.
+- **A9.** (Revisions 3–4: provider idempotency answers.) No longer relevant; Appendix A.
+- **A10.** The Studio server stays a single process, enforced by its instance lock, and the job workers are threads inside it. The permission gate (§5.3) relies on this. A multi-process server would need a cross-process lock instead, which would be a design change.
+- **A11.** The Windows APIs named in §4.4 (nested Job Objects, `FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`, `GetFinalPathNameByHandleW`, `MoveFileExW`) are reachable through `ctypes` with no new package. G1 verifies this.
+- **A12.** Suitable models with permissive code and weight licences exist for F1, F2, F3b, F3c, F3d and at least F5b. If G0 finds none for a feature, that feature is reported as unavailable, not filled with a paid service.
+- **A13.** The chosen models can be downloaded free of charge, ungated, from public hosts.
+
+## 7. Testing strategy and release gates
+
+- **No paid calls, no network and no model downloads in default runs:**
+  - local generation is tested with a deterministic fake worker that produces fixture outputs and progress;
+  - real-model tests are opt-in (`AIKINZ_TEST_GEN_MODEL`), run by the owner on the reference machine, and counted apart.
+- **Lanes:** the seven tests of §4.3.
+- **No fallback and offline (revision 5):** every row of the §4.5 table; no engine switch without an explicit choice; the closed registry-kind test; the worker socket guard; the dependency scan for paid-service clients (§5.5).
+- **Licences:** every registry entry and every component it loads has a complete §3.3 record; the registry refuses an incomplete one.
+- **Hardware fit:** with faked hardware reports, "Best for this computer" picks the expected tier; nothing that does not fit is offered as the default.
+- **No shrinking:** tiled and crop-and-composite results keep the original resolution, and pixels outside the mask are unchanged (§4.4).
+- **Permissions:** every cell of the §5.3 table, for every route; self-promotion refused; the role is read fresh for every request; the three check points and the revocation cases of §5.3; the exactly-one-owner tests of §5.3; a standard user can still start a Phase 3 model download (P4-Q13).
+- **Permission races (revision 4):** the eight pause-point concurrency tests of §5.3.
+- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original), the hostile-worker output tests of §4.4 item 3, and the swap-during-copy tests of revision 4.
+- **Limits:** queue, rate (each §5.4 default, sliding windows, surviving a restart, the admission policy, and 20 concurrent submissions against a limit of 4), quota and disk-reserve refusals.
+- **Labels and policy:** metadata present per label; motion effects never AI-labelled; chained videos labelled AI-generated; prompt and output policy fixtures.
+- **Browser suites (new ports):** each feature component with the fake worker; unavailable states; into the Image Studio and the timeline; owner settings; keyboard and axe.
+- **Release gate for every stage:**
+  - full pytest, Vitest, tsc/oxlint/build and every browser suite, Phase 3 included;
+  - audits clean or exceptions accepted;
+  - report and evidence committed;
+  - independent review and formal acceptance before the next stage.
+
+## 8. Roadmap (nothing here is authorised)
+
+| Stage | Content | Depends on | Acceptance (summary) |
+|---|---|---|---|
+| **G0** Local evaluation | Outside the repo, in a throwaway environment: official licence records for code, weights, components and libraries (§3.3); ungated check; one pinned torch+CUDA build proven on the RTX 5070 Ti; ONNX/DirectML alternative; measurements of the §3.2 candidates per tier (VRAM, RAM, speed, disk); owner-judged quality on a fixed set; chaining feasibility and the longest acceptable length (§3.5); safety classifier | **M8 formally accepted, plus separate owner approval for installs and downloads** (P4-Q1) | G0 report; this plan updated |
+| **G1** Foundation | Lane table and claiming (test-first); registry with closed kinds and validation; `generations` and `generation_admissions` tables; users-database roles and the role tool; permissions and the gate; F5a motion effects in its own panel; capability text per §5.6 (flagged); content policy document; security sweep rows | G0, authorisation | §4.3 tests; Phase 3 regression green; F5a end to end; roles enforced |
+| **G2** Runtime and model manager | Generation runtime and lock; owner-only generation bundles; hardware fit and "Best for this computer"; worker contract and race-free collection; offline worker; unavailable states (§4.5) | G0, G1 | Worker-contract and hostile tests; no-fallback tests; originals intact |
+| **G3** Local images | F1, F2; content filter; labels | G2 | G0 speed, VRAM and quality gates |
+| **G4** Editing, restoration, upscaling | F3a in the existing tools; F3d tiled AI upscaling; F3b restoration; F3c click-to-select, removal and fill as Image Studio versions, crop-and-composite | G3 | Labels correct per kind; versions and undo; full resolution kept |
+| **G5** Video | F4 and F5b local; chaining to longer clips; interpolation and upscaling of generated clips | G3, P4-Q10 | Gates met, or honestly reported as unavailable |
+| **G6** Workflows | Variations, regenerate, history, background, AI Assistant hooks | G3–G5 | Browser suites |
+| **G7** Closeout | Checklist proven row by row, audits, full regression | All | Independent review and acceptance |
+
+The cloud stage of revisions 1–4 (former G2, keys and adapters) is removed.
+
+## 9. Decision record
+
+| # | Decision | Status |
+|---|---|---|
+| D1 | New module `studio_api/generation/`; `generator.py` reference only | **Approved** |
+| D2 | **Revised (revision 5):** local, free generation only; no paid provider is required, implemented or activated | **Owner decision 2026-12-16**; awaiting review of revision 5 |
+| D3 | Registry holds capabilities, availability, model choice and parameter validation, with kinds `local` and `ffmpeg` only; feature-specific UI components | **Approved** (revision 5 closes the kind set) |
+| D4 | Lane table with explicit per-lane claiming; GPU exactly 1; Phase 3 behaviour preserved; isolation tests | **Approved**; the remote lane is removed from scope (revision 5) |
+| D5 | Isolated, hash-locked local runtime; the core never imports torch | **Approved** |
+| D6 | Owner-only cloud keys in Credential Manager | **Withdrawn from scope** (revision 5): no keys are stored. The approved design is kept in Appendix A.2 |
+
+Approval of a design decision does not authorise implementation or G0 (§0).
+
+## 10. Questions: responses and status
+
+| # | Question | Review response | Where it is reflected |
+|---|---|---|---|
+| P4-Q1 | When may G0 run? | Only after M8 acceptance, with separate approval for installs and downloads | §0, §8 |
+| P4-Q2 | Owner-paid generation? | No owner-paid generation or payment infrastructure; revision 5 adds no paid services at all | §0, §2.3, §5.5 |
+| P4-Q3 | Who may use cloud and local generation? | **Superseded for cloud** (revision 5: no cloud). Local: the owner, and trusted users with `local_generation` granted | §5.3 |
+| P4-Q4 | Roles in the users database? | Approved, with proper roles and enforcement | §4.6, §5.3 |
+| P4-Q5 | Credential Manager via ctypes or keyring? | **Superseded** (no keys). `ctypes` is still used for the Windows file and Job Object APIs (§4.4, A11) | §5.1 |
+| P4-Q6 | Rename `dalle3`? | **Superseded:** no `openai_images`; `dalle3` and `kling` stay as `disabled` compatibility ids with new detail text (P4-Q16) | §5.6 |
+| P4-Q7 | Content filter strictness? | Standard, with a documented and tested policy | §5.7 |
+| P4-Q8 | Largest bundle? | 40 GB provisional evaluation ceiling, subject to owner approval and disk safeguards | §4.4, §5.2, §5.4 |
+| P4-Q9 | Default local image model | After G0 | §3.2 |
+| P4-Q10 | Local video wanted? | Investigate, subject to practical performance; now the only video route | §2.2, §3.5, §8 G5 |
+| P4-Q11 | AI metadata and badges; C2PA? | Approved; C2PA separately | §5.7 |
+| P4-Q12 | Implementation branch | `phase4/impl` from the formally accepted M8 implementation head | §0 |
+| P4-Q13 | Existing model downloads owner-only? | **No (final).** Existing Phase 3 permissions are preserved. Only new Phase 4 generation model installations are owner-only | §5.3, §7 |
+| P4-Q14 | Starting limits | **Approved provisionally (final)** for the GPU: one global running worker; per user at most 1 running and 5 waiting. The remote parts no longer apply (revision 5). The rate-limit defaults proposed in §5.4 still need review | §4.3, §5.4 |
+| **P4-Q15** (new) | May weights under OpenRAIL-family licences (e.g. SDXL), which allow commercial use with use restrictions, be used with owner sign-off, or only permissive (Apache, MIT, BSD) weights? | Open. Proposal: permissive by default; OpenRAIL only with sign-off, and its use restrictions shown to users | §3.2, §3.3 |
+| **P4-Q16** (new) | May G1 change the visible texts: the `dalle3`/`kling` detail, the Generator page provider lists, and the Settings API-key notice? | Open. Proposal: yes, as one flagged change with the assertions it touches listed | §4.7, §5.6 |
+| **P4-Q17** (new) | Hardware floor: NVIDIA CUDA only at first, or should G0 also evaluate DirectML/ONNX for AMD and Intel GPUs? | Open. Proposal: CUDA first; DirectML evaluated in G0 for the CPU and ONNX-capable models (LaMa, Real-ESRGAN) | §3.1, §4.5 |
+| **P4-Q18** (new) | Models gated behind a free account or token: exclude, or allow later? | Open. Proposal: exclude in Phase 4; a later separate decision could allow an owner-only free token | §3.3, §4.4, §5.1 |
+
+P4-Q1 to Q14 have review responses; P4-Q15 to Q18 are open.
+
+## 11. Confirmation
+
+Revision 5 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded, no G0 experiment was run and no paid API call was made. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
+
+## 12. Review item → section map
+
+| Review item | Section |
+|---|---|
+| 1A lanes | §1.2, §4.3, D4 |
+| 1B cloud recovery | §4.5, §4.6 |
+| 1C API-key security | §5.1, D6, A5 |
+| 1D registry and UI | §4.2, D3 |
+| 2.1 F3 split | §2.2 |
+| 2.2 roles | §5.3 |
+| 2.3 owner-only installs | §4.4, §5.3, P4-Q13 |
+| 2.4 limits and storage | §5.4 |
+| 2.5 estimated versus actual | §5.5 |
+| 2.6 licence verification | §3.3 |
+| 2.7 originals never overwritten | §4.4 item 2, §7 |
+| 2.8 worker validation and termination | §4.4 |
+| 2.9 FFmpeg effects versus AI video | §2.2 (F5a/F5b), §5.7 |
+| 2.10 Test key not assumed free | §5.1 |
+| **Review of a8c2641** | |
+| 1 Cloud idempotency guarantees | §4.5 (G0 verification), §7, X5, A9 |
+| 2 Cost accounting and spending protection | §0, §5.5, §4.6, X15, X16 |
+| 3 Permission revocation | §5.3 (three check points, revocation), §7 |
+| 4 Worker output security | §4.4 item 3, §7, X18 |
+| 5 Exactly one owner | §4.6, §5.3, §7, X17, A7, A8 |
+| 6 F3a classification | §2.2 (F3a, F3d, classification table), §5.7, X19 |
+| 7 P4-Q13, P4-Q14 | §10, §5.3, §5.4 |
+| **Review of 41fe03b** | |
+| 1 Permission check-then-act race | §5.3 "Serialising permission changes" (gate, server-stopped tool, start-up sweep, 8 concurrency tests), §4.6 `perm_version`, §7, X20, X24, A10 |
+| 2 Worker output TOCTOU race | §4.4 item 3 "Collecting outputs without a race" (per-job Job Object, handle-based no-follow, copy-then-validate, restrictive ACL, swap tests), §7, X21, A11 |
+| 3 Rate limits count accepted requests | §5.4 "What is counted" and "Atomic check and admit", §4.6 `generation_admissions`, §7, X22 |
+| 4 Exposure wording and double counting | §5.5 (estimated maximum exposure; one counted amount per submission), §4.6 `exposure_max_estimate`, `counted_cost`, §4.5, §7, X23 |
+| **Owner direction, revision 5** | |
+| 1 Local free generation is primary and required | §0, §2.1, §2.2, §4.2, D2 |
+| 2 Paid cloud out of the roadmap; no paid dependency | §2.3, §8, §5.5, Appendix A |
+| 3 No API keys, spending caps, paid adapters or paid testing in scope | §5.1, §5.5, §4.6, §5.4, §7, D6, Appendix A |
+| 4 Extensible, not activated | §4.2 "Extensibility without activation", §4.3, Appendix A |
+| 5 Evaluation refocused on local models | §3.1, §3.2, §8 G0 |
+| 6 Comparable functionality, without claiming identical quality | §3.5, X25, X29 |
+| 7 Revision 4 improvements preserved | §4.4, §5.3, §5.4, §5.7, §7 |
+| 8 Free software versus free weights; code and weight licences | §3.3, P4-Q15, P4-Q18, X27 |
+| 9 No silent paid fallback | §2.1 principle 4, §4.5, §7 |
+| 10 One click; never split, trim or shrink | §2.1, §4.4, §3.5, §7 |
+| Deferred direction: four advanced editing capabilities | §2.3, Appendix B (no Phase 4 scope or stage change) |
+
+## Appendix A. Deferred: optional external providers (out of scope; not implemented, not activated)
+
+This appendix keeps the reviewed cloud designs of revisions 2–4 **unchanged, for reference only**, so the review work is not lost. **Nothing here is part of the Phase 4 scope, roadmap or tests.** Using any external provider would need a separate owner decision, a new independent review, a new registry kind (§4.2), and the rules of §4.5: no silent fallback, and an explicit choice. Section references inside this appendix use revision 4 numbering: §4.5 is A.1, §5.1 is A.2, and §5.5 is A.3.
+
+### A.1 (former §4.5) Cloud submissions: the journal and uncertain submissions
+
 
 **The crash window.** After the request is sent, there is a moment when the provider may have accepted it and started charging while the app has not yet recorded the remote id. A crash there loses the remote id. The journal closes that window where possible and makes the rest visible.
 
@@ -499,63 +1024,8 @@ prepared ──(send)──► sending ──(response with remote id)──► 
 
 A provider counts as supporting **idempotency** only if items 1–6 are all confirmed. It counts as supporting **lookup by client id** only if retention, scope and the still-processing behaviour are confirmed, and if a lookup can tell "not found" apart from "not yet visible". **If any required guarantee cannot be verified, the provider is treated as supporting neither**, and every crash in `sending` becomes `uncertain`. Kling is reported to accept a client-supplied task id, and the OpenAI image API is synchronous. Both are unverified, so both are "neither" until G0. The fake-provider suite (§7) covers each of the six behaviours, including the bad answers.
 
-### 4.6 Data model (migration 0009 and a users-database change; at implementation only, each needs approval then)
+### A.2 (former §5.1) API keys (former D6)
 
-- **`generations`:**
-  - `id`, `owner_user_id`, `project_id`, `job_id`, `output_media_id`;
-  - `feature` (F1 … F5b), `provider_id`, `model_id`, `model_revision`;
-  - `prompt`, `negative_prompt`, `params_json`, `seed`;
-  - `label` (`ai_generated` | `ai_restored` | `ai_enhanced` | `enhanced` | `motion_effect`);
-  - `created_at`.
-- **`generation_submissions`** (the journal):
-  - `id`, `owner_user_id`, `job_id`, `provider_id`;
-  - `idem_key`, `fingerprint`;
-  - `state` (`prepared` | `sending` | `submitted` | `uncertain` | `completed` | `failed` | `cancelled`);
-  - `remote_id`;
-  - `estimated_cost`, `estimated_currency`;
-  - `exposure_max_estimate` (an estimated maximum under the recorded prices and request assumptions, not a guaranteed maximum charge; empty when it cannot be estimated, §5.5);
-  - `counted_cost` and `counted_basis` (the one amount this submission contributes to committed spend, and which rule chose it, §5.5);
-  - `reported_cost` (a charge the provider states directly), `usage_json` and `calculated_cost` (provider-reported usage × the recorded price list), `cost_currency`;
-  - `resolution` (`open` | `provider_confirmed` | `owner_confirmed_charged` | `owner_confirmed_not_charged`), and the owner-entered charge if one was given;
-  - `created_at`, `updated_at`.
-- **`generation_admissions`** (revision 4, the durable rate-limit record, §5.4):
-  - `id`, `owner_user_id`, `rate_class` (`local` | `cloud` | `motion`), `feature`, `job_id`, `admitted_at`;
-  - written in the same transaction as the job; never updated or deleted when the job fails or is cancelled;
-  - pruned only once older than 48 hours, after the longest window has passed.
-- All three use per-owner composite keys like every table.
-- **Users database** (`aikinz_users.db`, P4-Q4):
-  - a `role` column (`owner` | `trusted` | `standard`, default `standard`);
-  - a `local_generation` flag (default 0);
-  - a `perm_version` counter (default 0), incremented on every role or flag change (§5.3, revision 4);
-  - all three added with `ALTER TABLE … ADD COLUMN`, without a table rebuild;
-  - a partial unique index `one_owner ON users(role) WHERE role = 'owner'`, and a `BEFORE DELETE` trigger that aborts deleting the owner row (§5.3);
-  - a `role_changes` audit table: who, whom, old role, new role, how (tool or web), and when.
-
-### 4.7 Frontend and workflow
-
-- The **Generator page** keeps its mode tabs. Each tab shows its feature component:
-  - the prompt;
-  - a source picker where needed;
-  - size or shape;
-  - the provider (defaulting to the best available free one);
-  - one **Generate** button;
-  - the time estimate, and for cloud the *estimated* cost.
-  Advanced settings are closed by default.
-- **Motion effects** (F5a) have their own panel, outside the AI tabs, worded "Motion effect from your pictures (not AI-generated)".
-- **Running:** the existing progress events, Cancel, and the Queue page.
-- **Results:** Open in Image Studio, Add to timeline, Use as background, Variations, Regenerate, Download, Delete; the label badge (§5.7).
-- **History** tab.
-- **Cleanup** (F3a/F3b/F3c/F3d) lives inside the Image Studio as versions, with its own tool panel: a brush for removal and fill.
-- **Settings:**
-  - API keys (owner only, §5.1);
-  - Users and permissions (owner only, §5.3);
-  - spending caps (§5.5).
-- **Model Center:** generation bundles show size, licence record, minimum VRAM and disk check. Install and Remove are owner-only.
-- The Phase 3 quality bar applies: keyboard, axe, and large files.
-
-## 5. Security and configuration
-
-### 5.1 API keys (D6, revised)
 
 - **Owner only, at first (P4-Q3).** Cloud keys may be saved, replaced, tested and removed only by the user with `role=owner`. Cloud generation is available only to that account. Trusted and standard users never use cloud providers. Extending cloud use to other users is a later, separate decision.
 - **Storage:**
@@ -586,160 +1056,8 @@ A provider counts as supporting **idempotency** only if items 1–6 are all conf
   - a paid test generation is offered only as an explicit choice, with its estimated cost shown and a confirmation;
   - the adapter test asserts that *Test* never calls a generation endpoint unless that choice is confirmed.
 
-### 5.2 Environment configuration
+### A.3 (former §5.5) Cost accounting and spending protection
 
-New `AIKINZ_*` variables in `studio_api/config.py`, with safe defaults:
-- `AIKINZ_GEN_ENABLED` = 0;
-- `AIKINZ_GEN_CLOUD` = 0;
-- `AIKINZ_GEN_RUNTIME` (path of the generation environment);
-- `AIKINZ_GEN_MAX_BUNDLE_GB` = 40 (a provisional evaluation ceiling);
-- `AIKINZ_GEN_DISK_RESERVE_GB` = 20;
-- `AIKINZ_GPU_MAX_RUNTIME_S`;
-- `AIKINZ_REMOTE_CONCURRENCY` = 2;
-- `AIKINZ_REMOTE_MAX_RUNTIME_S`;
-- the queue and rate-limit variables listed in §5.4.
-
-Keys are never read from environment variables (one storage path only).
-
-### 5.3 Roles and permissions (P4-Q4)
-
-**Roles** live in `aikinz_users.db`:
-- **owner**: exactly one account;
-- **trusted**: set by the owner;
-- **standard**: the default for every account, including every self-registered account.
-
-The first owner is set **outside the web app**, with a command-line tool run by the operator (`tools/set_role.py`). No web route can make anyone owner. Only the owner can change trusted and standard roles. A user can never change their own role.
-
-**Exactly one owner (revision 3).**
-- **In the database:**
-  - the partial unique index `one_owner` makes a second owner row impossible, whatever code path tries;
-  - the `BEFORE DELETE` trigger refuses deleting the owner row;
-  - every role write runs in one `BEGIN IMMEDIATE` transaction, so two tool runs cannot interleave.
-- **`tools/set_role.py`, the only way to assign or move ownership:**
-  - **Server stopped (revision 4):** every role write in the tool runs only while the AI Kinz server is stopped. The tool takes the server's instance lock itself, and refuses with "Stop AI Kinz first" if it cannot. G1 verifies that the existing instance lock can be tested from another process; if it cannot, a lock file in the data folder is added for both. So every live role change goes through the web app and the permission gate below.
-  - **Bootstrap:** `--bootstrap-owner <username>` works only while no owner exists. Once one exists it refuses, so it cannot create a second owner or replace the current one.
-  - **Transfer:** `--transfer-owner <username>` needs the **current owner's username and password**, typed at the prompt and checked against the stored hash. In one transaction the old owner becomes `trusted` and the target becomes `owner`. The target must be an existing account.
-  - **Transfer is refused while the current owner has unresolved cloud submissions** (`sending`, `submitted` or `uncertain`, §4.5), or running cloud jobs, so paid work never changes hands half-way. Cloud keys stay with the Windows account, and the tool reminds the operator to replace or remove them.
-  - **No self-promotion:** the tool and the web app never let an account raise its own role. A transfer always names a different target account.
-  - Trusted and standard changes are also possible in the tool, but only with the current owner's password and with the server stopped.
-  - Every change is written to `role_changes`.
-- **In the web app:**
-  - no route sets or clears `owner`;
-  - the owner's Users page changes only `trusted` ↔ `standard` and the `local_generation` flag;
-  - the owner cannot demote themselves on the web.
-- **Owner deletion and deactivation.** At `1b09627` there is no account deletion or deactivation feature (`auth.py` has login, register, logout and forgot password only). If one is added later:
-  - the owner account can be neither deleted nor deactivated until ownership has been transferred (the trigger and the feature's own check);
-  - a deactivated trusted user is treated as a revoked user (below).
-- **Lost owner password:** the existing forgot-password flow applies. If the owner account cannot be recovered that way, `--recover-owner <username>` runs only with the server stopped (the instance lock is free) and an explicit `--i-am-the-operator` confirmation. It does a transfer in one transaction and records it as `how = recovery`.
-- **The honest limit:** anyone who can write `aikinz_users.db` as the owner's Windows account can change roles directly, just as they can read keys (§5.1, A5). The database constraints stop mistakes and application bugs; they do not stop the operator.
-- **Tests:** a second-owner insert is refused by the index; owner delete is refused by the trigger; bootstrap is refused once an owner exists; transfer with a wrong password is refused; transfer with unresolved cloud submissions is refused; self-promotion through the tool and every web route is refused; concurrent tool runs cannot produce two owners or none.
-
-**Permission checks at three points (revision 3).** Permission is never taken from the job row or the session. It is read fresh from `aikinz_users.db` at each point:
-1. **At submission:** by the route, before the job and the journal row are created (403).
-2. **When the worker starts the job:** after `claim_next` and before any preprocessing, model load, GPU work or network call. If permission is gone, the job ends as `cancelled` with the reason "Permission for this feature was withdrawn before it started". No paid request is sent and no GPU work is done.
-3. **Before output is committed:** after validation and before the media row, the `generations` row and the move into the library. If permission is gone, the output is discarded and the job ends as `cancelled` with the same kind of reason. For a cloud job whose request was already sent, the journal row keeps its cost record, so any charge stays visible to the owner.
-
-**When the owner withdraws permission** (a trusted user loses `local_generation`, or is set to `standard`):
-- in the same request, every **queued** generation job of that user is cancelled;
-- every **running** GPU job of that user is cancelled through the existing cancel path (`procs.kill_job`), which frees the GPU;
-- check 2 catches any job claimed between the change and the sweep, and check 3 catches any job that finishes in that moment, so no queued or running job can complete under the old permission;
-- the user sees a plain reason on each job.
-
-Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownership transfer is refused while cloud work is unresolved (above).
-
-**Tests:** permission withdrawn while queued (cancelled at the sweep, or at check 2 if the sweep is bypassed); withdrawn while running (process killed, no output committed); withdrawn between the end of the worker and the commit (output discarded); role restored before the job starts (the job runs normally).
-
-**Serialising permission changes (revision 4).** A fresh check alone still leaves a window: a role could change just after the check and before the protected action commits. And `aikinz_users.db` and the studio (job and media) database are separate files, so no single database transaction can cover both. The race is closed in the one place both are used: the server process.
-
-- **One process writes roles while the server runs.** The server is a single process (instance lock). The role tool works only while the server is stopped (above). So while the server runs, every role or `local_generation` change goes through the owner's web route, inside that process.
-- **The permission gate:** a process-wide readers-writer lock, `permissions.gate`, with writer preference so that a role change cannot be starved. It is a small class on `threading.Condition`, with no new package.
-  - **Read side (protected actions).** Each of these holds the read side **from its permission check until its studio-database commit**:
-    1. **Submission:** check → (in one `BEGIN IMMEDIATE` studio transaction) rate and queue admission (§5.4), job row, journal row → commit → release.
-    2. **Worker start:** check → move the job from claimed to `processing` and record the `perm_version` that was checked → commit → release. Preprocessing and GPU work happen after release, and they are covered by the sweep below.
-    3. **Output commit:** the output is first copied and validated into a staging file in the library volume (§4.4) **without** the gate. Then: check → atomic rename of the staged file to its final unique path → media row and `generations` row → commit → release. If the check fails, the staged file is deleted and nothing becomes visible. The gate is held only for a rename and a small transaction, never for a large copy.
-  - **Write side (role changes).** The owner's role route holds the write side **from before its users-database transaction until its studio-database sweep has committed**:
-    1. users database: update `role` / `local_generation`, increment that user's `perm_version`, add a `role_changes` row → commit;
-    2. studio database: cancel the user's queued generation jobs, mark their running ones for cancellation → commit;
-    3. release, then kill the marked jobs' processes through `procs.kill_job`. A killed job can no longer reach check 3, because check 3 needs the read side and re-reads the role.
-  - **The result:** every protected action is ordered either wholly before a role change (it was authorised when it committed, and the sweep then cancels or kills whatever it started) or wholly after it (its check sees the new role and refuses). No action can commit under authorisation that has already been withdrawn.
-- **Crash between the two commits.** If the server stops after the users-database commit and before the sweep commits, the **start-up sweep** fixes it. It runs in `recover_after_restart`, **before any worker thread starts**: every queued or active generation job is re-checked against the current role, and jobs that are no longer permitted are cancelled with the same reason.
-- **Cloud sends.** Cloud is owner-only, and the owner role can change only through the tool with the server stopped. So no role change can happen while a paid request is in flight, and the gate is never held across a network call.
-- **Deadlock avoidance:** fixed lock order (gate, then the studio-database transaction, never the reverse); no gate holder waits on a worker thread; the gate is not re-entrant, and nested acquisition is asserted against in tests.
-- **Concurrency tests** (test-only pause hooks, `threading.Event`, no sleeps):
-  1. Submission paused after its check; revocation started in another thread. The revocation waits for the submission's commit, and its sweep then cancels the new job. The new job never reaches `processing`.
-  2. Revocation holding the write side, paused between its two commits; a submission started. The submission waits, then is refused with 403; no job or journal row exists.
-  3. Worker start paused after its check; revocation. Ordered as in test 1, and the job is killed before it commits output.
-  4. Output commit paused after its check, before the rename; revocation. The revocation waits; the commit completes, because it was authorised when it committed. Reversed order: the commit's check refuses, the staged file is deleted, and no media row exists.
-  5. Server killed between the two revocation commits; restart. The start-up sweep cancels the job before any worker thread claims it.
-  6. The tool refuses to write a role while the server holds its instance lock.
-  7. A writer is not starved by a steady stream of readers.
-  8. 50 random interleavings of submissions, worker starts, commits and role changes. Invariant: no job is admitted, started or committed after a revocation of the same user has committed.
-
-| Action | Owner | Trusted | Standard |
-|---|---|---|---|
-| Use Phase 1–3 features (unchanged) | ✔ | ✔ | ✔ |
-| F5a motion effects (FFmpeg, CPU) | ✔ | ✔ | ✔ (normal job limits) |
-| F3a basic enhancement (existing Image Studio) | ✔ | ✔ | ✔ (unchanged) |
-| Local generation F1, F2, F3b, F3c, F3d, F4, F5b (GPU) | ✔ | only with `local_generation=1`, set by the owner | ✘ |
-| Cloud generation | ✔ | ✘ | ✘ |
-| Save, test or remove API keys; set spending caps | ✔ | ✘ | ✘ |
-| Install or remove **generation** models | ✔ | ✘ | ✘ |
-| Change roles and permissions | ✔ | ✘ | ✘ |
-
-**Enforcement:**
-- on the server, in one `permissions.require(action)` check on every generation route and job creation, using the role read from the database for each request (never cached in the session);
-- the browser only hides controls;
-- tests cover every cell of the table, for every route, plus attempts to change one's own role.
-
-**Existing model downloads (P4-Q13: decided No).** Today any signed-in user can download the existing small models (YuNet, Silero, Whisper). **That stays exactly as it is.** Phase 3 permissions and behaviour are not changed. Only the new Phase 4 generation model installations are owner-only. A test asserts that a standard user can still start an allow-listed Phase 3 download, and cannot install a generation bundle.
-
-### 5.4 Generation-specific limits and storage protection
-
-- **Queue limits** (separate from, and inside, the existing 50 per owner):
-  - per user: 1 running and 5 waiting GPU jobs;
-  - owner only: 2 running and 10 waiting remote jobs;
-  - the GPU lane takes jobs fairly between users, as `claim_next` already does.
-  - These are the **provisionally approved starting defaults** (P4-Q14), not permanent limits: one global GPU worker; per user, at most 1 running and 5 waiting GPU jobs; remote concurrency 2, configurable from 1 to 8; for the owner, at most 2 running and 10 waiting remote jobs. All are configurable (`AIKINZ_GEN_GPU_WAITING_PER_USER` = 5, `AIKINZ_GEN_REMOTE_WAITING` = 10; the running limits follow the lane thread counts).
-- **Rate limits (revision 3: explicit, configurable defaults, proposed for review before implementation):**
-
-  | Variable | Default | Applies to |
-  |---|---|---|
-  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_TRUSTED` | 4 | trusted users, local generation requests |
-  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_TRUSTED` | 100 | trusted users, local generation requests |
-  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_OWNER` | 10 | owner, local generation requests |
-  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_OWNER` | 500 | owner, local generation requests |
-  | `AIKINZ_GEN_RATE_CLOUD_PER_MIN_OWNER` | 4 | owner, cloud submissions |
-  | `AIKINZ_GEN_RATE_CLOUD_PER_DAY_OWNER` | 50 | owner, cloud submissions (spending caps apply as well, §5.5) |
-  | `AIKINZ_GEN_RATE_MOTION_PER_MIN` | 6 | every user, F5a motion effects (CPU) |
-
-  - Standard users have no generation access, so they have no generation rate.
-  - Windows are sliding (per minute: the last 60 s; per day: the last 24 h).
-  - **What is counted (revision 4).** Rev 3 counted `generations` and journal rows. That would have missed local requests that are queued, running, failed or cancelled, because a `generations` row exists only after a success. The source of truth is now the `generation_admissions` table (§4.6):
-    - **Policy: every accepted request counts, whatever happens to it afterwards.** That covers queued, running, completed, failed, cancelled by the user, cancelled by a permission withdrawal, timed out, and interrupted by a restart. A request counts from the moment it is admitted.
-    - **Not counted:** requests refused before admission (401/403/422/429, a queue limit, the disk reserve, or a spending refusal), because no admission row is ever written for them.
-    - Each "Generate" press that creates N jobs (e.g. variations) counts as N.
-    - A manual retry or "Generate again" is a new admission.
-  - **Atomic check and admit.** The rate and queue check and the admission happen in **one studio-database `BEGIN IMMEDIATE` transaction**: count the user's admissions in each window and their queued and running jobs; refuse with 429 if any limit is reached; otherwise insert the admission row, the job row and (for cloud) the journal row; commit. `BEGIN IMMEDIATE` takes SQLite's write lock at the start, so two concurrent requests cannot both read the same remaining allowance. The whole transaction runs inside the permission gate's read side (§5.3). G1 checks that the existing job-creation code can join this transaction; if it cannot, the admission code calls a repository function that takes a connection already in a transaction.
-  - **Durability:** the rows live in the studio database, so restarts, crashes and job deletion do not reset the count.
-  - **Tests:**
-    - 20 concurrent submissions against a per-minute limit of 4: exactly 4 are admitted and 16 refused with 429;
-    - failed, cancelled, queued, running and interrupted requests each still count;
-    - refused requests do not count;
-    - a restart does not reset the count;
-    - the sliding-window boundaries, tested with a controllable clock;
-    - deleting a job or its media does not remove its admission.
-  - A request over a limit is refused with 429, a plain message and the time until the next allowed request.
-  - Values are clamped to 0 (off) … 1000, and a value outside the range falls back to the default with a log line.
-  - The numbers are starting proposals for review. G0 measurements may change the GPU ones.
-- **Storage protection:**
-  - before every job, and again before the output is moved, free space must be at least the expected output size plus `AIKINZ_GEN_DISK_RESERVE_GB`;
-  - a per-user quota for generated media (configurable, owner unlimited by default);
-  - output size caps per feature;
-  - a model download needs the bundle size × 1.10 plus the reserve;
-  - the Model Center shows disk use per bundle and offers Remove.
-- **Abuse:** standard users have no GPU or cloud access at all (§5.3). Trusted users' GPU use is bounded by the limits above.
-
-### 5.5 Cost accounting and spending protection (revised in revision 3)
 
 **Who pays.** AI Kinz funds no generation and has no payment or billing infrastructure (P4-Q2). A cloud request made with the owner's own API key is charged **by the provider, directly to the owner's provider account**. AI Kinz can estimate, record and refuse to send. It cannot cap, stop or reverse what the provider charges.
 
@@ -799,185 +1117,38 @@ Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownersh
 - resolution updates committed spend;
 - the "does not guarantee" text is present.
 
-### 5.6 Protecting the existing backend
+### A.4 Other items removed from scope in revision 5
 
-- Phase 3 job types, lanes, routes and schemas stay unchanged. The only shared-code changes are:
-  - the lane table and claiming (§4.3), test-first, keeping today's query when no new types are registered;
-  - the users-database columns (§4.6);
-  - (revision 4) `procs`: an optional per-job nested Job Object, used only by generation workers. Phase 3 children keep today's path unchanged;
-  - (revision 4) `recover_after_restart`: a call to the generation start-up sweep, which touches only generation job types and runs before the worker threads start.
-- The core `requirements.txt` gains nothing for local generation.
-- Every new route joins `tests/test_security_sweep.py` and `docs/SECURITY.md`.
-- The full Phase 3 regression is a gate for every stage.
-- **Capability id compatibility (P4-Q6):**
-  - the 7 existing ids stay in the report, with the same ids and the same `phase=4` field, until a later approved change removes them, because tests and pages read them;
-  - a new provider-level id (`openai_images`) is added, and `dalle3` becomes a compatibility entry that reports the same status with the detail "provided by openai_images";
-  - `test_scope_labels.py` (K1, K6), `test_v2_api.py`, `GeneratorPage.tsx`, `HomePage.tsx` and `scopeLabels.test.ts` are updated only in the stage that changes the report, and each changed assertion is flagged for review.
+- The `remote` lane: `AIKINZ_REMOTE_CONCURRENCY` (default 2, range 1–8), `AIKINZ_REMOTE_MAX_RUNTIME_S`, and its claiming rule (`include_types=types_of("remote")`); lane test 4 of revision 4 (remote concurrency).
+- The `generation_submissions` table (§4.6 of revision 4), the journal crash tests, the idempotency fake-provider tests, the key tests and the cost tests (§7 of revision 4).
+- The cloud queue limits (owner 2 running and 10 waiting remote jobs) and the cloud rate limits (4 per minute and 50 per day for the owner).
+- The former G2 stage: Credential Manager keys, Test key, the OpenAI image adapter, the Kling adapter, journal recovery, cost estimates versus actual charges, and caps.
+- Cloud candidates as recorded in revision 4 (third-party, to verify):
 
-### 5.7 Content policy and labels (P4-Q7, P4-Q11)
+**Cloud.**
+- OpenAI image API:
+  - billed per token; summaries suggest about US$0.005–0.21 per 1024² image;
+  - model names and retirement dates are changing quickly, and the current status of DALL·E 3 was not found.
+- Kling:
+  - prepaid units per second of output; summaries suggest about US$0.04–0.24 per second;
+  - one summary says API packs start at US$700.
 
-- **Standard content filtering**, written down as `docs/PHASE4_CONTENT_POLICY.md` in G1, for review:
-  - the categories refused, such as sexual content involving minors, sexual content involving real people, and other categories that the review sets;
-  - a prompt check before any job;
-  - an output check on local results with a safety classifier (its licence goes through §3.3);
-  - cloud providers' own refusals passed through unchanged;
-  - not switchable by standard or trusted users.
-  - Tests: a fixed prompt set that must be refused, one that must be allowed, and classifier checks on fixture images.
-- **Labels:**
-  - every output gets metadata (a PNG text chunk, or an MP4 tag) and a UI badge for its label: `AI-generated` (F1, F2, F3c, F4, F5b), `AI-restored` (F3b), `AI-enhanced` (F3d, with the disclosure that detail may have been added), `Enhanced` (F3a, traditional processing only) or `Motion effect` (F5a, no AI label);
-  - the label is also stored in `generations.label`; the badge, the metadata and the stored label must always agree (a test checks all three for every feature);
-  - no AI-model output is ever labelled `Enhanced` or `Motion effect`;
-  - C2PA is evaluated separately.
+- Cloud pricing sources consulted in revisions 1-4 (kept for the record): pricepertoken.com/gpt-image-pricing; costgoat.com/pricing/openai-images; aitokenprice.com/image-generation-pricing; developersdigest.tech (image and video pricing, Oct 2026); costgoat.com/pricing/kling; costperclip.com/tools/klingapi; renderful.ai/blog/kling-api-pricing; eesel.ai/blog/kling-ai-pricing.
 
-## 6. Risks (unresolved) and assumptions
+## Appendix B. Deferred product direction: Advanced Video Editing (a future phase, not Phase 4)
 
-| # | Risk | Status after revision 3 |
+Recorded at the owner's request on 2026-12-16. The owner shared reference screenshots of commercial editors showing these capabilities. **They are not part of Phase 4 scope, design, stages, tests or acceptance, and nothing here is designed or authorised.** After Phase 4 is completed and formally accepted, the owner will plan a dedicated Advanced Video Editing phase with the independent reviewer. That plan will define the technical architecture, the feature breakdown and the implementation stages.
+
+| # | Capability | Owner's intent, in brief |
 |---|---|---|
-| X1 | PyTorch on Blackwell (sm_120) under Windows | Open: G0 |
-| X2 | Video models may be too slow or too large for 16 GB | Open: G0, P4-Q10 |
-| X3 | Licence misreading | Reduced by §3.3; open until G0 records exist |
-| X4 | Provider model churn | Reduced: model ids in the registry; open |
-| X5 | Double charges after a crash | Reduced by the journal (§4.5) and the six-point G0 verification; **residual**: providers that are not fully verified leave uncertain submissions the owner must check by hand, and those block further spending (§5.5) |
-| X6 | Key leakage | Reduced: redaction and the planted-key test; **residual**: any process running as the owner's Windows account can read the key (§5.1) |
-| X7 | Strangers using GPU or cloud over the public link | Reduced: roles (§5.3), standard users have no access |
-| X8 | Disk exhaustion by bundles or outputs | Reduced: §5.4 safeguards |
-| X9 | torch stack advisories | Open: separate lock, 14-day rule, audits |
-| X10 | Harmful content | Reduced: §5.7 policy; open until the policy is reviewed |
-| X11 | Phase 3 regressions from the lane change | Reduced: §4.3 design and tests |
-| X12 | Provider idempotency or lookup support differs from what is reported | Open: G0; treated as "neither" until confirmed |
-| X13 | A safety classifier adds a model and false refusals | Open: G0 |
-| X14 | Owner-only cloud may feel limiting if the app is shared | Accepted for now (P4-Q3) |
-| X15 | Provider charges exceed the local cap (uncertain submissions, price changes, use of the key outside AI Kinz) | **Residual, by nature**: the cap only stops new requests (§5.5); the owner is told to set a limit in the provider account too |
-| X16 | Estimated maximum exposure cannot be computed for some providers, so one uncertain submission blocks that provider until resolved | Accepted: safer than guessing; open until G0 shows each provider's pricing |
-| X17 | Owner lockout (lost password and no recovery), or a mistaken transfer | Reduced: forgot-password flow, the offline recovery mode, the `role_changes` audit (§5.3); residual: needs the operator at the computer |
-| X18 | Worker output escapes or a disguised file type | Reduced: parent-side containment, link, type and size checks with hostile-worker tests (§4.4 item 3) |
-| X19 | Mislabelling AI upscaling as plain enhancement | Reduced: F3d is a separate feature labelled AI-enhanced (§2.2, §5.7); Phase 3 operations unchanged |
-| X20 | Permission check-then-act race across two databases | Reduced (revision 4): the permission gate, server-stopped tool writes and the start-up sweep (§5.3). Residual: preprocessing and GPU work that started before a revocation run until the kill lands, a few seconds; nothing from them is committed |
-| X21 | Output swapped for a link between check and copy | Reduced (revision 4): the per-job Job Object is terminated first; handle-based no-follow opening with write and delete sharing denied; copy-then-validate; `CREATE_NEW` and no-replace moves (§4.4). Open: G1 must verify nested Job Objects on the owner's Windows build |
-| X22 | Rate limits bypassed by requests that never produce a `generations` row, or by concurrent requests | Reduced (revision 4): the durable `generation_admissions` table and atomic admission (§5.4) |
-| X23 | The estimated maximum exposure is read as a guarantee, or a charge is counted twice | Reduced (revision 4): wording, one counted amount per submission (§5.5); residual by nature: see X15 |
-| X24 | The gate serialises role changes against generation admissions and commits, which could add latency | Accepted: it is held only for small transactions and a rename, never for copies or network calls; measured in G1 |
+| B1 | **Large effects library** | A big, searchable and categorised library of video effects (for example blurs, glows, glitches, lens and light effects), previewed as thumbnails and applied to clips |
+| B2 | **Smart media search** | Searching the user's media by what is in it: objects in frames, words spoken in the dialogue, and people |
+| B3 | **Keyframes and graphs** | Animating properties (position, scale, opacity, rotation and others) over time with keyframes, easing presets and editable curves; related ideas shown in the references include speed curves and motion tracking |
+| B4 | **Colour wheels and auto adjust** | Professional colour correction (lift, gamma, gain and offset wheels, scopes) and one-click automatic adjustment |
 
-**Assumptions:**
-- **A1.** The Studio stays a local Flask server with a browser UI during Phase 4.
-- **A2.** The RTX 5070 Ti is the reference machine for local gates.
-- **A3.** Cloud video APIs are asynchronous (submit, poll, fetch).
-- **A4.** Public registration (Option B) stays on, so the role model is needed.
-- **A5.** The server runs under the owner's own Windows account. A service account would change §5.1.
-- **A6.** The only Phase 3 shared-code changes are those in §5.6.
-- **A7.** At `1b09627` there is no account deletion or deactivation feature. §5.3 covers how one must behave if it is ever added.
-- **A8.** The owner is also the operator of the computer, so offline owner recovery (§5.3) is in the right hands.
-- **A9.** Provider documentation can answer the six idempotency questions, or the provider will answer them in writing. Where neither happens, the provider is "neither" (§4.5).
-- **A10.** The Studio server stays a single process, enforced by its instance lock, and the job workers are threads inside it. The permission gate (§5.3) relies on this. A multi-process server would need a cross-process lock instead, which would be a design change.
-- **A11.** The Windows APIs named in §4.4 (nested Job Objects, `FILE_FLAG_OPEN_REPARSE_POINT`, `GetFileInformationByHandleEx`, `GetFinalPathNameByHandleW`, `MoveFileExW`) are reachable through `ctypes` with no new package. G1 verifies this.
-
-## 7. Testing strategy and release gates
-
-- **No paid calls and no model downloads in default runs:**
-  - cloud adapters are tested against a local fake provider that replays recorded responses: accepted, running, succeeded, failed, refused, rate-limited, timeout, oversized result, redirect to a foreign host, duplicate idempotency key;
-  - local generation is tested with a deterministic fake worker;
-  - real-provider and real-model tests are opt-in (`AIKINZ_TEST_GEN_<PROVIDER>`, `AIKINZ_TEST_GEN_MODEL`), run by the owner, and counted apart.
-- **Lanes:** the eight tests of §4.3.
-- **Journal:** a crash injected at each journal transition:
-  - before send: the row is `prepared` and nothing was sent;
-  - during send, for each provider kind: idempotent replay, lookup, or `uncertain`;
-  - after `submitted`: polling resumes;
-  - proof that no code path re-sends without the same idempotency key;
-  - the uncertain UI and the manual "generate again" confirmation.
-- **Keys:** owner-only routes; the planted-key search; *Test* never calls a generation endpoint without confirmation; the Credential Manager round trip (Windows-only test).
-- **Idempotency (revision 3):** the fake provider simulates each of the six §4.5 behaviours, both the good answer and the bad one: an expired key, a key seen from another account, concurrent duplicates, a replay with a changed body, a replay while the task is still processing, and a replay that returns a new task id. An adapter marked "neither" never replays.
-- **Permissions:** every cell of the §5.3 table, for every route; self-promotion refused; the role is read fresh for every request; the three check points and the revocation cases of §5.3; the exactly-one-owner tests of §5.3; a standard user can still start a Phase 3 model download (P4-Q13).
-- **Permission races (revision 4):** the eight pause-point concurrency tests of §5.3.
-- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original), the hostile-worker output tests of §4.4 item 3, and the swap-during-copy tests of revision 4.
-- **Limits:** queue, rate (each §5.4 default, sliding windows, surviving a restart, the admission policy, and 20 concurrent submissions against a limit of 4), quota and disk-reserve refusals.
-- **Costs:** the §5.5 tests: four separate figures; uncertain submissions at their estimated maximum exposure; one counted amount per submission (no double counting); unbounded exposure blocks; the allowance refusal, including two concurrent submissions; resolution; the "does not guarantee" wording.
-- **Labels and policy:** metadata present per label; motion effects never AI-labelled; prompt and output policy fixtures.
-- **Browser suites (new ports):** each feature component with the fake provider; into the Image Studio and the timeline; owner settings; keyboard and axe.
-- **Release gate for every stage:**
-  - full pytest, Vitest, tsc/oxlint/build and every browser suite, Phase 3 included;
-  - audits clean or exceptions accepted;
-  - report and evidence committed;
-  - independent review and formal acceptance before the next stage.
-
-## 8. Roadmap (nothing here is authorised)
-
-| Stage | Content | Depends on | Acceptance (summary) |
-|---|---|---|---|
-| **G0** Evaluation | Outside the repo, in a throwaway environment: official licence records (§3.3), prices, idempotency and lookup support, free validation calls, one pinned torch+CUDA build proven on the RTX 5070 Ti, measurements of the §3.2 candidates, the ONNX alternative, the safety classifier, a fixed prompt set for owner review | **M8 formally accepted, plus separate owner approval for installs and downloads** (P4-Q1) | G0 report; this plan updated |
-| **G1** Foundation | Lane table and claiming (test-first); registry and validation; journal and generations tables; users-database roles and the role tool; permissions; F5a motion effects in its own panel; capability ids per §5.6; content policy document; security sweep rows | G0, authorisation | §4.3 tests; Phase 3 regression green; F5a end to end; roles enforced |
-| **G2** Owner cloud keys and cloud adapters | Credential Manager keys (owner only); Test key; OpenAI image adapter; Kling adapter; journal recovery; cost estimates versus actuals; caps | G1 | Fake-provider suite; journal crash tests; planted-key test; opt-in real calls under a cap |
-| **G3** Local images | Generation runtime and lock; owner-only bundles; worker contract; F1, F2; content filter; labels | G0, G1 | G0 speed and VRAM gates; worker-contract tests; originals intact |
-| **G4** Enhancement, restoration, generative editing | F3a in the existing tools; F3d AI upscaling; F3b restoration; F3c removal and fill as Image Studio versions | G3 | Labels correct per kind; versions and undo |
-| **G5** Video | F4 and F5b local (if practical) and Kling | G3, P4-Q10 | Gates met, or honestly labelled unavailable |
-| **G6** Workflows | Variations, regenerate, history, background, AI Assistant hooks | G2–G5 | Browser suites |
-| **G7** Closeout | Checklist proven row by row, audits, full regression | All | Independent review and acceptance |
-
-## 9. Decision record
-
-| # | Decision | Status after review of a8c2641 |
-|---|---|---|
-| D1 | New module `studio_api/generation/`; `generator.py` reference only | **Approved** |
-| D2 | Free local generation first; cloud only through the owner's own key at first. AI Kinz funds no generation; owner keys incur direct provider charges (§0, §5.5) | **Approved conditionally** (unchanged) |
-| D3 | Registry holds capabilities, availability, model choice and parameter validation; feature-specific UI components | **Approved** (provider/UI separation accepted, §4.2) |
-| D4 | Lane table with explicit per-lane claiming; GPU exactly 1; remote configurable 1–8; Phase 3 behaviour preserved; isolation tests | **Approved** (lane-specific claiming accepted, §4.3) |
-| D5 | Isolated, hash-locked local runtime; the core never imports torch | **Approved** |
-| D6 | Owner-only cloud keys in Credential Manager via ctypes; Windows-account boundary documented; DPAPI evaluated | **Approved** (owner-only credentials accepted, §5.1); ctypes still subject to G1 security verification (P4-Q5) |
-
-Approval of a design decision does not authorise implementation or G0 (§0).
-
-## 10. Questions: responses and status
-
-| # | Question | Review response | Where it is reflected |
-|---|---|---|---|
-| P4-Q1 | When may G0 run? | Only after M8 acceptance, with separate approval for installs and downloads | §0, §8 |
-| P4-Q2 | Owner-paid generation? | No owner-paid generation or payment infrastructure | §0, §2.3 |
-| P4-Q3 | Who may use cloud and local generation? | Owner-only cloud keys at first; trusted users may get explicitly authorised local generation | §5.1, §5.3 |
-| P4-Q4 | Roles in the users database? | Approved, with proper roles and enforcement | §4.6, §5.3 |
-| P4-Q5 | Credential Manager via ctypes or keyring? | ctypes, owner-only, subject to security verification | §5.1 (verification in G1) |
-| P4-Q6 | Rename `dalle3`? | Approved, with compatibility for existing ids | §5.6 |
-| P4-Q7 | Content filter strictness? | Standard, with a documented and tested policy | §5.7 |
-| P4-Q8 | Largest bundle? | 40 GB provisional evaluation ceiling, subject to owner approval and disk safeguards | §4.4, §5.2, §5.4 |
-| P4-Q9 | Default local image model | After G0 | §3.2 |
-| P4-Q10 | Local video wanted? | Investigate, subject to practical performance | §2.2, §8 G5 |
-| P4-Q11 | AI metadata and badges; C2PA? | Approved; C2PA separately | §5.7 |
-| P4-Q12 | Implementation branch | `phase4/impl` from the formally accepted M8 implementation head | §0 |
-| P4-Q13 | Should the **existing** model downloads (YuNet, Silero, Whisper) also become owner-only? | **No (final).** Existing Phase 3 permissions are preserved. Only new Phase 4 generation model installations are owner-only. Accepted Phase 3 behaviour is not changed | §5.3, §7 |
-| P4-Q14 | Starting limits | **Approved provisionally (final):** GPU one global running worker, per user at most 1 running and 5 waiting; remote concurrency 2, configurable 1–8; owner at most 2 running and 10 waiting remote jobs. Starting defaults, not permanent limits. Explicit configurable rate-limit defaults are to be defined before implementation: proposed in §5.4 for review | §4.3, §5.4 |
-
-All fourteen questions now have a review response. The rate-limit defaults proposed in §5.4 still need review.
-
-## 11. Confirmation
-
-Revision 4 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded and no G0 experiment was run. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
-
-## 12. Review item → section map
-
-| Review item | Section |
-|---|---|
-| 1A lanes | §1.2, §4.3, D4 |
-| 1B cloud recovery | §4.5, §4.6 |
-| 1C API-key security | §5.1, D6, A5 |
-| 1D registry and UI | §4.2, D3 |
-| 2.1 F3 split | §2.2 |
-| 2.2 roles | §5.3 |
-| 2.3 owner-only installs | §4.4, §5.3, P4-Q13 |
-| 2.4 limits and storage | §5.4 |
-| 2.5 estimated versus actual | §5.5 |
-| 2.6 licence verification | §3.3 |
-| 2.7 originals never overwritten | §4.4 item 2, §7 |
-| 2.8 worker validation and termination | §4.4 |
-| 2.9 FFmpeg effects versus AI video | §2.2 (F5a/F5b), §5.7 |
-| 2.10 Test key not assumed free | §5.1 |
-| **Review of a8c2641** | |
-| 1 Cloud idempotency guarantees | §4.5 (G0 verification), §7, X5, A9 |
-| 2 Cost accounting and spending protection | §0, §5.5, §4.6, X15, X16 |
-| 3 Permission revocation | §5.3 (three check points, revocation), §7 |
-| 4 Worker output security | §4.4 item 3, §7, X18 |
-| 5 Exactly one owner | §4.6, §5.3, §7, X17, A7, A8 |
-| 6 F3a classification | §2.2 (F3a, F3d, classification table), §5.7, X19 |
-| 7 P4-Q13, P4-Q14 | §10, §5.3, §5.4 |
-| **Review of 41fe03b** | |
-| 1 Permission check-then-act race | §5.3 "Serialising permission changes" (gate, server-stopped tool, start-up sweep, 8 concurrency tests), §4.6 `perm_version`, §7, X20, X24, A10 |
-| 2 Worker output TOCTOU race | §4.4 item 3 "Collecting outputs without a race" (per-job Job Object, handle-based no-follow, copy-then-validate, restrictive ACL, swap tests), §7, X21, A11 |
-| 3 Rate limits count accepted requests | §5.4 "What is counted" and "Atomic check and admit", §4.6 `generation_admissions`, §7, X22 |
-| 4 Exposure wording and double counting | §5.5 (estimated maximum exposure; one counted amount per submission), §4.6 `exposure_max_estimate`, `counted_cost`, §4.5, §7, X23 |
+**Constraints that will carry over** (owner's standing rules, already in this plan):
+- local and free only, with no paid services (§0);
+- own implementation, not a copy of any product's look, assets or effects;
+- honest labels;
+- one click where possible;
+- never splitting, trimming or shrinking the user's media.
