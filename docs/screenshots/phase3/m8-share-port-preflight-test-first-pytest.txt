@@ -1,0 +1,29 @@
+F.                                                                       [100%]
+================================== FAILURES ===================================
+_______________________ test_port_in_use_starts_nothing _______________________
+
+started = (<function started.<locals>.run at 0x000001F4613A4AE0>, [['C:\\Users\\User\\AppData\\Local\\Temp\\pytest-of-User\\pyte...sers\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\.venv\\Scripts\\python.exe', 'web_server.py']])
+capsys = <_pytest.capture.CaptureFixture object at 0x000001F461387CB0>
+
+    def test_port_in_use_starts_nothing(started, capsys):
+        run, calls = started
+        s, port = held_port()
+        try:
+            code = run(port)
+        finally:
+            s.close()
+>       assert calls == []
+E       AssertionError: assert [['C:\\Users\...b_server.py']] == []
+E         
+E         Left contains 2 more items, first extra item: ['C:\\Users\\User\\AppData\\Local\\Temp\\pytest-of-User\\pytest-569\\test_port_in_use_starts_nothin0\\cloudflared.exe', 'tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:54073']
+E         Use -v to get more diff
+
+tests\test_share_quick_link.py:75: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+=========================== short test summary info ===========================
+FAILED tests/test_share_quick_link.py::test_port_in_use_starts_nothing - Asse...
+1 failed, 1 passed in 1.69s
