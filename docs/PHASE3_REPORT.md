@@ -7886,7 +7886,14 @@ S7 started from `e40b459`: the accepted S6 baseline `20b8f2f` plus the acceptanc
 | `m8/impl` | 151 | `eafbf2a` | Review correction, test first: the port preflight (1 failed, 1 passed) |
 | `m8/impl` | 152 | `fcb9536` | Evidence only: the full pytest at `a79ce1a` |
 | `m8/impl` | 153 | `1347d81` | The port preflight in `tools/share_quick_link.py` |
-| `m8/impl` | 154 | this commit | S7-F3's acceptance and the sharing section recorded |
+| `m8/impl` | 154 | `50b3dc8` | S7-F3's acceptance and the sharing section recorded |
+| `m8/impl` | 155 | `687d802` | Sharing, review corrections, tests first: host consistency and malformed ports (25 failed, 31 passed) |
+| `m8/impl` | 156 | `16d2518` | `AIKINZ_PUBLIC_ORIGINS` refuses malformed ports |
+| `m8/impl` | 157 | `a1913ac` | `share_quick_link.py`: one loopback address for the preflight, the tunnel and the server |
+| `m8/impl` | 158 | `db0c76b` | `docs/SHARING.md` (new) and `SECURITY.md`: public self-registration (owner-approved) |
+| `m8/impl` | 159 | `63100ad` | S7: C2 recorded complete (documentation only) |
+| `m8/impl` | 160 | `3484287` | Sharing evidence: security suites, full pytest, manual smoke test (and the hung run) |
+| `m8/impl` | 161 | this commit | The sharing section, updated |
 
 The approval named the retired-UI test commit 111. It is 112, because the C2 test correction (111) came first. The order is otherwise as approved: failing first, then one commit per correction.
 
@@ -8128,9 +8135,53 @@ The owner asked to share the Studio through a Cloudflare quick tunnel and approv
 | 151 | `eafbf2a` | Review correction, test first: `tests/test_share_quick_link.py` (with the port taken, nothing may start) | 1 failed, 1 passed (`m8-share-port-preflight-test-first-pytest.txt`) |
 | 152 | `fcb9536` | The full pytest at `a79ce1a`, as the review asked | 1939 passed, 0 failed, 38 skipped, exit 0, 1370 s (`m8-public-origin-full-pytest-a79ce1a.txt`); 1939 = 1924 + the 15 new tests |
 | 153 | `1347d81` | The port preflight: before anything starts, the tool checks `127.0.0.1:<port>` with `serving.port_in_use` (the check `web_server.py` uses, but only after the app is initialised). Taken: a message, nothing started, exit 1 | 2 passed (`m8-share-port-preflight-after-pytest.txt`); manual evidence `m8-share-port-preflight-manual.txt` |
-| 154 | this commit | This section | full pytest at `1347d81`: 1941 passed, 0 failed, 38 skipped, exit 0, 1299 s (1939 + the 2 new tests) (`m8-share-full-pytest-1347d81.txt`) |
+| 154 | `50b3dc8` | This section | full pytest at `1347d81`: 1941 passed, 0 failed, 38 skipped, exit 0, 1299 s (1939 + the 2 new tests) (`m8-share-full-pytest-1347d81.txt`) |
 
 Disclosed: during the manual check of 153 the tool was once run with its defaults while the owner's own quick link held port 5000. The preflight refused and started nothing; the owner's Studio still answered and no job was marked interrupted. The checks were then repeated on spare ports (5078 held by a stand-in, 5077 free with an empty data folder).
+
+#### Sharing: final corrections (review of 148-153, 2026-12-16)
+
+The review asked for four corrections and recorded the owner's decision: **Option B, public self-registration**. Anyone with the link may register; registration is not disabled and no invitation is added. The corrections were made test first, in separate commits.
+
+| # | Commit | What | Result |
+|---|---|---|---|
+| 155 | `687d802` | Tests first. `test_public_origin.py`: 14 malformed-port cases and 4 valid ones. `test_share_quick_link.py`: one address throughout for the default host, IPv4 loopback (`127.0.0.1`, `127.0.0.2`) and IPv6 loopback (`::1`, `[::1]`, `0:0:0:0:0:0:0:1`); `--host` overrides `AIKINZ_HOST`; an occupied `::1` port starts nothing; 13 unsupported hosts start nothing and are not port-checked | 25 failed, 31 passed (`m8-share-host-origin-test-first-pytest.txt`) |
+| 156 | `16d2518` | Correction 2: an explicit port must be 1-65535 in ASCII digits without a leading zero. `https://a.example:` (empty port) was accepted and is now ignored, as are `080` and non-ASCII digits. Exact-origin matching is kept; no wildcard | 33 passed |
+| 157 | `a1913ac` | Correction 1: the host is `--host`, else `AIKINZ_HOST`, else `127.0.0.1`, and must be loopback (IPv4 `127.0.0.0/8` or IPv6 `::1`). That one canonical address is port-checked, is the tunnel's target (`http://[::1]:<port>` for IPv6) and is passed to the child as `AIKINZ_HOST`. Anything else exits 2 before any check or process. An occupied port still starts nothing (exit 1) | 56 passed, 0 skipped |
+| 158 | `db0c76b` | Correction 3: `docs/SHARING.md` (new) and `SECURITY.md` (new section "Sharing through a quick tunnel"; the Host allow-list and known-risks rows) | documentation |
+| 160 | `3484287` | Correction 4: the evidence below | |
+
+No authentication behaviour was changed.
+
+**Verification (correction 4)**
+
+| Suite | Command | Result |
+|---|---|---|
+| Security and sharing | `.venv/Scripts/python.exe -m pytest -rs -p no:cacheprovider tests/test_public_origin.py tests/test_share_quick_link.py tests/test_security.py tests/test_security_sweep.py tests/test_socket_origin.py tests/test_serving.py tests/test_v2_api.py tests/test_image_security.py tests/test_retired_ui.py` at `db0c76b` | **296 passed, 0 skipped**, exit 0 (`m8-share-security-suites-db0c76b.txt`) |
+| Full pytest | `.venv/Scripts/python.exe -m pytest -rs tests -q -p no:cacheprovider -o faulthandler_timeout=600` at `63100ad` (code identical to `db0c76b`; 159 changed this report only) | **1980 passed, 0 failed, 38 skipped**, 1312.96 s, exit 0 (`m8-share-full-pytest-63100ad.txt`). The 38 skips are the usual set: 20 ASR (`AIKINZ_TEST_ASR`), Silero and YuNet opt-ins, and the evidence skip; none is a sharing or IPv6 test. The faulthandler timeout only prints stacks for a test that runs over 600 s; it did not fire |
+| Full pytest, first attempt | the same command without `-o faulthandler_timeout=600`, at `db0c76b` | **incomplete**: no progress after 71% (1447 of 2018 done, no failures so far) for 77 minutes, no child processes or sockets; stopped. Next in collection order: `test_security_sweep.py::test_malformed_bodies_never_500`, which passed in the suite run above and in the rerun. Cause not found (`m8-share-full-pytest-db0c76b-hung.txt`) |
+
+**Manual smoke test** (`m8-share-smoke-db0c76b.txt`), Edge 159 headless through Playwright, through real quick-tunnel links. Test data only: `AIKINZ_USERS_DB` pointed at a throwaway accounts file and `--data-dir` at an empty folder. The owner's own quick link held port 5000 throughout, so port 5077 was used, and it was not touched.
+
+| Run | What | Result |
+|---|---|---|
+| 1 | Start (IPv4), register `smoketest`, sign in, create a project, stop | `/register` 200, "Account created", sign-in to `/studio`, project 201, listed; 0 console errors; afterwards the port is free and the old link answers 502 |
+| 2 | Restart: a fresh link; sign in with the same account, no registration | a different link; sign-in OK; the project is still listed; 0 console errors; stopped, old link 502 |
+| 3 | The same over IPv6 (`--host ::1`) | server on `http://[::1]:5077`, a fresh link; sign-in OK; the project listed; 0 console errors; stopped |
+| 4 | `AIKINZ_HOST=0.0.0.0` | refused, exit 2, no `cloudflared` started |
+| 5 | Port 5078 held on `::1` by a stand-in, `--host ::1 --port 5078` | refused, exit 1, no `cloudflared` started |
+| After | The real accounts file and the owner's Studio | `aikinz_users.db` unchanged (28 accounts, max id 28, no `smoketest`); the owner's Studio answers 200 and its five processes still run |
+
+**Limitations and disclosures**
+
+- The IPv6 tests skip on a machine without an IPv6 loopback; this machine has one, and none skipped.
+- The public link needed about one to two minutes after start before `/login` answered 200 (19, 35 and 21 tries, 3 s apart). This is Cloudflare's start-up; nothing in the Studio waits on it.
+- An explicit default port (`https://a.example:443`) is still accepted but never matches, because browsers leave the default port out of an Origin. Requests through it are refused (the Host and the Origin do not match the entry), never allowed; unchanged.
+- One full-pytest attempt hung once with no output for 77 minutes (above). It did not repeat, and no stack was captured, so an intermittent hang in the full suite cannot be ruled out.
+- No sign-in or registration rate limit and no per-user storage quota: documented as approved behaviour, not changed.
+- **Disclosed: a test account in the real accounts file.** The manual check of 150 (port 5077, "empty data folder") registered the account `tunneltest` (id 27) in the real `aikinz_users.db`, because `--data-dir` does not separate accounts. It was found during this correction. On the owner's instruction (2026-12-16) it was deleted after the smoke test: one row, `id=27 and username='tunneltest'`; it owned no Studio data (0 rows in every `owner_user_id` column of `studio.db`). The file was backed up first. It now holds 27 accounts. The account `editor` (id 28, created 16:14 while the owner's link was live) was not created by these checks and was left as it is. The smoke test above used a throwaway `AIKINZ_USERS_DB` for this reason, and `docs/SHARING.md` says how to do the same.
+
+S7 and M8 are not accepted. Cloudflare sharing is submitted for independent review and is not treated as complete.
 
 ### Test corrections (disclosed)
 
