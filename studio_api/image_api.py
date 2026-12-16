@@ -318,10 +318,13 @@ def _version_file(media_row, owner: int):
 
 def _removed_versions(source_id: str, owner: int) -> list:
     """M8 S7-F3: the removed (not purged) versions of an original whose files are still on disk,
-    newest removal first. Purged media (a permanent delete) is never listed."""
+    newest removal first. Purged media (a permanent delete) is never listed, nor a version whose media is
+    not in the original's project (the same rule as the restore)."""
     rows = db().execute(
         "SELECT v.*, m.id AS mid FROM versions v JOIN media_assets m"
         " ON m.id=v.output_media_id AND m.owner_user_id=v.owner_user_id AND m.role='version'"
+        " JOIN media_assets o ON o.id=v.source_media_id AND o.owner_user_id=v.owner_user_id"
+        " AND o.role='original' AND o.project_id=m.project_id"
         " WHERE v.source_media_id=? AND v.owner_user_id=? AND v.deleted_at IS NOT NULL"
         " AND m.purged_at IS NULL ORDER BY v.deleted_at DESC, v.created_at DESC", (source_id, owner)).fetchall()
     out = []
@@ -375,8 +378,9 @@ def delete_version(vid):
 @bp.post("/versions/<vid>/restore")
 def restore_version(vid):
     """M8 S7-F3: brings one removed version back, with the same id, label, parent and file. Refused
-    (404) for another account, a live or unknown version, an original, a purged version, and while the
-    original or the project is removed; 410 when the file is no longer on disk."""
+    (404) for another account, a live or unknown version, an original, a purged version, a version whose
+    source is not an original of the same owner and project, and while the original or the project is
+    removed; 410 when the file is no longer on disk."""
     owner = current_owner_id()
     if not _valid_id(vid):
         return err("Version not found.", 404)
@@ -386,7 +390,13 @@ def restore_version(vid):
                            " AND purged_at IS NULL", (v["output_media_id"], owner)).fetchone()
     if not v or not m:
         return err("Version not found.", 404)
-    if not _media_row(v["source_media_id"], owner) or not db().execute(
+    # The original and the version's media must belong to the same owner and project, checked here rather
+    # than left to how versions are made (S7-F3 review, correction 4). Owner: every query is by owner.
+    src = db().execute("SELECT * FROM media_assets WHERE id=? AND owner_user_id=?",
+                       (v["source_media_id"], owner)).fetchone()
+    if not src or src["role"] != "original" or src["project_id"] != m["project_id"] or src["purged_at"]:
+        return err("Version not found.", 404)
+    if src["deleted_at"] or not db().execute(
             "SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
             (m["project_id"], owner)).fetchone():
         return err("The original image was removed from the project. Restore it first.", 404)
