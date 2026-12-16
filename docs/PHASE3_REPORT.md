@@ -20,7 +20,7 @@ A living report: each milestone adds its section with the results that were actu
 | M5 | AI-assisted editing | **Done; formally accepted** after the independent review of the final implementation (`c41b8a5`, with follow-ups `d890552`, `ea4f9e9`, `ca8945f`, `d035a5b`; section below) |
 | M6 | Captions and audio editing | **Done; formally accepted** by the owner on 2026-12-10, accepted baseline `16fd1ea` (section "M6: formally accepted"). History: plan revision 4 (`823e13c`) formally approved; implementation in five stages, one commit each, each reviewed. **S1** (keyboard, tracks, accessibility base) formally accepted, with its two follow-ups. **S2** (captions without transcription, `c9a8846`, with follow-ups `651e206` and `d13f139`) formally accepted. The owner-requested **S2 UX follow-up** (caption resize handles, Language menu, 12 caption fonts; `85b7aff`, `2137e3e`, `e7a5178`, `af1e813`, `e979e92`) **formally accepted**, including owner amendment A1 (no per-caption maximum). **S3 (audio: looping, mixer, ducking, Quick preview, Extract audio) (`c97073e`, with review corrections `c16929c` and `588961e`, report `815490a`) formally accepted** after independent review (accepted HEAD `815490a`; sections "S3: Audio" and "S3: formally accepted" below). **S4 (transcription)** (`7d7f58b` and its follow-ups) **accepted** (owner statement, 2026-12-09; not recorded here before, no accepted HEAD given; history in the S4 sections below). **Owner amendment A3** (caption position, caption numbers, caption list rows) **accepted** after independent review on 2026-12-09, after two rounds of corrections (sections "A3 review corrections", "A3 review corrections, round 2" and "A3 accepted"; no accepted HEAD given). **S5 (closeout)** implemented and **awaiting independent review** (section "S5: Closeout"). Its one failing §10.7 row, T1 (word-timing p95, failing since the S4 region decoding), was first left open by the owner's decision, with the gate unchanged. The owner then authorised a targeted fix: **the T1 correction (transcriber version 4) now passes the unchanged gate** (p95 150 ms, median 65 ms, WER 0.0033). It moves no word on the owner's film with base or turbo. The independent review of `19eac82` found a correctness issue (the correction could reach a word that was not the engine's first, and could pass the next word's start); it is corrected in transcriber version 5, with the same results. **The independent review of `d6e655e` accepted those code corrections.** The S5 closeout (a full regression rerun and documentation corrections) is **awaiting independent review** (section "S5 closeout after the review of `d6e655e`"). M6 is not complete; it is accepted only after S5. |
 | M7 | Rendering and export | **Done; formally accepted** by the owner on 2026-12-10 after the independent review of `96352a0` (accepted HEAD `96352a0`). History: authorised 2026-12-10 from `16fd1ea`; implementation `1980156`, `304d07a`; four rounds of review corrections (`bdb01e4`, `f124cfd`, `fabd9fd`, `cd1c838`); owner-approved follow-ups after M7 (Export manager and render retry, `75ef18c` + `1c20e5d`; assistant tabs on one row and deleting renders, `9ed0524`) and the review correction of `9ed0524` (`96352a0`). Sections "M7: Rendering and export" to "Review correction of 9ed0524" and "M7: formally accepted". |
-| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15; **formally accepted (2026-12-16, independent review at `20b8f2f`)**. History: it was first submitted at `6c6bfba`. The review asked for two corrections, each made failing first: a failed render is now announced in the polite region (S6-F21, `e573ab1`), and S6-F15 is narrowed to the video render's output write (`4c47833`). The suite `phase3_m8_keyboard_a11y.py` passes at `4c47833` (pages 10/10, editor 34/34, errors 12/12). Findings S6-F1 to S6-F21 are corrected. The review's K13 decisions are recorded: E4 corrected, the others accepted. It was resubmitted at `20b8f2f` and accepted there (section "M8: S6 keyboard, accessibility and UI"). S7 (Image Studio, retired UI, regression and closeout): breakdown approved and S7 authorised on 2026-12-16 (Q-S7-1 option A: the `filelock` re-lock, the judged audits and the final §13.2 regression on or after 2026-12-25; Q-S7-2: L1 with the accepted E6 exception; Q-S7-3: ASR with `whisper_base`, Silero and YuNet stay skipped). **In progress, not accepted**: C2, D1, D2, E1 and K4 tested, finding S7-F1 corrected (`421daef`) (section "M8: S7 Image Studio, retired UI, regression and closeout"). M8 is accepted only as a whole, after S7. |
+| M8 | Integration and testing | **In progress**: plan revision 7 (`3cc7bc2`, distance explanation corrected in `8904fe0`; revision 6 was `841b1d3`), branch `m8/impl`. S1, S2 and S3 formally accepted (2026-12-11). S4 (render correctness and parity) formally accepted (2026-12-12; `m8/plan` `d785352`, `m8/impl` `3623f30`). S5 (the whole flow in the browser) formally accepted (2026-12-15) after the A9 correction (`578d7e5`). **S8 (historical compatibility and recovery) formally accepted (2026-12-15, independent review at `b384784`)**: four fixtures from M3, M5, M6 and M7 open, edit, save, reopen and render today; findings F1 and F2 corrected (`a349cec`, `de1a9b0`); recovery suite 3 × 32/32; review correction: restart during analysis and transcription tested, finding F3 corrected (`fd626be`) (section "M8: S8 historical compatibility and recovery"). The Q14 backup gap remains open (no backup before a migration). S6 (keyboard, accessibility and UI) approved to start on 2026-12-15; **formally accepted (2026-12-16, independent review at `20b8f2f`)**. History: it was first submitted at `6c6bfba`. The review asked for two corrections, each made failing first: a failed render is now announced in the polite region (S6-F21, `e573ab1`), and S6-F15 is narrowed to the video render's output write (`4c47833`). The suite `phase3_m8_keyboard_a11y.py` passes at `4c47833` (pages 10/10, editor 34/34, errors 12/12). Findings S6-F1 to S6-F21 are corrected. The review's K13 decisions are recorded: E4 corrected, the others accepted. It was resubmitted at `20b8f2f` and accepted there (section "M8: S6 keyboard, accessibility and UI"). S7 (Image Studio, retired UI, regression and closeout): breakdown approved and S7 authorised on 2026-12-16 (Q-S7-1 option A: the `filelock` re-lock, the judged audits and the final §13.2 regression on or after 2026-12-25; Q-S7-2: L1 with the accepted E6 exception; Q-S7-3: ASR with `whisper_base`, Silero and YuNet stay skipped). **In progress, not accepted**: C2, D1, D2, E1 and K4 tested, finding S7-F1 corrected (`421daef`); the named suites for C1, I2, L3 and L4 pass; the audits before the re-lock are recorded (not judged) and finding S7-F2 corrected (`52a90c1`); the re-lock, the judged audits and the final regression wait for 2026-12-25 (section "M8: S7 Image Studio, retired UI, regression and closeout"). M8 is accepted only as a whole, after S7. |
 
 ## Feature status (updated every milestone)
 
@@ -7848,7 +7848,12 @@ S7 started from `e40b459`: the accepted S6 baseline `20b8f2f` plus the acceptanc
 | `m8/impl` | 113 | `70ee1ca` | Test correction: the old-link pattern no longer matches "/api/v2" followed by a space. 84 passed, 1 failed (S7-F1) |
 | `m8/impl` | 114 | `421daef` | S7-F1: the PyInstaller-bundle FFmpeg lookup removed from `processors.py` and `generator.py` |
 | `m8/impl` | 115 | `c94bc4b` | Evidence only: the §13.1 regression of this part at `421daef` (`m8-s7-part1-regression-421daef.json`) |
-| `m8/impl` | 116 | this commit | This section and the status row |
+| `m8/impl` | 116 | `ed760aa` | This section and the status row |
+| `m8/impl` | 117 | `be67be8` | The audit before the re-lock, recorded and not judged (`docs/audits/m8-s7-audit-pre-relock.json`). The run exited 1 after writing the file (S7-F2) |
+| `m8/impl` | 118 | `ccec335` | S7-F2, test only: `tests/test_run_audits_out.py`, with its first result: 2 failed |
+| `m8/impl` | 119 | `52a90c1` | S7-F2: `tools/run_audits.py` accepts a relative `--out`. 2 passed |
+| `m8/impl` | 120 | `8de70c3` | Evidence only: the named suites for C1, I2, L3 and L4 (`m8-s7-named-suites-ed760aa.json`) |
+| `m8/impl` | 121 | this commit | This section and the status row, updated |
 
 The approval named the retired-UI test commit 111. It is 112, because the C2 test correction (111) came first. The order is otherwise as approved: failing first, then one commit per correction.
 
@@ -7902,6 +7907,7 @@ The docstring states every check. 85 tests:
 | # | Found by | What was wrong | Correction |
 |---|---|---|---|
 | S7-F1 | E1 (`test_no_live_code_refers_to_the_desktop_app`, failing in 112 and 113) | Code from the desktop app removed in `c99ef68` was still live: `processors.py` (`_ffmpeg_exe`, `_ffprobe_exe`) and `generator.py` (`_get_ffmpeg`) first looked for FFmpeg inside a PyInstaller bundle (`sys._MEIPASS`), under a "PyInstaller bundle" comment | `114` (`421daef`): those branches, their comment and the now-unused local imports are removed. FFmpeg still comes from `imageio_ffmpeg`, else PATH. `sys._MEIPASS` exists only inside a PyInstaller bundle, and none can be built since `c99ef68`, so no reachable behaviour changes (§4.0: small and contained). The processor suites (I2) pass |
+| S7-F2 | The audit run before the re-lock (117) | `tools/run_audits.py --out docs/audits/m8-s7-audit-pre-relock.json` wrote the JSON in full, then exited 1. The closing summary print called `a.out.relative_to(ROOT)`, which raises ValueError when `--out` is a relative path (or outside the repository). A tool defect, not an audit result; the S2 run used the default path and was not affected | Test first in `118` (`ccec335`): `tests/test_run_audits_out.py` (npm, pip-audit and GitHub steps stubbed; no network), 2 failed. Fixed in `119` (`52a90c1`): `--out` is resolved after parsing; the summary prints it relative to the repository when inside, in full otherwise. 2 passed. What the audit runs and writes is unchanged |
 
 ### Test corrections (disclosed)
 
@@ -7923,14 +7929,42 @@ Manifest: `m8-s7-part1-regression-421daef.json`. Edge 159.0.4402.55, headless, o
 
 After the runs, the tracked screenshots and results that the suites overwrite were restored with `git checkout`.
 
+### The named suites: C1, I2, L3, L4 (2026-12-16)
+
+Manifest: `m8-s7-named-suites-ed760aa.json`; full logs: `m8-s7-named-suites-ed760aa.txt`. pytest ran file by file and the browser suites one after another (Edge 159, headless), at `ed760aa`. Each is reported separately.
+
+| Row | Suite | Result |
+|---|---|---|
+| C1 | `test_image_advanced` 7, `test_image_analysis` 30, `test_image_edit` 29, `test_image_m1` 12, `test_image_plan` 40, `test_image_preview` 3, `test_image_security` 12, `test_image_versions` 17 | **150 passed** (the 70 functions; unchanged since `96352a0`), each file exit 0 |
+| C1 | `phase2_image_flow.py` | 16/16 (see C2 above) |
+| I2 | `test_processors_regression` 19, `test_processors_m1_fixes` 4, `test_phase1_closeout` 6 | **29 passed**, each file exit 0 |
+| L3 | `test_subtitles` 70, `test_captions_api` 19, `test_caption_fonts` 82, `test_caption_position` 63, `test_ass_writer` 23, `test_cues_from_transcript` 74 | **331 passed**, each file exit 0 |
+| L3 | `phase3_m6_caption_drag_live` 9/9, `_duration` 11/11, `_lowzoom` 15/15, `_position` 41/41, `_rows_responsive` 17/17 | all pass, 0 console errors |
+| L3 | `phase3_m6_caption_nav.py` | Without `AIKINZ_TEST_ASR` it exits 2 and runs nothing (its own opt-in; logged as is). With `AIKINZ_TEST_ASR=whisper_base` (Q-S7-3), at `52a90c1`: **21/21**, 0 console errors; 18 of 18 cues seen, 0 overlay mismatches in 13644 samples, audio clock minus heard audio median 11 ms (max 21 ms). The application code of `52a90c1` is that of `ed760aa` (117–119 changed only the audit tool, a test and evidence) |
+| L4 | `test_video_prepare` | **30 passed** |
+| L4 | `phase3_m2_flow.py` | 13/13, 0 console errors |
+| L4 | `upload_progress_check.py` | 6/6 at `421daef` (above) |
+
+The result JSONs the suites write are kept as `m8-s7-named-*.json`. The tracked screenshots and results were then restored with `git checkout`, so no baseline was overwritten.
+
+### The audits before the re-lock (recorded, not judged)
+
+`docs/audits/m8-s7-audit-pre-relock.json`, run on 2026-12-16 at `ed760aa` with `tools/run_audits.py` (pip-audit 2.10.1 from the separate audit environment). Under Q-S7-1 option A this run only records the state before the re-lock. The judged J1–J4 result comes from the fresh audits after it. `docs/audits/m8-audit.json` (S2) is unchanged.
+
+| Audit | Result | Against S2 (`m8-audit.json`) |
+|---|---|---|
+| npm audit, whole tree and `--omit=dev` | 0 | the same |
+| pip-audit, installed `.venv` | 30 (PyPI) / 30 (OSV), all `filelock 4.2.11` | the same |
+| pip-audit, `requirements-ai.txt` resolved pins | 0 / 0 | the same |
+| pip-audit, `requirements-asr.lock.txt` | 30 / 30, the same `filelock` ids | the same |
+| Manual GitHub advisories | `filelock` 34 (the 30 plus the 4 found only by hand), `rembg` 1 | the same ids: the 35 documented rows; none new, none gone |
+
+The run exited 1 after the file was written, because of S7-F2 (above). The log is `docs/audits/m8-s7-audit-pre-relock-run.txt`.
+
 ### Still to do in S7 (as approved)
 
-1. The evidence of the named suites, each reported separately:
-   - C1: the 70 `test_image_*.py` functions (150 collected cases), unchanged since `96352a0`;
-   - I2: the processor suites;
-   - L3: the caption tests and the six `phase3_m6_caption_*` browser suites;
-   - L4: `test_video_prepare.py`, `phase3_m2_flow.py` and `upload_progress_check.py`.
-2. The audits before the re-lock: recorded, not judged.
+1. Done: the named suites (C1, I2, L3, L4), above.
+2. Done: the audits before the re-lock, recorded and not judged, above.
 3. **On or after 2026-12-25:** the `filelock` re-lock under §12 step 3. Then the fresh automated and manual audits (the judged J1–J4 result), then the final §13.2 regression. That regression includes the 20 ASR tests with `whisper_base` and the S5 sign-in look at 15/18 (E6).
 4. The docs (L2), the completed 102-row checklist, and the M8 closeout section, submitted for independent review.
 
