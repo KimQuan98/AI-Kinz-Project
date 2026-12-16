@@ -1,0 +1,58 @@
+commit 63100ad (code identical to db0c76b; 63100ad changes docs/PHASE3_REPORT.md only); 2026-12-16; command: .venv/Scripts/python.exe -m pytest -rs tests -q -p no:cacheprovider -o faulthandler_timeout=600 </dev/null
+faulthandler_timeout only prints stacks if one test runs over 600 s; it fails or stops nothing. It did not fire. Exit code 0.
+..............ssssssssssssssssssss...................................... [  3%]
+.................................sssss.s................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 46%]
+........................................................................ [ 49%]
+...........................s............................................ [ 53%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 67%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 85%]
+................................sssssssss........................s.s.... [ 89%]
+........................................................................ [ 92%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+..                                                                       [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_asr_multilingual.py:177: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:185: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:195: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:201: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:215: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:240: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [4] tests\test_asr_multilingual.py:251: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:284: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:145: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:178: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:191: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:219: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:225: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:233: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [2] tests\test_asr_real.py:244: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:257: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [3] tests\test_auto_edit_api.py:422: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:431: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:438: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:470: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_remove_silence_regression.py:243: AIKINZ_M8_EVIDENCE not set
+SKIPPED [8] tests\test_video_analysis.py:279: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:293: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:726: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:759: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+1980 passed, 38 skipped in 1312.96s (0:21:52)

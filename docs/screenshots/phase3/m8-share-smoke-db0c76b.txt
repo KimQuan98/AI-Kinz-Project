@@ -1,0 +1,68 @@
+Manual smoke test, tools/share_quick_link.py at db0c76b, 2026-12-16T16:28:55+08:00, Edge headless (Playwright)
+Throwaway accounts file and data folder: AIKINZ_USERS_DB=<scratch>/smoke-data/users.db, --data-dir <scratch>/smoke-data/data (empty at start)
+The owner's own quick link on port 5000 is running throughout and is not touched.
+Real accounts file before (count, max id): (28, 28) smoketest present: 0
+
+== Run 1: register, sign in, create a project, stop ==
+$ AIKINZ_USERS_DB=<test>/users.db .venv/Scripts/python.exe -u tools/share_quick_link.py --port 5077 --data-dir <test>/data 
+  Share this link: <link>
+ * Running on http://127.0.0.1:5077
+link: https://relatively-fun-observed-rebate.trycloudflare.com
+public GET /login: 200 (after 19 tries)
+GET /register: 200
+register: Account created
+GET /login: 200
+sign in: OK, now at <link>/studio
+create project: 201
+GET /api/v2/projects: 200 names: ["Smoke project"]
+console errors: 0 []
+stopped tool tree 17956
+ERROR: The process "24680" not found.
+stopped tool tree 24680
+port 5077 listening afterwards: no
+old link afterwards: GET /login 502
+
+== Run 2: restart with a fresh link, sign in with the same account (no registration), the project is still there, stop ==
+$ AIKINZ_USERS_DB=<test>/users.db .venv/Scripts/python.exe -u tools/share_quick_link.py --port 5077 --data-dir <test>/data 
+  Share this link: <link>
+ * Running on http://127.0.0.1:5077
+link: https://cancer-accepts-refer-belt.trycloudflare.com
+public GET /login: 200 (after 35 tries)
+GET /login: 200
+sign in: OK, now at <link>/studio
+GET /api/v2/projects: 200 names: ["Smoke project"]
+console errors: 0 []
+stopped tool tree 33560
+ERROR: The process "17968" not found.
+stopped tool tree 17968
+port 5077 listening afterwards: no
+old link afterwards: GET /login 502
+
+== Run 3: the same over IPv6 loopback (--host ::1), fresh link, sign in with the same account, stop ==
+$ AIKINZ_USERS_DB=<test>/users.db .venv/Scripts/python.exe -u tools/share_quick_link.py --port 5077 --data-dir <test>/data --host ::1
+  Share this link: <link>
+ * Running on http://[::1]:5077
+link: https://behind-subcommittee-yorkshire-objects.trycloudflare.com
+public GET /login: 200 (after 21 tries)
+GET /login: 200
+sign in: OK, now at <link>/studio
+GET /api/v2/projects: 200 names: ["Smoke project"]
+console errors: 0 []
+stopped tool tree 13676
+ERROR: The process "22584" not found.
+stopped tool tree 22584
+port 5077 listening afterwards: no
+old link afterwards: GET /login 502
+
+== Run 4: unsupported host, AIKINZ_HOST=0.0.0.0 ==
+Cannot share on host '0.0.0.0': only a loopback address (127.0.0.1 or ::1) is supported, so the port check, the tunnel and the server use one address. Nothing was started.
+exit=2; cloudflared processes before=1 after=1
+
+== Run 5: port 5078 held on ::1 by a stand-in, the tool with --host ::1 --port 5078 ==
+Port 5078 is already in use, probably by an AI Kinz Studio that is still running. Stop it first (or use another --port). Nothing was started.
+exit=1; cloudflared processes before=1 after=1
+
+== Afterwards ==
+Real accounts file after (count, max id): (28, 28) smoketest present: 0
+Throwaway accounts file: [('smoketest',)]
+The owner's Studio: local GET /login 200

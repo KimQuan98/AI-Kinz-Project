@@ -1,0 +1,8 @@
+commit db0c76b; command: .venv/Scripts/python.exe -m pytest -rs -p no:cacheprovider tests/test_public_origin.py tests/test_share_quick_link.py tests/test_security.py tests/test_security_sweep.py tests/test_socket_origin.py tests/test_serving.py tests/test_v2_api.py tests/test_image_security.py tests/test_retired_ui.py
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 97%]
+........                                                                 [100%]
+296 passed in 54.91s
+exit=0
