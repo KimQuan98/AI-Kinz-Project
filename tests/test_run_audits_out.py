@@ -65,3 +65,21 @@ def test_out_outside_root(monkeypatch, capsys, stubbed, tmp_path):
     assert out.is_file()
     printed = json.loads(capsys.readouterr().out)
     assert Path(printed["out"]) == out.resolve()
+
+
+# S7-F4: a run whose manual GitHub check failed must not look complete.
+# At S7 (2026-12-16) a re-run hit GitHub's unauthenticated rate limit: all 26
+# repositories answered HTTP 403, each recorded as "error" in the JSON, yet the
+# run exited 0 and printed "manual_affecting": {}, which reads as a clean result.
+
+def test_manual_check_errors_fail_the_run(monkeypatch, capsys, stubbed):
+    venv, root = stubbed
+    monkeypatch.setattr(run_audits, "manual_github", lambda installed: {"checked": [
+        {"package": "alpha", "repository": "o/alpha", "error": "HTTP 403"},
+        {"package": "beta", "repository": "o/beta", "affecting": []},
+    ]})
+    out = Path("docs") / "audits" / "x.json"
+    assert run_main(monkeypatch, venv, out) != 0
+    assert (root / out).is_file()                     # the record is still written
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["manual_errors"] == {"alpha": "HTTP 403"}

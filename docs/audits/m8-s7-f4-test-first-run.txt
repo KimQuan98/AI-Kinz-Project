@@ -1,0 +1,47 @@
+..F                                                                      [100%]
+================================== FAILURES ===================================
+____________________ test_manual_check_errors_fail_the_run ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001E7FFFA02F0>
+capsys = <_pytest.capture.CaptureFixture object at 0x000001E7FFFA0230>
+stubbed = (WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-522/test_manual_check_errors_fail_0/audit-venv'), WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-522/test_manual_check_errors_fail_0/repo'))
+
+    def test_manual_check_errors_fail_the_run(monkeypatch, capsys, stubbed):
+        venv, root = stubbed
+        monkeypatch.setattr(run_audits, "manual_github", lambda installed: {"checked": [
+            {"package": "alpha", "repository": "o/alpha", "error": "HTTP 403"},
+            {"package": "beta", "repository": "o/beta", "affecting": []},
+        ]})
+        out = Path("docs") / "audits" / "x.json"
+>       assert run_main(monkeypatch, venv, out) != 0
+E       AssertionError: assert 0 != 0
+E        +  where 0 = run_main(<_pytest.monkeypatch.MonkeyPatch object at 0x000001E7FFFA02F0>, WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-522/test_manual_check_errors_fail_0/audit-venv'), WindowsPath('docs/audits/x.json'))
+
+C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tests\test_run_audits_out.py:82: AssertionError
+---------------------------- Captured stdout call -----------------------------
+{
+ "npm": {
+  "whole_tree": {},
+  "omit_dev": {}
+ },
+ "pip_audit": {
+  "installed": {
+   "pypi": null,
+   "osv": null
+  },
+  "requirements_ai": {
+   "pypi": null,
+   "osv": null
+  },
+  "asr_lock": {
+   "pypi": null,
+   "osv": null
+  }
+ },
+ "manual_affecting": {},
+ "out": "docs\\audits\\x.json"
+}
+=========================== short test summary info ===========================
+FAILED tests/test_run_audits_out.py::test_manual_check_errors_fail_the_run - ...
+1 failed, 2 passed in 0.82s
+exit=1

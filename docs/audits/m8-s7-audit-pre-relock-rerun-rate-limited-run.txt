@@ -1,0 +1,37 @@
+{
+ "npm": {
+  "whole_tree": {
+   "info": 0,
+   "low": 0,
+   "moderate": 0,
+   "high": 0,
+   "critical": 0,
+   "total": 0
+  },
+  "omit_dev": {
+   "info": 0,
+   "low": 0,
+   "moderate": 0,
+   "high": 0,
+   "critical": 0,
+   "total": 0
+  }
+ },
+ "pip_audit": {
+  "installed": {
+   "pypi": 30,
+   "osv": 30
+  },
+  "requirements_ai": {
+   "pypi": 0,
+   "osv": 0
+  },
+  "asr_lock": {
+   "pypi": 30,
+   "osv": 30
+  }
+ },
+ "manual_affecting": {},
+ "out": "docs\\audits\\m8-s7-audit-pre-relock-rerun.json"
+}
+exit=0 secs=128
