@@ -1,0 +1,41 @@
+# M8 S7-F3 final review correction, test first. Commit under test: 7598165 (application code as at ae88019)
+# .venv/Scripts/python.exe -m pytest tests/test_image_version_restore.py -v -p no:cacheprovider
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\.venv\Scripts\python.exe
+rootdir: C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 11 items
+
+tests/test_image_version_restore.py::test_a_removed_version_is_listed_and_restored PASSED [  9%]
+tests/test_image_version_restore.py::test_restore_refusals PASSED        [ 18%]
+tests/test_image_version_restore.py::test_media_restore_refuses_a_version PASSED [ 27%]
+tests/test_image_version_restore.py::test_original_restore_unchanged_and_needed_first PASSED [ 36%]
+tests/test_image_version_restore.py::test_removed_list_order_and_missing_files PASSED [ 45%]
+tests/test_image_version_restore.py::test_purged_version_is_not_restorable PASSED [ 54%]
+tests/test_image_version_restore.py::test_half_restored_state_is_recovered PASSED [ 63%]
+tests/test_image_version_restore.py::test_second_restore_is_refused PASSED [ 72%]
+tests/test_image_version_restore.py::test_restore_requires_original_and_version_in_the_same_project PASSED [ 81%]
+tests/test_image_version_restore.py::test_restore_requires_the_source_to_be_a_live_original PASSED [ 90%]
+tests/test_image_version_restore.py::test_restore_refused_while_the_project_is_removed FAILED [100%]
+
+================================== FAILURES ===================================
+______________ test_restore_refused_while_the_project_is_removed ______________
+
+setup = (<conftest.User object at 0x000001A0FA33FE30>, {'audio_channels': None, 'created_at': '2026-12-16T06:35:59.354628Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x000001A0FA37BAD0>)
+
+    def test_restore_refused_while_the_project_is_removed(setup):
+        u, orig, _, _ = setup
+        v1, _v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+        assert u.delete(f"/api/v2/projects/{orig['project_id']}", base_url=BASE).status_code == 200
+        # Added with the final S7-F3 review, before the fix: the list must not offer what the restore refuses.
+        r = u.get(f"/api/v2/media/{orig['id']}/versions", base_url=BASE)
+        offered = [x["id"] for x in (r.get_json() or {}).get("removed_versions") or []]
+>       assert v1["id"] not in offered, (r.status_code, offered)
+E       AssertionError: (200, ['88975d6846e6451a9532002dade5aa18'])
+E       assert '88975d6846e6451a9532002dade5aa18' not in ['88975d6846e6451a9532002dade5aa18']
+
+tests\test_image_version_restore.py:230: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_image_version_restore.py::test_restore_refused_while_the_project_is_removed
+======================== 1 failed, 10 passed in 5.85s =========================

@@ -224,6 +224,10 @@ def test_restore_refused_while_the_project_is_removed(setup):
     v1, _v2 = vers(u, orig)
     assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
     assert u.delete(f"/api/v2/projects/{orig['project_id']}", base_url=BASE).status_code == 200
+    # Added with the final S7-F3 review, before the fix: the list must not offer what the restore refuses.
+    r = u.get(f"/api/v2/media/{orig['id']}/versions", base_url=BASE)
+    offered = [x["id"] for x in (r.get_json() or {}).get("removed_versions") or []]
+    assert v1["id"] not in offered, (r.status_code, offered)
     before = rows(v1["id"])
     assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
     assert rows(v1["id"]) == before
