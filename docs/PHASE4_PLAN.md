@@ -1,6 +1,33 @@
 # Phase 4: AI Generator, preparation plan
 
-Revision 2, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`. This is a planning document only.
+Revision 3, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`. This is a planning document only.
+
+## Changes in revision 3
+
+This revision answers the independent review of revision 2 (`a8c2641`). It is a small revision, not a redesign. §12 maps each review item to the section that answers it.
+
+1. **Cloud idempotency (§4.5):** G0 must verify six specific guarantees from the official documentation: key retention, key scope and account isolation, concurrent requests, payload matching, behaviour while the original task is still processing, and whether a replay returns the original task id. A provider whose guarantees cannot all be verified is treated as supporting **neither** idempotency nor lookup.
+2. **Cost accounting (§5.5, §0):**
+   - four separate figures: estimated cost, the actual charge the provider reports, a cost calculated from the usage the provider reports, and uncertain exposure;
+   - an uncertain submission is never treated as a guaranteed estimate of the final charge;
+   - new generation is blocked when unresolved submissions could exceed the remaining allowance;
+   - the app never claims that its local cap guarantees what the provider will charge;
+   - the plan states that AI Kinz funds no generation and has no payment infrastructure, but owner-supplied keys still incur direct provider charges to the owner.
+3. **Permission revocation (§5.3):** authorisation is checked at submission, when the worker starts the job, and before output is committed. Queued and running jobs of a user whose permission is withdrawn are stopped. No queued job can bypass a permission change.
+4. **Worker output security (§4.4 item 3):** the parent process resolves and checks every output path, and guards against path traversal, symlink and junction escapes, unexpected file types, attempts to overwrite originals, and oversized or malformed results. The parent stays authoritative.
+5. **Exactly one owner (§5.3):**
+   - the database enforces it: a partial unique index, plus a trigger that blocks deleting the owner;
+   - `tools/set_role.py` has fixed rules: first-owner bootstrap only when no owner exists; ownership transfer only with the current owner's password; no self-promotion; no web assignment; no owner deletion or deactivation without a transfer first.
+6. **Enhancement labels (§2.2, §5.7):**
+   - F3a now covers traditional processing only ("Enhanced");
+   - AI upscaling becomes its own feature, F3d, labelled "AI-enhanced" with a disclosure;
+   - F3b stays "AI-restored" and F3c "AI-generated".
+   - Correction: revision 2 said Real-ESRGAN "exists as `upscale`". At `1b09627` the Image Studio `upscale` operation is Lanczos resizing, labelled "not AI", and Real-ESRGAN is used by `ai_deblur`, which is marked as a neural-network operation. Phase 3 operations and their labels are not changed by this plan.
+7. **Decisions recorded (§10):**
+   - P4-Q13: **No**. Existing Phase 3 model downloads keep their current permissions.
+   - P4-Q14: **Approved provisionally**.
+   - Explicit, configurable rate-limit defaults are now proposed in §5.4.
+8. **Decision record (§9):** D3, D4 and D6 are recorded as approved, following the review of `a8c2641`.
 
 ## Changes in revision 2
 
@@ -51,7 +78,8 @@ This revision answers the independent review of revision 1 (`282ede6`). §12 map
 - **Branches left as they are:** `m8/impl` `1b09627`, `m8/plan` `d785352`, `phase3/video-studio` `96352a0`.
 - **Owner's cost rule:** the project avoids spending money.
   - Every Phase 4 default is free for the owner: open models on the user's own computer, the FFmpeg engine, and cloud providers **only with a key the owner supplies for their own account** (§5.1).
-  - There is no owner-paid generation and no payment infrastructure (P4-Q2).
+  - There is no owner-paid generation and no payment infrastructure (P4-Q2). **AI Kinz funds no generation for anyone and takes no payments.**
+  - **Owner-supplied cloud keys still cost money.** A cloud request made with the owner's own API key is charged directly to the owner's provider account by the provider. AI Kinz only estimates and tracks; it cannot stop or reverse a provider charge (§5.5).
 - **Facts versus assumptions:**
   - Facts about this repository were read from the code at `1b09627` (§1).
   - Prices, licences and model sizes come from a web search on 2026-12-16. Most of those sources are third-party summaries that disagree with each other, so every such figure is marked *to verify*. G0 replaces each one with the official source (§3.3).
@@ -151,7 +179,8 @@ Engines: the free local engine first; cloud only with the owner's own key (§5.1
 |---|---|---|---|---|
 | F1 | Text to image | Generative | FLUX.1 [schnell] or FLUX.2 [klein] 4B; SDXL as an alternative | OpenAI image API, Stability, Google (G0 picks) |
 | F2 | Image to image | Generative | The same family, image-to-image mode | OpenAI image edit, Stability |
-| F3a | **Basic enhancement** | Not generative: deterministic processing, or upscaling that adds no new content. Output is labelled "enhanced", not "AI-generated" | Real-ESRGAN ×4 (exists as `upscale`); existing Image Studio operations | — |
+| F3a | **Basic enhancement** | Traditional processing only: brightness, contrast, levels, sharpening, and resizing by resampling. Nothing is invented. Labelled "Enhanced" | Existing Image Studio operations, e.g. `upscale` (Lanczos, already labelled "not AI") | — |
+| F3d | **AI upscaling** | A neural network enlarges the picture and may reconstruct plausible detail that was not in the original. Labelled **"AI-enhanced"**, with the disclosure "AI upscaling can add detail that was not in the original" | Real-ESRGAN ×4 or another model that passes G0 and §3.3 | — |
 | F3b | **Restoration** | Model-based reconstruction of damaged detail (old photos, faces). Labelled "AI-restored", because a model invents plausible detail | One face or photo restoration model with commercial-use rights (G0; CodeFormer is reported non-commercial and is excluded) | — |
 | F3c | **Generative editing** | New content inside a picture: remove an object or text, generative fill, extend the canvas. Labelled "AI-generated"; the content policy applies | LaMa for removal; the local image model's inpainting for fill | OpenAI edit, Stability inpaint/outpaint |
 | F4 | Text to video | Generative | Wan 2.2 TI2V-5B, if G0 shows it is practical on 16 GB (P4-Q10) | Kling, Google Veo, Runway (G0 picks) |
@@ -159,6 +188,17 @@ Engines: the free local engine first; cloud only with the owner's own key (§5.1
 | F5b | **AI image to video** | Generative: a model invents motion and new frames | Wan 2.2 TI2V-5B image mode; CogVideoX only if Wan fails G0 | Kling |
 | F6 | Workflows and integration | Open in Image Studio, add to timeline, use as background, variations, regenerate, history | — | — |
 | F7 | Extensibility | A new provider is one adapter plus one registry entry, plus a feature component if it adds a new kind of control | — | — |
+
+**Label classification for F3** (revision 3). The label follows what the processing can do, not which tool was used:
+
+| Processing | Feature | Label |
+|---|---|---|
+| Traditional brightness, contrast, levels, sharpening, resampling resize | F3a | Enhanced |
+| AI upscaling (a model may reconstruct detail) | F3d | AI-enhanced, with disclosure |
+| Photo and face restoration | F3b | AI-restored |
+| Generative fill, object or text removal, canvas extension | F3c | AI-generated |
+
+Phase 3 Image Studio operations keep their existing names and labels: `upscale` says "Lanczos, not AI", and `ai_deblur` (Real-ESRGAN) is marked as a neural-network operation. This plan does not change them. Adding Phase 4 metadata labels to Phase 3 operation outputs would be a separate, approved change.
 
 F5a and F5b are separate items in the UI, the capability report, the metadata and the tests. A motion-effect file never carries an AI-generated label or badge, and an AI video always does (§5.7). The capability id `ken_burns` stays the F5a id.
 
@@ -345,11 +385,17 @@ The adapter interface:
    - any resize, crop-to-model-size, format conversion or frame extraction is written to the job tmp folder;
    - originals are opened read-only, and the output path can never be an existing media path (the existing `storage.unique_path`).
    - Tests: before and after every feature, each input's SHA-256, size and modified time are unchanged; a test where preprocessing is forced to fail leaves the original unchanged; a test that tries to point the output at an original's path is refused.
-3. **Outputs, validated by the parent:**
-   - the worker may write only into its tmp folder, and only the files named in its result message are read;
-   - each output is checked with Pillow or FFmpeg (the existing `is_valid_output`), and must match the requested kind, dimensions (allowing the model's documented rounding), frame count and duration;
-   - each output is under a size cap;
-   - anything else in the folder is discarded.
+3. **Outputs, validated by the parent (revision 3: the parent is authoritative).** The worker's result message is a claim, not a fact. The parent trusts nothing in it until these checks pass, and any failure fails the job with nothing committed:
+   - **Result message:** read from the worker's stdout with a byte cap (64 KiB). It must be one JSON object matching a fixed schema: a known version, the job id, and at most N outputs (N from the registry per feature), each with a relative file name and a declared kind. Oversized, truncated, non-JSON, extra-field or wrong-job messages are rejected.
+   - **Names:** each name must be a plain relative file name. Absolute paths, drive letters, UNC paths, `..`, path separators, alternate data streams (`:`), reserved Windows device names, and trailing dots or spaces are refused.
+   - **Containment:** the parent joins the name to the job tmp folder, resolves it with `os.path.realpath`, and requires the result to be strictly inside the job tmp folder's resolved path (`os.path.commonpath`).
+   - **Symlinks and junctions:** the file must be a regular file. Symbolic links, junctions and other reparse points are refused (`os.lstat` and the reparse-point attribute), and so is a job tmp folder that itself became a link. A file with more than one hard link is refused.
+   - **Originals:** a resolved output that equals or lies inside any stored media path or the media library folder is refused. Outputs are never written in place: the parent copies the validated file to a fresh path from `storage.unique_path`, then records it.
+   - **Type:** the file is identified by its content (magic bytes, then Pillow or FFmpeg), never by its extension. It must be one of the types allowed for the feature (e.g. PNG or WebP for images, MP4/H.264 for video), and it must match the declared kind.
+   - **Content checks:** the existing `is_valid_output`, plus the requested dimensions (allowing the model's documented rounding), frame count and duration.
+   - **Size:** each file is under the per-feature size cap, and the total of all outputs is under the per-job cap. Sizes are checked with `os.lstat` before the file is opened, and again while it is copied.
+   - **Leftovers:** anything in the folder that is not named, or that fails a check, is discarded with the folder.
+   - **Tests:** a fake worker that claims `..\..\x.png`, an absolute path, a path to an original, a symlink and a junction pointing outside, a hard link to an original, a `.png` that is really an executable or text, a file over the cap, too many outputs, a 10 MiB result message, malformed JSON, and a result for another job id. Each is refused, and the original's hash, size and modified time stay unchanged.
 4. **Execution time:**
    - the lane time limit plus a per-feature limit from the registry;
    - a heartbeat at least every 30 s (the worker reports diffusion steps); no heartbeat for 120 s is treated as a hang.
@@ -389,11 +435,20 @@ prepared ──(send)──► sending ──(response with remote id)──► 
 4. **Recovery at start-up, for rows in `sending`:**
    - **The provider supports idempotency keys:** the same request is re-sent with the **same key**. The provider guarantees that this returns the original task and does not create or charge a second one. This is the only case where anything is re-sent, and it is never a new charge.
    - **The provider supports lookup by client id:** the provider is asked for the task with that id. If it is found, the row moves to `submitted` and normal polling continues. If the provider definitely reports that no such task exists, the row moves to `failed` ("not accepted by the provider").
-   - **Neither, or the provider gives no definite answer:** the row moves to **`uncertain`**. The job becomes `interrupted`, using the existing status (no change to the `jobs` CHECK), with the reason "The request may have reached <provider> and may have been charged. AI Kinz did not resend it." The UI shows an **Uncertain submissions** notice with the time, provider, prompt and estimated cost, and offers *Check your provider account* and *Generate again* (a new request with a new key, after a confirmation that names the possible double charge). **Nothing is ever resubmitted automatically.**
+   - **Neither, or the provider gives no definite answer:** the row moves to **`uncertain`**. The job becomes `interrupted`, using the existing status (no change to the `jobs` CHECK), with the reason "The request may have reached <provider> and may have been charged. AI Kinz did not resend it." The UI shows an **Uncertain submissions** notice with the time, provider, prompt, the estimate and the exposure bound (or "amount unknown", §5.5), and offers *Check your provider account* and *Generate again* (a new request with a new key, after a confirmation that names the possible double charge). **Nothing is ever resubmitted automatically.**
 5. **Recovery for `submitted` rows:** polling and fetching resume using the stored remote id. Nothing is re-sent.
 6. Cloud job types are `retry_safe=False`. A manual retry is a new journal row with a new key, after the same confirmation.
 
-Which providers support idempotency keys or lookup by client id is a G0 item, checked in the official API documentation. Kling is reported to accept a client-supplied task id, and the OpenAI image API is synchronous. Until a provider's support is confirmed, its adapter is treated as supporting **neither**.
+**G0 verification of idempotency and lookup (revision 3).** For each provider, G0 checks the official API documentation, and where it is silent asks the provider in writing. These items are recorded with source URL and date:
+
+1. **Retention:** how long the provider remembers an idempotency key or client task id. The recovery window must be longer than the app's realistic downtime; otherwise rows older than the retention period become `uncertain`.
+2. **Scope and account isolation:** whether keys are scoped to the API key, the account, the organisation or the project, and that another account's key can neither collide with ours nor reveal our task.
+3. **Concurrency:** what happens when two requests with the same key arrive at the same time. Exactly one task must be created and charged.
+4. **Payload matching:** whether a replay with the same key but a different body is rejected, ignored or treated as a new request. The adapter always replays the byte-identical stored request.
+5. **Original still processing:** what a replay or lookup returns while the first task is still running, and that it does not start a second task.
+6. **Original task id:** whether a replay returns the original task id, so polling and fetching continue on the original task.
+
+A provider counts as supporting **idempotency** only if items 1–6 are all confirmed. It counts as supporting **lookup by client id** only if retention, scope and the still-processing behaviour are confirmed, and if a lookup can tell "not found" apart from "not yet visible". **If any required guarantee cannot be verified, the provider is treated as supporting neither**, and every crash in `sending` becomes `uncertain`. Kling is reported to accept a client-supplied task id, and the OpenAI image API is synchronous. Both are unverified, so both are "neither" until G0. The fake-provider suite (§7) covers each of the six behaviours, including the bad answers.
 
 ### 4.6 Data model (migration 0009 and a users-database change; at implementation only, each needs approval then)
 
@@ -401,20 +456,25 @@ Which providers support idempotency keys or lookup by client id is a G0 item, ch
   - `id`, `owner_user_id`, `project_id`, `job_id`, `output_media_id`;
   - `feature` (F1 … F5b), `provider_id`, `model_id`, `model_revision`;
   - `prompt`, `negative_prompt`, `params_json`, `seed`;
-  - `label` (`ai_generated` | `ai_restored` | `enhanced` | `motion_effect`);
+  - `label` (`ai_generated` | `ai_restored` | `ai_enhanced` | `enhanced` | `motion_effect`);
   - `created_at`.
 - **`generation_submissions`** (the journal):
   - `id`, `owner_user_id`, `job_id`, `provider_id`;
   - `idem_key`, `fingerprint`;
   - `state` (`prepared` | `sending` | `submitted` | `uncertain` | `completed` | `failed` | `cancelled`);
   - `remote_id`;
-  - `estimated_cost`, `estimated_currency`, `actual_cost`, `actual_currency`, `actual_source` (`provider_response` | `none`);
+  - `estimated_cost`, `estimated_currency`;
+  - `exposure_bound` (the largest charge the request could incur at the recorded price list, or empty when it cannot be bounded, §5.5);
+  - `reported_cost` (a charge the provider states directly), `usage_json` and `calculated_cost` (provider-reported usage × the recorded price list), `cost_currency`;
+  - `resolution` (`open` | `provider_confirmed` | `owner_confirmed_charged` | `owner_confirmed_not_charged`), and the owner-entered charge if one was given;
   - `created_at`, `updated_at`.
 - Both use per-owner composite keys like every table.
 - **Users database** (`aikinz_users.db`, P4-Q4):
   - a `role` column (`owner` | `trusted` | `standard`, default `standard`);
   - a `local_generation` flag (default 0);
-  - both added with `ALTER TABLE … ADD COLUMN`, without a table rebuild.
+  - both added with `ALTER TABLE … ADD COLUMN`, without a table rebuild;
+  - a partial unique index `one_owner ON users(role) WHERE role = 'owner'`, and a `BEFORE DELETE` trigger that aborts deleting the owner row (§5.3);
+  - a `role_changes` audit table: who, whom, old role, new role, how (tool or web), and when.
 
 ### 4.7 Frontend and workflow
 
@@ -430,7 +490,7 @@ Which providers support idempotency keys or lookup by client id is a G0 item, ch
 - **Running:** the existing progress events, Cancel, and the Queue page.
 - **Results:** Open in Image Studio, Add to timeline, Use as background, Variations, Regenerate, Download, Delete; the label badge (§5.7).
 - **History** tab.
-- **Cleanup** (F3a/F3b/F3c) lives inside the Image Studio as versions, with its own tool panel: a brush for removal and fill.
+- **Cleanup** (F3a/F3b/F3c/F3d) lives inside the Image Studio as versions, with its own tool panel: a brush for removal and fill.
 - **Settings:**
   - API keys (owner only, §5.1);
   - Users and permissions (owner only, §5.3);
@@ -481,7 +541,8 @@ New `AIKINZ_*` variables in `studio_api/config.py`, with safe defaults:
 - `AIKINZ_GEN_DISK_RESERVE_GB` = 20;
 - `AIKINZ_GPU_MAX_RUNTIME_S`;
 - `AIKINZ_REMOTE_CONCURRENCY` = 2;
-- `AIKINZ_REMOTE_MAX_RUNTIME_S`.
+- `AIKINZ_REMOTE_MAX_RUNTIME_S`;
+- the queue and rate-limit variables listed in §5.4.
 
 Keys are never read from environment variables (one storage path only).
 
@@ -494,12 +555,50 @@ Keys are never read from environment variables (one storage path only).
 
 The first owner is set **outside the web app**, with a command-line tool run by the operator (`tools/set_role.py`). No web route can make anyone owner. Only the owner can change trusted and standard roles. A user can never change their own role.
 
+**Exactly one owner (revision 3).**
+- **In the database:**
+  - the partial unique index `one_owner` makes a second owner row impossible, whatever code path tries;
+  - the `BEFORE DELETE` trigger refuses deleting the owner row;
+  - every role write runs in one `BEGIN IMMEDIATE` transaction, so two tool runs cannot interleave.
+- **`tools/set_role.py`, the only way to assign or move ownership:**
+  - **Bootstrap:** `--bootstrap-owner <username>` works only while no owner exists. Once one exists it refuses, so it cannot create a second owner or replace the current one.
+  - **Transfer:** `--transfer-owner <username>` needs the **current owner's username and password**, typed at the prompt and checked against the stored hash. In one transaction the old owner becomes `trusted` and the target becomes `owner`. The target must be an existing account.
+  - **Transfer is refused while the current owner has unresolved cloud submissions** (`sending`, `submitted` or `uncertain`, §4.5), or running cloud jobs, so paid work never changes hands half-way. Cloud keys stay with the Windows account, and the tool reminds the operator to replace or remove them.
+  - **No self-promotion:** the tool and the web app never let an account raise its own role. A transfer always names a different target account.
+  - Trusted and standard changes are also possible in the tool, but only with the current owner's password.
+  - Every change is written to `role_changes`.
+- **In the web app:**
+  - no route sets or clears `owner`;
+  - the owner's Users page changes only `trusted` ↔ `standard` and the `local_generation` flag;
+  - the owner cannot demote themselves on the web.
+- **Owner deletion and deactivation.** At `1b09627` there is no account deletion or deactivation feature (`auth.py` has login, register, logout and forgot password only). If one is added later:
+  - the owner account can be neither deleted nor deactivated until ownership has been transferred (the trigger and the feature's own check);
+  - a deactivated trusted user is treated as a revoked user (below).
+- **Lost owner password:** the existing forgot-password flow applies. If the owner account cannot be recovered that way, `--recover-owner <username>` runs only with the server stopped (the instance lock is free) and an explicit `--i-am-the-operator` confirmation. It does a transfer in one transaction and records it as `how = recovery`.
+- **The honest limit:** anyone who can write `aikinz_users.db` as the owner's Windows account can change roles directly, just as they can read keys (§5.1, A5). The database constraints stop mistakes and application bugs; they do not stop the operator.
+- **Tests:** a second-owner insert is refused by the index; owner delete is refused by the trigger; bootstrap is refused once an owner exists; transfer with a wrong password is refused; transfer with unresolved cloud submissions is refused; self-promotion through the tool and every web route is refused; concurrent tool runs cannot produce two owners or none.
+
+**Permission checks at three points (revision 3).** Permission is never taken from the job row or the session. It is read fresh from `aikinz_users.db` at each point:
+1. **At submission:** by the route, before the job and the journal row are created (403).
+2. **When the worker starts the job:** after `claim_next` and before any preprocessing, model load, GPU work or network call. If permission is gone, the job ends as `cancelled` with the reason "Permission for this feature was withdrawn before it started". No paid request is sent and no GPU work is done.
+3. **Before output is committed:** after validation and before the media row, the `generations` row and the move into the library. If permission is gone, the output is discarded and the job ends as `cancelled` with the same kind of reason. For a cloud job whose request was already sent, the journal row keeps its cost record, so any charge stays visible to the owner.
+
+**When the owner withdraws permission** (a trusted user loses `local_generation`, or is set to `standard`):
+- in the same request, every **queued** generation job of that user is cancelled;
+- every **running** GPU job of that user is cancelled through the existing cancel path (`procs.kill_job`), which frees the GPU;
+- check 2 catches any job claimed between the change and the sweep, and check 3 catches any job that finishes in that moment, so no queued or running job can complete under the old permission;
+- the user sees a plain reason on each job.
+
+Cloud is owner-only, so no other user ever has a cloud job to revoke. An ownership transfer is refused while cloud work is unresolved (above).
+
+**Tests:** permission withdrawn while queued (cancelled at the sweep, or at check 2 if the sweep is bypassed); withdrawn while running (process killed, no output committed); withdrawn between the end of the worker and the commit (output discarded); role restored before the job starts (the job runs normally).
+
 | Action | Owner | Trusted | Standard |
 |---|---|---|---|
 | Use Phase 1–3 features (unchanged) | ✔ | ✔ | ✔ |
 | F5a motion effects (FFmpeg, CPU) | ✔ | ✔ | ✔ (normal job limits) |
 | F3a basic enhancement (existing Image Studio) | ✔ | ✔ | ✔ (unchanged) |
-| Local generation F1, F2, F3b, F3c, F4, F5b (GPU) | ✔ | only with `local_generation=1`, set by the owner | ✘ |
+| Local generation F1, F2, F3b, F3c, F3d, F4, F5b (GPU) | ✔ | only with `local_generation=1`, set by the owner | ✘ |
 | Cloud generation | ✔ | ✘ | ✘ |
 | Save, test or remove API keys; set spending caps | ✔ | ✘ | ✘ |
 | Install or remove **generation** models | ✔ | ✘ | ✘ |
@@ -510,7 +609,7 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 - the browser only hides controls;
 - tests cover every cell of the table, for every route, plus attempts to change one's own role.
 
-**Existing model downloads.** Today any signed-in user can download the existing small models (YuNet, Silero, Whisper). Making *those* owner-only would change accepted Phase 3 behaviour, so it is asked separately (P4-Q13). Generation bundles are owner-only from the start.
+**Existing model downloads (P4-Q13: decided No).** Today any signed-in user can download the existing small models (YuNet, Silero, Whisper). **That stays exactly as it is.** Phase 3 permissions and behaviour are not changed. Only the new Phase 4 generation model installations are owner-only. A test asserts that a standard user can still start an allow-listed Phase 3 download, and cannot install a generation bundle.
 
 ### 5.4 Generation-specific limits and storage protection
 
@@ -518,9 +617,24 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - per user: 1 running and 5 waiting GPU jobs;
   - owner only: 2 running and 10 waiting remote jobs;
   - the GPU lane takes jobs fairly between users, as `claim_next` already does.
-- **Rate limits:**
-  - per user: a maximum number of generation requests per minute and per day, set by role and configurable;
-  - refused with 429 and a plain message.
+  - These are the **provisionally approved starting defaults** (P4-Q14), not permanent limits: one global GPU worker; per user, at most 1 running and 5 waiting GPU jobs; remote concurrency 2, configurable from 1 to 8; for the owner, at most 2 running and 10 waiting remote jobs. All are configurable (`AIKINZ_GEN_GPU_WAITING_PER_USER` = 5, `AIKINZ_GEN_REMOTE_WAITING` = 10; the running limits follow the lane thread counts).
+- **Rate limits (revision 3: explicit, configurable defaults, proposed for review before implementation):**
+
+  | Variable | Default | Applies to |
+  |---|---|---|
+  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_TRUSTED` | 4 | trusted users, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_TRUSTED` | 100 | trusted users, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_MIN_OWNER` | 10 | owner, local generation requests |
+  | `AIKINZ_GEN_RATE_LOCAL_PER_DAY_OWNER` | 500 | owner, local generation requests |
+  | `AIKINZ_GEN_RATE_CLOUD_PER_MIN_OWNER` | 4 | owner, cloud submissions |
+  | `AIKINZ_GEN_RATE_CLOUD_PER_DAY_OWNER` | 50 | owner, cloud submissions (spending caps apply as well, §5.5) |
+  | `AIKINZ_GEN_RATE_MOTION_PER_MIN` | 6 | every user, F5a motion effects (CPU) |
+
+  - Standard users have no generation access, so they have no generation rate.
+  - Windows are sliding (per minute: the last 60 s; per day: the last 24 h), counted from `generations` and journal rows per owner, so a restart does not reset them.
+  - A request over a limit is refused with 429, a plain message and the time until the next allowed request.
+  - Values are clamped to 0 (off) … 1000, and a value outside the range falls back to the default with a log line.
+  - The numbers are starting proposals for review. G0 measurements may change the GPU ones.
 - **Storage protection:**
   - before every job, and again before the output is moved, free space must be at least the expected output size plus `AIKINZ_GEN_DISK_RESERVE_GB`;
   - a per-user quota for generated media (configurable, owner unlimited by default);
@@ -529,16 +643,46 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - the Model Center shows disk use per bundle and offers Remove.
 - **Abuse:** standard users have no GPU or cloud access at all (§5.3). Trusted users' GPU use is bounded by the limits above.
 
-### 5.5 Estimated cost versus actual provider charges
+### 5.5 Cost accounting and spending protection (revised in revision 3)
 
-- **Estimated cost:** from the registry's cost function, using the official price list recorded in G0 with its date.
-  - It is always labelled **"estimated"** and stored as `estimated_cost`.
-  - It is shown before submit and is used for the confirmation threshold and for checking spending caps *before* a request.
-- **Actual charge:** recorded only when the provider's own response reports it (for example token usage that maps to a published price, or units deducted).
-  - It is stored as `actual_cost` with `actual_source='provider_response'`.
-  - When a provider reports nothing, `actual_cost` stays empty, and the UI says "actual charge: see your provider account". It never presents an estimate as a charge.
-- **Spending caps** (owner, per provider and per month) count the actual charge where known and the estimate otherwise, and say which. An **uncertain submission** (§4.5) counts at its estimate until it is resolved.
-- The provider's bill is always the real figure. The Settings page says so.
+**Who pays.** AI Kinz funds no generation and has no payment or billing infrastructure (P4-Q2). A cloud request made with the owner's own API key is charged **by the provider, directly to the owner's provider account**. AI Kinz can estimate, record and refuse to send. It cannot cap, stop or reverse what the provider charges.
+
+**Four different figures, never merged:**
+
+| Figure | Where it comes from | Stored as | Shown as |
+|---|---|---|---|
+| **Estimated cost** | The registry's cost function × the official price list recorded in G0 (with its date), for the validated parameters | `estimated_cost` | "Estimated: about …" |
+| **Provider-reported charge** | A charge amount the provider states directly in its response or billing API | `reported_cost` | "Charged (reported by <provider>): …" |
+| **Calculated cost** | Usage the provider reports (tokens, seconds, units deducted) × the recorded price list | `usage_json`, `calculated_cost` | "Calculated from reported usage: … (your provider's bill may differ)" |
+| **Uncertain exposure** | A submission whose outcome is unknown (`sending` after a crash, or `uncertain`, §4.5) | `exposure_bound`, `resolution = open` | "Unknown: may have been charged, up to … / amount unknown" |
+
+- An estimate is never shown as a charge, and a calculated cost is never shown as the provider's bill.
+- When the provider reports neither a charge nor usage, the UI says "Actual charge: see your provider account".
+
+**Uncertain submissions are not estimates.** The final charge of an uncertain submission is unknown. It may be zero, the estimate, more than the estimate (for example retries on the provider's side, or a longer output), or more than one charge.
+- **The app never treats the estimate as a guaranteed figure for it.** For spending protection it counts the **exposure bound**: the largest charge the validated request could incur at the recorded prices (e.g. maximum duration × the highest applicable per-second rate).
+- If no bound can be computed from the official pricing, the exposure is **unbounded**.
+
+**Spending protection** (owner settings: a cap per provider per month, plus an optional overall cap):
+- **Committed spend** = reported charges, plus calculated costs where there is no reported charge, plus estimates for completed requests with neither, plus owner-entered charges for resolved submissions, plus the **exposure bound of every unresolved submission** (`prepared` after send, `sending`, `submitted`, `uncertain`).
+- **Before every cloud submission:** committed spend + this request's exposure bound must be within the remaining allowance. Otherwise the request is refused with a plain message: "Unresolved requests could already use your remaining allowance. Check them in Uncertain submissions."
+- **While any unresolved submission for a provider is unbounded,** no new submission to that provider is allowed until the owner resolves it.
+- **Resolving:** the owner checks the provider account and marks each uncertain submission "charged" (optionally entering the amount) or "not charged". A row becomes `provider_confirmed` automatically when a later lookup or poll confirms it.
+- A request whose estimate exceeds the confirmation threshold still needs an explicit confirmation, as before.
+
+**What the app never claims.**
+- The local cap is a **safeguard against starting new requests**. It does not guarantee that the provider will not charge more.
+- Charges can exceed it because of uncertain submissions, provider-side pricing changes, rounding, retries on the provider's side, or use of the same key outside AI Kinz.
+- The Settings page, the cap dialog and the confirmation say this in plain words: "AI Kinz stops sending requests at your cap. Your provider bills you directly and may charge more. Set a limit in your provider account as well."
+- The provider's bill is always the real figure.
+
+**Tests:**
+- each figure is stored and shown separately;
+- an uncertain submission counts at its bound, not its estimate;
+- an unbounded uncertain submission blocks the next submission to that provider;
+- a refusal when the exposure would exceed the allowance;
+- resolution updates committed spend;
+- the "does not guarantee" text is present.
 
 ### 5.6 Protecting the existing backend
 
@@ -563,19 +707,20 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - not switchable by standard or trusted users.
   - Tests: a fixed prompt set that must be refused, one that must be allowed, and classifier checks on fixture images.
 - **Labels:**
-  - every output gets metadata (a PNG text chunk, or an MP4 tag) and a UI badge for its label: `AI-generated` (F1, F2, F3c, F4, F5b), `AI-restored` (F3b), `Enhanced` (F3a) or `Motion effect` (F5a, no AI label);
-  - the label is also stored in `generations.label`;
+  - every output gets metadata (a PNG text chunk, or an MP4 tag) and a UI badge for its label: `AI-generated` (F1, F2, F3c, F4, F5b), `AI-restored` (F3b), `AI-enhanced` (F3d, with the disclosure that detail may have been added), `Enhanced` (F3a, traditional processing only) or `Motion effect` (F5a, no AI label);
+  - the label is also stored in `generations.label`; the badge, the metadata and the stored label must always agree (a test checks all three for every feature);
+  - no AI-model output is ever labelled `Enhanced` or `Motion effect`;
   - C2PA is evaluated separately.
 
 ## 6. Risks (unresolved) and assumptions
 
-| # | Risk | Status after revision 2 |
+| # | Risk | Status after revision 3 |
 |---|---|---|
 | X1 | PyTorch on Blackwell (sm_120) under Windows | Open: G0 |
 | X2 | Video models may be too slow or too large for 16 GB | Open: G0, P4-Q10 |
 | X3 | Licence misreading | Reduced by §3.3; open until G0 records exist |
 | X4 | Provider model churn | Reduced: model ids in the registry; open |
-| X5 | Double charges after a crash | Reduced by the journal (§4.5); **residual**: providers with neither idempotency nor lookup leave uncertain submissions the owner must check by hand |
+| X5 | Double charges after a crash | Reduced by the journal (§4.5) and the six-point G0 verification; **residual**: providers that are not fully verified leave uncertain submissions the owner must check by hand, and those block further spending (§5.5) |
 | X6 | Key leakage | Reduced: redaction and the planted-key test; **residual**: any process running as the owner's Windows account can read the key (§5.1) |
 | X7 | Strangers using GPU or cloud over the public link | Reduced: roles (§5.3), standard users have no access |
 | X8 | Disk exhaustion by bundles or outputs | Reduced: §5.4 safeguards |
@@ -585,6 +730,11 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 | X12 | Provider idempotency or lookup support differs from what is reported | Open: G0; treated as "neither" until confirmed |
 | X13 | A safety classifier adds a model and false refusals | Open: G0 |
 | X14 | Owner-only cloud may feel limiting if the app is shared | Accepted for now (P4-Q3) |
+| X15 | Provider charges exceed the local cap (uncertain submissions, price changes, use of the key outside AI Kinz) | **Residual, by nature**: the cap only stops new requests (§5.5); the owner is told to set a limit in the provider account too |
+| X16 | Exposure bounds cannot be computed for some providers, so one uncertain submission blocks that provider until resolved | Accepted: safer than guessing; open until G0 shows each provider's pricing |
+| X17 | Owner lockout (lost password and no recovery), or a mistaken transfer | Reduced: forgot-password flow, the offline recovery mode, the `role_changes` audit (§5.3); residual: needs the operator at the computer |
+| X18 | Worker output escapes or a disguised file type | Reduced: parent-side containment, link, type and size checks with hostile-worker tests (§4.4 item 3) |
+| X19 | Mislabelling AI upscaling as plain enhancement | Reduced: F3d is a separate feature labelled AI-enhanced (§2.2, §5.7); Phase 3 operations unchanged |
 
 **Assumptions:**
 - **A1.** The Studio stays a local Flask server with a browser UI during Phase 4.
@@ -593,6 +743,9 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 - **A4.** Public registration (Option B) stays on, so the role model is needed.
 - **A5.** The server runs under the owner's own Windows account. A service account would change §5.1.
 - **A6.** The only Phase 3 shared-code changes are those in §5.6.
+- **A7.** At `1b09627` there is no account deletion or deactivation feature. §5.3 covers how one must behave if it is ever added.
+- **A8.** The owner is also the operator of the computer, so offline owner recovery (§5.3) is in the right hands.
+- **A9.** Provider documentation can answer the six idempotency questions, or the provider will answer them in writing. Where neither happens, the provider is "neither" (§4.5).
 
 ## 7. Testing strategy and release gates
 
@@ -608,10 +761,11 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - proof that no code path re-sends without the same idempotency key;
   - the uncertain UI and the manual "generate again" confirmation.
 - **Keys:** owner-only routes; the planted-key search; *Test* never calls a generation endpoint without confirmation; the Credential Manager round trip (Windows-only test).
-- **Permissions:** every cell of the §5.3 table, for every route; self-promotion refused; the role is read fresh for every request.
-- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original).
-- **Limits:** queue, rate, quota and disk-reserve refusals.
-- **Costs:** estimate versus actual recording; caps using actual-else-estimate; uncertain submissions counted.
+- **Idempotency (revision 3):** the fake provider simulates each of the six §4.5 behaviours, both the good answer and the bad one: an expired key, a key seen from another account, concurrent duplicates, a replay with a changed body, a replay while the task is still processing, and a replay that returns a new task id. An adapter marked "neither" never replays.
+- **Permissions:** every cell of the §5.3 table, for every route; self-promotion refused; the role is read fresh for every request; the three check points and the revocation cases of §5.3; the exactly-one-owner tests of §5.3; a standard user can still start a Phase 3 model download (P4-Q13).
+- **Worker contract:** the §4.4 items, including original-media integrity (hash, size and modified time before and after, the forced-failure case, and an output path that points at an original), and the hostile-worker output tests of §4.4 item 3.
+- **Limits:** queue, rate (each §5.4 default, sliding windows, surviving a restart), quota and disk-reserve refusals.
+- **Costs:** the §5.5 tests: four separate figures; uncertain submissions at their bound; unbounded exposure blocks; the allowance refusal; resolution; the "does not guarantee" wording.
 - **Labels and policy:** metadata present per label; motion effects never AI-labelled; prompt and output policy fixtures.
 - **Browser suites (new ports):** each feature component with the fake provider; into the Image Studio and the timeline; owner settings; keyboard and axe.
 - **Release gate for every stage:**
@@ -628,21 +782,23 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 | **G1** Foundation | Lane table and claiming (test-first); registry and validation; journal and generations tables; users-database roles and the role tool; permissions; F5a motion effects in its own panel; capability ids per §5.6; content policy document; security sweep rows | G0, authorisation | §4.3 tests; Phase 3 regression green; F5a end to end; roles enforced |
 | **G2** Owner cloud keys and cloud adapters | Credential Manager keys (owner only); Test key; OpenAI image adapter; Kling adapter; journal recovery; cost estimates versus actuals; caps | G1 | Fake-provider suite; journal crash tests; planted-key test; opt-in real calls under a cap |
 | **G3** Local images | Generation runtime and lock; owner-only bundles; worker contract; F1, F2; content filter; labels | G0, G1 | G0 speed and VRAM gates; worker-contract tests; originals intact |
-| **G4** Enhancement, restoration, generative editing | F3a in the existing tools; F3b restoration; F3c removal and fill as Image Studio versions | G3 | Labels correct per kind; versions and undo |
+| **G4** Enhancement, restoration, generative editing | F3a in the existing tools; F3d AI upscaling; F3b restoration; F3c removal and fill as Image Studio versions | G3 | Labels correct per kind; versions and undo |
 | **G5** Video | F4 and F5b local (if practical) and Kling | G3, P4-Q10 | Gates met, or honestly labelled unavailable |
 | **G6** Workflows | Variations, regenerate, history, background, AI Assistant hooks | G2–G5 | Browser suites |
 | **G7** Closeout | Checklist proven row by row, audits, full regression | All | Independent review and acceptance |
 
 ## 9. Decision record
 
-| # | Decision | Status after review of 282ede6 |
+| # | Decision | Status after review of a8c2641 |
 |---|---|---|
 | D1 | New module `studio_api/generation/`; `generator.py` reference only | **Approved** |
-| D2 | Free local generation first; cloud only through the owner's own key at first | **Approved conditionally** (free local first; cloud via users' own keys, owner-only initially per P4-Q3) |
-| D3 | Registry holds capabilities, availability, model choice and parameter validation; feature-specific UI components | **Approved with UI separation**; revised in §4.2 |
-| D4 | Lane table with explicit per-lane claiming; GPU exactly 1; remote configurable; Phase 3 behaviour preserved; isolation tests | **Revision required → revised in §4.3**, awaiting review |
+| D2 | Free local generation first; cloud only through the owner's own key at first. AI Kinz funds no generation; owner keys incur direct provider charges (§0, §5.5) | **Approved conditionally** (unchanged) |
+| D3 | Registry holds capabilities, availability, model choice and parameter validation; feature-specific UI components | **Approved** (provider/UI separation accepted, §4.2) |
+| D4 | Lane table with explicit per-lane claiming; GPU exactly 1; remote configurable 1–8; Phase 3 behaviour preserved; isolation tests | **Approved** (lane-specific claiming accepted, §4.3) |
 | D5 | Isolated, hash-locked local runtime; the core never imports torch | **Approved** |
-| D6 | Owner-only cloud keys in Credential Manager via ctypes; Windows-account boundary documented; DPAPI evaluated | **Revision required → revised in §5.1**, awaiting review |
+| D6 | Owner-only cloud keys in Credential Manager via ctypes; Windows-account boundary documented; DPAPI evaluated | **Approved** (owner-only credentials accepted, §5.1); ctypes still subject to G1 security verification (P4-Q5) |
+
+Approval of a design decision does not authorise implementation or G0 (§0).
 
 ## 10. Questions: responses and status
 
@@ -660,12 +816,14 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 | P4-Q10 | Local video wanted? | Investigate, subject to practical performance | §2.2, §8 G5 |
 | P4-Q11 | AI metadata and badges; C2PA? | Approved; C2PA separately | §5.7 |
 | P4-Q12 | Implementation branch | `phase4/impl` from the formally accepted M8 implementation head | §0 |
-| **P4-Q13** (new) | Should the **existing** model downloads (YuNet, Silero, Whisper) also become owner-only? That changes accepted Phase 3 behaviour | Open; proposal: yes, as its own small approved change in G1 | §5.3 |
-| **P4-Q14** (new) | Default remote concurrency (2) and per-user generation limits (§5.4): acceptable starting values? | Open | §4.3, §5.4 |
+| P4-Q13 | Should the **existing** model downloads (YuNet, Silero, Whisper) also become owner-only? | **No (final).** Existing Phase 3 permissions are preserved. Only new Phase 4 generation model installations are owner-only. Accepted Phase 3 behaviour is not changed | §5.3, §7 |
+| P4-Q14 | Starting limits | **Approved provisionally (final):** GPU one global running worker, per user at most 1 running and 5 waiting; remote concurrency 2, configurable 1–8; owner at most 2 running and 10 waiting remote jobs. Starting defaults, not permanent limits. Explicit configurable rate-limit defaults are to be defined before implementation: proposed in §5.4 for review | §4.3, §5.4 |
+
+All fourteen questions now have a review response. The rate-limit defaults proposed in §5.4 still need review.
 
 ## 11. Confirmation
 
-Revision 2 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded and no G0 experiment was run. No Phase 3 or M8 branch was modified, merged or rebased.
+Revision 3 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded and no G0 experiment was run. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
 
 ## 12. Review item → section map
 
@@ -685,3 +843,11 @@ Revision 2 changes only this document on `phase4/plan`. No application code was 
 | 2.8 worker validation and termination | §4.4 |
 | 2.9 FFmpeg effects versus AI video | §2.2 (F5a/F5b), §5.7 |
 | 2.10 Test key not assumed free | §5.1 |
+| **Review of a8c2641** | |
+| 1 Cloud idempotency guarantees | §4.5 (G0 verification), §7, X5, A9 |
+| 2 Cost accounting and spending protection | §0, §5.5, §4.6, X15, X16 |
+| 3 Permission revocation | §5.3 (three check points, revocation), §7 |
+| 4 Worker output security | §4.4 item 3, §7, X18 |
+| 5 Exactly one owner | §4.6, §5.3, §7, X17, A7, A8 |
+| 6 F3a classification | §2.2 (F3a, F3d, classification table), §5.7, X19 |
+| 7 P4-Q13, P4-Q14 | §10, §5.3, §5.4 |
