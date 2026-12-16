@@ -439,7 +439,9 @@ def delete_media(mid):
 def restore_media(mid):
     owner = current_owner_id()
     m = _removed_media_row(mid, owner)
-    if not m:
+    # M8 S7-F3: a version is restored with its version row (POST /api/v2/versions/<id>/restore); restoring
+    # only its media left it half restored.
+    if not m or m["role"] == "version":
         return err("Media not found.", 404)
     try:
         path = storage.resolve_media(m["storage_relpath"], owner, m["project_id"])

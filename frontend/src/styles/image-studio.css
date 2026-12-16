@@ -46,6 +46,8 @@
 /* Room for the 4 px focus ring inside the scrolling strip (M8 S6, K4). */
 .versions-row .versions { flex: 1; min-width: 0; padding: 4px 4px 6px; }
 .versions-hint { flex: none; max-width: 230px; text-align: right; }
+/* M8 S7-F3: "Removed versions" under the strip, laid out across the stage foot */
+.removed-versions .removed-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .version-chip.vbtn { background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink-3); font: inherit; font-size: 11px; }
 .version-chip.vbtn .vthumb { border-color: var(--line); transition: border-color .15s; }
 .version-chip.vbtn:hover .vthumb { border-color: var(--line-strong); }

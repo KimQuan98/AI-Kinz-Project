@@ -218,9 +218,15 @@ export interface ExportMedia extends Media {
   parent_media_id: string
 }
 
+/** M8 S7-F3: a version removed from the project whose file is kept; it can be restored. */
+export interface RemovedVersion extends ImageVersion {
+  removed_at: string
+}
+
 export interface VersionsResponse {
   original: Media
   versions: ImageVersion[]
+  removed_versions: RemovedVersion[]
   exports: ExportMedia[]
   jobs: Job[]
 }

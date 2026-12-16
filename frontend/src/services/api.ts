@@ -3,7 +3,7 @@
 // carry the CSRF token in a header.
 import type {
   Activity, CapabilityReport, EditPlan, ExportOptions, ImageAnalysis, Job, Me, Media, MediaUsage, ModelStatus, Operation, Project, ProjectKind,
-  RemovedMedia, Settings,
+  ImageVersion, RemovedMedia, Settings,
   VersionsResponse,
 } from '../types/api'
 import type {
@@ -262,6 +262,7 @@ export const api = {
   renameVersion: (id: string, label: string) =>
     request<{ ok: true; label: string }>('PATCH', `/api/v2/versions/${id}`, { label }),
   deleteVersion: (id: string) => request<{ ok: true }>('DELETE', `/api/v2/versions/${id}`),
+  restoreVersion: (id: string) => request<{ version: ImageVersion }>('POST', `/api/v2/versions/${id}/restore`),
   exportImage: (mediaId: string, opts: ExportOptions) =>
     request<{ job: Job }>('POST', `/api/v2/media/${mediaId}/export`, opts),
   recommendPlan: (mediaId: string) =>

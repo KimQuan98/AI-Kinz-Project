@@ -11,6 +11,7 @@ validated, CSRF + Origin checked on every state-changing request.
   GET  /api/v2/media/<id>/versions       (the original + its versions, exports and jobs)
   PATCH  /api/v2/versions/<vid>          (rename)
   DELETE /api/v2/versions/<vid>          (remove from project; file kept on disk)
+  POST /api/v2/versions/<vid>/restore    (bring one removed version back; M8 S7-F3)
   POST /api/v2/media/<id>/export         (image.export job, 202)
   GET  /api/v2/models                    POST /api/v2/models/<name>/download
   POST /api/v2/models/<name>/remove-superseded   (Whisper bundles, M6)
@@ -301,8 +302,34 @@ def list_versions(mid):
         f"SELECT * FROM media_assets WHERE owner_user_id=? AND role='export' AND deleted_at IS NULL"
         f" AND parent_media_id IN ({marks}) ORDER BY created_at DESC LIMIT 50", (owner, *family)).fetchall()
     return jsonify({"original": _media_dict(original), "versions": versions,
+                    "removed_versions": _removed_versions(src[0], owner),
                     "exports": [dict(_media_dict(e), parent_media_id=e["parent_media_id"]) for e in exports],
                     "jobs": [repo.job_dict(j) for j in jobs]})
+
+
+def _version_file(media_row, owner: int):
+    """The version's file on disk, or None (unsafe path or file gone)."""
+    try:
+        path = storage.resolve_media(media_row["storage_relpath"], owner, media_row["project_id"])
+    except (PermissionError, ValueError):
+        return None
+    return path if path.is_file() else None
+
+
+def _removed_versions(source_id: str, owner: int) -> list:
+    """M8 S7-F3: the removed (not purged) versions of an original whose files are still on disk,
+    newest removal first. Purged media (a permanent delete) is never listed."""
+    rows = db().execute(
+        "SELECT v.*, m.id AS mid FROM versions v JOIN media_assets m"
+        " ON m.id=v.output_media_id AND m.owner_user_id=v.owner_user_id AND m.role='version'"
+        " WHERE v.source_media_id=? AND v.owner_user_id=? AND v.deleted_at IS NOT NULL"
+        " AND m.purged_at IS NULL ORDER BY v.deleted_at DESC, v.created_at DESC", (source_id, owner)).fetchall()
+    out = []
+    for v in rows:
+        m = db().execute("SELECT * FROM media_assets WHERE id=? AND owner_user_id=?", (v["mid"], owner)).fetchone()
+        if _version_file(m, owner) is not None:
+            out.append(dict(_version_dict(v, m), removed_at=v["deleted_at"]))
+    return out
 
 
 def _version_row(vid: str, owner: int):
@@ -343,6 +370,38 @@ def delete_version(vid):
         db().execute("UPDATE media_assets SET deleted_at=? WHERE id=? AND owner_user_id=? AND role='version'",
                      (now, v["output_media_id"], owner))
     return jsonify({"ok": True})
+
+
+@bp.post("/versions/<vid>/restore")
+def restore_version(vid):
+    """M8 S7-F3: brings one removed version back, with the same id, label, parent and file. Refused
+    (404) for another account, a live or unknown version, an original, a purged version, and while the
+    original or the project is removed; 410 when the file is no longer on disk."""
+    owner = current_owner_id()
+    if not _valid_id(vid):
+        return err("Version not found.", 404)
+    v = db().execute("SELECT * FROM versions WHERE id=? AND owner_user_id=? AND deleted_at IS NOT NULL",
+                     (vid, owner)).fetchone()
+    m = v and db().execute("SELECT * FROM media_assets WHERE id=? AND owner_user_id=? AND role='version'"
+                           " AND purged_at IS NULL", (v["output_media_id"], owner)).fetchone()
+    if not v or not m:
+        return err("Version not found.", 404)
+    if not _media_row(v["source_media_id"], owner) or not db().execute(
+            "SELECT 1 FROM projects WHERE id=? AND owner_user_id=? AND deleted_at IS NULL",
+            (m["project_id"], owner)).fetchone():
+        return err("The original image was removed from the project. Restore it first.", 404)
+    if _version_file(m, owner) is None:
+        return err("The file is no longer on disk, so it cannot be restored.", 410)
+    with transaction(db()):
+        done = db().execute("UPDATE versions SET deleted_at=NULL WHERE id=? AND owner_user_id=?"
+                            " AND deleted_at IS NOT NULL", (vid, owner)).rowcount
+        if done == 1:
+            db().execute("UPDATE media_assets SET deleted_at=NULL WHERE id=? AND owner_user_id=? AND role='version'"
+                         " AND purged_at IS NULL", (m["id"], owner))
+    if done != 1:                       # restored (or purged) by another request in the meantime
+        return err("Version not found.", 404)
+    v = db().execute("SELECT * FROM versions WHERE id=? AND owner_user_id=?", (vid, owner)).fetchone()
+    return jsonify({"version": _version_dict(v, _media_row(m["id"], owner))})
 
 
 @bp.post("/media/<mid>/export")

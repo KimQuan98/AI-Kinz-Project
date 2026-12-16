@@ -66,7 +66,7 @@ export function VersionPanel({ viewing, version, versionNo, exports, opLabel, on
       {dialog === 'remove' && version && (
         <ConfirmDialog title={`Remove ${name}?`} confirmLabel="Remove" danger onClose={() => setDialog(null)}
           message={<>This version is removed from the project. Its file stays on disk, the original is not affected, and
-            versions made from it are kept.</>}
+            versions made from it are kept. You can restore it from “Removed versions”.</>}
           onConfirm={async () => { await api.deleteVersion(version.id); onRemoved(); onChanged() }} />
       )}
     </div>

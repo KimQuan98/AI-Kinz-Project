@@ -22,6 +22,8 @@ export interface WorkspaceRender {
   /** Media removed from the project in this view and not restored since: a sequence that
    *  uses one shows its clips as missing at once, without a reload (S8-F2). */
   removedMedia?: ReadonlySet<string>
+  /** Show a note in the rail and say it in the rail's polite live region (M8 S7-F3: a restored version). */
+  notify?: (note: string) => void
 }
 
 /**
@@ -118,7 +120,8 @@ export function StudioWorkspace({ kind, mediaTypes, railFilter, onSelectionChang
     projects.reload()
   }
 
-  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [], reloadMedia: detail.reload, removedMedia }
+  const w: WorkspaceRender = { project, selected, projectMedia: detail.data?.media ?? [], reloadMedia: detail.reload, removedMedia,
+    notify: setNote }
   const selKey = `${project?.id ?? ''}:${selected?.id ?? ''}:${w.projectMedia.map((m) => m.id).join(',')}`
   const notify = useRef(onSelectionChange)
   useEffect(() => { notify.current = onSelectionChange })

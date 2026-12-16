@@ -1,5 +1,5 @@
 import { Check, Columns2, Download, Eye, GitCompareArrows, Image as ImageIcon, Maximize2, RefreshCw, RotateCcw, Sparkles, SquareSplitHorizontal, Wand2, X, ZoomIn } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
@@ -10,6 +10,7 @@ import { EditJobs } from '../../features/image/EditJobs'
 import { GenerativePanel } from '../../features/image/GenerativePanel'
 import { OperationList } from '../../features/image/OperationList'
 import { PlanEditor } from '../../features/image/PlanEditor'
+import { RemovedVersions } from '../../features/image/RemovedVersions'
 import { stepFor } from '../../features/image/planSteps'
 import { useAnalysis } from '../../features/image/useAnalysis'
 import { usePreview } from '../../features/image/usePreview'
@@ -38,6 +39,14 @@ export default function ImageStudioPage() {
     ? (versions.versions.find((v) => v.media.id === viewId)?.media ?? original) : null
   const viewingVersion = versions.versions.find((v) => v.media.id === viewing?.id) ?? null
   const versionNo = viewingVersion ? versions.versions.indexOf(viewingVersion) + 1 : 0
+  // M8 S7-F3: after a restore by keyboard the Restore button is gone; the focus goes to the restored version.
+  const focusAfterRestore = useRef<string | null>(null)
+  useEffect(() => {
+    const id = focusAfterRestore.current
+    if (!id || !versions.versions.some((v) => v.media.id === id)) return
+    focusAfterRestore.current = null
+    document.querySelector<HTMLElement>('.versions [role=option][aria-selected=true]')?.focus()
+  }, [versions.versions])
   const analysis = useAnalysis(viewing?.id ?? null)
 
   // One working plan per viewed image.
@@ -155,7 +164,7 @@ export default function ImageStudioPage() {
           </div>
         </>
       )}
-      renderFoot={() => (
+      renderFoot={(w) => (
         <div className="stage-foot">
           {original && viewing ? (
             <div className="versions-row">
@@ -166,6 +175,16 @@ export default function ImageStudioPage() {
               </span>
             </div>
           ) : <span className="small muted">Versions appear here after you apply an edit.</span>}
+          {original && viewing && (
+            <RemovedVersions versions={versions.versions} removed={versions.removed} onFailed={versions.reload}
+              onRestored={(v) => {
+                const live = [...versions.versions, v].sort((a, b) => a.created_at.localeCompare(b.created_at))
+                const no = live.findIndex((x) => x.id === v.id) + 1
+                focusAfterRestore.current = v.media.id
+                setViewId(v.media.id); versions.reload()
+                w.notify?.(`Restored “V${no}${v.label ? ` · ${v.label}` : ''}”.`)
+              }} />
+          )}
           {versions.error && <div className="form-error">{versions.error}</div>}
         </div>
       )}
