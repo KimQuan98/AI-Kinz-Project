@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tools\run_audits.py", line 344, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor\tools\run_audits.py", line 339, in main
+    "out": str(a.out.relative_to(ROOT))}, indent=1))
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\User\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 682, in relative_to
+    raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+ValueError: 'docs\\audits\\m8-s7-audit-pre-relock.json' is not in the subpath of 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor'
+exit=1 secs=156
