@@ -319,12 +319,14 @@ def _version_file(media_row, owner: int):
 def _removed_versions(source_id: str, owner: int) -> list:
     """M8 S7-F3: the removed (not purged) versions of an original whose files are still on disk,
     newest removal first. Purged media (a permanent delete) is never listed, nor a version whose media is
-    not in the original's project (the same rule as the restore)."""
+    not in the original's project, nor anything while the original or the project is removed (the same
+    rules as the restore, so the list never offers what the restore refuses)."""
     rows = db().execute(
         "SELECT v.*, m.id AS mid FROM versions v JOIN media_assets m"
         " ON m.id=v.output_media_id AND m.owner_user_id=v.owner_user_id AND m.role='version'"
         " JOIN media_assets o ON o.id=v.source_media_id AND o.owner_user_id=v.owner_user_id"
-        " AND o.role='original' AND o.project_id=m.project_id"
+        " AND o.role='original' AND o.project_id=m.project_id AND o.deleted_at IS NULL AND o.purged_at IS NULL"
+        " JOIN projects p ON p.id=m.project_id AND p.owner_user_id=v.owner_user_id AND p.deleted_at IS NULL"
         " WHERE v.source_media_id=? AND v.owner_user_id=? AND v.deleted_at IS NOT NULL"
         " AND m.purged_at IS NULL ORDER BY v.deleted_at DESC, v.created_at DESC", (source_id, owner)).fetchall()
     out = []
