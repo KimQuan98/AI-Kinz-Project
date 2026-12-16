@@ -1,5 +1,5 @@
 import { Check, Columns2, Download, Eye, GitCompareArrows, Image as ImageIcon, Maximize2, RefreshCw, RotateCcw, Sparkles, SquareSplitHorizontal, Wand2, X, ZoomIn } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows } from '../../components/states'
 import { StudioWorkspace } from '../../components/StudioWorkspace'
 import { Button, Tabs } from '../../components/ui'
@@ -17,6 +17,7 @@ import { usePreview } from '../../features/image/usePreview'
 import { useVersions } from '../../features/image/useVersions'
 import { VersionPanel } from '../../features/image/VersionPanel'
 import { VersionStrip } from '../../features/image/VersionStrip'
+import { shortName, versionNumbers } from '../../features/image/versionNumbers'
 import { useAsync } from '../../hooks/useAsync'
 import { api } from '../../services/api'
 import '../../styles/image-studio.css'
@@ -38,7 +39,9 @@ export default function ImageStudioPage() {
   const viewing: Media | null = original
     ? (versions.versions.find((v) => v.media.id === viewId)?.media ?? original) : null
   const viewingVersion = versions.versions.find((v) => v.media.id === viewing?.id) ?? null
-  const versionNo = viewingVersion ? versions.versions.indexOf(viewingVersion) + 1 : 0
+  // One numbering for the strip, the display, the comparison, the removed list and the announcement (S7-F3 review).
+  const numbers = useMemo(() => versionNumbers(versions.versions, versions.removed), [versions.versions, versions.removed])
+  const versionNo = viewingVersion ? numbers.get(viewingVersion.id) ?? 0 : 0
   // M8 S7-F3: after a restore by keyboard the Restore button is gone; the focus goes to the restored version.
   const focusAfterRestore = useRef<string | null>(null)
   useEffect(() => {
@@ -168,7 +171,7 @@ export default function ImageStudioPage() {
         <div className="stage-foot">
           {original && viewing ? (
             <div className="versions-row">
-              <VersionStrip original={original} versions={versions.versions} jobs={versions.jobs}
+              <VersionStrip original={original} versions={versions.versions} numbers={numbers} jobs={versions.jobs}
                 viewId={viewing.id} onView={setViewId} />
               <span className="small muted versions-hint">
                 Every edit is saved as a new version. The original is never changed.
@@ -176,13 +179,11 @@ export default function ImageStudioPage() {
             </div>
           ) : <span className="small muted">Versions appear here after you apply an edit.</span>}
           {original && viewing && (
-            <RemovedVersions versions={versions.versions} removed={versions.removed} onFailed={versions.reload}
+            <RemovedVersions numbers={numbers} removed={versions.removed} onFailed={versions.reload}
               onRestored={(v) => {
-                const live = [...versions.versions, v].sort((a, b) => a.created_at.localeCompare(b.created_at))
-                const no = live.findIndex((x) => x.id === v.id) + 1
                 focusAfterRestore.current = v.media.id
                 setViewId(v.media.id); versions.reload()
-                w.notify?.(`Restored “V${no}${v.label ? ` · ${v.label}` : ''}”.`)
+                w.notify?.(`Restored “${shortName(numbers.get(v.id), v.label)}”.`)
               }} />
           )}
           {versions.error && <div className="form-error">{versions.error}</div>}

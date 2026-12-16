@@ -4,19 +4,14 @@ import { Button } from '../../components/ui'
 import { timeAgo } from '../../lib/format'
 import { api } from '../../services/api'
 import type { ImageVersion, RemovedVersion } from '../../types/api'
-
-/** The number a version has among every version of the image that is not deleted for good (by creation). */
-function numbering(versions: ImageVersion[], removed: RemovedVersion[]): Map<string, number> {
-  const all = [...versions, ...removed].sort((a, b) => a.created_at.localeCompare(b.created_at))
-  return new Map(all.map((v, i) => [v.id, i + 1]))
-}
+import { shortName } from './versionNumbers'
 
 /**
  * M8 S7-F3: versions removed from the project whose files are still kept, each with Restore.
  * Built the same way as "Removed files" (a disclosure button with aria-expanded, a plain list, an alert on error).
  */
-export function RemovedVersions({ versions, removed, onRestored, onFailed }: {
-  versions: ImageVersion[]
+export function RemovedVersions({ numbers, removed, onRestored, onFailed }: {
+  numbers: Map<string, number>       // the page's one numbering (versionNumbers)
   removed: RemovedVersion[]
   onRestored: (v: ImageVersion) => void
   onFailed: () => void               // reload: the list may have changed (e.g. 410, the file is gone)
@@ -25,8 +20,7 @@ export function RemovedVersions({ versions, removed, onRestored, onFailed }: {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   if (removed.length === 0) return null
-  const no = numbering(versions, removed)
-  const name = (v: RemovedVersion) => `V${no.get(v.id)}${v.label ? ` · ${v.label}` : ''}`
+  const name = (v: RemovedVersion) => shortName(numbers.get(v.id), v.label)
 
   return (
     <div className="removed-files removed-versions">
@@ -41,7 +35,7 @@ export function RemovedVersions({ versions, removed, onRestored, onFailed }: {
               <span className="removed-name" title={name(v)}>{name(v)}</span>
               <span className="small muted">removed {timeAgo(v.removed_at)}</span>
               <span className="removed-actions">
-                <Button size="sm" variant="ghost" aria-label={`Restore V${no.get(v.id)}`} disabled={busy !== null}
+                <Button size="sm" variant="ghost" aria-label={`Restore V${numbers.get(v.id) ?? '?'}`} disabled={busy !== null}
                   onClick={async () => {
                     setError(null); setBusy(v.id)
                     try {
