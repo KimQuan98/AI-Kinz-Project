@@ -1,0 +1,134 @@
+{
+ "commit_pytest_and_browser": "ed760aa",
+ "commit_caption_nav_asr": "52a90c1 (application code identical to ed760aa; 117-119 changed tools/run_audits.py, a test and evidence only)",
+ "date": "2026-12-16",
+ "pytest": {
+  "C1": {
+   "tests/test_image_advanced.py": {
+    "result": "7 passed in 5.86s",
+    "run": "exit=0 secs=6"
+   },
+   "tests/test_image_analysis.py": {
+    "result": "30 passed in 8.09s",
+    "run": "exit=0 secs=9"
+   },
+   "tests/test_image_edit.py": {
+    "result": "29 passed in 11.94s",
+    "run": "exit=0 secs=12"
+   },
+   "tests/test_image_m1.py": {
+    "result": "12 passed in 2.66s",
+    "run": "exit=0 secs=4"
+   },
+   "tests/test_image_plan.py": {
+    "result": "40 passed in 3.51s",
+    "run": "exit=0 secs=4"
+   },
+   "tests/test_image_preview.py": {
+    "result": "3 passed in 3.03s",
+    "run": "exit=0 secs=3"
+   },
+   "tests/test_image_security.py": {
+    "result": "12 passed in 7.89s",
+    "run": "exit=0 secs=9"
+   },
+   "tests/test_image_versions.py": {
+    "result": "17 passed in 4.86s",
+    "run": "exit=0 secs=5"
+   },
+   "total_passed": 150
+  },
+  "I2": {
+   "tests/test_processors_regression.py": {
+    "result": "19 passed in 3.64s",
+    "run": "exit=0 secs=5"
+   },
+   "tests/test_processors_m1_fixes.py": {
+    "result": "4 passed in 2.31s",
+    "run": "exit=0 secs=2"
+   },
+   "tests/test_phase1_closeout.py": {
+    "result": "6 passed in 3.31s",
+    "run": "exit=0 secs=3"
+   },
+   "total_passed": 29
+  },
+  "L3": {
+   "tests/test_subtitles.py": {
+    "result": "70 passed in 0.59s",
+    "run": "exit=0 secs=1"
+   },
+   "tests/test_captions_api.py": {
+    "result": "19 passed in 7.02s",
+    "run": "exit=0 secs=8"
+   },
+   "tests/test_caption_fonts.py": {
+    "result": "82 passed in 4.17s",
+    "run": "exit=0 secs=5"
+   },
+   "tests/test_caption_position.py": {
+    "result": "63 passed in 3.24s",
+    "run": "exit=0 secs=3"
+   },
+   "tests/test_ass_writer.py": {
+    "result": "23 passed in 2.84s",
+    "run": "exit=0 secs=3"
+   },
+   "tests/test_cues_from_transcript.py": {
+    "result": "74 passed in 0.53s",
+    "run": "exit=0 secs=1"
+   },
+   "total_passed": 331
+  },
+  "L4": {
+   "tests/test_video_prepare.py": {
+    "result": "30 passed in 17.26s",
+    "run": "exit=0 secs=18"
+   },
+   "total_passed": 30
+  }
+ },
+ "browser": {
+  "phase3_m2_flow": {
+   "exit": 0,
+   "secs": 18,
+   "last_line": "13/13 checks true, console errors 0 (from e2e-m2-results.json)"
+  },
+  "phase3_m6_caption_drag_live": {
+   "exit": 0,
+   "secs": 17,
+   "last_line": "9/9  console errors: 0"
+  },
+  "phase3_m6_caption_duration": {
+   "exit": 0,
+   "secs": 48,
+   "last_line": "11/11  console errors: 0"
+  },
+  "phase3_m6_caption_lowzoom": {
+   "exit": 0,
+   "secs": 44,
+   "last_line": "15/15  console errors: 0"
+  },
+  "phase3_m6_caption_nav": {
+   "exit": 2,
+   "secs": 0,
+   "last_line": "AIKINZ_TEST_ASR is not set: nothing to do",
+   "note": "exit 2 without AIKINZ_TEST_ASR: the suite's own opt-in, nothing run"
+  },
+  "phase3_m6_caption_position": {
+   "exit": 0,
+   "secs": 143,
+   "last_line": "41/41  console errors: 0"
+  },
+  "phase3_m6_caption_rows_responsive": {
+   "exit": 0,
+   "secs": 66,
+   "last_line": "17/17  console errors: 0"
+  },
+  "phase3_m6_caption_nav (AIKINZ_TEST_ASR=whisper_base)": {
+   "exit": 0,
+   "secs": 182,
+   "last_line": "21/21  console errors: 0"
+  }
+ }
+}

@@ -1,0 +1,294 @@
+### C1 tests/test_image_advanced.py
+.......                                                                  [100%]
+7 passed in 5.86s
+exit=0 secs=6
+
+### C1 tests/test_image_analysis.py
+..............................                                           [100%]
+30 passed in 8.09s
+exit=0 secs=9
+
+### C1 tests/test_image_edit.py
+.............................                                            [100%]
+29 passed in 11.94s
+exit=0 secs=12
+
+### C1 tests/test_image_m1.py
+............                                                             [100%]
+12 passed in 2.66s
+exit=0 secs=4
+
+### C1 tests/test_image_plan.py
+........................................                                 [100%]
+40 passed in 3.51s
+exit=0 secs=4
+
+### C1 tests/test_image_preview.py
+...                                                                      [100%]
+3 passed in 3.03s
+exit=0 secs=3
+
+### C1 tests/test_image_security.py
+............                                                             [100%]
+12 passed in 7.89s
+exit=0 secs=9
+
+### C1 tests/test_image_versions.py
+.................                                                        [100%]
+17 passed in 4.86s
+exit=0 secs=5
+
+### I2 tests/test_processors_regression.py
+...................                                                      [100%]
+19 passed in 3.64s
+exit=0 secs=5
+
+### I2 tests/test_processors_m1_fixes.py
+....                                                                     [100%]
+4 passed in 2.31s
+exit=0 secs=2
+
+### I2 tests/test_phase1_closeout.py
+......                                                                   [100%]
+6 passed in 3.31s
+exit=0 secs=3
+
+### L3 tests/test_subtitles.py
+......................................................................   [100%]
+70 passed in 0.59s
+exit=0 secs=1
+
+### L3 tests/test_captions_api.py
+...................                                                      [100%]
+19 passed in 7.02s
+exit=0 secs=8
+
+### L3 tests/test_caption_fonts.py
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed in 4.17s
+exit=0 secs=5
+
+### L3 tests/test_caption_position.py
+...............................................................          [100%]
+63 passed in 3.24s
+exit=0 secs=3
+
+### L3 tests/test_ass_writer.py
+.......................                                                  [100%]
+23 passed in 2.84s
+exit=0 secs=3
+
+### L3 tests/test_cues_from_transcript.py
+........................................................................ [ 97%]
+..                                                                       [100%]
+74 passed in 0.53s
+exit=0 secs=1
+
+### L4 tests/test_video_prepare.py
+..............................                                           [100%]
+30 passed in 17.26s
+exit=0 secs=18
+
+### browser phase3_m2_flow
+{
+  "console_errors": [],
+  "external_requests": [],
+  "checks": {
+    "badge_shown_while_preparing": true,
+    "filmstrip_thumbnails": true,
+    "all_prepared": true,
+    "player_uses_proxy": true,
+    "range_206_used": true,
+    "original_not_fetched": true,
+    "seeks_fast": true,
+    "metadata_panel": true,
+    "original_toggle": true,
+    "portrait_proxy": true,
+    "used_in_sequence_warning": true,
+    "derivatives_not_media": true,
+    "prepare_jobs_completed": true
+  },
+  "seek_ms": [
+    21,
+    37,
+    8,
+    1
+  ],
+  "proxy_statuses": [
+    206
+  ],
+  "prepare_jobs": [
+    [
+      "video.prepare",
+      "completed"
+    ],
+    [
+      "video.prepare",
+      "completed"
+    ],
+    [
+      "video.prepare",
+      "completed"
+    ]
+  ]
+}
+
+--- stderr ---
+
+### browser phase3_m6_caption_drag_live
+PASS new_caption_is_2s
+PASS drag_past_20s_no_error_banner
+PASS drag_past_20s_saved_200
+PASS drag_past_20s_duration_30_to_60s
+PASS drag_past_20s_reload_exact
+PASS drag_over_1min_no_error_banner
+PASS drag_over_1min_saved_200
+PASS drag_over_1min_duration_over_60s
+PASS drag_over_1min_reload_exact
+drag_40s | state: Saved · rev 3 of “Caption drag check” | banner: None | PUTs: [{'status': 200, 'error': None, 'revision': 3}] | saved: ('q_h3ld4c4a', 0, 40000000) | duration s: 40.0
+drag_over_1min | state: Saved · rev 4 of “Caption drag check” | banner: None | PUTs: [{'status': 200, 'error': None, 'revision': 4}] | saved: ('q_h3ld4c4a', 0, 70000000) | duration s: 70.0
+9/9  console errors: 0
+
+--- stderr ---
+
+### browser phase3_m6_caption_duration
+PASS manual_20_1s_30s_2min_1h_saved_exactly
+PASS long_captions_warn_but_are_not_refused
+PASS resize_long_caption_by_handles
+PASS long_caption_keyboard_and_time_field
+PASS merge_over_20s
+PASS import_srt_and_vtt_long_cues_exact
+PASS min_0_2s_still_enforced
+PASS four_hour_end_still_enforced
+PASS reload_shows_exact_times
+PASS restore_keeps_long_caption_exact
+PASS export_srt_vtt_exact_long_times
+11/11  console errors: 0
+
+--- stderr ---
+
+### browser phase3_m6_caption_lowzoom
+PASS fit_30min_1h_3h_every_caption_visible_no_overlap
+PASS fixed_0.1_0.3_0.6_every_caption_visible_no_overlap
+PASS fit_zooms_are_low
+PASS every_target_selectable_group_press_zooms_in
+PASS group_press_is_a_view_action_no_edit
+PASS ctrl_arrows_move_focus_from_and_to_a_group
+PASS enter_on_group_zooms_in_and_focuses_first_caption
+PASS low_zoom_body_drag_moves_keeping_duration
+PASS low_zoom_body_drag_neighbours_unchanged
+PASS low_zoom_selected_narrow_caption_handles_over_no_body
+PASS low_zoom_trim_end_and_start
+PASS low_zoom_box_selection_includes_grouped_captions
+PASS low_zoom_playhead_lane_drag
+PASS low_zoom_alt_drag_over_group_moves_playhead_no_zoom
+PASS low_zoom_saved_timeline_as_expected
+  fit 30 min: pps 0.6291  {'bodies': 8, 'groups': 31, 'captions_in_groups': 64, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  fit 1 h: pps 0.3146  {'bodies': 6, 'groups': 21, 'captions_in_groups': 66, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  fit 3 h: pps 0.1049  {'bodies': 4, 'groups': 10, 'captions_in_groups': 68, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.1 px/s: pps 0.1  {'bodies': 4, 'groups': 10, 'captions_in_groups': 68, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.3 px/s: pps 0.3  {'bodies': 5, 'groups': 20, 'captions_in_groups': 66, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+  0.6 px/s: pps 0.6  {'bodies': 17, 'groups': 26, 'captions_in_groups': 54, 'min_width': 2, 'zero_width': 0}  problems 0 {}
+15/15  console errors: 0
+
+--- stderr ---
+
+### browser phase3_m6_caption_nav_noasr
+AIKINZ_TEST_ASR is not set: nothing to do
+
+--- stderr ---
+
+### browser phase3_m6_caption_nav_asr
+PASS B_track_and_language_first_then_transcription_in_order
+PASS B_track_selector_visible_without_scrolling
+PASS B_labels_distinguish_track_language_from_spoken_language
+PASS C_generated_into_captions_2_only
+PASS C_captions_2_stays_selected
+PASS C_generated_into_captions_3_captions_2_unchanged
+PASS C_counts_and_choice_survive_reload
+PASS E_tabs_keep_the_caption_track
+PASS D_double_click_opens_its_track_scrolled_selected_and_focused
+PASS D_low_zoom_group_zooms_in_first
+PASS D_text_edited_at_once
+PASS D_edit_undone
+PASS D_E_opens_the_selected_caption_from_another_tab
+PASS D_E_in_a_text_field_is_text
+PASS D_keyboard_only_focus_next_enter_E
+PASS D_E_without_a_selected_caption_only_announces
+PASS E_cue_on_another_track_is_named_and_shown_on_request
+PASS E_delete_undo_then_open_again
+PASS T_overlay_shows_the_cue_at_the_audio_heard
+PASS T_every_cue_appears_within_two_frames_of_its_start
+PASS T_audio_clock_matches_heard_audio
+21/21  console errors: 0
+{"samples_checked": 13644, "overlay_mismatches": 0, "audio_clock_minus_heard": {"n": 15069, "median_ms": 11, "p95_ms": 16, "max_ms": 21, "signed_median_ms": 11}, "overlay_appearance_minus_cue_start": {"n": 18, "median_ms": 16, "p95_ms": 31, "max_ms": 40, "signed_median_ms": 16}, "caption_appearance_minus_speech_onset_source_s": {"n": 6, "median_ms": 412, "p95_ms": 2289, "max_ms": 2289, "signed_median_ms": 319}, "cues": 18, "cues_seen": 18, "audio_outliers": [], "audio_outliers_n": 0, "samples_outside_clip_range": 2, "per_unit_onset": [{"unit": 0, "onset_timeline_s": 2.1, "cue_start_s": 2.5, "shown_s": 2.531, "text": "这并不是告别,", "reference": "“这并不是告别。这是一个篇章的结束，也是新篇章的开始。”", "previous_cue": null}, {"unit": 1, "onset_timeline_s": 13.34, "cue_start_s": 12.933334, "shown_s": 12.947, "text": "盖夹等元素属于金属,", "reference": "钙、钾等元素属于金属，银和金等元素当然也是金属。", "previous_cue": [6.87, 8.27, "也是新偏章的开始。"]}, {"unit": 2, "onset_timeline_s": 21.58, "cue_start_s": 23.7, "shown_s": 23.73, "text": "敲下垂直进空15米,", "reference": "桥下垂直净空 15 米。该项目于 2011 年 8 月完工，但直到 2017 年", "previous_cue": [17.6, 18.77, "当然也是金属。"]}, {"unit": 3, "onset_timeline_s": 51.692, "cue_start_s": 51.833334, "shown_s": 51.857, "text": "适当使用博客开始学生变得更善于分析和进行四变,", "reference": "\"适当使用博客，\"可以使学生变得更善于分析和进行思辨；通过积极回应网络材料，学生", "previous_cue": [28.97, 32.47, "但直到2021年3月才开始通车。"]}, {"unit": 4, "onset_timeline_s": 66.444, "cue_start_s": 66.366667, "shown_s": 66.37, "text": "科学家们可以得出结论,", "reference": "科学家们可以得出结论，暗物质对其他暗物质的影响方式与普通物质相同。", "previous_cue": [62.2, 63.3, "work2002。"]}, {"unit": 5, "onset_timeline_s": 75.436, "cue_start_s": 77.266667, "shown_s": 77.268, "text": "大多数现在科研网已经都是巨型设施,", "reference": "大多数现代科研望远镜都是巨型设施，位于大气条件优良的偏远地区。", "previous_cue": [68.27, 71.5, "案物质对其他案物质的影响方式与普通物质相同。"]}]}
+exit=0 secs=182
+
+### browser phase3_m6_caption_position
+PASS A_default_place_bottom_centre
+PASS A_unselected_caption_cannot_be_dragged
+PASS B_movable_when_selected
+PASS B_follows_the_pointer_live_saved_on_release
+PASS B_stored_as_frame_fractions_one_revision
+PASS B_preview_centred_on_the_stored_point
+PASS B_only_the_position_changed
+PASS C_top_left_stops_at_the_frame_edge
+PASS C_bottom_right_stops_at_the_frame_edge
+PASS D_other_caption_at_default_place
+PASS D_back_on_the_moved_caption_it_is_where_it_was
+PASS E_undo_restores_the_previous_position
+PASS E_redo_repeats_the_move
+PASS E_default_position_button_then_undo
+PASS F_position_kept_after_reload
+PASS G_same_place_at_other_preview_sizes
+PASS H_rendered_caption_matches_the_preview_position
+PASS I_default_shown_while_unset
+PASS I_preset_then_y_moves_every_caption_one_revision_each
+PASS I_individually_moved_caption_adopts_the_global_position
+PASS I_only_positions_changed
+PASS I_drag_after_global_moves_only_that_caption
+PASS I_undo_redo_drag_and_global
+PASS I_reapplying_clears_later_drags
+PASS I_kept_after_reload
+PASS I_preview_and_libass_match_at_several_sizes
+PASS I_reset_position_restores_the_style_place_then_undo
+PASS J_style_has_no_position_fields_position_section_directly_below
+PASS J_section_fits_at_three_window_sizes
+PASS K_nine_presets_each_one_edit_shown_and_inside_the_frame
+PASS K_presets_preview_matches_libass
+PASS K_long_caption_stays_inside_at_the_corners
+PASS K_fine_adjustment_slider_one_undo_step_and_number_field
+PASS K_reset_position_returns_to_the_default
+PASS L_caption_numbers_readable_in_every_state
+PASS L_numbering_and_selection_unchanged
+PASS M_default_placement_only_in_caption_position_and_in_use
+PASS M_default_placement_places_captions
+PASS M_position_set_shows_default_placement_not_in_use
+PASS M_reset_position_restores_default_placement
+PASS no_console_errors
+41/41  console errors: 0
+
+--- stderr ---
+
+### browser phase3_m6_caption_rows_responsive
+PASS buttons_do_not_overlap_at_5_widths_3_rows
+PASS buttons_inside_row_at_5_widths_3_rows
+PASS buttons_not_below_content_at_5_widths_3_rows
+PASS icons_as_intended_at_5_widths_3_rows
+PASS line_counts_visible_at_5_widths_3_rows
+PASS merge_named_merge_with_next_at_5_widths_3_rows
+PASS number_and_tick_aligned_at_5_widths_3_rows
+PASS parts_inside_row_at_5_widths_3_rows
+PASS timecodes_not_clipped_at_5_widths_3_rows
+PASS warning_line_visible_at_5_widths_3_rows
+PASS icons_dropped_only_at_narrow_breakpoint_with_default_position
+PASS merge_visible_text_short_in_narrow_rows
+PASS warnings_shown_for_two_line_caption
+PASS row_does_not_jump_while_editing
+PASS boundary_timecodes_shown_and_fit_30fps
+PASS boundary_timecodes_shown_and_fit_240fps_three_frame_digits
+PASS no_console_errors
+17/17  console errors: 0
+
+--- stderr ---
