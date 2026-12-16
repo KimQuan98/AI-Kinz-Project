@@ -1,6 +1,6 @@
 # Phase 3 / M8: acceptance checklist audit (S7, before the re-lock)
 
-Status of the 102 rows of the approved plan revision 7, §15.1 (`m8/plan` `d785352`, `docs/PHASE3_M8_PLAN.md`). Audited on 2026-12-16 at `m8/impl` `4aca71d` against committed evidence only, and brought up to date at `3c54532` after the independent review of the audit accepted C1 and K4 (commit 165; the K4 report statement is present at `3c54532`). Nothing was re-run for this audit, and no criterion, threshold or test expectation was changed.
+Status of the 102 rows of the approved plan revision 7, §15.1 (`m8/plan` `d785352`, `docs/PHASE3_M8_PLAN.md`). Audited on 2026-12-16 at `m8/impl` `4aca71d` against committed evidence only, The independent review of the audit at the evidence and review baseline `3c54532` (commit 164) accepted C1 and K4; this checklist was updated for that decision in commit 165 (`60f90df`), not in 164 (the K4 report statement is present at `3c54532`). The review of 165 approved the L2 screenshot reading, recorded in commit 166. Nothing was re-run for this audit, and no criterion, threshold or test expectation was changed.
 
 **This is not the completed checklist.** The checklist is completed only at the M8 closeout, after the `filelock` re-lock, the judged audits and the final §13.2 regression (on or after 2026-12-25, Q-S7-1 option A). S7 and M8 are not accepted.
 
@@ -157,7 +157,7 @@ All from `phase3_m8_keyboard_a11y.py` (`pages` 10/10, `editor` 34/34, `errors` 1
 | # | Status | What is missing |
 |---|---|---|
 | L1 | Open, on or after 2026-12-25 | The final §13.2 regression after the re-lock and the judged audits. Q-S7-2: green with the accepted E6 exception (S5 sign-in look 15/18). Q-S7-3: the 20 ASR tests with `whisper_base`; 12 Silero and 5 YuNet stay skipped, with their reasons; the `AIKINZ_M8_EVIDENCE` skip counted apart |
-| L2 | Open, at the closeout | Done: `ARCHITECTURE.md` (`ee79e71`), `PHASE3_PLAN.md` (`09b79d6`), the M6 row (`1eb2f07`), `SECURITY.md` (`2f4e42f`, `6aefb86`), the report corrections of 162. Still to do: the closeout screenshots (below), the M8 closeout text, the final M8 rows in these documents and this checklist completed |
+| L2 | Open, at the closeout | Done: `ARCHITECTURE.md` (`ee79e71`), `PHASE3_PLAN.md` (`09b79d6`), the M6 row (`1eb2f07`), `SECURITY.md` (`2f4e42f`, `6aefb86`), the report corrections of 162. Screenshot reading approved (2026-12-16, commit 166): the new `m8-final/` set with a manifest, see the L2 decision below. Still to do: the closeout screenshots (below), the M8 closeout text, the final M8 rows in these documents and this checklist completed |
 | L3 | Interim | At `ed760aa`: `test_subtitles` 70, `test_captions_api` 19, `test_caption_fonts` 82, `test_caption_position` 63, `test_ass_writer` 23, `test_cues_from_transcript` 74 (331 passed); `phase3_m6_caption_*` suites all pass; `phase3_m6_caption_nav` 21/21 with `whisper_base` at `52a90c1`. No caption code changed since. The row's evidence is the §13.2 run |
 | L4 | Interim | At `ed760aa`: `test_video_prepare` 30 passed, `phase3_m2_flow` 13/13; `upload_progress_check` 6/6 at `421daef`. The row's evidence is the §13.2 run |
 
@@ -185,7 +185,18 @@ All from `phase3_m8_keyboard_a11y.py` (`pages` 10/10, `editor` 34/34, `errors` 1
 
 ## Notes for the review
 
-**Review decision (2026-12-16) on the audit at `3c54532`:** C1 and K4 are accepted as complete (above). The L2 screenshot reading (closeout requirement 5) has not been ruled on. I2, L3 and L4 stay interim, and J1–J4, L1 and L2 stay open, as listed. S7 and M8 are not accepted.
+**Review decision (2026-12-16) on the audit at `3c54532` (commit 164):** C1 and K4 are accepted as complete (above), recorded in commit 165 (`60f90df`). At that point the L2 screenshot reading (closeout requirement 5) had not been ruled on; it was approved in the review of 165 (next paragraph).
+
+**L2 decision (2026-12-16), approved by the independent review of 165 (`60f90df`):** "Report, ARCHITECTURE, SECURITY, PLAN and screenshots updated" is satisfied, for the screenshots, by a new final evidence collection, `docs/screenshots/phase3/m8-final/`. It holds the screenshots and results generated during the final §13.2 regression, and a manifest identifying the evidence. Preservation requirements:
+1. Existing accepted screenshots and evidence stay unchanged.
+2. The 13 S5 baseline files stay identical to their blobs at `a3d0064` (table below).
+3. Each suite's newly generated screenshots and results are copied into `m8-final/` before any tracked file a suite overwrote is restored.
+4. The blob comparison against `a3d0064` runs before the closeout commit.
+5. The S5 sign-in look is not rebaselined, and E6 is not suppressed.
+
+L2 stays open until the closeout: the `m8-final/` set, the closeout text and the final M8 rows are still to come.
+
+I2, L3 and L4 stay interim, and J1–J4, L1 and L2 stay open, as listed. L2 is not complete. S7 and M8 are not accepted.
 
 1. **The full pytest hang (disclosed).** On 2026-12-16 one full pytest run at `db0c76b` stopped making progress at 71% (1447 of 2018 tests) for 77 minutes and was stopped. The rerun on the same code passed (1980 passed, 38 skipped, `m8-share-full-pytest-63100ad.txt`). The cause is not known. The final §13.2 run uses `-o faulthandler_timeout=600`, which prints the stack of any test running longer than 600 s and changes no result.
 2. **Advisory count.** Q-S7-1 speaks of 32 advisory records (the plan's count). The accepted S2 audit documents 35 rows (30 pip-audit, 4 `filelock` found by hand, 1 `rembg` found by hand). All 35 are kept.
@@ -225,5 +236,5 @@ On or after 2026-12-25, in this order (Q-S7-1 option A):
    | `m8-s5-signin-register.png` | `e18ca6d5e89d` |
 
    The sign-in look result is reported as it comes out. Under Q-S7-2 the expected result is 15/18, with the three pixel differences named (Login, Register, Forgot password; E6). It is neither suppressed nor rebaselined.
-5. **The other tracked screenshots and results** that earlier milestones committed are treated the same way: copied to `m8-final/`, then restored. "Screenshots updated" (L2) is met by the new `m8-final/` set and its manifest, not by replacing accepted evidence. This is how this audit reads L2, and the review is asked to confirm it.
+5. **The other tracked screenshots and results** that earlier milestones committed are treated the same way: copied to `m8-final/`, then restored. "Screenshots updated" (L2) is met by the new `m8-final/` set and its manifest, not by replacing accepted evidence. The review approved this reading on 2026-12-16 (the L2 decision in the notes above, recorded in 166).
 6. **Then** this checklist is completed row by row against the closeout evidence, and the M8 closeout section is written and submitted for independent review.
