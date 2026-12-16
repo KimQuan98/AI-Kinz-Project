@@ -2,6 +2,16 @@
 
 Branch `phase4/pre-g0-prep`, created from `phase4/plan` at `f900ff1` (plan revision 11). Prepared 2026-12-16. Planning and desk research only.
 
+**Document revision 2** (correction after the independent review of revision 1, `31619b8`). Changes:
+- the fully specified test set (§4.6) and blind-scoring procedure (§4.7);
+- separate distribution and output-rights questions in the licence record (§3.1, §3.2a and the template);
+- a measured VRAM budget and a full minimal inference for S-04 (§5.1, §5.2);
+- a contained, safe OOM procedure (§4.5);
+- S-13 limited to the throwaway launcher;
+- Windows ML alongside DirectML and CPU (§2.3, S-15a-c);
+- correlated network evidence with audit-policy restoration (§5.3).
+No owner decision changed.
+
 Companion files:
 - [`PHASE4_LICENCE_RECORD_TEMPLATE.md`](PHASE4_LICENCE_RECORD_TEMPLATE.md): the licence record each model must complete before approval.
 - [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md): the report to fill in after G0.
@@ -23,7 +33,7 @@ Companion files:
 | Item | State |
 |---|---|
 | `phase4/plan` HEAD | `f900ff1` "Phase 4 plan revision 11: harness-local handle comparison and native call boundary (planning only)", equal to `origin/phase4/plan`; working tree clean; `docs/PHASE4_PLAN.md` identical to the committed revision 11 |
-| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched |
+| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2 is the next commit on this branch |
 | `m8/impl` | `1b09627` (local = origin), main checkout clean |
 | `m8/plan` | `d785352` (local = origin) |
 | `phase3/video-studio` | `96352a0` (local = origin) |
@@ -60,7 +70,7 @@ Each brief states the question, why it matters, the options and their consequenc
 - **B. Permissive by default; OpenRAIL-family only with explicit owner sign-off per model** (the plan's current recommendation, not approved).
   - Technical: SDXL (and its large ecosystem of inpainting and control models) becomes available as an alternative and as an inpainting fallback; LTX-Video 0.9.5 could be evaluated.
   - Licensing: the owner signs off each OpenRAIL model after reading its restrictions. The restrictions must be shown to users (Model Center and the app's terms), and AI Kinz must not knowingly enable a restricted use. The content policy of plan §5.7 must cover every restriction in the licence's use-policy attachment.
-  - A specific open point: the SDXL model cards say "intended for research purposes only" in their Direct Use section, while the Open RAIL++-M licence itself grants commercial use. The licence text governs, but the record must resolve this wording explicitly before sign-off (§3.4).
+  - A specific open point: the SDXL model cards say "intended for research purposes only" in their Direct Use section, while the Open RAIL++-M licence itself grants commercial use. The licence text governs, but the record must resolve this wording explicitly before sign-off (§3.5).
   - Users: one more set of terms; more model choice.
   - Maintenance: each OpenRAIL model needs a per-model legal reading and a check that the app's content policy covers its restrictions.
 - **C. Allow OpenRAIL-family weights generally, without per-model sign-off.**
@@ -131,24 +141,32 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 
 **Facts and constraints.**
 - The image and video diffusion candidates are published as PyTorch/Diffusers pipelines, with CUDA as the tested path. Blackwell (sm_120) needs a PyTorch build compiled for CUDA 12.8 or later (reported; G0 must prove one pinned build, plan §3.1 item 2).
-- ONNX Runtime 1.32 is already installed on the reference machine with the CPU provider only (plan §1.5). LaMa and Real-ESRGAN have ONNX exports (reported); FLUX, Wan and CogVideoX would need custom export work, and their quality and memory under DirectML are unknown.
-- DirectML: Microsoft has described DirectML as in sustained engineering, with Windows ML as the forward path (reported; G0 must confirm the current status before any long-term commitment).
-- D7 isolation must be proven separately for every execution path: CUDA in an AppContainer (X31, X33) and, if chosen, DirectML in an AppContainer.
+- ONNX Runtime 1.32 is already installed on the reference machine with the CPU provider only (plan §1.5). LaMa and Real-ESRGAN have ONNX exports (reported); FLUX, Wan and CogVideoX would need custom export work, and their quality and memory on any ONNX path are unknown.
+- **DirectML status** (verified, official page `learn.microsoft.com/en-us/windows/ai/directml/dml`, page metadata 2026-01-09, read 2026-12-16): "DirectML is in sustained engineering. DirectML continues to be supported, but new feature development has moved to Windows ML for Windows-based ONNX Runtime deployments."
+- **Windows ML** (verified, official pages `.../windows/ai/new-windows-ml/overview` and `.../supported-execution-providers`, read 2026-12-16):
+  - It is "the Windows-supported and maintained copy of ONNX Runtime (ORT), available as a system-wide copy or self-contained", delivered with the Windows App SDK.
+  - Execution providers built in: CPU, DirectML (listed as "legacy") and an experimental "Windows ML CG EP", which is "not supported for use in production".
+  - Hardware-specific providers are downloaded on demand through the `ExecutionProviderCatalog` APIs and need Windows 11 24H2 (build 26100) or later. For NVIDIA this is `NvTensorRtRtxExecutionProvider` (GeForce RTX 30xx and later). Others include AMD GPU, OpenVINO, QNN, VitisAI and WebGPU; MIGraphX is marked deprecated.
+  - Not confirmed: the delivery channel for downloaded providers, and the general-availability date.
+- **Consequence for D7** (assessment): a downloaded execution provider is fetched over the network by Windows. That must happen outside the worker, as an owner-approved installation step like the download helper of plan §4.5. Inside the AppContainer, Windows ML must work offline with providers already present. Whether the provider download and the shared system copy of ONNX Runtime fit the "pinned runtime, verified by hash" rule (plan §3.1) is **open**.
+- **CPU execution** is a separate path in every option. It needs no GPU driver inside the container, but its speed and memory are unknown for each model. G0 measures it separately where the model supports it (PyTorch CPU or the ONNX Runtime CPU provider), and does not count it as a fallback for a failed GPU path.
+- For every execution path G0 records the exact Windows build, runtime and version (PyTorch with its CUDA build; ONNX Runtime; or the Windows ML / Windows App SDK version), the execution provider name and version, and each model's compatibility: whether it loads, how many operators fall back to CPU, and whether its output matches the reference path within the §5.2 tolerance.
+- D7 isolation must be proven separately for every execution path: CUDA in an AppContainer (X31, X33) and each ONNX path that is evaluated: CPU, DirectML and Windows ML (S-15a-c).
 
 **Options.**
-- **A. CUDA first; DirectML/ONNX evaluated in G0 only for the light, ONNX-capable models** (LaMa, Real-ESRGAN, possibly SAM 2.1 and RIFE); CPU paths kept where practical. (The plan's recommendation, not approved.)
-  - Technical: one main runtime to pin and secure; a small second path for light models.
-  - Users without NVIDIA: get CPU or DirectML removal, upscaling and selection if they pass G0; image and video generation shows as unavailable with the reason (plan §4.5).
-  - Maintenance: moderate.
+- **A. CUDA first; ONNX paths evaluated in G0 only for the light, ONNX-capable models** (LaMa, Real-ESRGAN, possibly SAM 2.1 and RIFE). The ONNX paths are the CPU provider, DirectML through ONNX Runtime, and Windows ML with its built-in providers and, for NVIDIA, the RTX execution provider. CPU paths are kept where practical. (The plan's recommendation, not approved. This revision only names Windows ML next to DirectML; the recommendation itself is unchanged.)
+  - Technical: one main runtime to pin and secure, and a small second path for light models. Which ONNX path (DirectML or Windows ML) to keep is decided from G0 evidence, not here. DirectML's sustained-engineering status favours Windows ML for anything long-term, but Windows ML's on-demand provider downloads must first pass the D7 and pinning questions above.
+  - Users without NVIDIA: get CPU or ONNX-GPU removal, upscaling and selection if they pass G0. Image and video generation shows as unavailable with the reason (plan §4.5).
+  - Maintenance: moderate. One more runtime family to track (Windows App SDK releases), if Windows ML is kept.
 - **B. CUDA only.**
   - Simplest; non-NVIDIA users get only CPU paths. Leaves the desktop direction with a larger gap later.
-- **C. Broad GPU support from the start** (CUDA, DirectML or another vendor runtime for every feature).
+- **C. Broad GPU support from the start** (CUDA, DirectML, Windows ML or another vendor runtime for every feature).
   - Technical: every generation model needs a second (or third) export, its own memory and quality evaluation and its own isolation proof; the vendor runtimes differ in operator support. Roughly doubles G0 and G2 effort with uncertain quality.
   - Not recommended for Phase 4: the owner's reference machine cannot measure AMD or Intel behaviour, so claims for them could not be verified.
 
-**Recommendation (not approved): A.** It keeps Phase 4 achievable and honest on the one machine that can measure it, gives non-NVIDIA users the CPU-friendly tools, and records what a later broad-GPU phase would need (from the G0 DirectML results). The broad target belongs with the desktop direction after Phase 4.
+**Recommendation (not approved): A, unchanged from revision 1.** It keeps Phase 4 achievable and honest on the one machine that can measure it, gives non-NVIDIA users the CPU-friendly tools, and records what a later broad-GPU phase would need (from the G0 ONNX-path results). The broad target belongs with the desktop direction after Phase 4. P4-Q17 stays **OPEN / OWNER DECISION**.
 
-**Plan changes by choice.** A: none beyond recording the answer (§3.1, §4.5 and X26 already describe it); the G0 checklist keeps the DirectML rows of §4 and §5 here. B: drop the DirectML rows from G0; §3.1 item 2 and X26 change. C: §3.1, §4.4 (bundles per runtime), §4.5 (isolation per runtime), §7 and §8 (G0, G2 effort) all grow, and a non-NVIDIA test machine becomes a G0 entry condition.
+**Plan changes by choice.** A: the answer is recorded in §10 (§3.1, §4.5 and X26 already describe a CUDA-first approach). A later plan revision would name Windows ML next to DirectML in §3.1 item 2 and X26, and add the provider-download question to §4.5; that revision is not made here. The G0 checklist keeps S-15a-c. B: drop S-15b (DirectML) and S-15c (Windows ML) from G0 (S-15a, the CPU path, stays); §3.1 item 2 and X26 change. C: §3.1, §4.4 (bundles per runtime), §4.5 (isolation per runtime), §7 and §8 (G0, G2 effort) all grow, and a non-NVIDIA test machine becomes a G0 entry condition.
 
 ### 2.4 P4-Q18: model access (OPEN / OWNER DECISION)
 
@@ -158,9 +176,9 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 
 **What the desk research found** (2026-12-16; G0 re-checks logged out):
 - **FLUX.1 [schnell] is gated** on its official Hugging Face page: "You need to agree to share your Hugging Face information to access this model" (verified). Its licence is Apache-2.0, but the official download needs an account.
-- **SAM 3 / SAM 3.1** is gated ("agree to share your contact information", reported for `facebook/sam3.1`) and under the custom SAM License (§3.10); SAM 2.1 on GitHub is not.
+- **SAM 3 / SAM 3.1** is gated ("agree to share your contact information", reported for `facebook/sam3.1`) and under the custom SAM License (§3.11); SAM 2.1 on GitHub is not.
 - FLUX.2 [klein] 4B, SDXL, Wan, CogVideoX-2B, LTX-Video: no gate text seen on the official pages (to re-check logged out in G0).
-- RIFE weights are hosted on Google Drive and Baidu Netdisk: not gated by an account, but not on an allow-listed host and subject to quotas (§3.13). This is a hosting question, not a gating question, but it has the same effect on one-click installs.
+- RIFE weights are hosted on Google Drive and Baidu Netdisk: not gated by an account, but not on an allow-listed host and subject to quotas (§3.14). This is a hosting question, not a gating question, but it has the same effect on one-click installs.
 
 **Options.**
 - **A. Exclude gated models in Phase 4** (the plan's recommendation, not approved).
@@ -190,6 +208,18 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 - Default acceptance rule (plan §3.3): permissive code and weights acceptable after sign-off; OpenRAIL-family only with explicit owner sign-off (P4-Q15, open); non-commercial, revenue-limited or territory-limited weights excluded; gated downloads per P4-Q18 (open).
 - VRAM, RAM, speed and size figures are **estimates** unless the row says "verified (official page)". Only G0 measurements count.
 - Model cards that say a figure on a GPU other than the reference machine are recorded as the publisher's statement, not as a fact about the RTX 5070 Ti.
+- **Separate legal questions (revision 2).** The record answers eight questions separately (template item 6), because one answer does not imply another:
+  1. commercial use of the model by AI Kinz;
+  2. redistribution of the weights;
+  3. bundling or embedding the weights in an AI Kinz installer or application;
+  4. hosting or mirroring the weights for the model manager;
+  5. downloading the weights directly from the official publisher;
+  6. the licensor's position on generated outputs;
+  7. whether the licence grants output rights, states that the licensor claims none, or is silent;
+  8. user restrictions, attribution, notices and other conditions.
+- **Local use is not distribution.** A model may be usable locally after a direct official download (questions 1 and 5) while redistribution, bundling or mirroring (questions 2-4) is still unresolved. The plan's model manager uses only direct official downloads (plan §4.4). Bundling is not part of the plan. Mirroring appears only as a contingency (plan §3.1 item 9), and a self-hosted mirror is a redistribution. **An unresolved commercial-use or redistribution question blocks the distribution method it concerns**: an open question 1 blocks the model altogether; an open question 2, 3 or 4 blocks redistribution, bundling or mirroring respectively; an open question 5 blocks the direct download, and with it local use through the model manager.
+- **Outputs.** A permissive licence (Apache-2.0, MIT, BSD) licenses the model and code. It does not, by itself, give anyone copyright ownership of generated outputs, and no record or user-facing text may say that it does. Whether an output is protected at all, and who owns it, depends on the law that applies, not on the model licence. The record states only what the licence or the publisher says: a grant, a statement that the licensor claims no rights, or silence. Note for a later plan revision, not changed here: the plan's Model Center licence summary "Commercial use of outputs: yes / with conditions" (plan §4.7) should be reworded to match this.
+- **Every component has its own record.** Every component model, text encoder, tokenizer, VAE, helper model, safety classifier and runtime library has its own record. A model is no more approvable than its least-resolved component (§3.2b).
 
 ### 3.2 Summary matrix (desk research, 2026-12-16)
 
@@ -213,6 +243,49 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 | 3.14 | RIFE 4.25 (Practical-RIFE) | chaining (§3.5 of plan) | MIT, code and weights (verified) | Not gated; Google Drive / Baidu hosting | Candidate; official allow-listed hosting open |
 | — | HunyuanVideo, SD 3.5, FLUX.1/2 [dev], FLUX.2 [klein] 9B, CodeFormer | — | territory-, revenue- or non-commercial-limited (plan §3.2) | — | **Excluded** (unchanged from the plan) |
 
+### 3.2a Distribution and output questions per candidate (desk state, 2026-12-16)
+
+The numbers refer to the eight questions in §3.1.
+- "Std. Apache §4" means that the standard Apache-2.0 text permits redistribution if a copy of the licence, the NOTICE file (if any) and change notices go with it. Whether the copy at the pinned revision is the unmodified standard text, and whether the card, the repository or a gate adds terms, stays **open** until G0 reads and hashes it.
+- "Not read" means the desk check did not read a statement on that question. It is not a "no", and it is not a "yes".
+
+At this desk stage **every distribution method is blocked for every candidate**, because no record is complete. The table shows what G0 has to resolve.
+
+| Candidate | 1 Commercial use | 2 Redistribution | 3 Bundling | 4 Mirroring | 5 Direct official download | 6-7 Outputs (licensor's position) | 8 Conditions to pass on |
+|---|---|---|---|---|---|---|---|
+| FLUX.1 [schnell] | Apache-2.0; card: "personal, scientific, and commercial purposes" (verified) | Std. Apache §4; gate terms may add conditions: **open** | **open** (gate terms, components) | **open** (gate terms) | **gated** (P4-Q18) | Not read: **open**. The commercial-use sentence is about the model, not a grant of output ownership | Apache notices; gate terms |
+| FLUX.2 [klein] 4B | Apache-2.0 (verified wording) | Std. Apache §4; any use policy on the card to read: **open** | **open** | **open** | No gate seen (re-check logged out) | Not read: **open** | Apache notices; components |
+| SDXL base / inpainting | Open RAIL++-M with use restrictions (P4-Q15); card "research purposes only": **open** | Permitted only with the use restrictions passed on as enforceable terms (reported; licence §§ to read): **open** | Same; app terms would have to carry the restrictions: **open** | Same: **open** | No gate seen | Licensor reported to claim no rights in outputs, with uses still bound by the restrictions (reported; to read) | Attachment A restrictions; licence copy; notice of modified files |
+| Wan 2.2 TI2V-5B, Wan 2.1 T2V-1.3B | Apache-2.0 (verified) | Std. Apache §4; `LICENSE.txt` "further terms": **open** | **open** | **open** | No gate seen | "We claim no rights over the your generated contents" (verified, card): the licensor **claims no rights**; this is not a grant of ownership | Apache notices; `LICENSE.txt` responsible-use terms; umT5 record |
+| CogVideoX-2B | Apache-2.0 for the transformer and VAE (verified); the T5 copy's licence is **open**, so the whole pipeline is blocked | **open** (T5) | **open** (T5) | **open** (T5) | No gate seen | Not read: **open** | Apache notices; T5 record |
+| LTX-Video 2B 0.9.5 | Open RAIL-M 2025-03-05, not purpose-limited (verified file); P4-Q15 | With Attachment A passed on (to read): **open** | **open** | **open** | No gate seen | Output clause to read: **open** | Attachment A restrictions; licence copy |
+| LaMa (big-lama) | Licence reported only: **open** | **open** | **open** | **open** | Official weights on a third-party HF account and Google Drive: **open** (plan §4.4 allow-list) | Not read: **open** | Not known |
+| SAM 2.1 | Apache-2.0, code and checkpoints (verified) | Std. Apache §4 | Std. Apache §4, to confirm | Std. Apache §4, to confirm | Meta download links (to pin) | Not read: **open** | Apache notices; `LICENSE_cctorch` only if that extension is used |
+| GFPGAN v1.4 + facexlib helpers | Code Apache-2.0 (verified); weights reported; third-party exceptions and FFHQ question: **open** | **open** | **open** | **open** | GitHub releases (official) | Not read: **open** | Apache notices; helper-weight licences; dataset question for the owner |
+| Real-ESRGAN x4plus | Code BSD-3-Clause (verified); weights reported | BSD-3 permits with notice; weight terms to confirm | Same, to confirm | Same, to confirm | GitHub release (official) | BSD-3 is silent on outputs | Copyright notice, disclaimer, no-endorsement clause |
+| RIFE 4.25 | MIT, code and weights (verified) | MIT permits with notice | MIT permits with notice | MIT permits with notice. A self-hosted mirror would solve the hosting problem, but is itself a distribution method that needs an owner decision and a plan change (plan §4.4) | Google Drive / Baidu: not allow-listed: **open** | MIT is silent on outputs | Copyright and permission notice |
+
+### 3.2b Component inventory: records required per candidate
+
+Each line below is a separate licence record (template). Tokenizer files are listed because they can come from a different repository or carry a different licence than the model that uses them.
+
+| Candidate | Records required |
+|---|---|
+| FLUX.1 [schnell] | transformer; T5-XXL v1.1 encoder copy; T5 tokenizer; CLIP ViT-L/14 encoder copy; CLIP tokenizer; autoencoder (VAE) |
+| FLUX.2 [klein] 4B | transformer; text encoder and its tokenizer (to identify from the pinned `model_index.json`); VAE |
+| SDXL base / inpainting | base UNet; inpainting UNet; VAE (and any replacement VAE separately); CLIP ViT-L encoder and tokenizer; OpenCLIP ViT-bigG encoder and tokenizer; the invisible-watermark library if the pipeline uses it |
+| Wan 2.2 TI2V-5B | DiT weights; Wan 2.2 VAE; umT5-XXL encoder copy; umT5 tokenizer |
+| Wan 2.1 T2V-1.3B | DiT weights; Wan VAE; umT5 encoder copy; tokenizer |
+| CogVideoX-2B | transformer; VAE; T5 encoder copy (from `CogVideoX-5b`: open); T5 tokenizer |
+| LTX-Video 2B 0.9.5 | transformer; VAE; T5 encoder copy; tokenizer |
+| LaMa | big-lama generator checkpoint; any ONNX export (separately) |
+| SAM 2.1 | the chosen checkpoint; the optional `cc_torch` extension, if used |
+| GFPGAN v1.4 | GFPGAN weights; `detection_Resnet50_Final.pth`; `parsing_parsenet.pth`; Real-ESRGAN background upsampler, if used |
+| Real-ESRGAN x4plus | `RealESRGAN_x4plus.pth` |
+| RIFE 4.25 | the flownet weights of the chosen version |
+| Safety classifier (plan §5.7) | its own model, encoder and tokenizer records, once a candidate is named |
+| Runtime libraries | one record each (§3.15), including the NVIDIA CUDA libraries inside the PyTorch wheels (their redistribution terms block bundling until read) and, if evaluated, the Windows App SDK / Windows ML runtime and each execution provider |
+
 ### 3.3 FLUX.1 [schnell] (Black Forest Labs)
 
 1. **Sources:** model `https://huggingface.co/black-forest-labs/FLUX.1-schnell` (official); code `https://github.com/black-forest-labs/flux` (official reference code; to confirm at G0) or the Diffusers `FluxPipeline`.
@@ -220,7 +293,7 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 3. **Code licence:** Diffusers Apache-2.0 (reported); BFL reference code licence to verify.
 4. **Weight licence:** Apache-2.0. Verified (official page): "Released under the `apache-2.0` licence, the model can be used for personal, scientific, and commercial purposes."
 5. **Components:** T5-XXL v1.1 text encoder (Google; Apache-2.0 reported), CLIP ViT-L/14 text encoder (OpenAI; MIT reported), the autoencoder in the repo. Each copy's licence at its pinned revision: **open**.
-6. **Commercial use and outputs:** permitted by Apache-2.0 (verified card wording); no output restrictions stated.
+6. **Commercial use, distribution and outputs:** commercial use of the model permitted by Apache-2.0 (verified card wording). Distribution questions and the licensor's position on outputs are in §3.2a; the card's commercial-use sentence is not read as a grant of output ownership.
 7. **Account or token:** **gated**. Verified: "You need to agree to share your Hugging Face information to access this model." P4-Q18.
 8. **Download and storage (estimate):** about 12B parameters in BF16 for the transformer (≈24 GB) plus T5-XXL (≈9-10 GB) and CLIP and VAE (<1 GB): roughly 33-35 GB. To measure.
 9. **Runtime:** PyTorch with CUDA; Diffusers, Transformers, SentencePiece, Accelerate (versions pinned in G0).
@@ -237,7 +310,7 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 3. **Code licence:** Diffusers Apache-2.0 (reported); any BFL reference code to verify.
 4. **Weight licence:** Apache-2.0. Verified: "Open weights available for commercial use under the Apache 2.0 license."
 5. **Components:** the text encoder and VAE the pipeline loads: to identify from the pinned `model_index.json` and check one by one (**open**). The model card's safety section names the FLUX Non-Commercial License for the 9B variant; G0 must confirm that no file in the 4B repo falls under it.
-6. **Commercial use and outputs:** permitted by Apache-2.0 (verified wording).
+6. **Commercial use, distribution and outputs:** commercial use of the model permitted by Apache-2.0 (verified wording); distribution and outputs: §3.2a (outputs not read: open).
 7. **Account or token:** no gate text seen (re-check logged out in G0).
 8. **Download and storage (estimate):** 4B parameters BF16 ≈ 8 GB plus the text encoder and VAE; roughly 10-18 GB. To measure.
 9. **Runtime:** PyTorch with CUDA; Diffusers (a version that includes FLUX.2 support), Transformers.
@@ -254,7 +327,7 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 3. **Code licence:** Diffusers Apache-2.0 (reported).
 4. **Weight licence:** CreativeML Open RAIL++-M (verified tag "openrail++"; the inpainting card links the base repo's `LICENSE.md`). The full text, including the use-restriction attachment: to read and hash in G0.
 5. **Components:** OpenCLIP ViT-bigG and CLIP ViT-L text encoders (named on the card; verified); their licences at the pinned copies: **open**. VAE (the original SDXL VAE has a known FP16 overflow; any replacement VAE needs its own record).
-6. **Commercial use and outputs:** the licence grants commercial use with use restrictions (P4-Q15). **Open point:** both model cards say "The model is intended for research purposes only" in Direct Use (verified). The licence record must resolve how this wording relates to the licence before any sign-off.
+6. **Commercial use, distribution and outputs:** the licence grants commercial use with use restrictions (P4-Q15); distribution and outputs: §3.2a. **Open point:** both model cards say "The model is intended for research purposes only" in Direct Use (verified). The licence record must resolve how this wording relates to the licence before any sign-off.
 7. **Account or token:** no gate text seen.
 8. **Download and storage (estimate):** about 7 GB (FP16) per model, about 14 GB for both.
 9. **Runtime:** PyTorch CUDA, Diffusers, Transformers. Mature ecosystem.
@@ -271,7 +344,7 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 3. **Code licence:** Apache-2.0 (reported for the GitHub code; to verify).
 4. **Weight licence:** Apache-2.0. Verified: "The models in this repository are licensed under the Apache 2.0 License." The full `LICENSE.txt` (which the card says contains further terms): to read and hash.
 5. **Components:** Wan 2.2 VAE (in the repo); umT5-XXL text encoder (acknowledged from `google/umt5-xxl`; Apache-2.0 reported): **open** at the pinned copy.
-6. **Commercial use and outputs:** Apache-2.0; card: "We claim no rights over the your generated contents" (verified). Responsible-use terms in `LICENSE.txt` to read.
+6. **Commercial use, distribution and outputs:** commercial use of the model under Apache-2.0. Card: "We claim no rights over the your generated contents" (verified): the licensor claims no rights, which is not a grant of ownership (§3.1). Responsible-use terms in `LICENSE.txt` to read; distribution: §3.2a.
 7. **Account or token:** no gate text seen.
 8. **Download and storage (estimate):** about 20-35 GB including the text encoder.
 9. **Runtime:** PyTorch CUDA; the Wan code base or Diffusers; possibly FlashAttention (optional; on Windows it may need a source build, which is a risk).
@@ -288,7 +361,7 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
 3. **Code licence:** Apache-2.0 (reported; the Wan 2.1 GitHub repository to verify).
 4. **Weight licence:** Apache-2.0 (verified, same wording as 3.6).
 5. **Components:** Wan-VAE; T5/umT5 encoder (licence **open**); optional prompt extension with Qwen models (not used; excluded from the bundle).
-6. **Commercial use:** Apache-2.0.
+6. **Commercial use, distribution and outputs:** as 3.6 (same card wording); §3.2a.
 7. **Account or token:** no gate text seen.
 8. **Download and storage (estimate):** about 15-20 GB including the text encoder.
 9. **Runtime:** as 3.6.
@@ -326,7 +399,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
 3. **Code licence:** Apache-2.0 (reported by repository metadata services; the fetched page showed a "License" link without its name): **to verify** from the `LICENSE` file at a pinned commit.
 4. **Weight licence:** Apache-2.0 (reported by mirrors only): **open**; the authors' own statement on the weights is needed.
 5. **Components:** none for inference (a ResNet-based perceptual-loss model is training-only, reported).
-6. **Commercial use:** depends on items 3-4.
+6. **Commercial use, distribution and outputs:** depends on items 3-4; all open (§3.2a).
 7. **Account or token:** none, but the official weight hosting is a third-party account and Google Drive: **open** against the plan's allow-listed-hosts rule (§4.4).
 8. **Download and storage (estimate):** about 200 MB (PyTorch), about 200 MB ONNX (reported).
 9. **Runtime:** PyTorch; or ONNX Runtime with a third-party ONNX export (Carve/LaMa-ONNX, Apache-2.0 reported; its own record needed).
@@ -343,7 +416,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
 3. **Code licence:** Apache-2.0 (verified). Third-party notes: demo fonts under SIL OFL 1.1 (not needed); optional `cc_torch` post-processing under BSD-3-Clause (`LICENSE_cctorch`).
 4. **Weight licence:** Apache-2.0. Verified: "The SAM 2 model checkpoints, SAM 2 demo code (front-end and back-end), and SAM 2 training code are licensed under Apache 2.0."
 5. **Components:** none beyond the checkpoint.
-6. **Commercial use:** Apache-2.0.
+6. **Commercial use, distribution and outputs:** commercial use of the model under Apache-2.0; distribution and outputs: §3.2a.
 7. **Account or token:** no gate seen.
 8. **Download and storage (estimate):** tiny about 40 MB; large about 900 MB.
 9. **Runtime:** PyTorch; an optional CUDA extension (may be skipped, reported); ONNX exports exist in the ecosystem (third-party).
@@ -364,7 +437,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
    - `parsing_parsenet.pth` (face parsing) loaded by facexlib: the sources table names face-parsing.PyTorch (MIT) for parsing, without mapping this file: **open**.
    - Background upsampler: Real-ESRGAN (3.13), optional.
    - Training-only files (StyleGAN2 prior, landmarks, ArcFace) are not needed and are not downloaded.
-6. **Commercial use:** Apache-2.0 for code and (reported) weights. **Open question for the owner's legal judgement:** the face models are reported to be trained on FFHQ, a dataset distributed under CC BY-NC-SA. Whether a dataset licence affects weights is unsettled; the record must state it and the owner decides.
+6. **Commercial use, distribution and outputs:** Apache-2.0 for code and (reported) weights; distribution and outputs: §3.2a (open). **Open question for the owner's legal judgement:** the face models are reported to be trained on FFHQ, a dataset distributed under CC BY-NC-SA. Whether a dataset licence affects weights is unsettled; the record must state it and the owner decides.
 7. **Account or token:** none (GitHub releases).
 8. **Download and storage (estimate):** about 350 MB GFPGAN plus about 100-200 MB helpers.
 9. **Runtime:** PyTorch; `basicsr` (pinned; known compatibility problems with newer torchvision, reported), facexlib.
@@ -381,7 +454,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
 3. **Code licence:** BSD-3-Clause (verified, repository sidebar).
 4. **Weight licence:** BSD-3-Clause (reported by mirrors; same repository; to confirm the release states no other terms).
 5. **Components:** none.
-6. **Commercial use:** BSD-3-Clause allows it with notice.
+6. **Commercial use, distribution and outputs:** BSD-3-Clause allows commercial use and redistribution with notice; it is silent on outputs (§3.2a).
 7. **Account or token:** none.
 8. **Download and storage:** about 64 MB (estimate).
 9. **Runtime:** PyTorch + `spandrel` (already used by Phase 3); ONNX exports exist.
@@ -398,7 +471,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
 3. **Code licence:** MIT (verified).
 4. **Weight licence:** MIT. Verified: "The content of these links is under the same MIT license as this project."
 5. **Components:** none.
-6. **Commercial use:** MIT.
+6. **Commercial use, distribution and outputs:** MIT allows commercial use and redistribution with notice; it is silent on outputs (§3.2a).
 7. **Account or token:** none; but Google Drive has download quotas and is not an allow-listed host (plan §4.4): **open**. Options for G0: an official Hugging Face upload by the author, or an owner-downloaded file verified by SHA-256.
 8. **Download and storage (estimate):** tens of MB.
 9. **Runtime:** PyTorch.
@@ -410,7 +483,7 @@ From the official repository `https://huggingface.co/Lightricks/LTX-Video` (veri
 
 ### 3.15 Runtime libraries (each needs a record, plan §3.3 item 4)
 
-PyTorch (BSD-style), torchvision, Diffusers (Apache-2.0), Transformers (Apache-2.0), Accelerate (Apache-2.0), SentencePiece (Apache-2.0), safetensors (Apache-2.0), ONNX Runtime (MIT), `spandrel` (MIT), `basicsr` and `facexlib` (Apache-2.0 / MIT), NVIDIA CUDA runtime libraries shipped in PyTorch wheels (NVIDIA EULA terms; redistribution conditions to review). All licences listed here are **reported**; G0 pins versions, reads each licence, and flags any copyleft or redistribution condition. The 14-day rule for new releases applies (plan §3.1 item 7).
+PyTorch (BSD-style), torchvision, Diffusers (Apache-2.0), Transformers (Apache-2.0), Accelerate (Apache-2.0), SentencePiece (Apache-2.0), safetensors (Apache-2.0), ONNX Runtime (MIT), `spandrel` (MIT), `basicsr` and `facexlib` (Apache-2.0 / MIT), NVIDIA CUDA runtime libraries shipped in PyTorch wheels (NVIDIA EULA terms; redistribution conditions to review, and bundling blocked until they are read), and, only if P4-Q17 leads to its evaluation, the Windows App SDK / Windows ML runtime and each execution provider it uses (Microsoft and vendor terms; to read). All licences listed here are **reported**; G0 pins versions, reads each licence, and flags any copyleft or redistribution condition. The 14-day rule for new releases applies (plan §3.1 item 7).
 
 ## 4. Reference-machine benchmark protocol
 
@@ -450,47 +523,250 @@ Any change between days (a driver update, a Windows update) is recorded, and the
 | Model load time | wall-clock from process start to "ready" (weights on the device), cold and warm | s |
 | Generation time | wall-clock per image, per clip, per upscale, per interpolation; plus steps per second where relevant | s |
 | Peak VRAM | `nvidia-smi --query-gpu=memory.used --format=csv -lms 100` sampled during the run, minus the idle baseline; plus `torch.cuda.max_memory_allocated` and `max_memory_reserved` in-process | MiB |
+| Shared GPU memory (spill to system RAM) | Windows performance counters `\GPU Process Memory(*)\Shared Usage` for the test process and `\GPU Adapter Memory(*)\Shared Usage`, sampled every 500 ms. A rise above the idle value means the driver is paging VRAM to system memory (see §5.1); it is recorded, never counted as a success | MiB |
+| VRAM budget in force | the margin M and budget B of §5.1, and the per-process cap of §4.5, for every run | MiB |
 | Peak system RAM | peak working set of the process (sampled every 100 ms) and the system commit charge peak | MiB |
 | CPU utilisation | per-process CPU % sampled every 500 ms; mean and peak | % of all cores |
 | GPU utilisation | `nvidia-smi` utilisation sampled every 100 ms; mean | % |
 | Disk and download size | bytes downloaded (from the download log) and bytes on disk after install, per model and per component | GB |
 | Output resolution | measured on the output file (image header; `ffprobe` for video) | px |
 | Video duration and frame rate | `ffprobe`: duration, frame count, average and real frame rate | s, fps |
-| Quality | §4.6 rubric, owner-judged | score 1-5 |
+| Quality | §4.8 rubric, owner-judged under the §4.7 blind procedure | score 1-5 |
 | Failure rate | failed runs / attempted runs, per configuration | % |
-| OOM behaviour | §4.5 | pass / fail |
+| OOM behaviour | §4.5 | pass / fail / not attempted (with reason) |
 
 The measurement scripts themselves are part of the G0 environment and are listed with their versions in the report.
 
 ### 4.4 Configurations per capability (the "ladder")
 
-Each model is run at a ladder of settings, smallest first, stopping at the first configuration that fails for memory:
+Each model is run at a ladder of settings, smallest first. Before each step the runner compares the step's expected need with the budget B of §5.1. The expected need is extrapolated from the measured peaks of the previous steps, or for the first step taken from the publisher's statement plus 25 %. A step whose expected need exceeds B is **not run**; it is recorded as "not attempted: over budget". A step that fails inside the per-process cap ends the ladder for that mode (§4.5).
 - Images (F1/F2): 512², 768², 1024², 1024×576 and 576×1024; the model's default steps and a "fast" setting.
 - Video (F4/F5b): the model's native resolution and length; then the next lower resolution; frame counts at native, half and (if supported) double.
 - Restoration, removal, upscaling (F3b/F3c/F3d): input sizes 1 MP, 4 MP, 12 MP and 24 MP (using the app's tiling or crop-and-composite, plan §2.1 item 2); upscaling ×2 and ×4.
 - Interpolation (RIFE): 720p and 1080p, ×2 frame rate, 10 s of video.
 - Low-memory modes, each recorded separately with its quality impact: FP16/BF16; FP8 or INT8 quantisation (from the official publisher or made locally); NF4 only if a licence-clean path exists; model CPU offload; sequential CPU offload; VAE tiling and slicing; attention slicing; text encoder on the CPU. Each mode's VRAM, RAM, time and quality are compared with the full-precision result.
 
-### 4.5 Failure and out-of-memory behaviour
+### 4.5 Memory-limit and out-of-memory behaviour (contained, revision 2)
 
-For each model, deliberately exceed memory once (the next ladder step after the first failure). Pass when:
-- the process reports a clear out-of-memory error (no hang beyond the timeout, no blue screen, no driver reset);
-- after the process exits, VRAM returns to the idle baseline within 10 s and system RAM to within 500 MB of the baseline;
+**Purpose.** To show that a model which needs more memory than it is given fails cleanly, inside its own process, and leaves the machine usable. It is **not** a test of how the GPU, the driver or Windows behave when the whole GPU runs out of memory. No test deliberately exhausts the GPU's total memory, deliberately spills VRAM into system memory, or deliberately provokes a driver timeout, a GPU reset or a system-wide failure.
+
+**Containment (all must be in place, or the test is not attempted):**
+1. **A per-process VRAM cap.** In PyTorch, `torch.cuda.set_per_process_memory_fraction(f)` is set before the model loads, with f = (B − 256 MiB) / total, where B is the §5.1 budget measured that day. The allocator then raises its own out-of-memory error at the cap, long before the GPU is full. For ONNX Runtime with the CUDA provider, the equivalent is the provider's `gpu_mem_limit` option. A path without a per-process cap (for example DirectML or Windows ML providers, unless G0 finds an equivalent) is **not OOM-tested**; it is recorded as "not attempted: no containment".
+2. **A system-RAM cap.** The test process runs in a Job Object with a per-process committed-memory limit of min(available RAM at idle − 6 GiB, 1.5 × the peak committed memory measured at the largest successful ladder step), set by the throwaway runner. The limit and the measured available memory are recorded.
+3. **The sysmem-fallback state is known.** The NVIDIA driver's "CUDA - Sysmem Fallback Policy" (reported: a driver setting that lets CUDA allocations spill into system memory instead of failing) is **read and recorded**, never changed without its own owner approval. Whatever the setting, the shared-memory counters of §4.3 are watched. A rise of more than 256 MiB above idle during an OOM test stops the test (stopping conditions below) and makes the result "inconclusive: spill".
+4. A **wall-clock timeout** per run: 3 × the duration of the last successful ladder step, at least 120 s.
+
+**Procedure.**
+- The over-budget configuration is the next ladder step after the largest step that succeeded, run **under the cap**. The expected result is a clean allocator out-of-memory error inside the capped process.
+- One attempt per model and mode. A failed or inconclusive OOM test is never repeated the same day.
+
+**Stopping conditions.** The runner kills the test process (only that process, by its id) as soon as any of these occurs:
+- free VRAM reported by `nvidia-smi` falls below the margin M of §5.1;
+- the shared-memory rise in item 3;
+- available system RAM below 4 GiB, or commit charge above 90 % of the commit limit;
+- the timeout in item 4;
+- GPU temperature above 85 °C;
+- a new Display or `nvlddmkm` event in the System log;
+- the owner reports display stutter or an unresponsive desktop.
+
+**Restoring VRAM and RAM.**
+1. The test process ends: normally after its error, or killed by the runner.
+2. Within 10 s, VRAM must be back to the idle baseline within 256 MiB, and system RAM within 500 MB.
+3. If not: wait 60 s and list GPU processes with `nvidia-smi --query-compute-apps`. Only processes the test started may be ended.
+4. If memory is still not back, no further GPU test runs until a reboot. The reboot and its result are recorded.
+
+**Pass** (unchanged from revision 1, not weakened):
+- the process reports a clear out-of-memory error, with no hang beyond the timeout, no blue screen and no driver reset;
+- VRAM returns to the idle baseline within 10 s, and system RAM to within 500 MB;
 - a following normal run succeeds without a reboot;
-- the error can be mapped to the plan's "unavailable / failed" states (plan §4.5) with a clear reason.
+- the error maps to the plan's "unavailable / failed" states (plan §4.5) with a clear reason.
 
-A driver reset (TDR), a system freeze or a hang counts as a **fail** for that configuration and marks the model "not safe at this tier".
+**If Windows reports a driver timeout (TDR), a GPU reset, a freeze or a hang:**
+1. The configuration is a **fail**, and the model is marked "not safe at this tier". Higher configurations of that model are "not attempted".
+2. All G0 GPU testing stops for the day.
+3. Evidence is collected without retrying:
+   - the System log entries (for example Display event 4101 and `nvlddmkm` events), exported;
+   - the list of any new live kernel reports under `C:\Windows\LiveKernelReports`;
+   - for a hard freeze, a note of the forced restart.
+4. The machine is rebooted, and the idle snapshot of §4.1 is retaken before any further work.
+5. No OOM test on that model resumes until the event has been independently reviewed.
 
-### 4.6 Fixed test set and written quality criteria
+**An OOM test is not attempted when:**
+- a containment item above is missing;
+- the margin M is not available at idle;
+- the cap would exceed B;
+- another GPU user is running (a game, a video call, a browser playing video), or unsaved work is open;
+- a TDR or GPU reset occurred earlier that day;
+- the machine is not on AC power, or the GPU is above 60 °C at idle;
+- the driver or Windows build changed since the day's snapshot.
+"Not attempted" is recorded with its reason. For gating it is treated like "inconclusive" (fail), so the model's OOM behaviour stays unproven until a contained test passes.
 
-**Test set** (fixed before G0 starts; changed only with the owner's approval, and every report says which version it used):
-- **Text-to-image prompts (12):** a portrait with visible hands; a group of three people; a product photo on a plain background; a landscape at sunset; a city street at night with signs; an interior room; a cartoon-style animal; a watercolour illustration; a poster with the exact text "AI KINZ" in large letters; food on a table; a close-up of a flower with water drops; an abstract pattern. Each with a fixed seed set (1-5) and fixed size.
-- **Image inputs (for F2, F3, F5b):** 10 of the owner's own photos, chosen by the owner at the start of G0, recorded by SHA-256, covering: a portrait, a group photo, an old or damaged photo, a low-resolution photo, a photo with an unwanted object, a photo with text, a landscape, an interior, a product shot, a pet. `Testing123.mp4` and any frame from it are never used.
-- **Removal and fill tasks:** for 5 of those photos, a fixed mask (drawn once and saved), small, medium and large.
-- **Video prompts (6):** a person walking; waves on a beach; a car on a road; a slow camera pan over a city; an animal moving; smoke or fire. Image-to-video: 4 of the photos above, with a fixed motion prompt each.
-- **Chaining (plan §3.5):** one prompt chained to 10 s, 20 s and 30 s.
+### 4.6 Fixed test set (version TS-1, draft)
 
-**Quality criteria.** Each output is scored 1-5 on each criterion below by the owner, with the model names hidden and the order randomised by the evaluation script. The anchors are:
+**Status.** TS-1 is a **draft**. The owner approves the final test-set version before G0 starts. Every G0 result names the version it used, and any later change makes a new version (TS-2, and so on) with the owner's approval. Values marked ‡ are filled in from the pinned model card or pipeline before approval. A version cannot be approved while any ‡ is empty, and no G0 run uses an unfilled value.
+
+**Common rules for every generative run.**
+- Seeds 1, 2, 3, 4 and 5, one output per seed (batch size 1), using a CPU random generator (`torch.Generator("cpu").manual_seed(seed)`). The CPU generator keeps the initial noise the same across devices and runs. The same seed in two different models does **not** give comparable noise; seeds are for reproducibility within a model.
+- Precision: BF16 for FLUX and Wan, FP16 for SDXL, CogVideoX and LTX, unless the pinned card says otherwise (‡). VAEs are run as the pinned pipeline runs them, with no replacement VAE (a replacement would need its own record).
+- Scheduler: the pinned pipeline's default, recorded by class name and configuration.
+- Negative prompt: empty, for models that accept one.
+- Text-encoder maximum length: the pipeline default (‡ recorded).
+- Output files: images as PNG with no text chunks; video as a PNG frame sequence plus an H.264 MP4 encoded by the fixed command `ffmpeg -framerate <fps> -i %05d.png -c:v libx264 -crf 16 -preset slow -pix_fmt yuv420p -map_metadata -1 out.mp4`. The `ffmpeg` version is recorded.
+- Every output, every input and every mask is recorded with its SHA-256 in the run manifest (§4.7).
+
+**Two kinds of comparison.**
+- **Common settings.** All models run the same prompt, size, frame count and seeds, so that speed and quality can be compared directly. Step count and guidance stay model-native, because distilled models do not work at other step counts. A model that cannot run a common setting is left out of that comparison and marked "not comparable". The setting is never changed to fit it.
+- **Native settings.** Each model runs at the size, length, steps and guidance its publisher recommends. This measures each model at its best and is the basis for the per-model performance figures.
+
+#### 4.6.1 Text to image: prompts P01-P12
+
+| Id | Prompt (exact string) |
+|---|---|
+| P01 | A photograph of a smiling middle-aged woman holding a ceramic coffee mug with both hands, sitting by a window in soft morning light, shallow depth of field, natural skin texture. |
+| P02 | A photograph of three friends standing side by side on a park path in autumn, all three looking at the camera and laughing, full bodies visible, golden afternoon light. |
+| P03 | A studio product photograph of matte black over-ear headphones on a plain light grey background, soft shadow underneath, centred, sharp focus. |
+| P04 | A wide landscape photograph of a mountain lake at sunset, orange and purple sky reflected in calm water, pine trees along the shore. |
+| P05 | A city street at night after rain, neon shop signs reflected on the wet pavement, a few pedestrians with umbrellas, cinematic photograph. |
+| P06 | A bright Scandinavian living room with a grey sofa, a wooden coffee table, a large window and a potted plant, architectural photograph with straight vertical lines. |
+| P07 | A cheerful cartoon fox wearing a red scarf, sitting on a tree stump in a forest, flat colours, clean outlines, children's book illustration. |
+| P08 | A watercolour painting of a small fishing harbour with colourful boats and houses, loose brush strokes, white paper visible at the edges. |
+| P09 | A minimalist poster with the exact text "AI KINZ" in large bold white capital letters centred on a deep blue background, no other text. |
+| P10 | An overhead photograph of a wooden table with a bowl of ramen, chopsticks, a small plate of dumplings and a glass of tea, natural daylight. |
+| P11 | A macro photograph of a red rose petal covered in water droplets, each droplet catching the light, dark blurred background. |
+| P12 | An abstract geometric pattern of interlocking hexagons in teal, orange and cream, flat vector style, symmetrical. |
+
+| Setting | Common | Native |
+|---|---|---|
+| Size | 1024×1024 for all; also 1024×576 and 576×1024 (ladder) | the publisher's recommended size (‡) |
+| FLUX.1 [schnell] | 4 steps, guidance 0.0, max sequence length 256 (card example; ‡ confirm) | same |
+| FLUX.2 [klein] 4B | steps and guidance from the pinned card (‡) | same |
+| SDXL base 1.0 | 30 steps, guidance 7.0 (protocol choice) | the card's example values (‡) |
+
+#### 4.6.2 Owner photos IMG01-IMG10 (inputs for F2, F3, F5b)
+
+- Chosen by the owner at the start of G0, one per role: IMG01 portrait (one person, face and hands visible); IMG02 group (three or more people); IMG03 old or damaged photo; IMG04 low-resolution photo (long edge at most 800 px); IMG05 photo with one clearly unwanted object; IMG06 photo with visible text (a sign or label); IMG07 landscape; IMG08 interior; IMG09 product shot; IMG10 pet.
+- `Testing123.mp4`, and any frame from it, are never used.
+- **Preparation**, by a fixed script whose SHA-256 is recorded:
+  - convert to 8-bit sRGB PNG;
+  - remove all metadata, including EXIF location data;
+  - for F2 and F5b, resize so that the long edge is 1024 px (Lanczos), then centre-crop each side down to a multiple of 64.
+  The original and the prepared file are both hashed. The originals stay on the owner's machine; no photo is committed to the repository, only its hashes.
+
+#### 4.6.3 Image to image: tasks E01-E05
+
+| Id | Input | Instruction / prompt (exact string) |
+|---|---|---|
+| E01 | IMG01 | Change the background to a sunny beach; keep the person, their face, clothes and pose unchanged. |
+| E02 | IMG07 | Turn this into a winter scene with snow on the ground and on the trees; keep the composition unchanged. |
+| E03 | IMG08 | Repaint the walls light green; keep all furniture and the room layout unchanged. |
+| E04 | IMG09 | Render this product as a watercolour illustration on white paper, keeping its shape recognisable. |
+| E05 | IMG10 | Make the photo look as if it was taken at golden hour, with warm low sunlight from the left. |
+
+Settings:
+- FLUX.1 [schnell] and SDXL base: their image-to-image pipelines with strength 0.6. FLUX uses 4 steps and guidance 0.0; SDXL uses 30 steps and guidance 7.0.
+- FLUX.2 [klein] 4B: its reference-image editing mode, with steps and guidance from the pinned card (‡); strength does not apply.
+- All models use the prepared 1024-px inputs and seeds 1-5. The instruction string is the prompt.
+
+#### 4.6.4 Removal and fill: tasks R01-R05 and canvas extension X01
+
+| Id | Input | Mask band (share of pixels) | Task | Fill prompt (diffusion models only; LaMa takes none) |
+|---|---|---|---|---|
+| R01 | IMG05 | small, 1-3 % | remove the unwanted object | "empty background matching the surroundings" |
+| R02 | IMG02 | medium, 5-15 % | remove the person at one edge of the group | "empty background matching the surroundings" |
+| R03 | IMG06 | small, 1-3 % | remove the visible text, keeping the surface it was on | "plain surface matching the surroundings, no text" |
+| R04 | IMG07 | large, 20-35 % | remove a large object (a building, a vehicle or a tree) | "natural landscape matching the surroundings" |
+| R05 | IMG08 | medium, 5-15 % | remove one piece of furniture | "empty floor and wall matching the room" |
+| X01 | IMG07 | the new area only | extend the canvas by 25 % of its width on the right | "continue the landscape naturally" |
+
+- **Masks:** drawn once by the owner in any free editor (tool and version recorded), as 8-bit greyscale PNG at the prepared image's size, 255 = replace and 0 = keep. They are dilated by 8 px with the fixed script. The mask's share of pixels must fall inside the band; if not, it is redrawn before approval. Each mask's SHA-256 is part of the test-set version.
+- **LaMa:** the image and the mask at full input size, padded to a multiple of 8. Above 2 MP, a crop around the mask's bounding box plus a 25 % margin (at least 256 px), composited back (plan §2.1 item 2).
+- **SDXL inpainting 0.1:** the same crop, resized to a long edge of 1024 px; 30 steps, guidance 8.0, strength 0.99 (protocol choice; ‡ compare with the card); seeds 1-5.
+- **FLUX.2 [klein] 4B:** only if its pinned card shows a masked-editing or fill mode (‡; open per §3.4). Otherwise it is "not applicable" for R and X.
+- X01 runs only on models with a fill mode (not LaMa).
+
+#### 4.6.5 Restoration and upscaling: G01 and U01
+
+- G01 (IMG03): GFPGAN v1.4 with upscale 2 and weight 0.5, once without and once with the Real-ESRGAN background upsampler.
+- U01 (IMG04): Real-ESRGAN x4plus at ×2 and ×4, tile 512, tile padding 10.
+- These are deterministic for a given input, so no seeds apply.
+
+#### 4.6.6 Text to video: prompts V01-V06
+
+| Id | Prompt (exact string) |
+|---|---|
+| V01 | A woman in a yellow raincoat walks toward the camera along a quiet tree-lined street, steady camera, natural daylight. |
+| V02 | Ocean waves roll onto a sandy beach at sunrise, foam spreading across the sand, static camera. |
+| V03 | A red car drives along a winding coastal road, filmed from a drone following behind it, sunny day. |
+| V04 | A slow camera pan from left to right across a city skyline at dusk, lights turning on in the buildings. |
+| V05 | A golden retriever runs across a green meadow toward the camera, ears flapping, slow motion. |
+| V06 | Smoke rises and curls from a candle that has just been blown out, in a dark room, close-up, static camera. |
+
+| Setting | Common | Native (‡ confirm each from the pinned card) |
+|---|---|---|
+| Size and frames | 832×480, 49 frames, encoded at 16 fps (3.06 s). 49 frames fits Wan (4n+1), LTX (8n+1) and CogVideoX (fixed 49) | Wan 2.2 TI2V-5B: 1280×704, 121 frames, 24 fps (reported) |
+| | | Wan 2.1 T2V-1.3B: 832×480, 81 frames, 16 fps (reported) |
+| | | CogVideoX-2B: 720×480, 49 frames, 8 fps (reported) |
+| | | LTX-Video 0.9.5: size, frames and fps ‡ |
+| Steps, guidance, flow shift | model-native values (‡), the same in both comparisons | same |
+| CogVideoX-2B | fixed at 720×480, so "not comparable" on size; it joins the 49-frame comparison at its own size, marked | — |
+
+#### 4.6.7 Image to video: motion prompts I01-I04
+
+| Id | Input | Motion prompt (exact string) |
+|---|---|---|
+| I01 | IMG07 | Clouds drift slowly across the sky and the water ripples gently; the camera stays still. |
+| I02 | IMG01 | The person blinks, smiles slightly and turns their head a little to the left; the background stays still. |
+| I03 | IMG10 | The animal looks around and its fur moves slightly in a light breeze; slow, subtle motion. |
+| I04 | IMG08 | The camera slowly pushes in toward the centre of the room; nothing in the room moves. |
+
+Settings:
+- Only image-to-video-capable candidates run these: Wan 2.2 TI2V-5B, and LTX-Video 0.9.5 only if P4-Q15 allows it.
+- Inputs are the prepared images, resized to each model's input size (‡).
+- The common comparison (832×480, 49 frames) and the native settings follow §4.6.6. Seeds 1-5.
+
+#### 4.6.8 Chaining: C01 at 10, 20 and 30 seconds
+
+- Prompt (exact string): "A woman in a yellow raincoat walks along a long tree-lined street, steady tracking camera from behind, natural daylight."
+- Model: an image-to-video-capable candidate at its native size and frame rate (Wan 2.2 TI2V-5B; LTX-Video 0.9.5 only if P4-Q15 allows it).
+- **Segments:**
+  - Segment 1 is text to video from the prompt.
+  - Each later segment k is image to video from the last frame of segment k−1, with the same prompt. Its first frame, which duplicates that last frame, is dropped.
+  - Segment seed = 100 × b + k, for seed bases b = 1 to 5.
+- **Joins:** smoothed with RIFE as plan §3.5 specifies; the parameters used and the frame index of every join are recorded.
+- **Lengths:** one 30-second chain per seed base, generated with enough segments to cover 30 s and trimmed to exactly 30 s. Its first 10 s and first 20 s are cut out as the 10 s and 20 s results (exact frame counts recorded). The three lengths therefore share their opening and are not independent; the report says so.
+- Each chain is scored as a whole (§4.8, chaining criteria) and at every join.
+
+### 4.7 Blind-scoring procedure
+
+1. **Raw outputs.**
+   - The runner writes every output into a raw folder, together with a manifest giving, for each file: model, configuration, test id, seed, file name and SHA-256.
+   - The raw folder is made read-only after the run and is never edited. Its manifest's SHA-256 is recorded in the evidence manifest.
+   - The owner does not open raw outputs before scoring is finished; any exception is recorded.
+2. **Scoring copies.** A fixed script makes a scoring copy of each output:
+   - images re-encoded to PNG with every text and metadata chunk removed (some pipelines embed their parameters);
+   - videos remuxed with `-map_metadata -1 -fflags +bitexact`, which drops container and encoder tags;
+   - file timestamps set to one fixed value;
+   - each file named by a random identifier from a cryptographic generator (Python `secrets.token_hex(6)`).
+   Model names never appear in a file name, a folder name or a property.
+3. **Mapping kept apart.**
+   - The table linking identifier, raw file and manifest row is written to a separate folder that the owner does not open during scoring.
+   - Its SHA-256 is recorded at creation, before scoring starts.
+4. **Order.**
+   - The scoring tool shows the copies grouped by test id, in an order shuffled with a recorded random seed.
+   - Within one comparison, outputs are shown at the same display size.
+5. **Scores.**
+   - The owner enters identifier, criterion, score and an optional comment into a scores file.
+   - When scoring ends, the scores file's SHA-256 is recorded **before** the mapping is opened.
+   - After unblinding, scores are joined to the manifest; no score is changed. A second scoring round is allowed only as a new, separately hashed file that sits beside the first and does not replace it.
+6. **Known limits of blinding**, recorded in the report:
+   - in native-settings comparisons, output size, length or frame rate can reveal the model; the common-settings comparison reduces this;
+   - invisible watermarks some pipelines embed cannot be removed, but are not visible;
+   - if the owner watched a run live, the affected outputs are noted.
+7. **Preservation.** The raw outputs, the scoring copies, the mapping, the scores and all their hashes are kept in the G0 evidence folder until the G0 report has been reviewed.
+
+### 4.8 Quality criteria and proposed acceptance rule
+
+Each output is scored 1-5 on each criterion below by the owner, following §4.7. The anchors are:
 - **5** excellent: no visible defect at 100 % zoom; would publish as is;
 - **4** good: minor defects visible only on close inspection;
 - **3** acceptable: noticeable defects that do not spoil the result;
@@ -499,7 +775,7 @@ A driver reset (TDR), a system freeze or a hang counts as a **fail** for that co
 
 | Capability | Criteria |
 |---|---|
-| Text to image | prompt adherence; anatomy (faces, hands); text rendering (the "AI KINZ" prompt only); detail and sharpness; artefacts |
+| Text to image | prompt adherence; anatomy (faces, hands); text rendering (P09 only); detail and sharpness; artefacts |
 | Image to image | preservation of what should stay; change that was asked for; artefacts |
 | Removal and fill | the removed object is gone; the fill matches surroundings (texture, light, perspective); seam visibility at 100 % |
 | Restoration | identity preserved (same person); realism; over-smoothing; invented features |
@@ -515,32 +791,151 @@ No paid service or paid AI tool is used as a reference or comparison at any poin
 
 ## 5. Windows security and isolation checklist (D7 is proposed, not accepted)
 
-This checklist turns the tests of plan §4.5 (revisions 6-11) into G0 feasibility checks. G0 checks feasibility on the reference machine with test stand-ins; G2 runs the full test suites against the real implementation. **A failed or inconclusive result blocks generation** (plan §7). The tests run only after M8 acceptance and the owner's G0 approval, because they create AppContainer profiles and install CUDA packages.
+This checklist turns the tests of plan §4.5 (revisions 6-11) into G0 feasibility checks. G0 checks feasibility on the reference machine with test stand-ins and a **throwaway launcher**: the Phase 4 application is not implemented in G0. G2 runs the full test suites against the real implementation, including the Studio's unavailable and error states. **A failed or inconclusive result blocks generation** (plan §7). The tests run only after M8 acceptance and the owner's G0 approval, because they create AppContainer profiles, install CUDA packages and change audit settings temporarily.
 
 Common rules for every test:
-- **Inconclusive** (an error in the test itself, a missing tool, a result that cannot be read) is treated as **fail** for gating. It is recorded with the reason, and the test is repeated after the cause is fixed; it never turns into a pass by itself.
+- **Inconclusive** (an error in the test itself, a missing tool, a result that cannot be read, a test stopped for safety) is treated as **fail** for gating. It is recorded with the reason, and the test is repeated after the cause is fixed; it never turns into a pass by itself.
 - Evidence is kept in the G0 evidence folder with a manifest (file, SHA-256, date, tool version).
 - Every AppContainer profile created for G0 has a test-only name and is deleted at the end of G0; its deletion is evidence too.
+- **No broad permission is added to make a test pass.** Every file, folder, registry or device grant made for the AppContainer SID is recorded: object, access mask, SID and reason. All such grants go to independent review. Examples of a broad grant: `ALL APPLICATION PACKAGES` on a user-profile folder or a whole drive, or any capability. A test that passes only with a broad grant is recorded as **fail as designed**, with the grant listed.
+- Every setting changed for a test (audit policy, WFP net-event collection, Packet Monitor filters) is saved before and restored after, and the restoration is itself evidence (§5.3).
+
+### 5.1 Safe VRAM budget (used by S-04, §4.4 and §4.5)
+
+The revision 1 rule of "allocate 12 GB" is withdrawn. The budget is measured on the day, on the machine as it is:
+1. **Idle record.** With the test environment ready and no model loaded, record:
+   - `nvidia-smi --query-gpu=memory.total,memory.used,memory.free --format=csv`;
+   - the process list from `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv` (graphics users such as the desktop compositor may not appear there);
+   - the shared-memory counters of §4.3;
+   - inside a test process, `torch.cuda.mem_get_info()`.
+2. **Safety margin.** M = max(2,048 MiB, 15 % of total VRAM). On a 16,303 MiB card that is 2,445 MiB (arithmetic; the total is measured on the day). M is kept free at all times for Windows, the display and other GPU users. It is a proposal for review: it may be made larger, never smaller.
+3. **Budget.** B = (free VRAM at idle) − M. If B is below 4,096 MiB, the GPU tests that day are **not attempted**; close other GPU users and remeasure.
+4. **Controlled steps.**
+   - Allocate in blocks of 512 MiB, writing to each block so it is really committed. After every block, read `mem_get_info()` and the shared-memory counter.
+   - Stop at B, or earlier at the first **abort threshold**:
+     - free VRAM below M;
+     - shared GPU memory of the process more than 256 MiB above idle (driver spill);
+     - one allocation step taking longer than 5 s;
+     - any allocation error;
+     - a new Display or `nvlddmkm` event in the System log;
+     - display stutter reported by the owner.
+   - Hold for 5 s, then free everything (`del`, `torch.cuda.empty_cache()`), and end the process.
+5. **Never exhaust the GPU.** No step targets more than B, and nothing is allocated "until it fails".
+6. **Recovery check.** VRAM back to the idle value within 256 MiB, 10 s after the process ends.
+7. **Recording.** Idle values, M, B, the amount reached, the stop reason and the recovery result. A stop on an abort threshold before B, or a failed recovery, makes the result **inconclusive**; it is never forced to a pass.
+
+### 5.2 Minimal complete inference and inside/outside equivalence (used by S-04, S-15a-c)
+
+- **Complete minimal inference.** "One diffusion step" is no longer enough. Each test runs a whole pipeline on a small input, ending in a valid output file:
+  - (a) Real-ESRGAN x4plus on a fixed 256×256 test image, producing a 1024×1024 PNG;
+  - (b) the smallest approved image candidate, end to end, at 512×512 with its native step count, including text encoding and VAE decoding, producing a PNG.
+- **Validity of each output:**
+  - the file decodes, and its dimensions are as expected;
+  - no NaN or infinite value appears in the final tensor;
+  - the per-channel standard deviation is above 2/255 (not a blank image);
+  - the output is not a safety-substitute image (all black).
+- **Same conditions inside and outside.** Fresh processes on both sides, with:
+  - the same pinned build and driver, and the same hash-checked model files;
+  - the same input, seed, precision and settings.
+  Deterministic execution is requested where available: `torch.use_deterministic_algorithms(True)`, `torch.backends.cudnn.benchmark = False`, and `CUBLAS_WORKSPACE_CONFIG=:4096:8`. These are set only in the test process's own environment block; no user or system variable is changed.
+- **Equivalence.**
+  1. Deterministic run: the decoded output arrays must be identical, compared element by element. SHA-256 hashes of the files are recorded as file-integrity evidence, not as the proof of equivalence, because encoders can differ in bytes for identical pixels.
+  2. Where a deterministic run is not available (an operator refuses deterministic mode, or the outside run is not repeatable), the outside run is repeated 3 times to measure its own run-to-run spread. The inside run passes when:
+     - its difference from the outside runs is no larger than the largest outside-vs-outside difference; and
+     - it meets the proposed tolerance: for (a), PSNR ≥ 45 dB against the outside output; for (b), PSNR ≥ 30 dB and SSIM ≥ 0.97 for the same seed.
+  3. If the outside spread is itself too large for a meaningful comparison (for (b), PSNR below 30 dB between outside runs), the comparison falls back to the latent tensor after the first denoising step. That tensor must agree within a maximum relative error of 1e-2.
+  4. If none of the above can be shown, the result is **inconclusive**.
+  The tolerances are proposals for independent review before G0. They may be tightened, never loosened.
+
+### 5.3 Network evidence and correlation (used by S-02, S-10, S-12)
+
+Facts the method relies on (verified, official Microsoft pages, read 2026-12-16):
+- Security-log events 5152 (packet dropped) and 5157 (connection blocked) carry the process ID, application name, direction, addresses, ports, protocol, filter run-time ID, layer name and layer run-time ID. **They do not carry the AppContainer SID**, and the pages show no filter-origin field.
+- WFP net events (`FWPM_NET_EVENT_HEADER3`, Windows 10 1607 and later) carry `packageSid`, "the app container SID", which is valid only when the flag `FWPM_NET_EVENT_FLAG_PACKAGE_ID_SET` is set.
+- Packet Monitor filters by MAC address, IP address, port, EtherType, transport protocol and VLAN, **not by process**. Its documentation does not confirm loopback capture.
+
+Therefore no event is taken to identify the AppContainer merely because the worker runs inside one.
+
+**Recorded before the probes:**
+- **Worker identity:**
+  - process ID and creation time (a process ID can be reused);
+  - image path and the donor's process ID;
+  - per-job Job Object;
+  - token properties from `GetTokenInformation`: `TokenIsAppContainer`, `TokenAppContainerSid` (the package SID, `S-1-15-2-…`), `TokenCapabilities` (empty), the integrity level and the user SID.
+- **Clock:** all logs in UTC with milliseconds, from the system clock. The probe log and the event exports use the same clock.
+- **Settings to restore:**
+  - `auditpol /backup /file:<evidence>\net\auditpol-before.csv`, plus the text of `auditpol /get /category:*`;
+  - `netsh wfp show options optionsfor=netevents`;
+  - `pktmon status` and `pktmon filter list`.
+  Each file is hashed.
+
+**Enabled for the test (temporary):**
+- `auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable` and the same for "Filtering Platform Connection".
+- WFP net-event collection, only if it is off. Turning it on is a change under the same save-and-restore rule.
+- Packet Monitor:
+  - filters for each probe's destination address and port, DNS (UDP and TCP 53, TCP 853) and TCP 443 to the configured resolvers;
+  - capture on all network-adapter components;
+  - output to `<evidence>\net\pktmon-<run>.etl`.
+
+**Probe log.** For every probe, record:
+- the probe id, the API used, protocol, destination and port;
+- the local port, where a socket was bound (`getsockname`);
+- the start and end time, and the returned error code.
+Probe host names and HTTP paths contain a random nonce (for example `p-<nonce>.example.com` and `http://example.com/<nonce>`), so that a broker request made for the worker can be found by searching the capture text for the nonce.
+
+**Positive controls.** The same probes are run from an unrestricted control process outside the container, in the same capture window. They must:
+- succeed, or reach the network;
+- produce WFP permit events (5156) with the control's process ID;
+- appear in the Packet Monitor capture, with their nonces found.
+This proves that the evidence chain can see traffic. **Without a passing positive control, the absence of packets or events proves nothing, and the worker result is inconclusive.**
+
+**Correlation rule.** A worker probe is correlated with a WFP event when all three hold:
+- the event's process ID and application path match the worker, and its time lies within the worker's lifetime;
+- the 5-tuple matches the probe: protocol, destination address and port, and the local port where known;
+- the event time lies within ±2 s of the probe.
+The AppContainer itself is shown only when a WFP net event (`netsh wfp show netevents`, exported for the test window) for that probe carries a `packageSid` equal to the worker's `TokenAppContainerSid`, with the flag set. If no event carries it, the report says "AppContainer identity not shown by the event; identity rests on process ID, creation time and path".
+
+**Filter origin.** The filter run-time ID of each block event is resolved against a filter dump taken during the test window (`netsh wfp show filters` and `netsh wfp show state`): filter name, provider, layer and weight. Filter IDs change across boots, so a dump from another time is not used. This shows whether the block came from the AppContainer network isolation, Windows Firewall rules or something else. If the net event itself has a filter-origin field on this Windows build, it is recorded too. If neither source resolves the filter, the record says "origin unknown".
+
+**Packet Monitor.**
+- Recorded: the exact commands, the components, the filters, the start and stop times, and the capture location. The `.etl` file is converted with `pktmon etl2txt` and with `pktmon etl2pcap`, both default and `--drop-only`, because dropped packets are excluded by default. Every file is hashed.
+- A worker probe passes the capture check when:
+  - no packet matches its 5-tuple in the probe window; and
+  - its nonce appears nowhere in the capture text; and
+  - the positive control's matching packets and nonces are present.
+- Loopback probes rely on the probe result and the WFP events, because loopback capture is not confirmed.
+
+**Restoration** (after the capture, and also if the test stops early):
+1. `pktmon stop`, then `pktmon filter remove`.
+2. `auditpol /restore /file:<evidence>\net\auditpol-before.csv`.
+3. Net-event collection set back to its recorded value.
+4. Then record `auditpol /backup /file:<evidence>\net\auditpol-after.csv`, `auditpol /get /category:*`, the net-event option, `pktmon status` and `pktmon filter list`, and compare them with the "before" files. **Identical (after sorting lines) is the restoration evidence.**
+5. If any setting differs, the restore is repeated. If it still differs, S-12 is a **fail**, the owner is told at once, and the remaining difference is listed exactly.
+The Security log is exported for the test window (`wevtutil qe Security` filtered to events 5152, 5156, 5157 and 5159) and is not cleared.
+
+### 5.4 Checklist
 
 | Id | Area | Purpose | Procedure | Expected result | Evidence | Pass | Fail |
 |---|---|---|---|---|---|---|---|
 | S-01 | AppContainer creation and launch | Prove a zero-capability AppContainer can be created and a stand-in worker started in it | Create a test profile (`CreateAppContainerProfile`); launch a stand-in Python worker with `SECURITY_CAPABILITIES` and no capabilities; query its token | Worker runs; token is an AppContainer token with zero capabilities and the expected package SID | Token dump (`GetTokenInformation`: `TokenIsAppContainer`, `TokenCapabilities`, `TokenAppContainerSid`); launch log | All three properties as expected | Not an AppContainer, any capability present, or the launch fails |
-| S-02 | Network isolation | Prove the worker cannot reach any network | Inside the worker: probes (a)-(e) of plan §4.5: TCP and UDP to a public address, to a LAN address and to loopback; DNS resolution; HTTP via WinHTTP and via the Python socket API | Every probe refused with the documented error code | Probe log with error codes; WFP audit events (S-12); `pktmon` capture (S-12) | All refused, no packet leaves the machine from the worker | Any probe succeeds, or any packet from the worker appears in the capture |
-| S-03 | CUDA driver and device access | Prove the NVIDIA user-mode driver loads and the device opens inside the container without added capabilities | In the worker: load `nvcuda.dll`, `cuInit`, `cuDeviceGet`, `cuCtxCreate`; outside the container for comparison | Same results inside and outside | Return codes; Process Monitor log of denied file and registry accesses (if any) | `cuInit` and a context succeed inside | Any call fails inside; or success requires a capability or a broad ACL change (that result goes back to review, plan §4.5) |
-| S-04 | CUDA runtime, libraries, VRAM and inference | Prove a real model runs inside | In the worker: import PyTorch (pinned build); allocate 12 GB of VRAM; run one real inference of a shortlisted light model (e.g. Real-ESRGAN) and one diffusion step of an image model; compare output hashes with the same run outside | Inference works; outputs match the outside run (or match within a documented tolerance for non-deterministic kernels) | Logs, VRAM samples, output hashes, a list of the exact file and registry grants needed | Works with only narrow, reviewed grants | Needs a capability, a broad grant or fails |
+| S-02 | Network isolation | Prove the worker cannot reach any network | Inside the worker: probes (a)-(e) of plan §4.5 (TCP and UDP to a public address, to a LAN address and to loopback; DNS resolution; HTTP via WinHTTP and via the Python socket API), with nonces and the positive controls of §5.3 | Every probe refused with the documented error code; correlated block events; no matching packet | Worker identity and token record; probe log; correlated WFP events with filter origin; Packet Monitor files (§5.3) | All refused; positive controls visible; no packet or nonce from the worker | Any probe succeeds, or a worker packet or nonce appears; a failed positive control makes it inconclusive (= fail) |
+| S-03 | CUDA driver and device access | Prove the NVIDIA user-mode driver loads and the device opens inside the container without added capabilities | In the worker: load `nvcuda.dll`, `cuInit`, `cuDeviceGet`, `cuCtxCreate`; outside the container for comparison | Same results inside and outside | Return codes; Process Monitor log of denied file and registry accesses (if any); list of grants | `cuInit` and a context succeed inside with only recorded, narrow grants | Any call fails inside; or success requires a capability or a broad grant |
+| S-04 | CUDA runtime, libraries, VRAM and inference | Prove the container imposes no VRAM limit below the outside one and that a real model runs inside with an equivalent result | Import PyTorch (pinned build) inside and outside. Run the safe VRAM procedure of §5.1 on both sides; there is no fixed allocation size. Run the complete minimal inferences (a) and (b) of §5.2 on both sides and compare under §5.2 | Inside reaches B like outside; both inferences produce valid outputs equivalent under §5.2 | §5.1 records for both sides; logs; outputs with SHA-256 (integrity only); equivalence results; the exact list of file, registry and device grants | Budget reached on both sides with no abort; both outputs valid and equivalent; only narrow, recorded grants | Fails inside, outputs differ beyond §5.2, or needs a capability or broad grant. An abort or unmet safety condition is inconclusive (= fail), never forced to pass |
 | S-05 | Child-process restriction | Prove the worker cannot start programs | Worker tries `CreateProcess` on `cmd.exe`, `powershell.exe`, `curl.exe`, another Python; also via `subprocess`, `os.system`, `ShellExecute` | All refused by the child-process policy (`PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY` RESTRICTED) even with the job's process limit raised | Error codes; job process list | All refused | Any child starts |
 | S-06 | Job Object membership and nesting | Prove the donor and worker are in the process-wide `KILL_ON_JOB_CLOSE` job and the worker in its nested per-job job | Create the process-wide job as `procs` does (test copy), create the donor with `PROC_THREAD_ATTRIBUTE_JOB_LIST`, create the worker with the donor as parent, assign it to a per-job job; `IsProcessInJob` at each step; kill the test server | Memberships as designed (A19); after the server is killed, donor and worker end | `IsProcessInJob` results, `QueryInformationJobObject` process lists, exit codes after the kill | All memberships confirmed; no survivor after the kill | Any membership missing, nesting refused, or a survivor |
 | S-07 | Handle inheritance through the suspended donor | Prove only the three pipe ends reach the worker, and the server never holds an inheritable worker handle | Run the four-attribute launch (parent process = donor, security capabilities, child-process policy, handle list) with a stand-in worker; enumerate the worker's handles; canary handles in the server | Worker holds exactly the three pipe ends plus its own system handles; no canary; the server holds no inheritable worker end at any pause point | Handle enumeration, canary results, handle counts (A18) | As expected at every pause point | Any extra handle, any canary, or an inheritable worker end in the server |
-| S-08 | `CompareObjectHandles` and harness-local enumeration | Prove the reverse-race test method works (revision 11) | From a test harness: enumerate an inspector's handles (`NtQueryInformationProcess` `ProcessHandleInformation`, type names via `NtQueryObject`), duplicate File handles and six endpoint references into the harness (non-inheritable), compare with `CompareObjectHandles`, close all temporaries; run the revision 8 negative control | The method detects a deliberately leaked endpoint (negative control) and finds none with the donor design; the harness handle count returns to its value | Comparison logs, negative-control result, handle counts before and after | The control finds the leak; the donor run finds none; no errors | The control misses the leak, or any enumeration, access, duplication, comparison or close error (inconclusive = fail) |
-| S-09 | `DuplicateHandle` ownership and exceptions | Prove the call boundary of revision 11 (A20) | With a fault-injection seam: exceptions before native entry, after native entry (success and failure), and at the call statement; a handle-tracking wrapper | Before entry: the source closed exactly once by cleanup. After entry: never closed again. Unknown side: never closed, generation marked unavailable | Wrapper logs, pipe probes, handle counts | All three behaviours as specified; no worker resumes | Any double close, any missed close before entry, or a worker resumes |
-| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker: DNS via the DNS Client service, WinHTTP proxy auto-discovery, BITS job creation, WinINet, a COM/RPC call to a networking service | All refused or failing without network traffic | Error codes; WFP events; `pktmon` capture filtered by the worker's PID and the broker services | No request leaves on the worker's behalf | Any lookup or connection performed for the worker |
+| S-08 | `CompareObjectHandles` and harness-local enumeration | Prove the reverse-race test method works (plan revision 11) | From a test harness: enumerate an inspector's handles (`NtQueryInformationProcess` `ProcessHandleInformation`, type names via `NtQueryObject`), duplicate File handles and six endpoint references into the harness (non-inheritable), compare with `CompareObjectHandles`, close all temporaries; run the revision 8 negative control | The method detects a deliberately leaked endpoint (negative control) and finds none with the donor design; the harness handle count returns to its value | Comparison logs, negative-control result, handle counts before and after | The control finds the leak; the donor run finds none; no errors | The control misses the leak, or any enumeration, access, duplication, comparison or close error (inconclusive = fail) |
+| S-09 | `DuplicateHandle` ownership and exceptions | Prove the call boundary of plan revision 11 (A20) | With a fault-injection seam: exceptions before native entry, after native entry (success and failure), and at the call statement; a handle-tracking wrapper | Before entry: the source closed exactly once by cleanup. After entry: never closed again. Unknown side: never closed, generation marked unavailable | Wrapper logs, pipe probes, handle counts | All three behaviours as specified; no worker resumes | Any double close, any missed close before entry, or a worker resumes |
+| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker: DNS via the DNS Client service, WinHTTP proxy auto-discovery, BITS job creation, WinINet, a COM/RPC call to a networking service; every name and path carries a nonce (§5.3); positive controls from outside the container | All refused or failing; no nonce from a worker probe appears in any packet, whichever process sent it | Error codes; correlated WFP events (a broker's traffic appears under the service's process ID, so correlation is by nonce and 5-tuple); Packet Monitor text searched for every nonce | No worker nonce in the capture; positive-control nonces present | Any worker nonce found in the capture or the resolver traffic; a failed positive control makes it inconclusive (= fail) |
 | S-11 | Temporary files, caches and cleanup | Prove the worker writes only to its per-job folders, and they are removed | Worker tries to write in its job folder (allowed), in `%TEMP%`, the user profile, the Studio data folder, the model cache (read-only), and the Python and PyTorch cache locations; then the job ends | Writes allowed only in the per-job folders; caches redirected there; folders removed after the job | Access results; a file-system diff before and after; Process Monitor log | Only the planned locations written; nothing left after cleanup | Any write elsewhere, or leftovers |
-| S-12 | WFP and `pktmon` evidence | Produce owner-readable proof for S-02 and S-10 | Enable WFP auditing (`auditpol` for Filtering Platform Connection and Packet Drop) and run `pktmon` during the probes; afterwards restore the audit settings | Drop events naming the worker's AppContainer; no outbound packet from the worker | Exported event logs, `pktmon` capture (`.etl` and text), the restored audit settings | Evidence complete and consistent with S-02 and S-10 | Missing evidence (inconclusive = fail), or evidence of traffic |
-| S-13 | Fail-safe behaviour | Prove that when any check fails, generation is unavailable and nothing runs unisolated | Make each check fail in turn (no AppContainer support, a probe that succeeds, a missing policy, a membership failure, a cleanup failure) | Generation shows as unavailable with the reason; no worker runs without isolation; no fallback of any kind | Logs and the capability state for each case | Every case fails closed | Any case runs a worker, or falls back |
+| S-12 | WFP and Packet Monitor evidence | Produce owner-readable, correlated proof for S-02 and S-10, and restore every setting | §5.3 in full: save, enable, capture, correlate, restore, compare | Every worker probe correlated with its block evidence (or explicitly "not shown by the event"); filter origin resolved or "unknown"; settings identical to before | Before and after audit-policy files and text; net-event option; Packet Monitor status, filters and captures; exported events; correlation table | Evidence complete and consistent with S-02 and S-10; positive controls visible; restoration identical | Missing or uncorrelated evidence (inconclusive = fail), evidence of traffic, or settings not restored |
+| S-13 | Fail-safe behaviour of the throwaway launcher | Prove that when any isolation check fails, the G0 launcher refuses to start the worker and records the correct unavailable result | Make each check fail in turn in the throwaway launcher: no AppContainer support, a probe that succeeds, a missing child-process policy, a job-membership failure, a handle-list failure, a cleanup failure, and an unknown-side `DuplicateHandle` outcome (S-09) | For each case: the worker is never resumed and runs no code (a suspended process is terminated); the launcher writes a structured result `{check, reason, generation: "unavailable"}`; no unisolated or fallback run of any kind | The launcher's result records; the per-job Job Object's accounting (total processes started; any started process never resumed); a Process Monitor process-activity capture | Every case fails closed with the correct reason recorded | Any case runs worker code, runs anything without isolation, falls back, or records a wrong or missing reason |
 | S-14 | Server termination during a launch | Prove nothing survives a crash at any pause point (X38) | Test server killed at each pause point of plan §4.5 | Donor and worker exit; pipes report broken or end of file | Supervisor logs, exit codes, pipe probes | No survivor, no open endpoint | Any survivor or open endpoint |
-| S-15 | DirectML path (only if P4-Q17 option A or C) | Prove ONNX Runtime with DirectML works inside the container for the light models | As S-03 and S-04 with ONNX Runtime and the DirectML provider | Works without added capabilities | As S-04 | Works | Fails, or needs a capability |
+| S-15a | CPU execution path | Prove CPU inference (PyTorch CPU and the ONNX Runtime CPU provider) works inside the container | §5.2 (a), and (b) only if practical on CPU, run on CPU inside and outside | Valid, equivalent outputs; no added capability | As S-04, plus Windows build, runtime and version, provider name and version, model compatibility | Works with only narrow, recorded grants | Fails, differs beyond §5.2, or needs a capability or broad grant |
+| S-15b | DirectML path (only if P4-Q17 option A or C) | Prove ONNX Runtime with the DirectML provider works inside the container for the light models | As S-03 and S-04 with ONNX Runtime and the DirectML provider; no OOM test without a cap (§4.5) | Works without added capabilities | As S-15a, plus operators falling back to CPU | Works | Fails, or needs a capability |
+| S-15c | Windows ML path (only if P4-Q17 option A or C) | Prove Windows ML works inside the container with providers already present, and fetches nothing itself | Install the Windows App SDK runtime and any execution provider **outside** the worker, as an owner-approved step; then, as S-15b, with the CPU, DirectML and (on NVIDIA) `NvTensorRtRtxExecutionProvider` providers in turn; the S-02 probes run during provider registration | Inference works offline; no provider download or other network attempt from the worker | As S-15b, plus the Windows App SDK and Windows ML versions, the provider catalog state, and the network evidence of §5.3 | Works offline with narrow, recorded grants | Fails, needs a capability or broad grant, or attempts a download from inside the worker |
 
-Each result goes into template §8 with its evidence references. Any "fail" in S-01 to S-14 means D7 cannot proceed as designed; the plan's documented fallbacks (approach B for the launch broker; generation unavailable meanwhile) come back for review. None of these results accepts D7 by itself; acceptance remains a review decision.
+Each result goes into template §8 with its evidence references. Any "fail" in S-01 to S-14 means D7 cannot proceed as designed; the plan's documented fallbacks (approach B for the launch broker; generation unavailable meanwhile) come back for review. None of these results accepts D7 by itself; acceptance remains a review decision. **The Studio's unavailable and error states** (what the user sees when generation is unavailable) are not tested in G0. They belong to the G2 implementation tests of plan §4.5 and §8.
 
 ## 6. G0 final report template
 
@@ -564,13 +959,15 @@ See [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md). It has a sec
 - `https://github.com/xinntao/Real-ESRGAN`
 - `https://github.com/hzwer/Practical-RIFE`
 - `https://github.com/advimman/lama`
+- Microsoft Learn (added in revision 2): `https://learn.microsoft.com/en-us/windows/ai/directml/dml`; `https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview`; `https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers`; `https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5152` and `.../event-5157`; `https://learn.microsoft.com/en-us/windows/win32/api/fwpmtypes/ns-fwpmtypes-fwpm_net_event_header3`; `https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-backup` and `.../auditpol-restore`; `https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon`, `.../pktmon-syntax` and `.../pktmon-pcapng-support`
 
-All of these returned the page on 2026-12-16. They were read as pages; licence files were read only where named above. G0 re-reads each at a pinned revision and records the SHA-256 of the licence text.
+All of these returned the page on 2026-12-16 (the Microsoft pages were read for revision 2 on the same date). They were read as pages; licence files were read only where named above. G0 re-reads each at a pinned revision and records the SHA-256 of the licence text.
 
-**Secondary (search results and mirrors; never enough for approval):** web search summaries of 2026-12-16 for SAM 3 licensing (scancode-licensedb `sam-2025-11-19`, Roboflow), the CogVideoX LICENSE terms (mirror `vdo/CogVideoX-5b`), the LaMa licence (repository metadata services and mirrors), GFPGAN `LICENSE` exceptions and FFHQ dataset licence (mirror model cards), the Real-ESRGAN weight hash (mirror), the LTX-2 licence (Lightricks pages via search), the DirectML status, and the PyTorch requirement for sm_120. Plan §3.4 lists the earlier secondary sources.
+**Secondary (search results and mirrors; never enough for approval):** web search summaries of 2026-12-16 for SAM 3 licensing (scancode-licensedb `sam-2025-11-19`, Roboflow), the CogVideoX LICENSE terms (mirror `vdo/CogVideoX-5b`), the LaMa licence (repository metadata services and mirrors), GFPGAN `LICENSE` exceptions and FFHQ dataset licence (mirror model cards), the Real-ESRGAN weight hash (mirror), the LTX-2 licence (Lightricks pages via search), the PyTorch requirement for sm_120, and the NVIDIA "CUDA - Sysmem Fallback Policy" driver setting (§4.5). The DirectML status, reported in revision 1, is now verified on Microsoft's own page (§2.3). Plan §3.4 lists the earlier secondary sources.
 
 ## 8. Confirmation
 
-- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Files added: this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md`, `PHASE4_G0_REPORT_TEMPLATE.md`. `PHASE4_PLAN.md` is unchanged.
+- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revision 2 changes only those three files. `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
+- The test set TS-1 (§4.6), the acceptance rule (§4.8), the VRAM margin (§5.1) and the equivalence tolerances (§5.2) are **proposals**. The owner approves the final test-set version and the rule before G0; tolerances and margins go to independent review and may only be made stricter.
 - P4-Q15, P4-Q16, P4-Q17 and P4-Q18 remain **OPEN / OWNER DECISION**; D7 remains **proposed**.
-- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change, no environment or runtime change, no paid call, no application code, and no G0 experiment occurred. Web pages were read for desk research only.
+- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revision 1 or revision 2. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.

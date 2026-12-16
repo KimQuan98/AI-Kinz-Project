@@ -1,8 +1,14 @@
 # Phase 4 licence record template
 
-One record per model and one per component model (text encoder, VAE, helper model, safety classifier) and per runtime library, as plan §3.3 requires. In the implementation phase each record becomes `docs/licences/<id>.json`; this Markdown form is for G0. **Any field left empty, "unclear" or "open" blocks approval of the model and of every model that loads it.**
+One record per model and one per component model (text encoder, tokenizer, VAE, helper model, safety classifier) and per runtime library, as plan §3.3 requires; the required records per candidate are listed in the preparation document §3.2b. A model is no more approvable than its least-resolved component. In the implementation phase each record becomes `docs/licences/<id>.json`; this Markdown form is for G0. **Any field left empty, "unclear" or "open" blocks approval of the model and of every model that loads it.**
 
 Labels for every factual field: **verified** (read on the publisher's own page or file at the pinned revision, with the licence text hash), **reported** (secondary; never enough), **open**.
+
+**Revision 2 rules.**
+- Item 6 answers eight legal questions separately; one answer never implies another.
+- **Local use is not distribution.** A model can be usable after a direct official download while redistribution, bundling or mirroring is still unresolved.
+- **An unresolved question blocks the distribution method it concerns** (the Decision block below). An unresolved commercial-use question (6.1) blocks the model altogether.
+- **Outputs.** A permissive licence does not, by itself, give anyone copyright ownership of generated outputs; whether an output is protected, and who owns it, depends on the applicable law. Item 6.6-6.7 records only what the licence or the publisher says, quoted, and never states an ownership conclusion.
 
 ```text
 Record id:                 <e.g. flux2-klein-4b>
@@ -35,11 +41,25 @@ Loaded components:         <record ids of every component it loads, or "none">
 5. Component models
    <record id>: <licence> <label>   (repeat; each also has its own record)
 
-6. Commercial use and outputs
-   Commercial use allowed: yes | with conditions | no
-   Conditions:             <revenue threshold, territory, attribution, registration>
-   Output rights:          <what the licence says about generated outputs>
-   Use restrictions passed on to users: <list, e.g. OpenRAIL attachment items>
+6. Rights, distribution and outputs   (each answer: yes | with conditions | no | open,
+                                       with a quote, the clause and a label)
+   6.1 Commercial use of the model by AI Kinz:      <...>
+   6.2 Redistribution of the weights:               <...>
+   6.3 Bundling or embedding the weights in an AI Kinz installer or application:
+                                                    <...>
+   6.4 Hosting or mirroring the weights for the model manager:
+                                                    <...>
+   6.5 Downloading the weights directly from the official publisher (terms of
+       the host and of any gate included):          <...>
+   6.6 Licensor's position on generated outputs:    <quote, or "none found">
+   6.7 Output clause type:  grants rights | licensor claims no rights | silent | open
+       (a grant or a no-claim statement is recorded as such; neither is
+       recorded as copyright ownership of outputs)
+   6.8 Conditions:
+       User restrictions passed on (e.g. OpenRAIL attachment items): <list>
+       Attribution and notices to ship or display:     <list>
+       Other conditions (revenue, territory, registration, acceptable-use policy,
+       changes the licensor may make):                <list>
    Training-data notes:    <e.g. dataset licence questions, for the owner's judgement>
 
 7. Download terms
@@ -61,7 +81,10 @@ Loaded components:         <record ids of every component it loads, or "none">
     Peak RAM:              <MiB per configuration>
 
 12. Execution paths
-    CPU: yes/no   CUDA: yes/no   DirectML/ONNX: yes/no/not tested
+    CPU (PyTorch / ONNX Runtime CPU): yes/no/not tested   CUDA: yes/no/not tested
+    DirectML (ONNX Runtime): yes/no/not tested
+    Windows ML: yes/no/not tested   execution provider and version: <...>
+    Windows build and runtime version for each path:   <...>
 
 13. Maintenance
     Last release / commit: <date>   active: yes/no
@@ -72,6 +95,14 @@ Loaded components:         <record ids of every component it loads, or "none">
 
 Decision
    Default rule result:    acceptable | needs owner sign-off (OpenRAIL, P4-Q15) | excluded
+   Components complete:    yes | no (<record ids still open>)
+   Distribution methods (each: allowed | blocked, with the item that blocks it):
+     Local use after direct official download (6.1, 6.5):   <...>
+     Redistribution (6.2):                                   <...>
+     Bundled in an installer or application (6.3):           <...>
+     Hosted or mirrored for the model manager (6.4):         <...>
+   (Bundling and mirroring are not part of the plan; an "allowed" answer here
+   records a legal fact and approves nothing.)
    Blocking items:         <list, or "none">
    Reviewer:               <name>   date: <YYYY-MM-DD>
    Owner sign-off (only where required): <name>   date: <YYYY-MM-DD>

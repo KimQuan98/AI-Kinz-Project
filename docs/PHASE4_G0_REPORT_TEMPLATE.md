@@ -10,7 +10,9 @@ A result without a label is not accepted.
 Report version:      <n>        date: <YYYY-MM-DD>
 Plan revision:       <PHASE4_PLAN.md revision and commit>
 Preparation doc:     <PHASE4_PRE_G0_PREPARATION.md commit>
-Test set version:    <id and date, §4.6>
+Test set version:    <id and date, preparation §4.6>   owner approval: <reference, date>
+Acceptance rule:     <as approved by the owner before G0, preparation §4.8>
+Tolerances, margin:  <§5.1 margin M and §5.2 tolerances as reviewed before G0>
 Evidence folder:     <path>     manifest SHA-256: <...>
 Authors:             <names>
 G0 approval:         <owner approval reference and date>
@@ -29,6 +31,9 @@ Compared with the preliminary snapshot (preparation §4.1); every difference is 
 | NVIDIA driver | 610.88 | | |
 | Free disk on model drive | 704 GB on C: | | |
 | Power plan, AC power | — | | |
+| Windows build (exact, with update level) | — | | |
+| NVIDIA "CUDA - Sysmem Fallback Policy" (read, not changed) | — | | |
+| Idle VRAM used / free; margin M; budget B (preparation §5.1), per day | — | | |
 
 ## 2. Software and model versions
 
@@ -37,16 +42,22 @@ Compared with the preliminary snapshot (preparation §4.1); every difference is 
 | Python | | | |
 | PyTorch (+CUDA build) | | | |
 | Diffusers, Transformers, Accelerate | | | |
-| ONNX Runtime (+providers) | | | |
+| ONNX Runtime (+providers, each with version) | | | |
+| Windows App SDK / Windows ML and each execution provider (only if evaluated) | | | |
 | Each model and component | | | |
 | Measurement scripts | | | |
 
 ## 3. Licence verification records
 
-| Record id | Code licence | Weight licence | Components complete? | Commercial use | Gated? | Result (acceptable / owner sign-off / excluded) | Blocking items |
+| Record id | Code licence | Weight licence | Components complete? | 6.1 Commercial use | Gated? | Result (acceptable / owner sign-off / excluded) | Blocking items |
 |---|---|---|---|---|---|---|---|
 
-Each row links to its full record (licence record template). Any incomplete record means the model is not recommended.
+Distribution methods and outputs (licence record item 6 and its Decision block):
+
+| Record id | Local use after direct official download | Redistribution | Bundling | Hosting / mirroring | Output clause type (grants / claims no rights / silent / open) | Conditions to pass on |
+|---|---|---|---|---|---|---|
+
+Each row links to its full record (licence record template). Any incomplete record means the model is not recommended. An open distribution question blocks that method only; it is reported, not resolved by assumption. No row states copyright ownership of outputs.
 
 ## 4. Download and storage
 
@@ -57,23 +68,44 @@ Total disk for the recommended set: <GB> (measured). Compared with the 40 GB pro
 
 ## 5. Runtime compatibility
 
-| Model | Windows | CUDA on sm_120 | DirectML/ONNX | CPU | Inside AppContainer | Notes |
-|---|---|---|---|---|---|---|
+Each execution path is recorded separately (preparation §2.3, S-15a-c):
+
+| Model | Path (PyTorch CUDA / PyTorch CPU / ORT CPU / ORT DirectML / Windows ML + provider) | Windows build | Runtime and version | Provider and version | Loads? | Operators on CPU fallback | Output equivalent to reference (§5.2) | Outside AppContainer | Inside AppContainer | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
 
 Values: works (measured) / fails (measured) / not tested / assumption.
 
 ## 6. Performance benchmarks
 
-Per model and configuration (preparation §4.3-§4.4): median and maximum of 5 runs; raw values in the appendix.
+Per model and configuration (preparation §4.3-§4.4): median and maximum of 5 runs; raw values in the appendix. Common-settings and native-settings results are reported in separate tables and never mixed (preparation §4.6).
 
-| Model | Config (size, steps, mode) | Load cold / warm (s) | Generation (s) | Peak VRAM (MiB) | Peak RAM (MiB) | CPU mean/peak (%) | Output (px, s, fps) | Failure rate | OOM behaviour |
-|---|---|---|---|---|---|---|---|---|---|
+Common settings:
+
+| Model | Test ids | Config (size, frames, steps, mode) | Load cold / warm (s) | Generation (s) | Peak VRAM (MiB) | Shared GPU memory rise (MiB) | Peak RAM (MiB) | CPU mean/peak (%) | Output (px, s, fps) | Failure rate | Comparable? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+Native settings: the same columns.
+
+Ladder steps not attempted because the expected need exceeded B (preparation §4.4): <list>.
+
+Memory-limit and OOM tests (preparation §4.5):
+
+| Model | Mode | Budget B / per-process cap (MiB) | RAM job limit (MiB) | Result: pass / fail / inconclusive / not attempted | Stop condition hit | VRAM and RAM recovery (s, MiB) | TDR, reset, freeze or hang? (evidence) |
+|---|---|---|---|---|---|---|---|
 
 Low-memory modes: one row per mode, with the quality change noted in §7.
 
 ## 7. Quality evaluation
 
-Scored by the owner, names hidden, order randomised (preparation §4.6).
+Scored by the owner under the blind procedure of preparation §4.7.
+
+```text
+Raw output manifest SHA-256:      <...>
+Mapping file SHA-256 (at creation, before scoring):  <...>
+Scores file SHA-256 (before unblinding):             <...>
+Shuffle seed:                      <...>
+Known blinding limits:             <native-size giveaways, watermarks, outputs seen live>
+```
 
 | Model | Capability | Criterion | Median | % scored 1 | Critical defects | Pass under the approved rule? |
 |---|---|---|---|---|---|---|
@@ -82,8 +114,14 @@ Acceptance rule used: <the rule the owner approved before G0, verbatim>.
 
 ## 8. Security and isolation results
 
-| Test (S-01…S-15) | Result: pass / fail / inconclusive | Evidence reference | Notes, grants needed |
+| Test (S-01…S-14, S-15a-c) | Result: pass / fail / inconclusive / not applicable (P4-Q17) | Evidence reference | Notes, grants needed |
 |---|---|---|---|
+
+Also recorded:
+- Every file, registry or device grant made for the AppContainer SID: object, access mask, SID, reason. All are for independent review; a broad grant makes the test "fail as designed".
+- S-04 and S-15a-c: the §5.1 records for both sides, and the §5.2 equivalence results (identical arrays, or the measured metrics against the outside run-to-run spread and the reviewed tolerance). File hashes are integrity evidence only.
+- S-02, S-10, S-12: the worker identity and token record, the correlation table (probe → WFP event → package SID shown or "not shown by the event" → filter origin or "unknown" → packet capture), the positive-control results, and the before/after comparison of the audit policy, the net-event option and the Packet Monitor state, showing they are identical.
+- S-13 covers the throwaway G0 launcher only. The Studio's unavailable and error states are G2 tests and are not reported here.
 
 Statement: D7 remains a proposal until reviewed; these are feasibility results.
 
