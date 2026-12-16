@@ -1,0 +1,19 @@
+Manual check of tools/share_quick_link.py with the preflight (fcb9536 + the preflight change), 2026-12-16T15:40:03+08:00
+The owner's own quick link (started by the owner at 15:25) holds port 5000 throughout and is not touched.
+
+== 0. The tool with its defaults, while the owner's Studio holds port 5000 (run 15:39 by mistake, recorded as found) ==
+Port 5000 is already in use, probably by an AI Kinz Studio that is still running. Stop it first (or use another --port). Nothing was started.
+exit=1; cloudflared processes before=1 after=1; the owner's Studio afterwards: GET /login 200; jobs: 0 interrupted (statuses afterwards: cancelled 10, completed 76, failed 5)
+
+== 1. Port 5078 held by a stand-in listener, the tool run with --port 5078 ==
+Port 5078 is already in use, probably by an AI Kinz Studio that is still running. Stop it first (or use another --port). Nothing was started.
+exit=1
+cloudflared processes before=1 after=1; files in the empty data folder: 0
+
+== 2. Port 5077 free, the tool run with --port 5077 and an empty --data-dir ==
+  Share this link: https://<random>.trycloudflare.com
+  process 34352 · code fcb9536+changes · C:\Users\User\GitHub\AI-Kinz-Project\Project AI Generate\video_editor
+ * Running on http://127.0.0.1:5077
+public GET /login: 200
+public POST /api/v2/projects without a session: 400 "CSRF token missing or invalid", both with a foreign Origin and with the link's own Origin (the CSRF check answers first; the origin rule itself is covered by tests/test_public_origin.py)
+== 3. Stopped (process tree of the 5077 run); port 5077 free afterwards: yes. The owner's Studio afterwards: local GET /login 200

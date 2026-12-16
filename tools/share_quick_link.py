@@ -6,7 +6,8 @@ AIKINZ_PUBLIC_ORIGINS set to that link (and AIKINZ_PORT, and AIKINZ_DATA_DIR if 
 
 The link changes every time. A quick tunnel has no access control: anyone with the link reaches the sign-in page.
 Cloudflare limits one upload to 100 MB. Do not run a second server on the same data folder as one already running:
-on start-up the server marks running jobs as interrupted.
+on start-up the server marks running jobs as interrupted. So the port is checked first, and if it is taken (for
+example by a Studio that is still running) nothing is started.
 
 Usage:  .venv\\Scripts\\python tools\\share_quick_link.py [--port 5000] [--data-dir PATH] [--cloudflared PATH]
 """
@@ -20,6 +21,8 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from studio_api import serving  # noqa: E402
 LINK = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 DEFAULT_EXE = r"C:\Program Files (x86)\cloudflared\cloudflared.exe"
 
@@ -37,6 +40,17 @@ def main() -> int:
     ap.add_argument("--data-dir", help="a separate data folder (default: the usual one, %%USERPROFILE%%\\.aikinz)")
     ap.add_argument("--cloudflared")
     a = ap.parse_args()
+
+    # Preflight, before anything is started: web_server.py checks its port only after the app is initialised.
+    try:
+        taken = serving.port_in_use("127.0.0.1", a.port)
+    except serving.HostError as e:
+        print(f"Cannot use port {a.port}: {e}", file=sys.stderr)
+        return 1
+    if taken:
+        print(f"Port {a.port} is already in use, probably by an AI Kinz Studio that is still running. Stop it first"
+              f" (or use another --port). Nothing was started.", file=sys.stderr)
+        return 1
 
     tunnel = subprocess.Popen([find_cloudflared(a.cloudflared), "tunnel", "--no-autoupdate", "--url",
                                f"http://127.0.0.1:{a.port}"],
