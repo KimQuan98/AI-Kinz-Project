@@ -1,0 +1,7 @@
+FAIL KR4_remove_dialog_names_removed_versions
+FAIL KR1_toggle_is_a_button_that_opens_by_keyboard
+FAIL KR2_axe_names_and_focus_rings_with_the_list_open
+FAIL KR3_restore_by_keyboard_focus_kept_and_announced_politely
+PASS KR_no_pointer_events_in_the_keyboard_part
+1/5  console errors: 0  8.8 s  data: C:\Users\User\AppData\Local\Temp\aikinz_s7f3_kb_3_my5qwb
+exit 1

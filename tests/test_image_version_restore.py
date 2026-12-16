@@ -69,3 +69,59 @@ def test_restore_refusals(setup, make_user):
     media_path(u.id, v1["media"]["id"]).unlink()
     assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 410
     assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+
+
+# Added with the owner's approval of the S7-F3 proposal, before the implementation.
+
+def test_media_restore_refuses_a_version(setup):
+    """The generic media restore must not bring back a removed version's file on its own: that left the
+    version removed while its media was live again (the half-restored state found with S7-F3)."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+
+    assert u.post(f"/api/v2/media/{v1['media']['id']}/restore", base_url=BASE).status_code == 404
+    assert u.get(v1["media"]["url"], base_url=BASE).status_code == 404
+    assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+    assert [v["id"] for v in removed(u, orig)] == [v1["id"]]
+
+
+def test_original_restore_unchanged_and_needed_first(setup):
+    """Restoring the image (the original) works as before, and a version of a removed original is not
+    restorable until the original is back."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    assert u.delete(f"/api/v2/media/{orig['id']}", base_url=BASE).status_code == 200
+
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+    r = u.post(f"/api/v2/media/{orig['id']}/restore", base_url=BASE)
+    assert r.status_code == 200 and r.get_json()["media"]["id"] == orig["id"]
+    # The image comes back with the versions it had; the removed one stays removed until restored.
+    assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 200
+    assert [v["id"] for v in vers(u, orig)] == [v1["id"], v2["id"]]
+
+
+def test_removed_list_order_and_missing_files(setup):
+    """Newest removal first; a removed version whose file is gone is not offered."""
+    u, orig, _, _ = setup
+    v1, v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    assert u.delete(f"/api/v2/versions/{v2['id']}", base_url=BASE).status_code == 200
+    listed = removed(u, orig)
+    assert [v["id"] for v in listed] == [v2["id"], v1["id"]]
+    assert listed[0]["removed_at"] >= listed[1]["removed_at"]
+    assert listed[0]["media"]["id"] == v2["media"]["id"]
+
+    media_path(u.id, v2["media"]["id"]).unlink()
+    assert [v["id"] for v in removed(u, orig)] == [v1["id"]]
+
+
+def test_purged_version_is_not_restorable(setup):
+    """After "Delete permanently" of the image, its removed versions are gone for good."""
+    u, orig, _, _ = setup
+    v1, _v2 = vers(u, orig)
+    assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    assert u.delete(f"/api/v2/media/{orig['id']}?permanent=1", base_url=BASE).get_json()["ok"] is True
+    assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404

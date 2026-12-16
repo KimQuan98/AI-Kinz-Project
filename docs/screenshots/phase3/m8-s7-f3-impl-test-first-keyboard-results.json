@@ -1,0 +1,33 @@
+{
+  "commit": "3172335",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "console_errors": [],
+  "checks": {
+    "KR4_remove_dialog_names_removed_versions": false,
+    "KR1_toggle_is_a_button_that_opens_by_keyboard": false,
+    "KR2_axe_names_and_focus_rings_with_the_list_open": false,
+    "KR3_restore_by_keyboard_focus_kept_and_announced_politely": false,
+    "KR_no_pointer_events_in_the_keyboard_part": true
+  },
+  "notes": {
+    "edit_started": 202,
+    "version_made": [
+      "Brighter"
+    ],
+    "remove_dialog_text": "Remove Version 1?\nThis version is removed from the project. Its file stays on disk, the original is not affected, and versions made from it are kept.\nCancel\nRemove",
+    "KR1": {
+      "exception": "AssertionError: Tab never reached: el.textContent.trim().startsWith('Removed versions')\nvisited: ['BODY:AI Kinz StudioWorkspaceHo', 'A:Home', 'A:My Projects', 'A:Image Studio', 'A:Video Studio', 'A:AI Generator', 'A:Processing Queue', 'A:AI Model Center', 'A:Settings', 'INPUT:Search projects', 'BUTTON:Rrowan', 'SELECT:Harbour', 'BUTTON:New project', 'BUTTON:Delete project Harbour', 'DIV:Drag & drop files hereor '"
+    },
+    "KR2": {},
+    "KR3": {
+      "exception": "AssertionError: Tab never reached: el.getAttribute('aria-label') === 'Restore V1'\nvisited: ['SELECT:Harbour', 'BUTTON:New project', 'BUTTON:Delete project Harbour', 'DIV:Drag & drop files hereor ', 'BUTTON:Select harbour.png', 'BUTTON:Delete selected…', 'BUTTON:Fit', 'BUTTON:100%', 'A:Download', 'BUTTON:Original', 'BUTTON:Analyze', 'BUTTON:Auto Edit', 'BUTTON:Manual', 'BUTTON:Generative', 'BUTTON:Analyse image', "
+    },
+    "trusted_pointer_events": []
+  },
+  "browser": "159.0.4402.55",
+  "seconds": 8.8,
+  "passed": 1,
+  "total": 5
+}

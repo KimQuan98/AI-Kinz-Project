@@ -1,0 +1,114 @@
+FFFFF.                                                                   [100%]
+================================== FAILURES ===================================
+________________ test_a_removed_version_is_listed_and_restored ________________
+
+setup = (<conftest.User object at 0x0000023FE67FF590>, {'audio_channels': None, 'created_at': '2026-12-16T01:03:37.432236Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x0000023FC68A5E80>)
+
+    def test_a_removed_version_is_listed_and_restored(setup):
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        path = media_path(u.id, v1["media"]["id"])
+        h1 = hashlib.sha256(path.read_bytes()).hexdigest()
+    
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).get_json() == {"ok": True}
+        assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+        listed = removed(u, orig)
+>       assert listed is not None, "the versions response lists no removed versions"
+E       AssertionError: the versions response lists no removed versions
+E       assert None is not None
+
+tests\test_image_version_restore.py:38: AssertionError
+____________________________ test_restore_refusals ____________________________
+
+setup = (<conftest.User object at 0x0000023F8C71B230>, {'audio_channels': None, 'created_at': '2026-12-16T01:03:38.899930Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x0000023FC68A5400>)
+make_user = <function make_user.<locals>._make at 0x0000023FE5415940>
+
+    def test_restore_refusals(setup, make_user):
+        u, orig, _, _ = setup
+        other = make_user()
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    
+        # Another account cannot see or restore it.
+        assert other.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+        # A version that was not removed, an unknown id and the original are not restorable.
+        assert u.post(f"/api/v2/versions/{v2['id']}/restore", base_url=BASE).status_code == 404
+        assert u.post(f"/api/v2/versions/{'0' * 32}/restore", base_url=BASE).status_code == 404
+        assert u.post(f"/api/v2/versions/{orig['id']}/restore", base_url=BASE).status_code == 404
+    
+        # The file is gone from disk: refused with 410, and the version stays removed.
+        media_path(u.id, v1["media"]["id"]).unlink()
+>       assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 410
+E       AssertionError: assert 404 == 410
+E        +  where 404 = <WrapperTestResponse streamed [404 NOT FOUND]>.status_code
+E        +    where <WrapperTestResponse streamed [404 NOT FOUND]> = post('/api/v2/versions/2d702c4244cf487486027bc56193b72e/restore', base_url='http://localhost')
+E        +      where post = <conftest.User object at 0x0000023F8C71B230>.post
+
+tests\test_image_version_restore.py:70: AssertionError
+____________________ test_media_restore_refuses_a_version _____________________
+
+setup = (<conftest.User object at 0x0000023F8D7D5910>, {'audio_channels': None, 'created_at': '2026-12-16T01:03:39.369134Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\", <studio_api.jobs.runner.Worker object at 0x0000023F8D7D44D0>)
+
+    def test_media_restore_refuses_a_version(setup):
+        """The generic media restore must not bring back a removed version's file on its own: that left the
+        version removed while its media was live again (the half-restored state found with S7-F3)."""
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    
+>       assert u.post(f"/api/v2/media/{v1['media']['id']}/restore", base_url=BASE).status_code == 404
+E       AssertionError: assert 200 == 404
+E        +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+E        +    where <WrapperTestResponse streamed [200 OK]> = post('/api/v2/media/a83afbfab8094bb8aa9bf2bff9e8044b/restore', base_url='http://localhost')
+E        +      where post = <conftest.User object at 0x0000023F8D7D5910>.post
+
+tests\test_image_version_restore.py:83: AssertionError
+______________ test_original_restore_unchanged_and_needed_first _______________
+
+setup = (<conftest.User object at 0x0000023F8D7D7DA0>, {'audio_channels': None, 'created_at': '2026-12-16T01:03:39.671183Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\", <studio_api.jobs.runner.Worker object at 0x0000023F8C71AFC0>)
+
+    def test_original_restore_unchanged_and_needed_first(setup):
+        """Restoring the image (the original) works as before, and a version of a removed original is not
+        restorable until the original is back."""
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+        assert u.delete(f"/api/v2/media/{orig['id']}", base_url=BASE).status_code == 200
+    
+        assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+        r = u.post(f"/api/v2/media/{orig['id']}/restore", base_url=BASE)
+        assert r.status_code == 200 and r.get_json()["media"]["id"] == orig["id"]
+        # The image comes back with the versions it had; the removed one stays removed until restored.
+        assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+>       assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 200
+E       AssertionError: assert 404 == 200
+E        +  where 404 = <WrapperTestResponse streamed [404 NOT FOUND]>.status_code
+E        +    where <WrapperTestResponse streamed [404 NOT FOUND]> = post('/api/v2/versions/dc631db5a1ce4686864fae9fe619131d/restore', base_url='http://localhost')
+E        +      where post = <conftest.User object at 0x0000023F8D7D7DA0>.post
+
+tests\test_image_version_restore.py:102: AssertionError
+__________________ test_removed_list_order_and_missing_files __________________
+
+setup = (<conftest.User object at 0x0000023F8D7D6600>, {'audio_channels': None, 'created_at': '2026-12-16T01:03:39.982990Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\", <studio_api.jobs.runner.Worker object at 0x0000023F8D7D5EB0>)
+
+    def test_removed_list_order_and_missing_files(setup):
+        """Newest removal first; a removed version whose file is gone is not offered."""
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+        assert u.delete(f"/api/v2/versions/{v2['id']}", base_url=BASE).status_code == 200
+        listed = removed(u, orig)
+>       assert [v["id"] for v in listed] == [v2["id"], v1["id"]]
+                                 ^^^^^^
+E       TypeError: 'NoneType' object is not iterable
+
+tests\test_image_version_restore.py:113: TypeError
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_image_version_restore.py::test_purged_version_is_not_restorable
+FAILED tests/test_image_version_restore.py::test_a_removed_version_is_listed_and_restored
+FAILED tests/test_image_version_restore.py::test_restore_refusals - Assertion...
+FAILED tests/test_image_version_restore.py::test_media_restore_refuses_a_version
+FAILED tests/test_image_version_restore.py::test_original_restore_unchanged_and_needed_first
+FAILED tests/test_image_version_restore.py::test_removed_list_order_and_missing_files
+5 failed, 1 passed in 3.95s

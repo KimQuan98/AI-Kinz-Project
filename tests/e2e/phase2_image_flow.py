@@ -28,8 +28,16 @@ The new checks (all named c2_*) run after the Manual tab:
   - c2_image_removed_and_restored_with_its_versions: the image is removed from
     the project ("Delete selected…" → Remove) and restored from "Removed files";
     it comes back with V1 ("Morning fix"), and the original is byte-identical.
-    (Image Studio has no restore for a single removed version; the restore
-    in §11.1 is checked on the image, the only restore it offers.)
+    (When this check was written, Image Studio had no restore for a single
+    removed version; that restore is now checked by c2_removed_version_restored.)
+  - c2_removed_version_restored (S7-F3, added before its implementation):
+    V2, removed in c2_version_removed_file_kept, is listed under "Removed
+    versions" and restored with its Restore button. It is back in the strip
+    and the versions list with its id and label, after V1; it is shown; the
+    note "Restored “V2 · <label>”." is said in the rail's polite live region;
+    the list is empty; the project's files are the same, byte for byte. It
+    runs after the image restore, so that the image-restore check above still
+    sees V1 alone, as before.
   - c2_permanent_delete_of_an_image_with_versions: "Delete permanently" names
     its versions; afterwards the project has no media and nothing removed, the
     original's versions answer 404, its file answers 404, and the project's
@@ -80,7 +88,7 @@ def wait_up(url, timeout=60):
 
 C2_CHECKS = ("c2_manual_lists_every_operation", "c2_every_available_operation_previews",
              "c2_version_removed_file_kept", "c2_image_removed_and_restored_with_its_versions",
-             "c2_permanent_delete_of_an_image_with_versions")
+             "c2_permanent_delete_of_an_image_with_versions", "c2_removed_version_restored")
 
 
 def project_files(data_dir: Path, pid: str) -> list:
@@ -225,6 +233,46 @@ def c2_steps(page, proj, photo_path: Path, data_dir: Path, results: dict) -> Non
         notes["image_remove_restore"]["originals_while_removed"] == []
         and notes["image_remove_restore"]["originals_after_restore"] == [orig["id"]]
         and [v.get("label") for v in vr] == ["Morning fix"] and rhash == original_hash)
+
+    # 4b. S7-F3: restore V2 (removed in step 3) from "Removed versions".
+    def file_hashes():
+        out = {}
+        for d in (data_dir / "media").glob(f"*/{pid}"):
+            for f in d.rglob("*"):
+                if f.is_file():
+                    out[f.relative_to(d).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
+        return out
+    v2 = before[1] if len(before) == 2 else {}
+    rec = {"v2": {"id": v2.get("id"), "label": v2.get("label")}}
+    try:
+        hashes_before = file_hashes()
+        listed = api(f"/api/v2/media/{orig['id']}/versions")["body"].get("removed_versions")
+        rec["removed_listed"] = [v.get("id") for v in listed] if listed is not None else None
+        page.get_by_role("button", name=re.compile(r"^Removed versions \(1\)")).click(timeout=10000)
+        page.get_by_role("button", name="Restore V2", exact=True).click(timeout=10000)
+        page.wait_for_selector("role=option[name=/^V2/]", timeout=15000)
+        page.wait_for_timeout(600)
+        body = api(f"/api/v2/media/{orig['id']}/versions")["body"]
+        rec["versions_after"] = [(v.get("id"), v.get("label")) for v in body["versions"]]
+        rec["removed_after"] = body.get("removed_versions")
+        rec["selected"] = page.evaluate("() => document.querySelector('.versions [role=option][aria-selected=true]')"
+                                        "?.textContent.trim() ?? null")
+        rec["note"] = page.locator(".rail-note span").first.inner_text() if page.locator(".rail-note span").count() else None
+        rec["live"] = page.locator("[data-testid=rail-note-live]").inner_text()
+        rec["v2_file_status"] = page.evaluate("async (u) => (await fetch(u)).status", v2.get("media", {}).get("url"))
+        rec["files_same"] = file_hashes() == hashes_before
+        want_note = f"Restored “V2 · {v2.get('label')}”." if v2.get("label") else "Restored “V2”."
+        rec["ok"] = (rec["removed_listed"] == [v2.get("id")]
+                     and rec["versions_after"] == [(before[0]["id"], "Morning fix"), (v2.get("id"), v2.get("label"))]
+                     and rec["removed_after"] == [] and (rec["selected"] or "").startswith("V2")
+                     and rec["note"] == want_note and rec["live"] == want_note
+                     and rec["v2_file_status"] == 200 and rec["files_same"])
+    except Exception as exc:                            # recorded; the check stays False
+        rec["exception"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+        rec["ok"] = False
+    notes["version_restore"] = rec
+    chk["c2_removed_version_restored"] = rec["ok"]
+    page.screenshot(path=str(OUT / "34-m8-version-restored.png"))
 
     # 5. Delete the image permanently, with its versions.
     page.get_by_role("button", name="Delete selected…").click()
