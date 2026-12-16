@@ -1,0 +1,49 @@
+FF                                                                       [100%]
+================================== FAILURES ===================================
+________________ test_a_removed_version_is_listed_and_restored ________________
+
+setup = (<conftest.User object at 0x0000025A624D7FB0>, {'audio_channels': None, 'created_at': '2026-12-16T00:47:26.204799Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x0000025A429B5430>)
+
+    def test_a_removed_version_is_listed_and_restored(setup):
+        u, orig, _, _ = setup
+        v1, v2 = vers(u, orig)
+        path = media_path(u.id, v1["media"]["id"])
+        h1 = hashlib.sha256(path.read_bytes()).hexdigest()
+    
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).get_json() == {"ok": True}
+        assert [v["id"] for v in vers(u, orig)] == [v2["id"]]
+        listed = removed(u, orig)
+>       assert listed is not None, "the versions response lists no removed versions"
+E       AssertionError: the versions response lists no removed versions
+E       assert None is not None
+
+tests\test_image_version_restore.py:38: AssertionError
+____________________________ test_restore_refusals ____________________________
+
+setup = (<conftest.User object at 0x0000025A0876C650>, {'audio_channels': None, 'created_at': '2026-12-16T00:47:27.704008Z', '...T{\x00\x00L\xcd\x00\x00\x99\x9a\x00\x00&f\x00\x00\x0f\\', <studio_api.jobs.runner.Worker object at 0x0000025A639797F0>)
+make_user = <function make_user.<locals>._make at 0x0000025A625051C0>
+
+    def test_restore_refusals(setup, make_user):
+        u, orig, _, _ = setup
+        other = make_user()
+        v1, v2 = vers(u, orig)
+        assert u.delete(f"/api/v2/versions/{v1['id']}", base_url=BASE).status_code == 200
+    
+        # Another account cannot see or restore it.
+        assert other.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 404
+        # A version that was not removed, an unknown id and the original are not restorable.
+        assert u.post(f"/api/v2/versions/{v2['id']}/restore", base_url=BASE).status_code == 404
+        assert u.post(f"/api/v2/versions/{'0' * 32}/restore", base_url=BASE).status_code == 404
+        assert u.post(f"/api/v2/versions/{orig['id']}/restore", base_url=BASE).status_code == 404
+    
+        # The file is gone from disk: refused with 410, and the version stays removed.
+        media_path(u.id, v1["media"]["id"]).unlink()
+>       assert u.post(f"/api/v2/versions/{v1['id']}/restore", base_url=BASE).status_code == 410
+E       AssertionError: assert 404 == 410
+E        +  where 404 = <WrapperTestResponse streamed [404 NOT FOUND]>.status_code
+E        +    where <WrapperTestResponse streamed [404 NOT FOUND]> = post('/api/v2/versions/3ca7d47cd7f34546b21fad6db078f56d/restore', base_url='http://localhost')
+E        +      where post = <conftest.User object at 0x0000025A0876C650>.post
+
+tests\test_image_version_restore.py:70: AssertionError
+2 failed in 2.82s
+exit=1
