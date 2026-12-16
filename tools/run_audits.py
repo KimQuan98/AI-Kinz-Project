@@ -291,6 +291,7 @@ def main() -> int:
     ap.add_argument("--setup", action="store_true", help="create the audit environment and exit")
     ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args()
+    a.out = a.out.resolve()
     if a.setup:
         setup(a.venv)
         return 0
@@ -336,7 +337,7 @@ def main() -> int:
         "pip_audit": {k: {s: v.get(s, {}).get("advisory_count") for s in SERVICES} for k, v in pa.items()},
         "manual_affecting": {e["package"]: len(e.get("affecting", [])) for e in
                              result["manual_github_advisories"]["checked"] if e.get("affecting")},
-        "out": str(a.out.relative_to(ROOT))}, indent=1))
+        "out": str(a.out.relative_to(ROOT) if a.out.is_relative_to(ROOT) else a.out)}, indent=1))
     return 0
 
 
