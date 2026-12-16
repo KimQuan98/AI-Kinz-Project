@@ -1,0 +1,963 @@
+{
+  "part": "pages",
+  "commit": "cd039bf",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "console_errors": [],
+  "checks": {
+    "K4_sign_in_window_is_a_modal_dialog_that_takes_and_returns_focus": true,
+    "K4_focus_ring_at_every_tab_stop_of_every_page_and_dialog": true,
+    "K5_every_interactive_element_has_a_name": true,
+    "K5_icon_only_buttons_have_aria_label": true,
+    "K7_axe_no_serious_or_critical_on_pages_tabs_and_dialogs": true,
+    "K7_every_page_scanned": true,
+    "K9_no_horizontal_page_scroll": true,
+    "K9_no_control_outside_the_viewport_or_clipped": true,
+    "K9_no_overlapping_controls": true,
+    "K9_stage_bar_icon_only_where_designed": true
+  },
+  "notes": {
+    "sequence_set_up": 200,
+    "home_path": "/studio (the app's own Home link)",
+    "dialogs_closed": {
+      "dialog: New project": true,
+      "dialog: Rename project": true,
+      "dialog: Delete project": true,
+      "dialog: image Export": true,
+      "dialog: Delete file (image)": true
+    },
+    "sign_in_window": {
+      "role": true,
+      "modal": "true",
+      "named": true,
+      "focus_inside": true,
+      "closed_by_escape": true,
+      "focus_returned": true
+    },
+    "focus": {
+      "Login": {
+        "stops": 10,
+        "bad": []
+      },
+      "Register": {
+        "stops": 11,
+        "bad": []
+      },
+      "Forgot password": {
+        "stops": 2,
+        "bad": []
+      },
+      "Home": {
+        "stops": 22,
+        "bad": []
+      },
+      "Projects": {
+        "stops": 25,
+        "bad": []
+      },
+      "Image Studio": {
+        "stops": 26,
+        "bad": []
+      },
+      "Image Studio: Analyze tab": {
+        "stops": 26,
+        "bad": []
+      },
+      "Image Studio: Auto Edit tab": {
+        "stops": 26,
+        "bad": []
+      },
+      "Image Studio: Manual tab": {
+        "stops": 37,
+        "bad": []
+      },
+      "Image Studio: Generative tab": {
+        "stops": 31,
+        "bad": []
+      },
+      "Video Studio": {
+        "stops": 66,
+        "bad": []
+      },
+      "Generator": {
+        "stops": 14,
+        "bad": []
+      },
+      "Queue": {
+        "stops": 15,
+        "bad": []
+      },
+      "Model Center": {
+        "stops": 24,
+        "bad": []
+      },
+      "Settings": {
+        "stops": 19,
+        "bad": []
+      },
+      "Not Found": {
+        "stops": 11,
+        "bad": []
+      },
+      "dialog: New project": {
+        "stops": 3,
+        "bad": []
+      },
+      "dialog: Rename project": {
+        "stops": 3,
+        "bad": []
+      },
+      "dialog: Delete project": {
+        "stops": 3,
+        "bad": []
+      },
+      "dialog: image Export": {
+        "stops": 6,
+        "bad": []
+      },
+      "dialog: Delete file (image)": {
+        "stops": 3,
+        "bad": []
+      },
+      "dialog: Sign in (Login)": {
+        "stops": 8,
+        "bad": []
+      }
+    },
+    "names": {
+      "Login": {
+        "interactive": 10,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Register": {
+        "interactive": 11,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Forgot password": {
+        "interactive": 2,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Home": {
+        "interactive": 22,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Projects": {
+        "interactive": 25,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Image Studio": {
+        "interactive": 28,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Image Studio: Analyze tab": {
+        "interactive": 28,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Image Studio: Auto Edit tab": {
+        "interactive": 28,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Image Studio: Manual tab": {
+        "interactive": 39,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Image Studio: Generative tab": {
+        "interactive": 33,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Video Studio": {
+        "interactive": 71,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Generator": {
+        "interactive": 16,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Queue": {
+        "interactive": 15,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Model Center": {
+        "interactive": 24,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Settings": {
+        "interactive": 27,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "Not Found": {
+        "interactive": 11,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: New project": {
+        "interactive": 33,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Rename project": {
+        "interactive": 28,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Delete project": {
+        "interactive": 29,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: image Export": {
+        "interactive": 40,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Delete file (image)": {
+        "interactive": 31,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      },
+      "dialog: Sign in (Login)": {
+        "interactive": 18,
+        "missing_name": [],
+        "icon_only_without_aria_label": []
+      }
+    }
+  },
+  "browser": "159.0.4402.55",
+  "layout": {
+    "Login": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 10,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 10,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 10,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 10,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Register": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Forgot password": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 2,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 2,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 2,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 2,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Home": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 22,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 22,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 22,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 22,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Projects": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 25,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 25,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 25,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 25,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Image Studio": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 26,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 26,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 26,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 26,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Video Studio": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 71,
+        "outside": [],
+        "clipped": [],
+        "overlaps": [],
+        "stage_bar": {
+          "width": 458,
+          "height": 69,
+          "labels": [
+            1,
+            1
+          ],
+          "ctrls": [
+            {
+              "name": "Original",
+              "top": 79
+            },
+            {
+              "name": "Export",
+              "top": 79
+            }
+          ],
+          "one_row": true
+        }
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 71,
+        "outside": [],
+        "clipped": [],
+        "overlaps": [],
+        "stage_bar": {
+          "width": 578,
+          "height": 69,
+          "labels": [
+            1,
+            1
+          ],
+          "ctrls": [
+            {
+              "name": "Original",
+              "top": 79
+            },
+            {
+              "name": "Export",
+              "top": 79
+            }
+          ],
+          "one_row": true
+        }
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 71,
+        "outside": [],
+        "clipped": [],
+        "overlaps": [],
+        "stage_bar": {
+          "width": 1098,
+          "height": 69,
+          "labels": [
+            47.109375,
+            39.703125
+          ],
+          "ctrls": [
+            {
+              "name": "Original",
+              "top": 79
+            },
+            {
+              "name": "Export",
+              "top": 79
+            }
+          ],
+          "one_row": true
+        }
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 71,
+        "outside": [],
+        "clipped": [],
+        "overlaps": [],
+        "stage_bar": {
+          "width": 1378,
+          "height": 69,
+          "labels": [
+            47.109375,
+            39.703125
+          ],
+          "ctrls": [
+            {
+              "name": "Original",
+              "top": 79
+            },
+            {
+              "name": "Export",
+              "top": 79
+            }
+          ],
+          "one_row": true
+        }
+      }
+    },
+    "Generator": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 16,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 16,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 16,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 16,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Queue": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 15,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 15,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 15,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 15,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Model Center": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 24,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 24,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 24,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 24,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Settings": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Not Found": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 11,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    },
+    "Login (sign-in window open)": {
+      "1280x720": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1400x900": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "1920x1080": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      },
+      "2200x1400": {
+        "hscroll": 0,
+        "controls": 18,
+        "outside": [],
+        "clipped": [],
+        "overlaps": []
+      }
+    }
+  },
+  "axe": {
+    "Login": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 2,
+        "targets": [
+          "h4[data-i18n=\"wf.s1_h\"]",
+          "h5[data-i18n=\"req.gpu_h\"]"
+        ],
+        "data": [
+          null,
+          null
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "data": [
+          null
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 11,
+        "targets": [
+          ".hero-badge",
+          "h1",
+          ".hero-sub",
+          ".btn-hero-secondary",
+          ".hero-stats"
+        ],
+        "data": [
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          }
+        ]
+      }
+    ],
+    "Register": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "data": [
+          null
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 11,
+        "targets": [
+          "#particles-canvas",
+          ".left-panel",
+          ".form-head",
+          ".mb-3.field-anim:nth-child(2)",
+          ".mb-3.field-anim:nth-child(3)"
+        ],
+        "data": [
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          }
+        ]
+      }
+    ],
+    "Forgot password": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          ".fp-card"
+        ],
+        "data": [
+          {
+            "isIframe": false
+          }
+        ]
+      }
+    ],
+    "Home": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".image > h3"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ],
+    "Projects": [],
+    "Image Studio": [],
+    "Image Studio: Analyze tab": [],
+    "Image Studio: Auto Edit tab": [],
+    "Image Studio: Manual tab": [],
+    "Image Studio: Generative tab": [],
+    "Video Studio": [],
+    "Generator": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          "section:nth-child(1) > .card-title > h3"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ],
+    "Queue": [],
+    "Model Center": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".page > section > .card-title > h3"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ],
+    "Settings": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          "section:nth-child(1) > .card-title > h3"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ],
+    "Not Found": [
+      {
+        "id": "page-has-heading-one",
+        "impact": "moderate",
+        "help": "Page should contain a level-one heading",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "data": [
+          null
+        ]
+      }
+    ],
+    "dialog: New project": [],
+    "dialog: Rename project": [],
+    "dialog: Delete project": [],
+    "dialog: image Export": [],
+    "dialog: Delete file (image)": [],
+    "dialog: Sign in (Login)": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 2,
+        "targets": [
+          "h4[data-i18n=\"wf.s1_h\"]",
+          "h5[data-i18n=\"req.gpu_h\"]"
+        ],
+        "data": [
+          null,
+          null
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 11,
+        "targets": [
+          ".hero-badge",
+          "h1",
+          ".hero-sub",
+          ".btn-hero-secondary",
+          ".hero-stats"
+        ],
+        "data": [
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          },
+          {
+            "isIframe": false
+          }
+        ]
+      }
+    ]
+  },
+  "axe_blocking": [],
+  "seconds": 86.2,
+  "passed": 10,
+  "total": 10
+}

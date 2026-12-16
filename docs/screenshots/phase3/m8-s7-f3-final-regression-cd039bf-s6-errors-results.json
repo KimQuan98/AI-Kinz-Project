@@ -1,0 +1,154 @@
+{
+  "part": "errors",
+  "commit": "cd039bf",
+  "app_code_dirty": false,
+  "machine": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "console_errors": [],
+  "checks": {
+    "K10_upload_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_upload_no_raw_or_code_only_text": true,
+    "K10_validation_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_validation_no_raw_or_code_only_text": true,
+    "K10_render_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_render_no_raw_or_code_only_text": true,
+    "K10_delete_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_delete_no_raw_or_code_only_text": true,
+    "K10_network_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_network_no_raw_or_code_only_text": true,
+    "K10_save_conflict_message_in_alert_or_status_with_cause_and_next_step": true,
+    "K10_save_conflict_no_raw_or_code_only_text": true
+  },
+  "notes": {
+    "k10": {
+      "upload": {
+        "regions": [
+          {
+            "role": "alert",
+            "text": "broken.mp4: File content is not a supported audio/video format. Choose another file, or convert it to a common format (MP4, MOV, MP3, WAV, PNG or JPG) and upload it again."
+          }
+        ],
+        "scope": ".rail",
+        "good": [
+          "broken.mp4: File content is not a supported audio/video format. Choose another file, or convert it to a common format (MP4, MOV, MP3, WAV, PNG or JPG) and upload it again."
+        ],
+        "raw": []
+      },
+      "validation": {
+        "regions": [
+          {
+            "role": "status",
+            "text": "This part is not valid: use h:mm:ss:ff times inside the sequence, with the end after the start."
+          },
+          {
+            "role": "status",
+            "text": "Saved · rev 2 of “Errors”"
+          }
+        ],
+        "scope": "[role=dialog][aria-label=Export]",
+        "good": [
+          "This part is not valid: use h:mm:ss:ff times inside the sequence, with the end after the start."
+        ],
+        "raw": []
+      },
+      "render": {
+        "regions": [
+          {
+            "role": "status",
+            "text": "Render queued: follow it in the list."
+          },
+          {
+            "role": "status",
+            "text": "Failed"
+          },
+          {
+            "role": "status",
+            "text": "Could not write the result into the project's folder: access was denied. Check that the folder is not read-only or locked by another program, then retry."
+          },
+          {
+            "role": "status",
+            "text": "Saved · rev 2 of “Errors”"
+          }
+        ],
+        "scope": "[role=dialog][aria-label=Export]",
+        "good": [
+          "Could not write the result into the project's folder: access was denied. Check that the folder is not read-only or locked by another program, then retry."
+        ],
+        "raw": []
+      },
+      "delete": {
+        "regions": [
+          {
+            "role": "status",
+            "text": "Saved · rev 2 of “Errors”"
+          },
+          {
+            "role": "status",
+            "text": "Used in “Errors”. Take it out of the sequence first."
+          }
+        ],
+        "scope": "[role=dialog]",
+        "good": [
+          "Used in “Errors”. Take it out of the sequence first."
+        ],
+        "raw": []
+      },
+      "network": {
+        "regions": [
+          {
+            "role": "alert",
+            "text": "Cannot reach the local AI Kinz server. Is it running? Your changes are kept in this tab and saved again automatically when the server answers."
+          },
+          {
+            "role": "status",
+            "text": "Not saved: retrying"
+          }
+        ],
+        "scope": ".save-state",
+        "good": [
+          "Cannot reach the local AI Kinz server. Is it running? Your changes are kept in this tab and saved again automatically when the server answers."
+        ],
+        "raw": []
+      },
+      "save_conflict": {
+        "regions": [
+          {
+            "role": "status",
+            "text": "Changed elsewhere"
+          },
+          {
+            "role": "alertdialog",
+            "text": "Changed in another tab “Errors” was saved somewhere else (revision 4) after this tab loaded it. Nothing has been merged. Choose which version to keep; the other one stays in the history either way. Load the other version Save mine as a copy Keep mine"
+          }
+        ],
+        "scope": "[role=alertdialog]",
+        "good": [
+          "Changed in another tab “Errors” was saved somewhere else (revision 4) after this tab loaded it. Nothing has been merged. Choose which version to keep; the other one stays in the history either way. Load the other version Save mine as a copy Keep mine"
+        ],
+        "raw": []
+      }
+    }
+  },
+  "browser": "159.0.4402.55",
+  "http_errors": [
+    [
+      422,
+      "POST",
+      "http://127.0.0.1:5091/api/v2/projects/711ec39295a84a90aa756eff80a7946f/media"
+    ],
+    [
+      409,
+      "PUT",
+      "http://127.0.0.1:5091/api/v2/sequences/f2db16427261490ab73cf4dcd770e749/timeline"
+    ]
+  ],
+  "expected_console": [
+    "Failed to load resource: the server responded with a status of 422 (UNPROCESSABLE ENTITY)",
+    "WebSocket connection to 'ws://127.0.0.1:5091/socket.io/?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+    "Failed to load resource: the server responded with a status of 409 (CONFLICT)"
+  ],
+  "seconds": 20.7,
+  "passed": 12,
+  "total": 12
+}

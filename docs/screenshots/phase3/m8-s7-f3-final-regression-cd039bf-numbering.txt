@@ -1,0 +1,5 @@
+PASS N1_strip_keeps_V3_after_V1_and_V2_removed
+PASS N2_selected_display_and_compare_say_version_3
+PASS N3_removed_list_numbers_V2_and_V1
+PASS N4_restore_V2_strip_display_list_and_announcement_agree
+4/4  console errors: 0  16.2 s  data: C:\Users\User\AppData\Local\Temp\aikinz_s7f3_num__5pq_tob

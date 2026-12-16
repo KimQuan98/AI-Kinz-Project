@@ -1,0 +1,49 @@
+
+ RUN  v5.1.0 C:/Users/User/GitHub/AI-Kinz-Project/Project AI Generate/video_editor/frontend
+
+
+ Test Files  24 passed (24)
+      Tests  461 passed (461)
+   Start at  14:37:31
+   Duration  949ms (tests 51%, import 23%, transform 20%, worker 6%)
+
+
+> frontend@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2334 modules transformed.
+rendering chunks...
+computing gzip size...
+../static/studio/index.html                                              0.53 kB │ gzip:   0.32 kB
+../static/studio/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+../static/studio/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+../static/studio/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+../static/studio/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+../static/studio/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+../static/studio/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+../static/studio/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+../static/studio/assets/ImageStudioPage-D_9ZvY-_.css                     7.61 kB │ gzip:   2.09 kB
+../static/studio/assets/index-CNPXGIXL.css                              24.06 kB │ gzip:   5.72 kB
+../static/studio/assets/VideoStudioPage-NCNBianC.css                    35.83 kB │ gzip:   7.52 kB
+../static/studio/assets/square-nDMTe_F9.js                               0.17 kB │ gzip:   0.16 kB
+../static/studio/assets/rotate-ccw-SZBC6q9v.js                           0.22 kB │ gzip:   0.20 kB
+../static/studio/assets/circle-check-crV_b57X.js                         0.23 kB │ gzip:   0.20 kB
+../static/studio/assets/download-DNLbIIaZ.js                             0.26 kB │ gzip:   0.21 kB
+../static/studio/assets/film-ZrVhGG9N.js                                 0.43 kB │ gzip:   0.26 kB
+../static/studio/assets/wand-sparkles-DqqanT1t.js                        0.56 kB │ gzip:   0.32 kB
+../static/studio/assets/NotFoundPage-L4VZEzVG.js                         0.56 kB │ gzip:   0.38 kB
+../static/studio/assets/cpu-BA9o6pyR.js                                  0.67 kB │ gzip:   0.31 kB
+../static/studio/assets/ProjectsPage-uXNIB9V2.js                         2.38 kB │ gzip:   1.18 kB
+../static/studio/assets/GeneratorPage-LcBlry8s.js                        3.14 kB │ gzip:   1.46 kB
+../static/studio/assets/QueuePage-DkQ7oMyg.js                            3.28 kB │ gzip:   1.47 kB
+../static/studio/assets/SettingsPage-DJ1ozgkn.js                         5.22 kB │ gzip:   1.79 kB
+../static/studio/assets/ModelCenterPage-CyR_C-gU.js                      5.68 kB │ gzip:   2.08 kB
+../static/studio/assets/DeleteDialogs-BRHj-AYD.js                        6.14 kB │ gzip:   2.28 kB
+../static/studio/assets/StudioWorkspace-DO6mA586.js                     11.08 kB │ gzip:   4.47 kB
+../static/studio/assets/ImageStudioPage-C0emdRos.js                     34.96 kB │ gzip:  10.76 kB
+../static/studio/assets/VideoStudioPage-CwPiDYtK.js                    295.02 kB │ gzip:  92.30 kB
+../static/studio/assets/index-By7GSloQ.js                              343.24 kB │ gzip: 109.17 kB
+
+[32m✓ built in 400ms[39m
