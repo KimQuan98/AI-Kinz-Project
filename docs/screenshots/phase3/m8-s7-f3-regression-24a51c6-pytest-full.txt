@@ -1,0 +1,75 @@
+..............ssssssssssssssssssss...................................... [  3%]
+.................................sssss.s................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 33%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 47%]
+.............................................................s.......... [ 51%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+..................................................F..................... [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+..........................................sssssssss..................... [ 88%]
+...s.s.................................................................. [ 92%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+............                                                             [100%]
+================================== FAILURES ===================================
+_______________ test_inventory_matches_the_classification_table _______________
+
+app = <Flask 'web_server'>
+
+    def test_inventory_matches_the_classification_table(app):
+        rules = list(app.url_map.iter_rules())   # Rule objects: 76 distinct paths, some with a GET
+                                                # rule and a separate POST rule
+        pairs = app_pairs(app)
+        table = {(m, r) for m, r, _, _ in CLASSIFICATION}
+        assert len(CLASSIFICATION) == len(table), "duplicate rows in the table"
+>       assert pairs - table == set(), f"pairs missing from the table: {sorted(pairs - table)}"
+E       AssertionError: pairs missing from the table: [('POST', '/api/v2/versions/<vid>/restore')]
+E       assert {('POST', '/a...id>/restore')} == set()
+E         
+E         Extra items in the left set:
+E         ('POST', '/api/v2/versions/<vid>/restore')
+E         Use -v to get more diff
+
+tests\test_security_sweep.py:180: AssertionError
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_asr_multilingual.py:177: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:185: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:195: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:201: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:215: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:240: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [4] tests\test_asr_multilingual.py:251: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_multilingual.py:284: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:145: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:178: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:191: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:219: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:225: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:233: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [2] tests\test_asr_real.py:244: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [1] tests\test_asr_real.py:257: set AIKINZ_TEST_ASR=<model> to run the real engine
+SKIPPED [3] tests\test_auto_edit_api.py:422: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:431: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:438: AIKINZ_TEST_YUNET not set (YuNet face model file)
+SKIPPED [1] tests\test_auto_edit_api.py:470: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_remove_silence_regression.py:243: AIKINZ_M8_EVIDENCE not set
+SKIPPED [8] tests\test_video_analysis.py:279: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:293: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:726: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+SKIPPED [1] tests\test_video_analysis.py:759: AIKINZ_TEST_SILERO not set (Silero VAD model file)
+1 failed, 1917 passed, 38 skipped in 1268.97s (0:21:08)

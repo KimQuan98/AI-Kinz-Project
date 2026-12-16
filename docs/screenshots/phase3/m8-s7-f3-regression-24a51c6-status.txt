@@ -1,0 +1,16 @@
+start 2026-12-16T01:08:56Z at 24a51c6
+c1 test_image_advanced exit=0 2026-12-16T01:09:02Z
+c1 test_image_analysis exit=0 2026-12-16T01:09:11Z
+c1 test_image_edit exit=0 2026-12-16T01:09:23Z
+c1 test_image_m1 exit=0 2026-12-16T01:09:26Z
+c1 test_image_plan exit=0 2026-12-16T01:09:30Z
+c1 test_image_preview exit=0 2026-12-16T01:09:34Z
+c1 test_image_security exit=0 2026-12-16T01:09:43Z
+c1 test_image_versions exit=0 2026-12-16T01:09:49Z
+c1 test_image_version_restore exit=0 2026-12-16T01:09:54Z
+frontend exit=0 2026-12-16T01:09:59Z
+keyboard exit=0 2026-12-16T01:10:10Z
+c2 exit=0 2026-12-16T01:10:52Z
+s6 exit=0 2026-12-16T01:15:25Z
+pytest-full exit=1 2026-12-16T01:36:34Z
+end 2026-12-16T01:36:34Z
