@@ -332,12 +332,20 @@ def main() -> int:
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(text + "\n", encoding="utf-8")
     pa = result["pip_audit"]
+    manual_errors = {e["package"]: e["error"] for e in result["manual_github_advisories"]["checked"]
+                     if e.get("error")}
     print(json.dumps({
         "npm": {k: result["npm"][k]["vulnerabilities"] for k in ("whole_tree", "omit_dev")},
         "pip_audit": {k: {s: v.get(s, {}).get("advisory_count") for s in SERVICES} for k, v in pa.items()},
         "manual_affecting": {e["package"]: len(e.get("affecting", [])) for e in
                              result["manual_github_advisories"]["checked"] if e.get("affecting")},
+        "manual_errors": manual_errors,
         "out": str(a.out.relative_to(ROOT) if a.out.is_relative_to(ROOT) else a.out)}, indent=1))
+    if manual_errors:
+        # S7-F4: the record is written, but a run whose manual check failed is not complete.
+        print(f"the manual GitHub check failed for {len(manual_errors)} package(s); the run is not complete",
+              file=sys.stderr)
+        return 1
     return 0
 
 
