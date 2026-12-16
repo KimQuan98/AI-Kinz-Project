@@ -5576,7 +5576,7 @@ The owner approved plan revision 6 (`841b1d3`) and Q1–Q16, and authorised M8. 
 | 6 | `ae0917d` | F2 fix: `api.json_object()`; 14 handlers refuse non-object bodies with 400 |
 | 7 | `f067e48` | F3: `/static/` and `/studio/` refuse Windows file-name aliases; the `/studio/` SPA exception tests, narrowed as the review asked |
 | 8 | `b47aa00` | F4: `storage.resolve_media` refuses Windows path aliases |
-| 9 | this commit | `docs/SECURITY.md` (policy, route table, known risks), this section, and the sign-out browser suite `tests/e2e/m8_s1_signout.py` |
+| 9 | `3e1e777` | `docs/SECURITY.md` (policy, route table, known risks), this section, and the sign-out browser suite `tests/e2e/m8_s1_signout.py` |
 
 Commit titles 1/4 and 2/9 to 8/9 are labels only. The first title was written before the review split S1 into nine commits.
 
@@ -5693,7 +5693,7 @@ The review accepted every part of S1 except B13. `test_malformed_bodies_never_50
 |---|---|---|
 | 10 | `852a784` | Tests only: route-specific malformed-object cases; the generic test corrected; 8 more valid controls |
 | 11 | `074328f` | The fix: wrong-typed fields are refused instead of converted (one existing assertion updated, see below) |
-| 12 | this commit | `SECURITY.md` (request-body row) and this section |
+| 12 | `879d26d` | `SECURITY.md` (request-body row) and this section |
 
 **The new test (`852a784`).** `test_route_specific_malformed_objects_are_refused_without_change` has **179 cases** over **all 25** authenticated pairs that read a JSON body. It fails if a body route has no case. Each case is a well-formed request with one field broken:
 - wrong types, including list and object values where a string is looked up;
@@ -5782,7 +5782,7 @@ S1 was formally accepted on 2026-12-11, including the B13 correction (`852a784`,
 | 8 | `b16f10f` | `tools/run_audits.py` and `docs/audits/m8-audit.json` (the automated and manual audits, kept apart) |
 | 9 | `34afa12` | Unit inventory gap: a locked track refused through the Auto Edit API (new route test) |
 | 10 | `6209bce` | Test correction: the remove_silence silence parser now reads FFmpeg's real lines (see §4) |
-| 11 | this commit | This report, `SECURITY.md`, evidence files |
+| 11 | `fa152c1` | This report, `SECURITY.md`, evidence files |
 
 ### 1. The ASR lock's 14-day policy (J4, §12 step 2)
 
@@ -6045,7 +6045,7 @@ None of these is reverted. Three items stayed open. They are done here, on `m8/i
 | 18 | `0df861f` | This section, `SECURITY.md`, the case evidence |
 | 19 | `96163f2` | Final U8 correction, test only, failing first: **6 failed** (each save answered 200), **15 passed** |
 | 20 | `0662d44` | `PUT /timeline` keeps a locked track's place, caption style and language |
-| 21 | this commit | Section 4 below, the U8 rows, `SECURITY.md` |
+| 21 | `e716b5b` | Section 4 below, the U8 rows, `SECURITY.md` |
 
 #### 1. `remove_silence` case (g): no output file again
 
@@ -6184,7 +6184,7 @@ S2 was formally accepted on 2026-12-11 (range `0df861f..e716b5b`: `96163f2`, `06
 | 23 | `296a13e` | The harness, test tooling only: `tests/e2e/m8_perf_instrument.js` (probe), `tests/e2e/m8_perf.py` (P1–P11, G13), `tests/e2e/m8_perf_large_media.py` (P12), `tests/perfmem.py` (Windows process memory through ctypes, no psutil), `videolib.large()`; unit tests `tests/test_m8_perf_harness.py` and `tests/test_perfmem.py` (10) |
 | 25 | `10f76a9` | Failing-first check of the probe, test only: `tests/e2e/m8_perf_probe_check.py` (see *The first headed run*) |
 | 26 | `5d58929` | The probe and harness fix: wheels at the scroll limit are counted, not charged to a later change; the track scroll stays inside the overflow |
-| 27 | this commit | This section, the S1/S2 acceptance notes, and the results (`m8-perf-headed-5d58929.json`, `m8-perf-headless.json`, `m8-perf-8track.json`, `m8-perf-large-media-5d58929.json`, each with a screenshot; the first run's headed, 8-track and large-media files as `*-first-run.json`) |
+| 27 | `eec0002` | This section, the S1/S2 acceptance notes, and the results (`m8-perf-headed-5d58929.json`, `m8-perf-headless.json`, `m8-perf-8track.json`, `m8-perf-large-media-5d58929.json`, each with a screenshot; the first run's headed, 8-track and large-media files as `*-first-run.json`) |
 
 Number 24 is not used: the plan for S3 had a docs commit as 24, and the probe fix came in between.
 
@@ -6379,7 +6379,7 @@ The review of `eec0002` (2026-12-11) kept S3 open and approved two narrowly scop
 | 32 | `944b5a8` | P12 harness, test tooling only: a seek counts only when verified on the proxy; 20/20 per file or the seek gate fails (`seek_gate()`, unit-tested) |
 | 33 | `6791c00` | Failing-first harness test, test only: ruler clicks must stay on the clip |
 | 34 | `84e819c` | P12 harness: the clicks are drawn over the clip (`click_span()`) |
-| 35 | this commit | This section, the results and screenshots |
+| 35 | `2e4976a` | This section, the results and screenshots |
 
 #### S3-F1: a paused preview no longer seeks again and again
 
@@ -6519,7 +6519,9 @@ The browser suites overwrite tracked screenshots and result files. Those were re
 
 **Accepted:** S3, with corrections S3-F1 and S3-F2, was formally accepted on 2026-12-11 (range `eec0002..2e4976a`). No additional S3 correction was required. The same decision authorised S4.
 
-## M8: S4 render correctness and parity (reviewed: not accepted; S4-F1 to S4-F3 corrected, R3/R4 amended in plan revision 7; see the next two M8 sections)
+## M8: S4 render correctness and parity (first submission; S4 formally accepted 2026-12-12 after the next two M8 sections)
+
+*Later (S7, L2, commit 162): S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d785352`, `m8/impl` `3623f30`). Until 162 this heading read "(reviewed: not accepted; S4-F1 to S4-F3 corrected, R3/R4 amended in plan revision 7; see the next two M8 sections)".*
 
 S3 was formally accepted on 2026-12-11 (range `eec0002..2e4976a`: S3-F1, S3-F2, the headed P1–P11 gate, the P12 measurements, the P12 click harness fix, the S3 regression and documentation). The same decision authorised S4 under plan revision 6 (`841b1d3`). S4 is on `m8/impl` after `2e4976a`.
 
@@ -6531,7 +6533,7 @@ S4 follows §4.0. The tests came first. **No renderer code was changed.** Where 
 |---|---|---|
 | 36 | `8b8608f` | Tests only. Measurement helpers in `tests/renderlib.py` (stream and container reading from `ffmpeg -i`, packets, full decode, MP4 top-level atoms, WebM segment children, the WAV header, block means, ink boxes, per-frame PSNR, true peak at 4× oversampling, and a results recorder). New files `tests/test_render_matrix.py` (R1–R5, R8) and `tests/test_render_parity.py` (R6, R7, R9, R13). Two burn-in font tests added to `tests/test_caption_fonts.py` (R11) |
 | 37 | `ab32d98` | Test tooling only. The browser suite `tests/e2e/phase3_m8_parity.py` (R10–R12, real export jobs through the API, Edge headless) and the evidence script `tests/m8_render_evidence.py` |
-| 38 | this commit | This section, the evidence (`m8-render-evidence.json`, `e2e-m8-parity-results.json`) and the S4 screenshots (`m8-s4-r*.png`, `m8-s4-parity-r*.png`) |
+| 38 | `a5cdc2c` | This section, the evidence (`m8-render-evidence.json`, `e2e-m8-parity-results.json`) and the S4 screenshots (`m8-s4-r*.png`, `m8-s4-parity-r*.png`) |
 
 ### Method
 
@@ -6652,7 +6654,9 @@ The browser suites overwrite tracked screenshots and result files. These were re
 
 **Review:** the S4 evidence and regression results are submitted for independent review, with S4-F1 to S4-F3 and Q-R3 and Q-R4 for the owner. S5 has not been started.
 
-## M8: S4 owner decisions, corrections S4-F1 to S4-F3, and the revised R3/R4 proposals (reviewed: F1–F3 accepted for review, R3/R4 amended in plan revision 7; see the next section; S4 not accepted)
+## M8: S4 owner decisions, corrections S4-F1 to S4-F3, and the revised R3/R4 proposals (F1–F3 accepted for review, R3/R4 amended in plan revision 7; S4 formally accepted 2026-12-12 after the next section)
+
+*Later (S7, L2, commit 162): S4 was formally accepted by the independent review on 2026-12-12 (`m8/impl` `3623f30`). Until 162 this heading ended "(reviewed: F1–F3 accepted for review, R3/R4 amended in plan revision 7; see the next section; S4 not accepted)".*
 
 The owner reviewed `2e4976a..a5cdc2c`. It was accepted for review as a test and evidence stage, but **S4 is not formally accepted**. The owner's decisions:
 - **S4-F1** (subtitle language): approved with conditions;
@@ -6673,7 +6677,7 @@ The owner reviewed `2e4976a..a5cdc2c`. It was accepted for review as a test and 
 | 43 | `e7ef4bc` | S4-F3 failing-first tests: loud, ordinary and quiet mixes, cache keys (tests only) |
 | 44 | `6061c0e` | S4-F3 fix: headroom gain and a second measurement (`render.render_audio`, `audiograph.build`) |
 | 45 | `b2f25c0` | Q-R3 revised-proposal measurements and the Q-R4 neutral `colorbalance` control (tests only) |
-| 46 | this commit | This section, the updated evidence (`m8-render-evidence.json`, `e2e-m8-parity-results.json`) and the `m8-s4-qr3-*.png` images |
+| 46 | `8dfbb8f` | This section, the updated evidence (`m8-render-evidence.json`, `e2e-m8-parity-results.json`) and the `m8-s4-qr3-*.png` images |
 
 Each fix has its failing-first test in an earlier, separate commit. Each test was seen to fail before its fix was written.
 
@@ -6837,7 +6841,9 @@ The M6 and M7 browser suites overwrite tracked screenshots and result files. The
 
 **Review:** corrections S4-F1 to S4-F3, the revised Q-R3 proposal and the Q-R4 control are submitted for independent review. S4 is not accepted. S5 has not been started.
 
-## M8: S4 final gate under plan revision 7 (awaiting independent review; S4 not accepted)
+## M8: S4 final gate under plan revision 7 (S4 formally accepted 2026-12-12)
+
+*Later (S7, L2, commit 162): S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d785352`, `m8/impl` `3623f30`), as recorded at the start of the S5 section. Until 162 this heading ended "(awaiting independent review; S4 not accepted)". The text below is kept as written at submission.*
 
 The owner reviewed `8dfbb8f` on 2026-12-11 and decided:
 1. **S4-F1 to S4-F3:** accepted for review. The separate failing-first commits (39, 41, 43) and their measurements are kept unchanged.
@@ -6857,7 +6863,7 @@ The owner reviewed `8dfbb8f` on 2026-12-11 and decided:
 | `m8/impl` | 48 | `e91ace6` | Plan revision 7 brought into `m8/impl`: `docs/PHASE3_M8_PLAN.md` byte-identical to `3cc7bc2` (blob `5f9d07fe50df80d0c186d3fa67a45ce1da8b3829`); copied, not merged |
 | `m8/impl` | 49 | `b4d4573` | S4 gate tests for R3 and R4 follow revision 7 (tests only) |
 | `m8/impl` | 50 | `8260c98` | Custom ("Other…") subtitle language codes per container (tests only) |
-| `m8/impl` | 51 | this commit | This section, the F1 correction below, the evidence |
+| `m8/impl` | 51 | `8025c52` | This section, the F1 correction below, the evidence |
 
 Nothing was amended, rebased or force-pushed. No renderer code changed after `6061c0e` (44).
 
@@ -6984,7 +6990,7 @@ The review of `8025c52` asked for two corrections:
 | `m8/plan` | — | `8904fe0` | Plan revision 7 correction (documentation only): §10.1.1 distance checks 4–5 and the measured lines, status line, change log. Criteria, thresholds and measured values unchanged |
 | `m8/impl` | 52 | `8820299` | The corrected plan copied byte-for-byte (blob `9230feb3d345f9674a76a1bba0c50531e48a5ac8`); not merged |
 | `m8/impl` | 53 | `76003e6` | Controls asserted per check; `_distance_order` docstring corrected (tests only) |
-| `m8/impl` | 54 | this commit | This report (the distance subsection above, corrected in place; this subsection) and the regenerated evidence |
+| `m8/impl` | 54 | `e3efb36` | This report (the distance subsection above, corrected in place; this subsection) and the regenerated evidence |
 
 The production distance checks and all thresholds are unchanged. No renderer code changed.
 
@@ -6996,7 +7002,9 @@ The production distance checks and all thresholds are unchanged. No renderer cod
 
 **Review:** plan revision 7 (`3cc7bc2`, corrected in `8904fe0`), the gate commits 47–54 and this report are submitted for independent review. S4 is not accepted. S5 has not been started.
 
-## M8: S5 the whole Video Studio flow in the browser (A9 corrected; awaiting independent review; S5 not accepted)
+## M8: S5 the whole Video Studio flow in the browser (A9 corrected; S5 formally accepted 2026-12-15)
+
+*Later (S7, L2, commit 162): S5 was formally accepted by the independent review on 2026-12-15, as recorded at the start of the S8 section. Until 162 this heading ended "(A9 corrected; awaiting independent review; S5 not accepted)". The text below is kept as written at submission.*
 
 S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d785352`, `m8/impl` `3623f30`). S5 started from `3623f30`. It adds one browser suite and changes no application code, no accepted S4 work and no plan criterion.
 
@@ -7007,7 +7015,7 @@ S4 was formally accepted by the independent review on 2026-12-12 (`m8/plan` `d78
 | `m8/impl` | 56 | `77b8127` | New `tests/e2e/phase3_m8_full_flow.py` (tests only) |
 | `m8/impl` | 57 | `4ce409b` | This section, `e2e-m8-flow-results.json` (three runs at `77b8127`), the `m8-s5-*.png` screenshots |
 | `m8/impl` | 58 | `578d7e5` | A9 correction (Q-S5-1): Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 served from `static/vendor/`; the three sign-in templates; `.gitattributes`; `tests/test_vendor_assets.py`; `tests/e2e/m8_s5_signin_look.py` |
-| `m8/impl` | 59 | this commit | The "A9 correction" subsection; `e2e-m8-flow-results.json` replaced by the three runs at `578d7e5`; the S5 screenshots from those runs; the sign-in page screenshots and `m8-s5-signin-look-results.json` |
+| `m8/impl` | 59 | `a3d0064` | The "A9 correction" subsection; `e2e-m8-flow-results.json` replaced by the three runs at `578d7e5`; the S5 screenshots from those runs; the sign-in page screenshots and `m8-s5-signin-look-results.json` |
 
 ### What the suite does (plan §7.1)
 
@@ -7224,7 +7232,7 @@ S8 adds fixtures and tests. It also corrects three findings, F1, F2 and F3 (F3 c
 | `m8/impl` | 65 | `fd626be` | F3 correction: a job's processes end when the server process dies (`jobs/procs.py`) |
 | `m8/impl` | 66 | `e81ccb7` | Test only: the restart tests record what they measured (junit properties); no assertion changed |
 | `m8/impl` | 67 | `b33d8d3` | Test only: the restart tests' process-tree helper counts a process as a child only if it was created after its parent (see *A test-harness correction*); no assertion changed |
-| `m8/impl` | 68 | this commit | The review correction in this section and the status row; `m8-s8-restart-analysis-transcribe-results.json`, `m8-s8-restart-analysis-transcribe-results-before-fix.json`, `m8-s8-recovery-results-b33d8d3.json`, `m8-s8-historical-results-b33d8d3.json` |
+| `m8/impl` | 68 | `b384784` | The review correction in this section and the status row; `m8-s8-restart-analysis-transcribe-results.json`, `m8-s8-restart-analysis-transcribe-results-before-fix.json`, `m8-s8-recovery-results-b33d8d3.json`, `m8-s8-historical-results-b33d8d3.json` |
 
 ### Fixtures (§7.2)
 
@@ -7591,7 +7599,7 @@ S6 started from `ebfeccd`. It adds one browser suite, `tests/e2e/phase3_m8_keybo
 | `m8/impl` | 105 | `4c47833` | S6-F15 narrowed: the shared runner records job errors as raised again; only the video render's move of its output into the project's folder gets the plain text (`jobs/runner.py`, `video/render_job.py`) |
 | `m8/impl` | 106 | `59c9b83` | Evidence only: results and manifest of the regression at `4c47833` (`m8-s6-*-4c47833.json`) |
 | `m8/impl` | 107 | `478a0c2` | Evidence only: the failing output of the scope tests at `3f6cf72` |
-| `m8/impl` | 108 | this commit | This report update: the review corrections and decisions |
+| `m8/impl` | 108 | `20b8f2f` | This report update: the review corrections and decisions |
 
 ### The new suite (`tests/e2e/phase3_m8_keyboard_a11y.py`)
 
@@ -7893,7 +7901,7 @@ S7 started from `e40b459`: the accepted S6 baseline `20b8f2f` plus the acceptanc
 | `m8/impl` | 158 | `db0c76b` | `docs/SHARING.md` (new) and `SECURITY.md`: public self-registration (owner-approved) |
 | `m8/impl` | 159 | `63100ad` | S7: C2 recorded complete (documentation only) |
 | `m8/impl` | 160 | `3484287` | Sharing evidence: security suites, full pytest, manual smoke test (and the hung run) |
-| `m8/impl` | 161 | this commit | The sharing section, updated |
+| `m8/impl` | 161 | `4aca71d` | The sharing section, updated |
 
 The approval named the retired-UI test commit 111. It is 112, because the C2 test correction (111) came first. The order is otherwise as approved: failing first, then one commit per correction.
 
@@ -8103,7 +8111,7 @@ The review of `df9b240..7598165` accepted the corrections above as evidence, wit
 | 144 | `46a2181` | Test first, no application change: `test_restore_refused_while_the_project_is_removed` also checks that, after the project is removed, the versions endpoint does not offer the version | 1 failed (the new assertion: 200, the version offered), 10 passed (`m8-s7-f3-final-test-first-pytest.txt`) |
 | 145 | `cd039bf` | `_removed_versions()` lists a version only while its project is live (same owner) and its original is neither removed nor purged. The owner and same-project checks are unchanged; the restore route is unchanged | `test_image_version_restore.py` 11 passed |
 | 146 | `b082eed` | The regression at `cd039bf` | all pass (below) |
-| 147 | this commit | This section | documentation only |
+| 147 | `47b6c34` | This section | documentation only |
 
 **Regression at `cd039bf` (146)**, the same suites as 142, one after another, Edge 159 headless (`m8-s7-f3-final-regression-cd039bf-*`):
 
