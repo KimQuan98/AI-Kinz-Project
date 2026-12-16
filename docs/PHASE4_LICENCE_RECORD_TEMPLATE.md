@@ -84,6 +84,9 @@ Loaded components:         <record ids of every component it loads, or "none">
     CPU (PyTorch / ONNX Runtime CPU): yes/no/not tested   CUDA: yes/no/not tested
     DirectML (ONNX Runtime): yes/no/not tested
     Windows ML: yes/no/not tested   execution provider and version: <...>
+    Windows ML provider acquisition: catalog-managed | bring-your-own
+      source: <...>   file SHA-256: <...>   update behaviour: <automatic / manual>
+      (acquired outside the worker, with owner approval; version checked before and after each run)
     Windows build and runtime version for each path:   <...>
 
 13. Maintenance

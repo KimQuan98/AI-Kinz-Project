@@ -43,7 +43,12 @@ Compared with the preliminary snapshot (preparation §4.1); every difference is 
 | PyTorch (+CUDA build) | | | |
 | Diffusers, Transformers, Accelerate | | | |
 | ONNX Runtime (+providers, each with version) | | | |
-| Windows App SDK / Windows ML and each execution provider (only if evaluated) | | | |
+| Windows App SDK / Windows ML (only if evaluated) | | | |
+
+Windows ML execution providers (only if evaluated; preparation §2.3):
+
+| Provider | Acquisition (catalog-managed / bring-your-own) | Version | Source | Licence record | File SHA-256 | Update behaviour | Version before / after each run (unchanged?) |
+|---|---|---|---|---|---|---|---|
 | Each model and component | | | |
 | Measurement scripts | | | |
 
@@ -81,8 +86,8 @@ Per model and configuration (preparation §4.3-§4.4): median and maximum of 5 r
 
 Common settings:
 
-| Model | Test ids | Config (size, frames, steps, mode) | Load cold / warm (s) | Generation (s) | Peak VRAM (MiB) | Shared GPU memory rise (MiB) | Peak RAM (MiB) | CPU mean/peak (%) | Output (px, s, fps) | Failure rate | Comparable? |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+| Model | Test ids | Config (size, frames, steps, mode) | Load cold / warm (s) | Generation (s) | Peak VRAM (MiB) | Process dedicated GPU (MiB) | Shared GPU memory usage increase (MiB; not assumed to be spill) | Peak RAM (MiB) | CPU mean/peak (%) | Output (px, s, fps) | Failure rate | Comparable? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
 Native settings: the same columns.
 
@@ -90,8 +95,10 @@ Ladder steps not attempted because the expected need exceeded B (preparation §4
 
 Memory-limit and OOM tests (preparation §4.5):
 
-| Model | Mode | Budget B / per-process cap (MiB) | RAM job limit (MiB) | Result: pass / fail / inconclusive / not attempted | Stop condition hit | VRAM and RAM recovery (s, MiB) | TDR, reset, freeze or hang? (evidence) |
-|---|---|---|---|---|---|---|---|
+| Model | Mode and path | Containment shown? (allocation path, counter check, O_max and its range) | Budget B / allocator limit (type, MiB) | Job limit (type `JOB_OBJECT_LIMIT_PROCESS_MEMORY`, L; commit headroom H; peak commit P; read-back and membership evidence) | Result: pass / fail / inconclusive / not attempted (reason, e.g. "no adequate containment") | Stop condition hit | VRAM and RAM recovery (s, MiB) | TDR, reset, freeze or hang? (evidence) |
+|---|---|---|---|---|---|---|---|---|
+
+The allocator limits are allocator-specific (PyTorch caching allocator, ONNX Runtime arena), not process-wide VRAM limits.
 
 Low-memory modes: one row per mode, with the quality change noted in §7.
 
@@ -119,8 +126,8 @@ Acceptance rule used: <the rule the owner approved before G0, verbatim>.
 
 Also recorded:
 - Every file, registry or device grant made for the AppContainer SID: object, access mask, SID, reason. All are for independent review; a broad grant makes the test "fail as designed".
-- S-04 and S-15a-c: the §5.1 records for both sides, and the §5.2 equivalence results (identical arrays, or the measured metrics against the outside run-to-run spread and the reviewed tolerance). File hashes are integrity evidence only.
-- S-02, S-10, S-12: the worker identity and token record, the correlation table (probe → WFP event → package SID shown or "not shown by the event" → filter origin or "unknown" → packet capture), the positive-control results, and the before/after comparison of the audit policy, the net-event option and the Packet Monitor state, showing they are identical.
+- S-04 and S-15a-c: the §5.1 records for both sides, including the monitoring of each inference, and the §5.2 full-output equivalence results (identical arrays, or the measured metrics against the outside run-to-run spread and the reviewed tolerance). File hashes are integrity evidence only. Any first-step latent comparison is listed separately as diagnostic, and never counts towards equivalence.
+- S-02, S-10, S-12: the target-list validation (safe targets only); the Packet Monitor and audit preflight results (a refused preflight is reported, with nothing changed); the worker identity and token record; the correlation table (probe → WFP event → package SID shown or "not shown by the event" → filter origin or "unknown" → packet capture), the positive-control results, and the before/after comparison of the audit policy, the net-event option and the Packet Monitor state, showing they are identical. A setting not shown identical is reported as "not restored".
 - S-13 covers the throwaway G0 launcher only. The Studio's unavailable and error states are G2 tests and are not reported here.
 
 Statement: D7 remains a proposal until reviewed; these are feasibility results.

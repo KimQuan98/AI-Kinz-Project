@@ -12,6 +12,16 @@ Branch `phase4/pre-g0-prep`, created from `phase4/plan` at `f900ff1` (plan revis
 - correlated network evidence with audit-policy restoration (§5.3).
 No owner decision changed.
 
+**Document revision 3** (correction after the independent review of revision 2, `fdd16f0`). Changes:
+- Packet Monitor preflight and cleanup that never touch existing captures or filters (§5.3);
+- the plan's safe network targets restored for every probe and positive control (§5.3);
+- GPU limits described as allocator-specific, with containment demonstrated before any capped OOM test (§4.5);
+- the Job Object limit based on commit headroom (§4.5);
+- S-04 equivalence decided on the full decoded output only (§5.2);
+- shared GPU memory described as usage, not proof of spill;
+- Windows ML catalog-managed versus bring-your-own providers, with version control (§2.3, S-15c).
+No owner decision changed.
+
 Companion files:
 - [`PHASE4_LICENCE_RECORD_TEMPLATE.md`](PHASE4_LICENCE_RECORD_TEMPLATE.md): the licence record each model must complete before approval.
 - [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md): the report to fill in after G0.
@@ -33,7 +43,7 @@ Companion files:
 | Item | State |
 |---|---|
 | `phase4/plan` HEAD | `f900ff1` "Phase 4 plan revision 11: harness-local handle comparison and native call boundary (planning only)", equal to `origin/phase4/plan`; working tree clean; `docs/PHASE4_PLAN.md` identical to the committed revision 11 |
-| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2 is the next commit on this branch |
+| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2: `fdd16f0`; revision 3 is the next commit on this branch |
 | `m8/impl` | `1b09627` (local = origin), main checkout clean |
 | `m8/plan` | `d785352` (local = origin) |
 | `phase3/video-studio` | `96352a0` (local = origin) |
@@ -148,7 +158,20 @@ These are part of the S5 sign-in look, whose screenshots are **never rebaselined
   - Execution providers built in: CPU, DirectML (listed as "legacy") and an experimental "Windows ML CG EP", which is "not supported for use in production".
   - Hardware-specific providers are downloaded on demand through the `ExecutionProviderCatalog` APIs and need Windows 11 24H2 (build 26100) or later. For NVIDIA this is `NvTensorRtRtxExecutionProvider` (GeForce RTX 30xx and later). Others include AMD GPU, OpenVINO, QNN, VitisAI and WebGPU; MIGraphX is marked deprecated.
   - Not confirmed: the delivery channel for downloaded providers, and the general-availability date.
-- **Consequence for D7** (assessment): a downloaded execution provider is fetched over the network by Windows. That must happen outside the worker, as an owner-approved installation step like the download helper of plan §4.5. Inside the AppContainer, Windows ML must work offline with providers already present. Whether the provider download and the shared system copy of ONNX Runtime fit the "pinned runtime, verified by hash" rule (plan §3.1) is **open**.
+- **Two ways to obtain a Windows ML execution provider** (verified, official pages `.../new-windows-ml/initialize-execution-providers`, `.../update-execution-providers`, `.../bring-your-own-eps` and `.../windows-ml-eps-vs-bring-your-own`, read 2026-12-16):
+  - **Catalog-managed providers:**
+    - "dynamically downloaded, installed, and shared system-wide via the Windows ML ExecutionProviderCatalog APIs, and are automatically updated";
+    - "Windows ML automatically updates it in the background";
+    - the app states a minimum version ("a specific version or later"); an exact-version pin is not confirmed;
+    - "Once an EP is loaded, its binaries are pinned and can't be replaced in the running process";
+    - a network connection is needed on first use if the provider is not installed.
+  - **Bring-your-own providers:** meant for use "in offline environments, or when you need strict version control". The provider binaries "must be included in your app package or installer — they are not downloaded at runtime", are registered by path (`RegisterExecutionProviderLibrary`), and "You are responsible for updating EP packages". Windows ML "doesn't guarantee" their compatibility with future Windows ML or ONNX Runtime releases.
+- **Version control rule for G0** (proposal):
+  - Bring-your-own binaries, pinned by SHA-256 and taken from the vendor's official source, are preferred for the evaluation. Their download is itself an owner-approved acquisition with its own licence record.
+  - A catalog-managed provider may be evaluated only if its version is recorded before and after every run. An automatic update must never silently change the runtime being evaluated: any version change between or during runs voids the affected results, and they are rerun.
+  - Windows Update or provider-update settings are not changed to prevent updates without their own owner approval.
+  - For every provider G0 records the acquisition method, version, source, licence, file hashes and update behaviour.
+- **Consequence for D7** (assessment): provider acquisition, by either method, happens outside the network-isolated worker, as an owner-approved step like the download helper of plan §4.5. Inside the AppContainer, Windows ML must work offline with providers already present. Whether the shared system copy of ONNX Runtime and catalog-managed providers fit the "pinned runtime, verified by hash" rule (plan §3.1) is **open**.
 - **CPU execution** is a separate path in every option. It needs no GPU driver inside the container, but its speed and memory are unknown for each model. G0 measures it separately where the model supports it (PyTorch CPU or the ONNX Runtime CPU provider), and does not count it as a fallback for a failed GPU path.
 - For every execution path G0 records the exact Windows build, runtime and version (PyTorch with its CUDA build; ONNX Runtime; or the Windows ML / Windows App SDK version), the execution provider name and version, and each model's compatibility: whether it loads, how many operators fall back to CPU, and whether its output matches the reference path within the §5.2 tolerance.
 - D7 isolation must be proven separately for every execution path: CUDA in an AppContainer (X31, X33) and each ONNX path that is evaluated: CPU, DirectML and Windows ML (S-15a-c).
@@ -523,8 +546,9 @@ Any change between days (a driver update, a Windows update) is recorded, and the
 | Model load time | wall-clock from process start to "ready" (weights on the device), cold and warm | s |
 | Generation time | wall-clock per image, per clip, per upscale, per interpolation; plus steps per second where relevant | s |
 | Peak VRAM | `nvidia-smi --query-gpu=memory.used --format=csv -lms 100` sampled during the run, minus the idle baseline; plus `torch.cuda.max_memory_allocated` and `max_memory_reserved` in-process | MiB |
-| Shared GPU memory (spill to system RAM) | Windows performance counters `\GPU Process Memory(*)\Shared Usage` for the test process and `\GPU Adapter Memory(*)\Shared Usage`, sampled every 500 ms. A rise above the idle value means the driver is paging VRAM to system memory (see §5.1); it is recorded, never counted as a success | MiB |
-| VRAM budget in force | the margin M and budget B of §5.1, and the per-process cap of §4.5, for every run | MiB |
+| Process dedicated GPU memory | Windows counter `\GPU Process Memory(pid_<pid>*)\Dedicated Usage`, sampled every 500 ms; checked against a known allocation before use (§4.5) | MiB |
+| Shared GPU memory usage | Windows counters `\GPU Process Memory(pid_<pid>*)\Shared Usage` and `\GPU Adapter Memory(*)\Shared Usage`, sampled every 500 ms. An increase is recorded as "increased shared GPU memory usage". It may come from the driver placing allocations in system memory, but it is not treated as proof of paging or spill unless G0 validates that meaning on the reference machine. The abort threshold of §4.5 and §5.1 applies either way | MiB |
+| Limits in force | the margin M and budget B of §5.1; for capped tests the allocator limit, O_max and the Job Object commit limit of §4.5 (each with its type) | MiB |
 | Peak system RAM | peak working set of the process (sampled every 100 ms) and the system commit charge peak | MiB |
 | CPU utilisation | per-process CPU % sampled every 500 ms; mean and peak | % of all cores |
 | GPU utilisation | `nvidia-smi` utilisation sampled every 100 ms; mean | % |
@@ -539,43 +563,83 @@ The measurement scripts themselves are part of the G0 environment and are listed
 
 ### 4.4 Configurations per capability (the "ladder")
 
-Each model is run at a ladder of settings, smallest first. Before each step the runner compares the step's expected need with the budget B of §5.1. The expected need is extrapolated from the measured peaks of the previous steps, or for the first step taken from the publisher's statement plus 25 %. A step whose expected need exceeds B is **not run**; it is recorded as "not attempted: over budget". A step that fails inside the per-process cap ends the ladder for that mode (§4.5).
+Each model is run at a ladder of settings, smallest first. Before each step the runner compares the step's expected need with the budget B of §5.1. The expected need is extrapolated from the measured peaks of the previous steps, or for the first step taken from the publisher's statement plus 25 %. A step whose expected need exceeds B is **not run**; it is recorded as "not attempted: over budget". A step that fails for memory ends the ladder for that mode (§4.5).
 - Images (F1/F2): 512², 768², 1024², 1024×576 and 576×1024; the model's default steps and a "fast" setting.
 - Video (F4/F5b): the model's native resolution and length; then the next lower resolution; frame counts at native, half and (if supported) double.
 - Restoration, removal, upscaling (F3b/F3c/F3d): input sizes 1 MP, 4 MP, 12 MP and 24 MP (using the app's tiling or crop-and-composite, plan §2.1 item 2); upscaling ×2 and ×4.
 - Interpolation (RIFE): 720p and 1080p, ×2 frame rate, 10 s of video.
 - Low-memory modes, each recorded separately with its quality impact: FP16/BF16; FP8 or INT8 quantisation (from the official publisher or made locally); NF4 only if a licence-clean path exists; model CPU offload; sequential CPU offload; VAE tiling and slicing; attention slicing; text encoder on the CPU. Each mode's VRAM, RAM, time and quality are compared with the full-precision result.
 
-### 4.5 Memory-limit and out-of-memory behaviour (contained, revision 2)
+### 4.5 Memory-limit and out-of-memory behaviour (contained; revised in revision 3)
 
-**Purpose.** To show that a model which needs more memory than it is given fails cleanly, inside its own process, and leaves the machine usable. It is **not** a test of how the GPU, the driver or Windows behave when the whole GPU runs out of memory. No test deliberately exhausts the GPU's total memory, deliberately spills VRAM into system memory, or deliberately provokes a driver timeout, a GPU reset or a system-wide failure.
+**Purpose.** To show that a model which needs more memory than it is given fails cleanly, inside its own process, and leaves the machine usable. It is **not** a test of how the GPU, the driver or Windows behave when the whole GPU runs out of memory. No test deliberately exhausts the GPU's total memory, deliberately pushes allocations into shared system memory, or deliberately provokes a driver timeout, a GPU reset or a system-wide failure.
 
-**Containment (all must be in place, or the test is not attempted):**
-1. **A per-process VRAM cap.** In PyTorch, `torch.cuda.set_per_process_memory_fraction(f)` is set before the model loads, with f = (B − 256 MiB) / total, where B is the §5.1 budget measured that day. The allocator then raises its own out-of-memory error at the cap, long before the GPU is full. For ONNX Runtime with the CUDA provider, the equivalent is the provider's `gpu_mem_limit` option. A path without a per-process cap (for example DirectML or Windows ML providers, unless G0 finds an equivalent) is **not OOM-tested**; it is recorded as "not attempted: no containment".
-2. **A system-RAM cap.** The test process runs in a Job Object with a per-process committed-memory limit of min(available RAM at idle − 6 GiB, 1.5 × the peak committed memory measured at the largest successful ladder step), set by the throwaway runner. The limit and the measured available memory are recorded.
-3. **The sysmem-fallback state is known.** The NVIDIA driver's "CUDA - Sysmem Fallback Policy" (reported: a driver setting that lets CUDA allocations spill into system memory instead of failing) is **read and recorded**, never changed without its own owner approval. Whatever the setting, the shared-memory counters of §4.3 are watched. A rise of more than 256 MiB above idle during an OOM test stops the test (stopping conditions below) and makes the result "inconclusive: spill".
-4. A **wall-clock timeout** per run: 3 × the duration of the last successful ladder step, at least 120 s.
+**What the available limits are, and what they are not** (verified, official documentation, read 2026-12-16):
+- PyTorch `torch.cuda.memory.set_per_process_memory_fraction`: "The fraction is used to limit an caching allocator to allocated memory on a CUDA device"; beyond it the allocator raises "an out of memory error in allocator" (PyTorch 2.15 documentation). It limits **PyTorch's CUDA caching allocator**, not the process's total GPU memory.
+- ONNX Runtime CUDA execution provider `gpu_mem_limit`: "This size limit is only for the execution provider's arena. The total device memory usage may be higher." It limits **that provider's arena**, not the process.
+- Neither is a hard process-wide VRAM limit, and this document never calls them one. Neither protects against every CUDA allocation.
+
+**CUDA memory that can lie outside the controlled allocator** (assessment; G0 measures what it can):
+- the CUDA context and the loaded kernel modules, which grow as new kernels load;
+- libraries that call the CUDA allocation functions directly: custom CUDA extensions, some attention or quantisation kernels, TensorRT, or a second GPU runtime in the same process;
+- PyTorch with the `cudaMallocAsync` backend selected (whether the fraction applies to it is not confirmed, so the test requires the native allocator);
+- in ONNX Runtime, everything outside the arena. The documentation confirms the total "may be higher". It also says `cudnn_conv_use_max_workspace` can raise peak memory "by a factor (sometimes a few GBs)". Where CUDA-graph capture memory is allocated is not confirmed;
+- driver and Windows display-model allocations.
+
+(PyTorch's cuBLAS workspaces come from the caching allocator by default, according to the same documentation.)
+
+**Containment must be demonstrated before a deliberate capped OOM test.** For each model, mode and execution path:
+1. **Allocation path fixed and recorded.**
+   - PyTorch: the native caching allocator only (no `cudaMallocAsync` backend), with the imported modules listed, no custom CUDA extension on the model's path, and no second GPU runtime in the process.
+   - ONNX Runtime CUDA: `cudnn_conv_use_max_workspace` = 0, CUDA graphs off and `arena_extend_strategy` = `kSameAsRequested`. G0 must also find a way to measure the arena separately from the rest; until it does, ONNX Runtime capped OOM tests are **not attempted**.
+   - DirectML and Windows ML providers have no documented equivalent and are **not OOM-tested**.
+2. **A per-process measurement that works.** The process's own dedicated GPU memory is read from the Windows counter `\GPU Process Memory(pid_<pid>*)\Dedicated Usage`. `nvidia-smi` per-process figures can be unavailable under the Windows display driver model (reported). Before use, the counter is checked against a known allocation of 1 GiB well inside the budget. If it does not track that allocation within 128 MiB, containment cannot be shown.
+3. **Overhead outside the allocator measured.** At every successful ladder step, overhead = process dedicated usage − allocator-reserved memory (`torch.cuda.memory_reserved()`). O_max is the largest value. The overhead must be stable: its range across the steps is at most 256 MiB. If not, containment is not shown.
+4. **The budget must hold with the overhead included.** cap = B − O_max − 512 MiB, where B and the margin M come from §5.1. If the cap is not larger than the allocator-reserved memory of the largest successful step, the over-budget step would not be over budget, and the test is pointless.
+
+If any item cannot be established, the result is **"not attempted: no adequate containment"**. For gating that is treated like inconclusive, so the model's OOM behaviour stays unproven. **A failed containment precondition is never worked around by lowering the margin M, the budget B or the 512 MiB headroom.**
+
+**Further containment for the capped test:**
+- **Allocator limit** set before the model loads: `set_per_process_memory_fraction(cap / total)`. It is recorded as an allocator limit, with its value.
+- **System memory: a Job Object commit limit.**
+  - Limit type: `JOB_OBJECT_LIMIT_PROCESS_MEMORY` in `JOBOBJECT_EXTENDED_LIMIT_INFORMATION`, whose `ProcessMemoryLimit` is "the limit for the virtual memory that can be committed by a process" (verified, official page). It limits **committed virtual memory**, not physical RAM.
+  - The value:
+    - H = system commit headroom at idle = commit limit − committed bytes (`\Memory\Commit Limit`, `\Memory\Committed Bytes`);
+    - P = the test process's peak committed memory at the largest successful ladder step (the process's peak private commit, cross-checked with the job's `PeakProcessMemoryUsed`);
+    - limit L = min(1.5 × P, H − 4 GiB).
+    If L is less than P + 1 GiB, there is not enough headroom, and the test is **not attempted**. If the commit limit changes during the test (a system-managed page file can grow), the change is recorded.
+  - Proof the limit applies to the intended process:
+    - the process is created suspended, assigned to the job, and only then resumed;
+    - `QueryInformationJobObject(JobObjectExtendedLimitInformation)` is read back, showing `LimitFlags` with `JOB_OBJECT_LIMIT_PROCESS_MEMORY` and `ProcessMemoryLimit` = L;
+    - `IsProcessInJob` for that process and job is true, and `JobObjectBasicProcessIdList` contains its process ID;
+    - after the run, `PeakProcessMemoryUsed` is recorded.
+    With the plan's nested jobs, every job's limits in the chain are recorded; the strictest one applies.
+  - **Available physical RAM** is a separate metric, monitored throughout, with its own abort threshold (below).
+- **The sysmem-fallback setting is read, never changed.** The NVIDIA driver's "CUDA - Sysmem Fallback Policy" is reported to be a driver setting that can let CUDA allocations use system memory instead of failing. It is recorded, and changed only with its own owner approval.
+- **Timeout** per run: 3 × the duration of the last successful ladder step, and at least 120 s.
 
 **Procedure.**
-- The over-budget configuration is the next ladder step after the largest step that succeeded, run **under the cap**. The expected result is a clean allocator out-of-memory error inside the capped process.
-- One attempt per model and mode. A failed or inconclusive OOM test is never repeated the same day.
+- The over-budget configuration is the next ladder step after the largest one that succeeded, run **under the allocator limit and the job limit**. The expected result is a clean allocator out-of-memory error inside the process.
+- One attempt per model, mode and path. A failed or inconclusive OOM test is never repeated the same day.
 
 **Stopping conditions.** The runner kills the test process (only that process, by its id) as soon as any of these occurs:
-- free VRAM reported by `nvidia-smi` falls below the margin M of §5.1;
-- the shared-memory rise in item 3;
-- available system RAM below 4 GiB, or commit charge above 90 % of the commit limit;
-- the timeout in item 4;
+- free VRAM falls below the margin M;
+- the process's dedicated GPU usage exceeds cap + O_max + 256 MiB (growth outside the allocator);
+- shared GPU memory usage of the process rises more than 256 MiB above idle. This is a conservative threshold; the rise is not assumed to prove paging or spill unless G0 validates that meaning on the reference machine;
+- available physical RAM falls below 4 GiB, or system commit charge exceeds 90 % of the commit limit;
+- the timeout;
 - GPU temperature above 85 °C;
 - a new Display or `nvlddmkm` event in the System log;
-- the owner reports display stutter or an unresponsive desktop.
+- display stutter or an unresponsive desktop reported by the owner.
+A stop on any condition makes the result **inconclusive**.
 
 **Restoring VRAM and RAM.**
 1. The test process ends: normally after its error, or killed by the runner.
 2. Within 10 s, VRAM must be back to the idle baseline within 256 MiB, and system RAM within 500 MB.
-3. If not: wait 60 s and list GPU processes with `nvidia-smi --query-compute-apps`. Only processes the test started may be ended.
+3. If not: wait 60 s, then list GPU processes. Only processes the test started may be ended.
 4. If memory is still not back, no further GPU test runs until a reboot. The reboot and its result are recorded.
 
-**Pass** (unchanged from revision 1, not weakened):
+**Pass** (unchanged, not weakened):
 - the process reports a clear out-of-memory error, with no hang beyond the timeout, no blue screen and no driver reset;
 - VRAM returns to the idle baseline within 10 s, and system RAM to within 500 MB;
 - a following normal run succeeds without a reboot;
@@ -592,14 +656,14 @@ Each model is run at a ladder of settings, smallest first. Before each step the 
 5. No OOM test on that model resumes until the event has been independently reviewed.
 
 **An OOM test is not attempted when:**
-- a containment item above is missing;
+- containment is not demonstrated (above);
 - the margin M is not available at idle;
-- the cap would exceed B;
+- the job limit would leave less than P + 1 GiB;
 - another GPU user is running (a game, a video call, a browser playing video), or unsaved work is open;
 - a TDR or GPU reset occurred earlier that day;
 - the machine is not on AC power, or the GPU is above 60 °C at idle;
 - the driver or Windows build changed since the day's snapshot.
-"Not attempted" is recorded with its reason. For gating it is treated like "inconclusive" (fail), so the model's OOM behaviour stays unproven until a contained test passes.
+"Not attempted" is recorded with its reason. For gating it is treated like "inconclusive" (fail).
 
 ### 4.6 Fixed test set (version TS-1, draft)
 
@@ -800,21 +864,22 @@ Common rules for every test:
 - **No broad permission is added to make a test pass.** Every file, folder, registry or device grant made for the AppContainer SID is recorded: object, access mask, SID and reason. All such grants go to independent review. Examples of a broad grant: `ALL APPLICATION PACKAGES` on a user-profile folder or a whole drive, or any capability. A test that passes only with a broad grant is recorded as **fail as designed**, with the grant listed.
 - Every setting changed for a test (audit policy, WFP net-event collection, Packet Monitor filters) is saved before and restored after, and the restoration is itself evidence (§5.3).
 
-### 5.1 Safe VRAM budget (used by S-04, §4.4 and §4.5)
+### 5.1 Safe VRAM budget and monitoring (used by S-04, S-15a-c, §4.4 and §4.5)
 
 The revision 1 rule of "allocate 12 GB" is withdrawn. The budget is measured on the day, on the machine as it is:
 1. **Idle record.** With the test environment ready and no model loaded, record:
    - `nvidia-smi --query-gpu=memory.total,memory.used,memory.free --format=csv`;
-   - the process list from `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv` (graphics users such as the desktop compositor may not appear there);
-   - the shared-memory counters of §4.3;
+   - the GPU process list (graphics users such as the desktop compositor may not appear in it);
+   - the dedicated and shared GPU memory counters of §4.3;
+   - available physical RAM and the system commit charge and limit;
    - inside a test process, `torch.cuda.mem_get_info()`.
 2. **Safety margin.** M = max(2,048 MiB, 15 % of total VRAM). On a 16,303 MiB card that is 2,445 MiB (arithmetic; the total is measured on the day). M is kept free at all times for Windows, the display and other GPU users. It is a proposal for review: it may be made larger, never smaller.
 3. **Budget.** B = (free VRAM at idle) − M. If B is below 4,096 MiB, the GPU tests that day are **not attempted**; close other GPU users and remeasure.
-4. **Controlled steps.**
-   - Allocate in blocks of 512 MiB, writing to each block so it is really committed. After every block, read `mem_get_info()` and the shared-memory counter.
+4. **Controlled steps** (the allocation check of S-04):
+   - Allocate in blocks of 512 MiB, writing to each block so it is really committed. After every block, read `mem_get_info()`, the process's dedicated usage and the shared-usage counter.
    - Stop at B, or earlier at the first **abort threshold**:
      - free VRAM below M;
-     - shared GPU memory of the process more than 256 MiB above idle (driver spill);
+     - shared GPU memory usage of the process more than 256 MiB above idle (a conservative threshold; the increase is not assumed to prove spill, §4.3);
      - one allocation step taking longer than 5 s;
      - any allocation error;
      - a new Display or `nvlddmkm` event in the System log;
@@ -822,14 +887,18 @@ The revision 1 rule of "allocate 12 GB" is withdrawn. The budget is measured on 
    - Hold for 5 s, then free everything (`del`, `torch.cuda.empty_cache()`), and end the process.
 5. **Never exhaust the GPU.** No step targets more than B, and nothing is allocated "until it fails".
 6. **Recovery check.** VRAM back to the idle value within 256 MiB, 10 s after the process ends.
-7. **Recording.** Idle values, M, B, the amount reached, the stop reason and the recovery result. A stop on an abort threshold before B, or a failed recovery, makes the result **inconclusive**; it is never forced to a pass.
+7. **The same rules apply to every inference in S-04 and S-15a-c** (§5.2):
+   - **Before:** the inference's expected need (measured outside the container, or the publisher's figure plus 25 % if no measurement exists) must be at most B. If it is not, the inference is **not attempted**.
+   - **During:** free VRAM, the process's dedicated usage, the shared-usage counter, available physical RAM and the System log are monitored with the thresholds of item 4. Any threshold hit stops the inference.
+   - **After:** the recovery check of item 6.
+8. **Recording.** The idle values, M, B, the amount reached or the inference's peak, the stop reason and the recovery result. A stop on an abort threshold, or a failed recovery, makes the result **inconclusive**; it is never forced to a pass. **The margin is never lowered to make a test fit.**
 
 ### 5.2 Minimal complete inference and inside/outside equivalence (used by S-04, S-15a-c)
 
-- **Complete minimal inference.** "One diffusion step" is no longer enough. Each test runs a whole pipeline on a small input, ending in a valid output file:
+- **Complete minimal inference (mandatory).** Each test runs a whole pipeline on a small input, ending in a valid output file, under the budget and monitoring of §5.1 item 7:
   - (a) Real-ESRGAN x4plus on a fixed 256×256 test image, producing a 1024×1024 PNG;
   - (b) the smallest approved image candidate, end to end, at 512×512 with its native step count, including text encoding and VAE decoding, producing a PNG.
-- **Validity of each output:**
+- **Validity of each output (mandatory):**
   - the file decodes, and its dimensions are as expected;
   - no NaN or infinite value appears in the final tensor;
   - the per-channel standard deviation is above 2/255 (not a blank image);
@@ -838,23 +907,40 @@ The revision 1 rule of "allocate 12 GB" is withdrawn. The budget is measured on 
   - the same pinned build and driver, and the same hash-checked model files;
   - the same input, seed, precision and settings.
   Deterministic execution is requested where available: `torch.use_deterministic_algorithms(True)`, `torch.backends.cudnn.benchmark = False`, and `CUBLAS_WORKSPACE_CONFIG=:4096:8`. These are set only in the test process's own environment block; no user or system variable is changed.
-- **Equivalence.**
-  1. Deterministic run: the decoded output arrays must be identical, compared element by element. SHA-256 hashes of the files are recorded as file-integrity evidence, not as the proof of equivalence, because encoders can differ in bytes for identical pixels.
-  2. Where a deterministic run is not available (an operator refuses deterministic mode, or the outside run is not repeatable), the outside run is repeated 3 times to measure its own run-to-run spread. The inside run passes when:
-     - its difference from the outside runs is no larger than the largest outside-vs-outside difference; and
+- **S-04 equivalence is decided only on the full decoded output.**
+  1. **Deterministic procedure.** The decoded output arrays inside and outside must be identical, compared element by element.
+  2. **Numerical-tolerance procedure**, where a deterministic run is not available (an operator refuses deterministic mode, or the outside run is not repeatable). The outside run is repeated 3 times to measure its run-to-run spread. The inside output passes when:
+     - its difference from the outside outputs is no larger than the largest outside-vs-outside difference; and
      - it meets the proposed tolerance: for (a), PSNR ≥ 45 dB against the outside output; for (b), PSNR ≥ 30 dB and SSIM ≥ 0.97 for the same seed.
-  3. If the outside spread is itself too large for a meaningful comparison (for (b), PSNR below 30 dB between outside runs), the comparison falls back to the latent tensor after the first denoising step. That tensor must agree within a maximum relative error of 1e-2.
-  4. If none of the above can be shown, the result is **inconclusive**.
-  The tolerances are proposals for independent review before G0. They may be tightened, never loosened.
+  3. If the outside spread is itself too large for a meaningful comparison (for (b), PSNR below 30 dB between outside runs), or neither procedure can be completed, **S-04 is inconclusive for equivalence**.
+  - SHA-256 hashes of the files are recorded as file-integrity evidence, not as the proof of equivalence, because encoders can differ in bytes for identical pixels.
+  - **Diagnostic only:** a comparison of the latent tensor after the first denoising step may be recorded as supporting evidence, to help locate where outputs diverge. It never turns an inconclusive or failed full-output comparison into a pass.
+  - The tolerances are proposals for independent review before G0. They may be tightened, never loosened.
 
 ### 5.3 Network evidence and correlation (used by S-02, S-10, S-12)
 
 Facts the method relies on (verified, official Microsoft pages, read 2026-12-16):
 - Security-log events 5152 (packet dropped) and 5157 (connection blocked) carry the process ID, application name, direction, addresses, ports, protocol, filter run-time ID, layer name and layer run-time ID. **They do not carry the AppContainer SID**, and the pages show no filter-origin field.
 - WFP net events (`FWPM_NET_EVENT_HEADER3`, Windows 10 1607 and later) carry `packageSid`, "the app container SID", which is valid only when the flag `FWPM_NET_EVENT_FLAG_PACKAGE_ID_SET` is set.
-- Packet Monitor filters by MAC address, IP address, port, EtherType, transport protocol and VLAN, **not by process**. Its documentation does not confirm loopback capture.
+- Packet Monitor:
+  - it filters by MAC address, IP address, port, EtherType, transport protocol and VLAN, **not by process**, and its documentation does not confirm loopback capture;
+  - `pktmon filter remove` is documented as "Remove all packet filters", and no per-filter removal is documented;
+  - `pktmon unload` deletes "any state … (counters, filters, etc.)";
+  - `pktmon start` writes to `PktMon.etl` unless a file is named.
 
-Therefore no event is taken to identify the AppContainer merely because the worker runs inside one.
+Therefore no event is taken to identify the AppContainer merely because the worker runs inside one, and no Packet Monitor command is run that could remove or stop someone else's filters or capture.
+
+**Safe targets only** (unchanged from plan §4.5, revision 11). Every probe and every positive control uses only:
+- loopback: `127.0.0.1`, to a listener the parent opens, which records any connection;
+- the reserved documentation addresses: TCP to `192.0.2.1:443` and UDP to `198.51.100.1:9`, from TEST-NET-1 `192.0.2.0/24` and TEST-NET-2 `198.51.100.0/24`;
+- DNS for a fresh random label under the reserved `.invalid` domain, with an explicit server list containing only `192.0.2.53`.
+
+Brokered paths (S-10) use the same targets:
+- WinHTTP and WinINet requests to `http://192.0.2.1/`;
+- a BITS job aimed at `192.0.2.1`;
+- a system-resolver lookup of a fresh `.invalid` label (owner-run only, plan §4.5 evidence item 3).
+
+No real public web service, public host name or public resolver is used as a probe or a control target. Before every run, the probe and control scripts validate their targets against the one fixed list (plan §4.5 target-list test: only `127.0.0.0/8`, `192.0.2.0/24`, `198.51.100.0/24` and `.invalid` names) and refuse to run on any other target. The validation result is evidence.
 
 **Recorded before the probes:**
 - **Worker identity:**
@@ -863,54 +949,77 @@ Therefore no event is taken to identify the AppContainer merely because the work
   - per-job Job Object;
   - token properties from `GetTokenInformation`: `TokenIsAppContainer`, `TokenAppContainerSid` (the package SID, `S-1-15-2-…`), `TokenCapabilities` (empty), the integrity level and the user SID.
 - **Clock:** all logs in UTC with milliseconds, from the system clock. The probe log and the event exports use the same clock.
-- **Settings to restore:**
-  - `auditpol /backup /file:<evidence>\net\auditpol-before.csv`, plus the text of `auditpol /get /category:*`;
-  - `netsh wfp show options optionsfor=netevents`;
-  - `pktmon status` and `pktmon filter list`.
-  Each file is hashed.
+
+**Preflight, read-only.** Nothing is changed until every check passes. If any check fails or cannot be read, S-12 (and the capture parts of S-02 and S-10) is **not run**: it is recorded as inconclusive, and the original state is left exactly as found.
+1. **Packet Monitor state:** save and hash `pktmon status` and `pktmon filter list`.
+   - If Packet Monitor is already capturing, **refuse**. Another capture is never stopped.
+   - If **any filter already exists**, **refuse**. The only documented removal command removes all filters, and re-adding a saved list cannot be shown to restore it exactly, so existing filters are never removed. (If the filters are the owner's own, the owner may clear them deliberately, outside the test, and run the preflight again; that is the owner's action, recorded as such.)
+   - Record whether the PktMon driver was loaded. `pktmon unload` is never used if the driver was loaded before the test.
+2. **Audit policy:** `auditpol /backup /file:<evidence>\net\auditpol-before.csv`, plus the text of `auditpol /get /category:*`, both hashed. If the backup fails or the file cannot be read back, refuse.
+3. **WFP net-event option:** save and hash `netsh wfp show options optionsfor=netevents`.
 
 **Enabled for the test (temporary):**
-- `auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable` and the same for "Filtering Platform Connection".
-- WFP net-event collection, only if it is off. Turning it on is a change under the same save-and-restore rule.
-- Packet Monitor:
-  - filters for each probe's destination address and port, DNS (UDP and TCP 53, TCP 853) and TCP 443 to the configured resolvers;
-  - capture on all network-adapter components;
-  - output to `<evidence>\net\pktmon-<run>.etl`.
+- `auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable` and the same for "Filtering Platform Connection";
+- WFP net-event collection, only if it is off;
+- Packet Monitor filters for the probe addresses (`192.0.2.1`, `192.0.2.53`, `198.51.100.1`) and DNS (UDP and TCP 53, TCP 853), saved with `pktmon filter list` as the "test filters" record;
+- capture on all network-adapter components, with an explicit file `<evidence>\net\pktmon-<run>.etl`, a named size and the logging mode recorded.
 
 **Probe log.** For every probe, record:
 - the probe id, the API used, protocol, destination and port;
 - the local port, where a socket was bound (`getsockname`);
-- the start and end time, and the returned error code.
-Probe host names and HTTP paths contain a random nonce (for example `p-<nonce>.example.com` and `http://example.com/<nonce>`), so that a broker request made for the worker can be found by searching the capture text for the nonce.
+- the start and end time, and the returned error code;
+- for DNS, the random label.
+The labels are what make DNS traffic attributable: a query sent by a broker for the worker would carry the worker's label. HTTP and BITS probes to `192.0.2.1` carry no visible content on the wire, because no server answers; they are correlated by address, port and time.
 
-**Positive controls.** The same probes are run from an unrestricted control process outside the container, in the same capture window. They must:
-- succeed, or reach the network;
+**Positive controls**, without contacting any real service. In the same capture window, an unrestricted control process outside the container sends:
+- a TCP connection attempt to `192.0.2.1:443`;
+- a UDP datagram to `198.51.100.1:9`;
+- a DNS query for its own fresh `.invalid` label to the explicit server `192.0.2.53`;
+- a connection to the parent's loopback listener.
+These packets go only to reserved addresses that no real computer has, or to loopback. The controls must:
+- appear in the Packet Monitor capture (the control's label found in the DNS packet);
 - produce WFP permit events (5156) with the control's process ID;
-- appear in the Packet Monitor capture, with their nonces found.
-This proves that the evidence chain can see traffic. **Without a passing positive control, the absence of packets or events proves nothing, and the worker result is inconclusive.**
+- for the loopback control, be recorded by the listener.
+
+This proves that the evidence chain sees attempted traffic. **Without a passing positive control, the absence of packets or events proves nothing, and the worker result is inconclusive.** The system-resolver path has no control of its own, because a control lookup through the DNS Client service would go to the real configured resolver. For that path, the capture's ability to see DNS is shown by the explicit-server control, and the report says so.
 
 **Correlation rule.** A worker probe is correlated with a WFP event when all three hold:
 - the event's process ID and application path match the worker, and its time lies within the worker's lifetime;
 - the 5-tuple matches the probe: protocol, destination address and port, and the local port where known;
 - the event time lies within ±2 s of the probe.
+A broker's traffic would appear under the service's process ID, so for S-10 the correlation is by label (DNS) or by destination and time (HTTP, BITS).
+
 The AppContainer itself is shown only when a WFP net event (`netsh wfp show netevents`, exported for the test window) for that probe carries a `packageSid` equal to the worker's `TokenAppContainerSid`, with the flag set. If no event carries it, the report says "AppContainer identity not shown by the event; identity rests on process ID, creation time and path".
 
-**Filter origin.** The filter run-time ID of each block event is resolved against a filter dump taken during the test window (`netsh wfp show filters` and `netsh wfp show state`): filter name, provider, layer and weight. Filter IDs change across boots, so a dump from another time is not used. This shows whether the block came from the AppContainer network isolation, Windows Firewall rules or something else. If the net event itself has a filter-origin field on this Windows build, it is recorded too. If neither source resolves the filter, the record says "origin unknown".
+**Filter origin.** The filter run-time ID of each block event is resolved against a filter dump taken during the test window (`netsh wfp show filters` and `netsh wfp show state`): filter name, provider, layer and weight. Filter IDs change across boots, so a dump from another time is not used. If the net event itself has a filter-origin field on this Windows build, it is recorded too. If neither source resolves the filter, the record says "origin unknown".
 
-**Packet Monitor.**
+**Packet Monitor results.**
 - Recorded: the exact commands, the components, the filters, the start and stop times, and the capture location. The `.etl` file is converted with `pktmon etl2txt` and with `pktmon etl2pcap`, both default and `--drop-only`, because dropped packets are excluded by default. Every file is hashed.
 - A worker probe passes the capture check when:
   - no packet matches its 5-tuple in the probe window; and
-  - its nonce appears nowhere in the capture text; and
-  - the positive control's matching packets and nonces are present.
-- Loopback probes rely on the probe result and the WFP events, because loopback capture is not confirmed.
+  - no DNS packet contains its label; and
+  - the positive controls' matching packets and labels are present.
+- Loopback probes rely on the listener, the probe result and the WFP events, because loopback capture is not confirmed.
 
-**Restoration** (after the capture, and also if the test stops early):
-1. `pktmon stop`, then `pktmon filter remove`.
-2. `auditpol /restore /file:<evidence>\net\auditpol-before.csv`.
-3. Net-event collection set back to its recorded value.
-4. Then record `auditpol /backup /file:<evidence>\net\auditpol-after.csv`, `auditpol /get /category:*`, the net-event option, `pktmon status` and `pktmon filter list`, and compare them with the "before" files. **Identical (after sorting lines) is the restoration evidence.**
-5. If any setting differs, the restore is repeated. If it still differs, S-12 is a **fail**, the owner is told at once, and the remaining difference is listed exactly.
+**Cleanup and restoration** (after the capture, and also if the test stops early):
+1. `pktmon status`: if the running capture is not the test's own (by its file name), do not stop it; record it, and S-12 fails.
+2. Otherwise `pktmon stop`.
+3. `pktmon filter remove`. This is permitted only because the preflight proved that no filter existed before the test, so the filters removed are exactly the test filters recorded above.
+4. `pktmon unload`, only if the driver was not loaded before the test.
+5. `auditpol /restore /file:<evidence>\net\auditpol-before.csv`.
+6. The net-event option set back to its recorded value.
+
+**Restoration evidence.** Afterwards, record:
+- `auditpol /backup /file:<evidence>\net\auditpol-after.csv` and `auditpol /get /category:*`;
+- the net-event option;
+- `pktmon status` and `pktmon filter list`.
+Restoration is claimed **only** when each "after" record is identical (after sorting lines) to its "before" record, and the filter list is empty both before and after while the "test filters" record shows the filters that were removed.
+
+Detecting a difference is not a restoration. If any record differs:
+- the restore step for that setting may be repeated once;
+- if the difference remains, S-12 is a **fail** and the report states "not restored", with the exact difference;
+- the owner is told at once.
+
 The Security log is exported for the test window (`wevtutil qe Security` filtered to events 5152, 5156, 5157 and 5159) and is not cleared.
 
 ### 5.4 Checklist
@@ -918,22 +1027,22 @@ The Security log is exported for the test window (`wevtutil qe Security` filtere
 | Id | Area | Purpose | Procedure | Expected result | Evidence | Pass | Fail |
 |---|---|---|---|---|---|---|---|
 | S-01 | AppContainer creation and launch | Prove a zero-capability AppContainer can be created and a stand-in worker started in it | Create a test profile (`CreateAppContainerProfile`); launch a stand-in Python worker with `SECURITY_CAPABILITIES` and no capabilities; query its token | Worker runs; token is an AppContainer token with zero capabilities and the expected package SID | Token dump (`GetTokenInformation`: `TokenIsAppContainer`, `TokenCapabilities`, `TokenAppContainerSid`); launch log | All three properties as expected | Not an AppContainer, any capability present, or the launch fails |
-| S-02 | Network isolation | Prove the worker cannot reach any network | Inside the worker: probes (a)-(e) of plan §4.5 (TCP and UDP to a public address, to a LAN address and to loopback; DNS resolution; HTTP via WinHTTP and via the Python socket API), with nonces and the positive controls of §5.3 | Every probe refused with the documented error code; correlated block events; no matching packet | Worker identity and token record; probe log; correlated WFP events with filter origin; Packet Monitor files (§5.3) | All refused; positive controls visible; no packet or nonce from the worker | Any probe succeeds, or a worker packet or nonce appears; a failed positive control makes it inconclusive (= fail) |
+| S-02 | Network isolation | Prove the worker cannot reach any network | Inside the worker: probes (a)-(e) of plan §4.5 with their safe targets only (loopback listener; `192.0.2.1:443` TCP; `198.51.100.1:9` UDP; a fresh `.invalid` label via the explicit server `192.0.2.53`; process and service paths aimed at `192.0.2.1`), after target-list validation, with the positive controls of §5.3 | Every probe refused with the documented error code; correlated block events; no matching packet or label; the listener receives nothing | Target-list validation; worker identity and token record; probe log; correlated WFP events with filter origin; Packet Monitor files (§5.3) | All refused; positive controls visible; no worker packet, label or listener connection | Any probe succeeds, or a worker packet, label or listener connection appears; a failed positive control or preflight makes it inconclusive (= fail) |
 | S-03 | CUDA driver and device access | Prove the NVIDIA user-mode driver loads and the device opens inside the container without added capabilities | In the worker: load `nvcuda.dll`, `cuInit`, `cuDeviceGet`, `cuCtxCreate`; outside the container for comparison | Same results inside and outside | Return codes; Process Monitor log of denied file and registry accesses (if any); list of grants | `cuInit` and a context succeed inside with only recorded, narrow grants | Any call fails inside; or success requires a capability or a broad grant |
-| S-04 | CUDA runtime, libraries, VRAM and inference | Prove the container imposes no VRAM limit below the outside one and that a real model runs inside with an equivalent result | Import PyTorch (pinned build) inside and outside. Run the safe VRAM procedure of §5.1 on both sides; there is no fixed allocation size. Run the complete minimal inferences (a) and (b) of §5.2 on both sides and compare under §5.2 | Inside reaches B like outside; both inferences produce valid outputs equivalent under §5.2 | §5.1 records for both sides; logs; outputs with SHA-256 (integrity only); equivalence results; the exact list of file, registry and device grants | Budget reached on both sides with no abort; both outputs valid and equivalent; only narrow, recorded grants | Fails inside, outputs differ beyond §5.2, or needs a capability or broad grant. An abort or unmet safety condition is inconclusive (= fail), never forced to pass |
+| S-04 | CUDA runtime, libraries, VRAM and inference | Prove the container imposes no VRAM limit below the outside one and that a real model runs inside with an equivalent result | Import PyTorch (pinned build) inside and outside. Run the allocation check of §5.1 on both sides; there is no fixed allocation size. Run the complete minimal inferences (a) and (b) of §5.2 on both sides under the §5.1 budget, monitoring and abort rules, and compare the full decoded outputs under §5.2 | Inside reaches B like outside; both inferences complete with valid outputs that are equivalent on the full decoded output | §5.1 records for both sides; logs; outputs with SHA-256 (integrity only); full-output equivalence results; any first-step latent comparison (diagnostic only); the exact list of file, registry and device grants | Budget reached on both sides with no abort; both outputs valid; full-output equivalence shown by the deterministic or tolerance procedure; only narrow, recorded grants | Fails inside, outputs differ beyond §5.2, or needs a capability or broad grant. An abort, an unmet safety condition, or equivalence not established on the full output is inconclusive (= fail), never forced to pass |
 | S-05 | Child-process restriction | Prove the worker cannot start programs | Worker tries `CreateProcess` on `cmd.exe`, `powershell.exe`, `curl.exe`, another Python; also via `subprocess`, `os.system`, `ShellExecute` | All refused by the child-process policy (`PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY` RESTRICTED) even with the job's process limit raised | Error codes; job process list | All refused | Any child starts |
 | S-06 | Job Object membership and nesting | Prove the donor and worker are in the process-wide `KILL_ON_JOB_CLOSE` job and the worker in its nested per-job job | Create the process-wide job as `procs` does (test copy), create the donor with `PROC_THREAD_ATTRIBUTE_JOB_LIST`, create the worker with the donor as parent, assign it to a per-job job; `IsProcessInJob` at each step; kill the test server | Memberships as designed (A19); after the server is killed, donor and worker end | `IsProcessInJob` results, `QueryInformationJobObject` process lists, exit codes after the kill | All memberships confirmed; no survivor after the kill | Any membership missing, nesting refused, or a survivor |
 | S-07 | Handle inheritance through the suspended donor | Prove only the three pipe ends reach the worker, and the server never holds an inheritable worker handle | Run the four-attribute launch (parent process = donor, security capabilities, child-process policy, handle list) with a stand-in worker; enumerate the worker's handles; canary handles in the server | Worker holds exactly the three pipe ends plus its own system handles; no canary; the server holds no inheritable worker end at any pause point | Handle enumeration, canary results, handle counts (A18) | As expected at every pause point | Any extra handle, any canary, or an inheritable worker end in the server |
 | S-08 | `CompareObjectHandles` and harness-local enumeration | Prove the reverse-race test method works (plan revision 11) | From a test harness: enumerate an inspector's handles (`NtQueryInformationProcess` `ProcessHandleInformation`, type names via `NtQueryObject`), duplicate File handles and six endpoint references into the harness (non-inheritable), compare with `CompareObjectHandles`, close all temporaries; run the revision 8 negative control | The method detects a deliberately leaked endpoint (negative control) and finds none with the donor design; the harness handle count returns to its value | Comparison logs, negative-control result, handle counts before and after | The control finds the leak; the donor run finds none; no errors | The control misses the leak, or any enumeration, access, duplication, comparison or close error (inconclusive = fail) |
 | S-09 | `DuplicateHandle` ownership and exceptions | Prove the call boundary of plan revision 11 (A20) | With a fault-injection seam: exceptions before native entry, after native entry (success and failure), and at the call statement; a handle-tracking wrapper | Before entry: the source closed exactly once by cleanup. After entry: never closed again. Unknown side: never closed, generation marked unavailable | Wrapper logs, pipe probes, handle counts | All three behaviours as specified; no worker resumes | Any double close, any missed close before entry, or a worker resumes |
-| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker: DNS via the DNS Client service, WinHTTP proxy auto-discovery, BITS job creation, WinINet, a COM/RPC call to a networking service; every name and path carries a nonce (§5.3); positive controls from outside the container | All refused or failing; no nonce from a worker probe appears in any packet, whichever process sent it | Error codes; correlated WFP events (a broker's traffic appears under the service's process ID, so correlation is by nonce and 5-tuple); Packet Monitor text searched for every nonce | No worker nonce in the capture; positive-control nonces present | Any worker nonce found in the capture or the resolver traffic; a failed positive control makes it inconclusive (= fail) |
+| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker, with safe targets only (§5.3): a fresh `.invalid` label via the DNS API with the explicit server `192.0.2.53`; WinHTTP proxy auto-discovery; WinHTTP and WinINet requests to `http://192.0.2.1/`; a BITS job aimed at `192.0.2.1`; a COM/RPC call to a networking service. The owner-run system-resolver lookup of a fresh `.invalid` label follows plan §4.5 evidence item 3. Positive controls from outside the container, to the same reserved targets | All refused or failing; no worker label in any DNS packet and no packet to the probe destinations in the probe windows, whichever process sent it | Error codes; correlated WFP events (a broker's traffic appears under the service's process ID, so correlation is by label for DNS, and by destination and time for HTTP and BITS); Packet Monitor text searched for every label | No worker label or matching packet in the capture; positive-control packets and label present | Any worker label or matching packet found; a failed positive control or preflight makes it inconclusive (= fail) |
 | S-11 | Temporary files, caches and cleanup | Prove the worker writes only to its per-job folders, and they are removed | Worker tries to write in its job folder (allowed), in `%TEMP%`, the user profile, the Studio data folder, the model cache (read-only), and the Python and PyTorch cache locations; then the job ends | Writes allowed only in the per-job folders; caches redirected there; folders removed after the job | Access results; a file-system diff before and after; Process Monitor log | Only the planned locations written; nothing left after cleanup | Any write elsewhere, or leftovers |
-| S-12 | WFP and Packet Monitor evidence | Produce owner-readable, correlated proof for S-02 and S-10, and restore every setting | §5.3 in full: save, enable, capture, correlate, restore, compare | Every worker probe correlated with its block evidence (or explicitly "not shown by the event"); filter origin resolved or "unknown"; settings identical to before | Before and after audit-policy files and text; net-event option; Packet Monitor status, filters and captures; exported events; correlation table | Evidence complete and consistent with S-02 and S-10; positive controls visible; restoration identical | Missing or uncorrelated evidence (inconclusive = fail), evidence of traffic, or settings not restored |
+| S-12 | WFP and Packet Monitor evidence | Produce owner-readable, correlated proof for S-02 and S-10 without disturbing anyone else's capture or filters, and restore every setting | §5.3 in full: read-only preflight (refuse if a capture is running or any filter exists, or if the audit backup fails), then enable, capture, correlate, clean up and restore | Every worker probe correlated with its block evidence (or explicitly "not shown by the event"); filter origin resolved or "unknown"; the test filters removed; every setting identical to before | Preflight records; before and after audit-policy files and text; net-event option; Packet Monitor status and filter lists (before, test filters, after); captures; exported events; correlation table | Preflight passed; evidence complete and consistent with S-02 and S-10; positive controls visible; every after record identical to its before record | Preflight refused or unreadable (inconclusive = fail; nothing changed); missing or uncorrelated evidence; evidence of traffic; or any setting not restored ("not restored", never claimed as restored) |
 | S-13 | Fail-safe behaviour of the throwaway launcher | Prove that when any isolation check fails, the G0 launcher refuses to start the worker and records the correct unavailable result | Make each check fail in turn in the throwaway launcher: no AppContainer support, a probe that succeeds, a missing child-process policy, a job-membership failure, a handle-list failure, a cleanup failure, and an unknown-side `DuplicateHandle` outcome (S-09) | For each case: the worker is never resumed and runs no code (a suspended process is terminated); the launcher writes a structured result `{check, reason, generation: "unavailable"}`; no unisolated or fallback run of any kind | The launcher's result records; the per-job Job Object's accounting (total processes started; any started process never resumed); a Process Monitor process-activity capture | Every case fails closed with the correct reason recorded | Any case runs worker code, runs anything without isolation, falls back, or records a wrong or missing reason |
 | S-14 | Server termination during a launch | Prove nothing survives a crash at any pause point (X38) | Test server killed at each pause point of plan §4.5 | Donor and worker exit; pipes report broken or end of file | Supervisor logs, exit codes, pipe probes | No survivor, no open endpoint | Any survivor or open endpoint |
 | S-15a | CPU execution path | Prove CPU inference (PyTorch CPU and the ONNX Runtime CPU provider) works inside the container | §5.2 (a), and (b) only if practical on CPU, run on CPU inside and outside | Valid, equivalent outputs; no added capability | As S-04, plus Windows build, runtime and version, provider name and version, model compatibility | Works with only narrow, recorded grants | Fails, differs beyond §5.2, or needs a capability or broad grant |
-| S-15b | DirectML path (only if P4-Q17 option A or C) | Prove ONNX Runtime with the DirectML provider works inside the container for the light models | As S-03 and S-04 with ONNX Runtime and the DirectML provider; no OOM test without a cap (§4.5) | Works without added capabilities | As S-15a, plus operators falling back to CPU | Works | Fails, or needs a capability |
-| S-15c | Windows ML path (only if P4-Q17 option A or C) | Prove Windows ML works inside the container with providers already present, and fetches nothing itself | Install the Windows App SDK runtime and any execution provider **outside** the worker, as an owner-approved step; then, as S-15b, with the CPU, DirectML and (on NVIDIA) `NvTensorRtRtxExecutionProvider` providers in turn; the S-02 probes run during provider registration | Inference works offline; no provider download or other network attempt from the worker | As S-15b, plus the Windows App SDK and Windows ML versions, the provider catalog state, and the network evidence of §5.3 | Works offline with narrow, recorded grants | Fails, needs a capability or broad grant, or attempts a download from inside the worker |
+| S-15b | DirectML path (only if P4-Q17 option A or C) | Prove ONNX Runtime with the DirectML provider works inside the container for the light models | As S-03 and S-04 with ONNX Runtime and the DirectML provider, under §5.1 item 7; no capped OOM test (no documented allocator limit, §4.5) | Works without added capabilities; valid output, full-output equivalence | As S-15a, plus operators falling back to CPU | Works | Fails, or needs a capability |
+| S-15c | Windows ML path (only if P4-Q17 option A or C) | Prove Windows ML works inside the container with a fixed, recorded provider version, and fetches nothing itself | Acquire the Windows App SDK runtime and each provider **outside** the worker, as an owner-approved step, by the method of §2.3 (bring-your-own pinned binaries preferred; catalog only with its version recorded before and after every run). Then, as S-15b, with the CPU, DirectML and (on NVIDIA) `NvTensorRtRtxExecutionProvider` providers in turn, under §5.1 item 7; the S-02 probes run during provider registration | Inference works offline; the provider version is the same before and after every run; no provider download or other network attempt from the worker | As S-15b, plus the acquisition method, provider version, source, licence record, file hashes, update behaviour and the before/after version check per run, and the §5.3 network evidence | Works offline with narrow, recorded grants and an unchanged provider version | Fails, needs a capability or broad grant, attempts a download from inside the worker, or the provider version changed during the evaluation (the affected results are void and rerun) |
 
 Each result goes into template §8 with its evidence references. Any "fail" in S-01 to S-14 means D7 cannot proceed as designed; the plan's documented fallbacks (approach B for the launch broker; generation unavailable meanwhile) come back for review. None of these results accepts D7 by itself; acceptance remains a review decision. **The Studio's unavailable and error states** (what the user sees when generation is unavailable) are not tested in G0. They belong to the G2 implementation tests of plan §4.5 and §8.
 
@@ -959,15 +1068,19 @@ See [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md). It has a sec
 - `https://github.com/xinntao/Real-ESRGAN`
 - `https://github.com/hzwer/Practical-RIFE`
 - `https://github.com/advimman/lama`
+- Added in revision 3:
+  - Microsoft Learn: `https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/pktmon`, `.../pktmon-filter`, `.../pktmon-start`, `.../pktmon-unload`; `https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_extended_limit_information`; `https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/initialize-execution-providers`, `.../update-execution-providers`, `.../bring-your-own-eps`, `.../windows-ml-eps-vs-bring-your-own`.
+  - ONNX Runtime (official): `https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html`.
+  - PyTorch (official, version 2.15 pages): `https://docs.pytorch.org/docs/2.15/generated/torch.cuda.memory.set_per_process_memory_fraction.html`, `https://docs.pytorch.org/docs/2.15/notes/cuda.html`.
 - Microsoft Learn (added in revision 2): `https://learn.microsoft.com/en-us/windows/ai/directml/dml`; `https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview`; `https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers`; `https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-5152` and `.../event-5157`; `https://learn.microsoft.com/en-us/windows/win32/api/fwpmtypes/ns-fwpmtypes-fwpm_net_event_header3`; `https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-backup` and `.../auditpol-restore`; `https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon`, `.../pktmon-syntax` and `.../pktmon-pcapng-support`
 
 All of these returned the page on 2026-12-16 (the Microsoft pages were read for revision 2 on the same date). They were read as pages; licence files were read only where named above. G0 re-reads each at a pinned revision and records the SHA-256 of the licence text.
 
-**Secondary (search results and mirrors; never enough for approval):** web search summaries of 2026-12-16 for SAM 3 licensing (scancode-licensedb `sam-2025-11-19`, Roboflow), the CogVideoX LICENSE terms (mirror `vdo/CogVideoX-5b`), the LaMa licence (repository metadata services and mirrors), GFPGAN `LICENSE` exceptions and FFHQ dataset licence (mirror model cards), the Real-ESRGAN weight hash (mirror), the LTX-2 licence (Lightricks pages via search), the PyTorch requirement for sm_120, and the NVIDIA "CUDA - Sysmem Fallback Policy" driver setting (§4.5). The DirectML status, reported in revision 1, is now verified on Microsoft's own page (§2.3). Plan §3.4 lists the earlier secondary sources.
+**Secondary (search results and mirrors; never enough for approval):** web search summaries of 2026-12-16 for SAM 3 licensing (scancode-licensedb `sam-2025-11-19`, Roboflow), the CogVideoX LICENSE terms (mirror `vdo/CogVideoX-5b`), the LaMa licence (repository metadata services and mirrors), GFPGAN `LICENSE` exceptions and FFHQ dataset licence (mirror model cards), the Real-ESRGAN weight hash (mirror), the LTX-2 licence (Lightricks pages via search), the PyTorch requirement for sm_120, `nvidia-smi` per-process memory under the Windows display driver model, and the NVIDIA "CUDA - Sysmem Fallback Policy" driver setting (§4.5). The DirectML status, reported in revision 1, is now verified on Microsoft's own page (§2.3). Plan §3.4 lists the earlier secondary sources.
 
 ## 8. Confirmation
 
-- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revision 2 changes only those three files. `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
+- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revisions 2 and 3 change only those three files. `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
 - The test set TS-1 (§4.6), the acceptance rule (§4.8), the VRAM margin (§5.1) and the equivalence tolerances (§5.2) are **proposals**. The owner approves the final test-set version and the rule before G0; tolerances and margins go to independent review and may only be made stricter.
 - P4-Q15, P4-Q16, P4-Q17 and P4-Q18 remain **OPEN / OWNER DECISION**; D7 remains **proposed**.
-- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revision 1 or revision 2. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
+- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revisions 1, 2 or 3. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
