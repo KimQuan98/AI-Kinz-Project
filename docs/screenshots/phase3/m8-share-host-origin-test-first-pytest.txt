@@ -1,0 +1,590 @@
+...............FFF..F.....F........F.FFFFFFFFFFFFFFFFFFF                 [100%]
+================================== FAILURES ===================================
+___________ test_a_malformed_port_adds_nothing[https://a.example:] ____________
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4D8200>
+bad = 'https://a.example:'
+
+    @pytest.mark.parametrize("bad", [
+        "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+        "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+        "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+        "https://a.example:80:80",
+    ])
+    def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+>       assert config.public_origins() == []
+E       AssertionError: assert [('https://a....'a.example:')] == []
+E         
+E         Left contains one more item: ('https://a.example:', 'a.example:')
+E         Use -v to get more diff
+
+tests\test_public_origin.py:89: AssertionError
+___________ test_a_malformed_port_adds_nothing[https://a.example:/] ___________
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4D8290>
+bad = 'https://a.example:/'
+
+    @pytest.mark.parametrize("bad", [
+        "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+        "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+        "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+        "https://a.example:80:80",
+    ])
+    def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+>       assert config.public_origins() == []
+E       AssertionError: assert [('https://a....'a.example:')] == []
+E         
+E         Left contains one more item: ('https://a.example:', 'a.example:')
+E         Use -v to get more diff
+
+tests\test_public_origin.py:89: AssertionError
+_____________ test_a_malformed_port_adds_nothing[https://[::1]:] ______________
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4DB800>
+bad = 'https://[::1]:'
+
+    @pytest.mark.parametrize("bad", [
+        "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+        "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+        "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+        "https://a.example:80:80",
+    ])
+    def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+>       assert config.public_origins() == []
+E       AssertionError: assert [('https://[::1]:', '[::1]:')] == []
+E         
+E         Left contains one more item: ('https://[::1]:', '[::1]:')
+E         Use -v to get more diff
+
+tests\test_public_origin.py:89: AssertionError
+__________ test_a_malformed_port_adds_nothing[https://a.example:080] __________
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4D9C40>
+bad = 'https://a.example:080'
+
+    @pytest.mark.parametrize("bad", [
+        "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+        "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+        "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+        "https://a.example:80:80",
+    ])
+    def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+>       assert config.public_origins() == []
+E       AssertionError: assert [('https://a....example:080')] == []
+E         
+E         Left contains one more item: ('https://a.example:080', 'a.example:080')
+E         Use -v to get more diff
+
+tests\test_public_origin.py:89: AssertionError
+_____ test_a_malformed_port_adds_nothing[https://a.example:\u0668\u0660] ______
+
+default_binding = <module 'studio_api.config' from 'C:\\Users\\User\\GitHub\\AI-Kinz-Project\\Project AI Generate\\video_editor\\studio_api\\config.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4D9D30>
+bad = 'https://a.example:\u0668\u0660'
+
+    @pytest.mark.parametrize("bad", [
+        "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+        "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+        "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+        "https://a.example:80:80",
+    ])
+    def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+        config = default_binding
+        monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+>       assert config.public_origins() == []
+E       AssertionError: assert [('https://a.....example:\u0668\u0660')] == []
+E         
+E         Left contains one more item: ('https://a.example:\u0668\u0660', 'a.example:\u0668\u0660')
+E         Use -v to get more diff
+
+tests\test_public_origin.py:89: AssertionError
+_______________ test_the_default_host_is_one_address_throughout _______________
+
+started = <test_share_quick_link.Started object at 0x000002506F4DBC80>
+
+    def test_the_default_host_is_one_address_throughout(started):
+        port = free_port()
+        assert started.run(port) == 0
+        assert started.checked == [("127.0.0.1", port)]
+        assert started.calls[0][-1] == f"http://127.0.0.1:{port}"
+>       assert started.envs[1]["AIKINZ_HOST"] == "127.0.0.1"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'AIKINZ_HOST'
+
+tests\test_share_quick_link.py:135: KeyError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+____ test_a_configured_ipv4_loopback_is_one_address_throughout[127.0.0.2] _____
+
+started = <test_share_quick_link.Started object at 0x000002506F5385C0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4D9430>
+given = '127.0.0.2'
+
+    @pytest.mark.parametrize("given", ["127.0.0.1", "127.0.0.2"])
+    def test_a_configured_ipv4_loopback_is_one_address_throughout(started, monkeypatch, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        port = free_port()
+        assert started.run(port) == 0
+>       assert started.checked == [(given, port)]
+E       AssertionError: assert [('127.0.0.1', 56045)] == [('127.0.0.2', 56045)]
+E         
+E         At index 0 diff: ('127.0.0.1', 56045) != ('127.0.0.2', 56045)
+E         Use -v to get more diff
+
+tests\test_share_quick_link.py:144: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_______ test_a_configured_ipv6_loopback_is_one_address_throughout[::1] ________
+
+started = <test_share_quick_link.Started object at 0x000002506F5388C0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F53AE40>
+given = '::1'
+
+    @needs_ipv6
+    @pytest.mark.parametrize("given", ["::1", "[::1]", "0:0:0:0:0:0:0:1"])
+    def test_a_configured_ipv6_loopback_is_one_address_throughout(started, monkeypatch, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        port = free_port("::1")
+        assert started.run(port) == 0
+>       assert started.checked == [("::1", port)]
+E       AssertionError: assert [('127.0.0.1', 56046)] == [('::1', 56046)]
+E         
+E         At index 0 diff: ('127.0.0.1', 56046) != ('::1', 56046)
+E         Use -v to get more diff
+
+tests\test_share_quick_link.py:155: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+______ test_a_configured_ipv6_loopback_is_one_address_throughout[[::1]] _______
+
+started = <test_share_quick_link.Started object at 0x000002506F539850>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F5386B0>
+given = '[::1]'
+
+    @needs_ipv6
+    @pytest.mark.parametrize("given", ["::1", "[::1]", "0:0:0:0:0:0:0:1"])
+    def test_a_configured_ipv6_loopback_is_one_address_throughout(started, monkeypatch, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        port = free_port("::1")
+        assert started.run(port) == 0
+>       assert started.checked == [("::1", port)]
+E       AssertionError: assert [('127.0.0.1', 56047)] == [('::1', 56047)]
+E         
+E         At index 0 diff: ('127.0.0.1', 56047) != ('::1', 56047)
+E         Use -v to get more diff
+
+tests\test_share_quick_link.py:155: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_ test_a_configured_ipv6_loopback_is_one_address_throughout[0:0:0:0:0:0:0:1] __
+
+started = <test_share_quick_link.Started object at 0x000002506F53A600>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F538B00>
+given = '0:0:0:0:0:0:0:1'
+
+    @needs_ipv6
+    @pytest.mark.parametrize("given", ["::1", "[::1]", "0:0:0:0:0:0:0:1"])
+    def test_a_configured_ipv6_loopback_is_one_address_throughout(started, monkeypatch, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        port = free_port("::1")
+        assert started.run(port) == 0
+>       assert started.checked == [("::1", port)]
+E       AssertionError: assert [('127.0.0.1', 56048)] == [('::1', 56048)]
+E         
+E         At index 0 diff: ('127.0.0.1', 56048) != ('::1', 56048)
+E         Use -v to get more diff
+
+tests\test_share_quick_link.py:155: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_______________ test_the_host_option_overrides_the_environment ________________
+
+started = <test_share_quick_link.Started object at 0x000002506F53B410>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F53A930>
+
+    @needs_ipv6
+    def test_the_host_option_overrides_the_environment(started, monkeypatch):
+        monkeypatch.setenv("AIKINZ_HOST", "127.0.0.1")
+        port = free_port("::1")
+>       assert started.run(port, "--host", "::1") == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_share_quick_link.py:164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_share_quick_link.py:92: in run
+    return tool.main()
+           ^^^^^^^^^^^
+tools\share_quick_link.py:42: in main
+    a = ap.parse_args()
+        ^^^^^^^^^^^^^^^
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\argparse.py:1908: in parse_args
+    self.error(msg)
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\argparse.py:2650: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = ArgumentParser(prog='share_quick_link.py', usage=None, description=None, formatter_class=<class 'argparse.HelpFormatter'>, conflict_handler='error', add_help=True)
+status = 2
+message = 'share_quick_link.py: error: unrecognized arguments: --host ::1\n'
+
+    def exit(self, status=0, message=None):
+        if message:
+            self._print_message(message, _sys.stderr)
+>       _sys.exit(status)
+E       SystemExit: 2
+
+..\..\..\..\AppData\Local\Programs\Python\Python312\Lib\argparse.py:2637: SystemExit
+---------------------------- Captured stderr call -----------------------------
+usage: share_quick_link.py [-h] [--port PORT] [--data-dir DATA_DIR]
+                           [--cloudflared CLOUDFLARED]
+share_quick_link.py: error: unrecognized arguments: --host ::1
+__________________ test_an_occupied_ipv6_port_starts_nothing __________________
+
+started = <test_share_quick_link.Started object at 0x00000250707981A0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000025070798590>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000025070798050>
+
+    @needs_ipv6
+    def test_an_occupied_ipv6_port_starts_nothing(started, monkeypatch, capsys):
+        monkeypatch.setenv("AIKINZ_HOST", "::1")
+        s, port = held_port("::1")
+        try:
+            code = started.run(port)
+        finally:
+            s.close()
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:178: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+______________ test_an_unsupported_host_starts_nothing[0.0.0.0] _______________
+
+started = <test_share_quick_link.Started object at 0x0000025070799070>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000250707987A0>
+capsys = <_pytest.capture.CaptureFixture object at 0x00000250707990A0>
+given = '0.0.0.0'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_________________ test_an_unsupported_host_starts_nothing[::] _________________
+
+started = <test_share_quick_link.Started object at 0x000002506F53A7B0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F53AFC0>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002506F53A720>
+given = '::'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+________________ test_an_unsupported_host_starts_nothing[[::]] ________________
+
+started = <test_share_quick_link.Started object at 0x000002506F539D90>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F53AAE0>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002506F539EB0>
+given = '[::]'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+____________ test_an_unsupported_host_starts_nothing[192.168.1.10] ____________
+
+started = <test_share_quick_link.Started object at 0x000002506F538BF0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F538050>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002506F5389B0>
+given = '192.168.1.10'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+______________ test_an_unsupported_host_starts_nothing[10.0.0.5] ______________
+
+started = <test_share_quick_link.Started object at 0x000002506F4D9A00>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4DAF00>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002506F4DBDD0>
+given = '10.0.0.5'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_____________ test_an_unsupported_host_starts_nothing[localhost] ______________
+
+started = <test_share_quick_link.Started object at 0x000002506F4DB7A0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002506F4DA180>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002506F4DA9F0>
+given = 'localhost'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_____________ test_an_unsupported_host_starts_nothing[studio.lan] _____________
+
+started = <test_share_quick_link.Started object at 0x0000025070798A40>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002507079B4D0>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000025070799670>
+given = 'studio.lan'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+__________________ test_an_unsupported_host_starts_nothing[] __________________
+
+started = <test_share_quick_link.Started object at 0x0000025070799820>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002507079A450>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000025070799940>
+given = ''
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+_________________ test_an_unsupported_host_starts_nothing[ ] __________________
+
+started = <test_share_quick_link.Started object at 0x000002507079A330>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000025070799490>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002507079A360>
+given = ' '
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+________________ test_an_unsupported_host_starts_nothing[[::1] ________________
+
+started = <test_share_quick_link.Started object at 0x000002507079BCE0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002507079AE40>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002507079BD10>
+given = '[::1'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+________________ test_an_unsupported_host_starts_nothing[::1]] ________________
+
+started = <test_share_quick_link.Started object at 0x00000250707385F0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002507073A240>
+capsys = <_pytest.capture.CaptureFixture object at 0x0000025070738620>
+given = '::1]'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+___________ test_an_unsupported_host_starts_nothing[127.0.0.1:5000] ___________
+
+started = <test_share_quick_link.Started object at 0x0000025070739580>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000025070738DD0>
+capsys = <_pytest.capture.CaptureFixture object at 0x00000250707395B0>
+given = '127.0.0.1:5000'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+______________ test_an_unsupported_host_starts_nothing[fe80::1] _______________
+
+started = <test_share_quick_link.Started object at 0x000002507073A600>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000025070739D00>
+capsys = <_pytest.capture.CaptureFixture object at 0x000002507073A630>
+given = 'fe80::1'
+
+    @pytest.mark.parametrize("given", ["0.0.0.0", "::", "[::]", "192.168.1.10", "10.0.0.5", "localhost", "studio.lan",
+                                       "", " ", "[::1", "::1]", "127.0.0.1:5000", "fe80::1"])
+    def test_an_unsupported_host_starts_nothing(started, monkeypatch, capsys, given):
+        monkeypatch.setenv("AIKINZ_HOST", given)
+        code = started.run(free_port())
+>       assert code != 0
+E       assert 0 != 0
+
+tests\test_share_quick_link.py:189: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+  Share this link: https://abc-def.trycloudflare.com
+  (it may take up to a minute to start working; Ctrl+C stops sharing)
+
+=========================== short test summary info ===========================
+FAILED tests/test_public_origin.py::test_a_malformed_port_adds_nothing[https://a.example:]
+FAILED tests/test_public_origin.py::test_a_malformed_port_adds_nothing[https://a.example:/]
+FAILED tests/test_public_origin.py::test_a_malformed_port_adds_nothing[https://[::1]:]
+FAILED tests/test_public_origin.py::test_a_malformed_port_adds_nothing[https://a.example:080]
+FAILED tests/test_public_origin.py::test_a_malformed_port_adds_nothing[https://a.example:\u0668\u0660]
+FAILED tests/test_share_quick_link.py::test_the_default_host_is_one_address_throughout
+FAILED tests/test_share_quick_link.py::test_a_configured_ipv4_loopback_is_one_address_throughout[127.0.0.2]
+FAILED tests/test_share_quick_link.py::test_a_configured_ipv6_loopback_is_one_address_throughout[::1]
+FAILED tests/test_share_quick_link.py::test_a_configured_ipv6_loopback_is_one_address_throughout[[::1]]
+FAILED tests/test_share_quick_link.py::test_a_configured_ipv6_loopback_is_one_address_throughout[0:0:0:0:0:0:0:1]
+FAILED tests/test_share_quick_link.py::test_the_host_option_overrides_the_environment
+FAILED tests/test_share_quick_link.py::test_an_occupied_ipv6_port_starts_nothing
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[0.0.0.0]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[::]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[[::]]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[192.168.1.10]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[10.0.0.5]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[localhost]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[studio.lan]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[ ]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[[::1]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[::1]]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[127.0.0.1:5000]
+FAILED tests/test_share_quick_link.py::test_an_unsupported_host_starts_nothing[fe80::1]
+25 failed, 31 passed in 0.76s

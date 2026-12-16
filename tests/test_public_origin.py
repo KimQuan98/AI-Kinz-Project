@@ -72,3 +72,31 @@ def test_requests_through_the_public_origin(app, default_binding, monkeypatch):
         r = c.post("/api/v2/projects", base_url=PUBLIC, json=NEW_PROJECT, headers={"X-CSRFToken": t, "Origin": origin})
         assert r.status_code == 403, origin
     assert c.get("/login", base_url="https://other-name-9.trycloudflare.com").status_code == 400
+
+
+# Review of 148-153: "https://a.example:" (an empty explicit port) was accepted, and so were ports a browser
+# never writes in an Origin (leading zero, non-ASCII digits). The port must be 1-65535 in plain ASCII digits
+# without a leading zero, so that an accepted entry is exactly the origin a browser sends.
+@pytest.mark.parametrize("bad", [
+    "https://a.example:", "https://a.example:/", "https://[::1]:", "https://a.example:0", "https://a.example:00",
+    "https://a.example:080", "https://a.example:65536", "https://a.example:99999999", "https://a.example:+80",
+    "https://a.example:-1", "https://a.example:8o", "https://a.example:\u0668\u0660", "https://a.example::8080",
+    "https://a.example:80:80",
+])
+def test_a_malformed_port_adds_nothing(default_binding, monkeypatch, bad):
+    config = default_binding
+    monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", bad)
+    assert config.public_origins() == []
+    assert config.allowed_hosts() == {"127.0.0.1:5000", "localhost:5000"}
+    assert config.allowed_origins() == ["http://127.0.0.1:5000", "http://localhost:5000"]
+
+
+@pytest.mark.parametrize("good, netloc", [
+    ("https://a.example:8443", "a.example:8443"), ("https://a.example:1", "a.example:1"),
+    ("https://a.example:65535", "a.example:65535"), ("http://[::1]:8080", "[::1]:8080"),
+])
+def test_a_valid_explicit_port_is_kept_exactly(default_binding, monkeypatch, good, netloc):
+    config = default_binding
+    monkeypatch.setenv("AIKINZ_PUBLIC_ORIGINS", good)
+    assert config.public_origins() == [(good, netloc)]
+    assert good in config.allowed_origins()
