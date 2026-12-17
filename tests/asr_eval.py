@@ -111,7 +111,9 @@ def at_level(x: np.ndarray, dbfs: float) -> np.ndarray:
 
 
 def background(kind: str, seconds: float, dbfs: float) -> np.ndarray:
-    path = WORK / f"bg_{kind}_{int(seconds)}.wav"
+    # the seed is in the noise file's name, so noise cached before the seed was fixed is never reused
+    seed = f"_seed{speechlib.NOISE_SEED}" if kind == "noise" else ""
+    path = WORK / f"bg_{kind}_{int(seconds)}{seed}.wav"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         speechlib.music_wav(path, int(seconds) + 1, kind)

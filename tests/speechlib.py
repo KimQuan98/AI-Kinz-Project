@@ -136,9 +136,14 @@ def script_continuous(minutes: float, seed: int = 5) -> str:
     return ssml(" and ".join(words) + ".")
 
 
+NOISE_SEED = 1    # fixed, so the noise is the same every time it is generated
+
+
 def music_wav(path: Path, seconds: int = 30, kind: str = "music") -> Path:
     """Non-speech fixtures made with FFmpeg: a chord progression ('music') or
-    pink noise ('noise')."""
+    pink noise ('noise'). The noise uses a fixed seed (NOISE_SEED): unseeded,
+    anoisesrc gave different noise each time, and the quiet-speech results
+    over noise depended on which noise happened to be cached."""
     from processors import FFMPEG
     if kind == "music":
         src = ["-f", "lavfi", "-i",
@@ -146,7 +151,7 @@ def music_wav(path: Path, seconds: int = 30, kind: str = "music") -> Path:
                "-f", "lavfi", "-i", f"sine=f=330:d={seconds},volume=0.2",
                "-filter_complex", "[0][1][2]amix=inputs=3,tremolo=f=2:d=0.6"]
     else:
-        src = ["-f", "lavfi", "-i", f"anoisesrc=d={seconds}:c=pink:a=0.3"]
+        src = ["-f", "lavfi", "-i", f"anoisesrc=d={seconds}:c=pink:a=0.3:seed={NOISE_SEED}"]
     subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", *src, "-ar", "16000", "-ac", "1",
                     str(path)], check=True)
     return path
