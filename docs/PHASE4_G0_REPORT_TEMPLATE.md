@@ -44,13 +44,13 @@ Compared with the preliminary snapshot (preparation §4.1); every difference is 
 | Diffusers, Transformers, Accelerate | | | |
 | ONNX Runtime (+providers, each with version) | | | |
 | Windows App SDK / Windows ML (only if evaluated) | | | |
+| Each model and component | | | |
+| Measurement scripts | | | |
 
 Windows ML execution providers (only if evaluated; preparation §2.3):
 
 | Provider | Acquisition (catalog-managed / bring-your-own) | Version | Source | Licence record | File SHA-256 | Update behaviour | Version before / after each run (unchanged?) |
 |---|---|---|---|---|---|---|---|
-| Each model and component | | | |
-| Measurement scripts | | | |
 
 ## 3. Licence verification records
 
@@ -127,7 +127,8 @@ Acceptance rule used: <the rule the owner approved before G0, verbatim>.
 Also recorded:
 - Every file, registry or device grant made for the AppContainer SID: object, access mask, SID, reason. All are for independent review; a broad grant makes the test "fail as designed".
 - S-04 and S-15a-c: the §5.1 records for both sides, including the monitoring of each inference, and the §5.2 full-output equivalence results (identical arrays, or the measured metrics against the outside run-to-run spread and the reviewed tolerance). File hashes are integrity evidence only. Any first-step latent comparison is listed separately as diagnostic, and never counts towards equivalence.
-- S-02, S-10, S-12: the target-list validation (safe targets only); the Packet Monitor and audit preflight results (a refused preflight is reported, with nothing changed); the worker identity and token record; the correlation table (probe → WFP event → package SID shown or "not shown by the event" → filter origin or "unknown" → packet capture), the positive-control results, and the before/after comparison of the audit policy, the net-event option and the Packet Monitor state, showing they are identical. A setting not shown identical is reported as "not restored".
+- S-02, S-10, S-12: the target-list validation (safe targets only); the Packet Monitor and audit preflight results (a refused preflight is reported, with nothing changed); the worker identity and token record; the correlation table (probe → WFP event → package SID shown or "not shown by the event" → filter origin or "unknown" → packet capture), the positive-control results, the ownership checks made before each Packet Monitor cleanup command (passed, or the exact unexpected state left untouched for the owner), and the before/after comparison of the audit policy, the net-event option, the Packet Monitor status and filter list, and the PktMon driver's loaded state, showing they are identical. A setting not shown identical is reported as "not restored".
+- The owner-run system-resolver exception (plan §4.5 evidence item 3), if run, is listed separately: label used, configured resolver addresses recorded, result. It is not a positive control.
 - S-13 covers the throwaway G0 launcher only. The Studio's unavailable and error states are G2 tests and are not reported here.
 
 Statement: D7 remains a proposal until reviewed; these are feasibility results.

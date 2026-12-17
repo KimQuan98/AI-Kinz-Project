@@ -22,6 +22,13 @@ No owner decision changed.
 - Windows ML catalog-managed versus bring-your-own providers, with version control (§2.3, S-15c).
 No owner decision changed.
 
+**Document revision 4** (correction after the independent review of revision 3, `d7974e0`). Changes:
+- Packet Monitor cleanup repeats the ownership checks immediately before stopping a capture, removing filters or unloading the driver, and leaves any unexpected state untouched for the owner (§5.3, S-12);
+- the PktMon driver's loaded state is part of the restoration evidence (§5.3);
+- the owner-run system-resolver test is described as a separate exception that may reach the machine's configured resolver, not as a positive control (§5.3);
+- the G0 report template's version tables corrected (template §2).
+No owner decision changed.
+
 Companion files:
 - [`PHASE4_LICENCE_RECORD_TEMPLATE.md`](PHASE4_LICENCE_RECORD_TEMPLATE.md): the licence record each model must complete before approval.
 - [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md): the report to fill in after G0.
@@ -43,7 +50,7 @@ Companion files:
 | Item | State |
 |---|---|
 | `phase4/plan` HEAD | `f900ff1` "Phase 4 plan revision 11: harness-local handle comparison and native call boundary (planning only)", equal to `origin/phase4/plan`; working tree clean; `docs/PHASE4_PLAN.md` identical to the committed revision 11 |
-| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2: `fdd16f0`; revision 3 is the next commit on this branch |
+| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2: `fdd16f0`; revision 3: `d7974e0`; revision 4 is the next commit on this branch |
 | `m8/impl` | `1b09627` (local = origin), main checkout clean |
 | `m8/plan` | `d785352` (local = origin) |
 | `phase3/video-studio` | `96352a0` (local = origin) |
@@ -928,19 +935,26 @@ Facts the method relies on (verified, official Microsoft pages, read 2026-12-16)
   - `pktmon unload` deletes "any state … (counters, filters, etc.)";
   - `pktmon start` writes to `PktMon.etl` unless a file is named.
 
-Therefore no event is taken to identify the AppContainer merely because the worker runs inside one, and no Packet Monitor command is run that could remove or stop someone else's filters or capture.
+Therefore no event is taken to identify the AppContainer merely because the worker runs inside one. A Packet Monitor command that stops a capture, removes filters or unloads the driver is issued only when the ownership checks made immediately before it pass (cleanup, below).
 
 **Safe targets only** (unchanged from plan §4.5, revision 11). Every probe and every positive control uses only:
 - loopback: `127.0.0.1`, to a listener the parent opens, which records any connection;
 - the reserved documentation addresses: TCP to `192.0.2.1:443` and UDP to `198.51.100.1:9`, from TEST-NET-1 `192.0.2.0/24` and TEST-NET-2 `198.51.100.0/24`;
-- DNS for a fresh random label under the reserved `.invalid` domain, with an explicit server list containing only `192.0.2.53`.
+- DNS for a fresh random label under the reserved `.invalid` domain, with an explicit server list containing only `192.0.2.53`. Every explicit-server DNS probe and control uses `192.0.2.53` and no other server.
 
 Brokered paths (S-10) use the same targets:
 - WinHTTP and WinINet requests to `http://192.0.2.1/`;
 - a BITS job aimed at `192.0.2.1`;
-- a system-resolver lookup of a fresh `.invalid` label (owner-run only, plan §4.5 evidence item 3).
+- a system-resolver lookup of a fresh `.invalid` label (owner-run only, plan §4.5 evidence item 3; the exception described next).
 
-No real public web service, public host name or public resolver is used as a probe or a control target. Before every run, the probe and control scripts validate their targets against the one fixed list (plan §4.5 target-list test: only `127.0.0.0/8`, `192.0.2.0/24`, `198.51.100.0/24` and `.invalid` names) and refuse to run on any other target. The validation result is evidence.
+**The system-resolver exception** (inherited unchanged from plan §4.5 evidence item 3; not removed and not altered):
+- It is a separate test, run by the owner only, and not part of the default suite.
+- It queries only a fresh random label under the reserved `.invalid` domain (`getaddrinfo` through the DNS Client service). The label passes the target-list validation; the test does not choose the DNS server.
+- Because it goes through the normal DNS Client service, the query may reach the machine's configured resolver, which could be a public one (for example the internet provider's or a public DNS service). The configured resolver addresses are read (read-only) and recorded with the result.
+- It is **not a positive control**, and it has no positive control of its own (see below).
+- The report lists it separately, labelled "owner-run system-resolver exception (plan §4.5 evidence item 3)", with the label used, the resolver addresses recorded and its result.
+
+Apart from that one owner-run exception, no real public web service, public host name or public resolver is used as a probe or a control target. Before every run, the probe and control scripts validate their targets against the one fixed list (plan §4.5 target-list test: only `127.0.0.0/8`, `192.0.2.0/24`, `198.51.100.0/24` and `.invalid` names) and refuse to run on any other target. The validation result is evidence.
 
 **Recorded before the probes:**
 - **Worker identity:**
@@ -950,19 +964,19 @@ No real public web service, public host name or public resolver is used as a pro
   - token properties from `GetTokenInformation`: `TokenIsAppContainer`, `TokenAppContainerSid` (the package SID, `S-1-15-2-…`), `TokenCapabilities` (empty), the integrity level and the user SID.
 - **Clock:** all logs in UTC with milliseconds, from the system clock. The probe log and the event exports use the same clock.
 
-**Preflight, read-only.** Nothing is changed until every check passes. If any check fails or cannot be read, S-12 (and the capture parts of S-02 and S-10) is **not run**: it is recorded as inconclusive, and the original state is left exactly as found.
+**Preflight, read-only.** Nothing is changed until every check passes. The preflight is a snapshot of one moment. It does not prevent another process or person from changing Packet Monitor state during the test, which is why the cleanup repeats the ownership checks before any command that could affect state it did not create. If any check fails or cannot be read, S-12 (and the capture parts of S-02 and S-10) is **not run**: it is recorded as inconclusive, and the original state is left exactly as found.
 1. **Packet Monitor state:** save and hash `pktmon status` and `pktmon filter list`.
    - If Packet Monitor is already capturing, **refuse**. Another capture is never stopped.
    - If **any filter already exists**, **refuse**. The only documented removal command removes all filters, and re-adding a saved list cannot be shown to restore it exactly, so existing filters are never removed. (If the filters are the owner's own, the owner may clear them deliberately, outside the test, and run the preflight again; that is the owner's action, recorded as such.)
-   - Record whether the PktMon driver was loaded. `pktmon unload` is never used if the driver was loaded before the test.
+   - Record whether the PktMon driver was loaded ("driver state before"), saved and hashed. The read-only method is fixed and checked during G0 setup (for example the state of the PktMon driver service from `sc query`). If the state cannot be determined reliably, refuse. `pktmon unload` is never used if the driver was loaded before the test.
 2. **Audit policy:** `auditpol /backup /file:<evidence>\net\auditpol-before.csv`, plus the text of `auditpol /get /category:*`, both hashed. If the backup fails or the file cannot be read back, refuse.
 3. **WFP net-event option:** save and hash `netsh wfp show options optionsfor=netevents`.
 
 **Enabled for the test (temporary):**
 - `auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable` and the same for "Filtering Platform Connection";
 - WFP net-event collection, only if it is off;
-- Packet Monitor filters for the probe addresses (`192.0.2.1`, `192.0.2.53`, `198.51.100.1`) and DNS (UDP and TCP 53, TCP 853), saved with `pktmon filter list` as the "test filters" record;
-- capture on all network-adapter components, with an explicit file `<evidence>\net\pktmon-<run>.etl`, a named size and the logging mode recorded.
+- Packet Monitor filters for the probe addresses (`192.0.2.1`, `192.0.2.53`, `198.51.100.1`) and DNS (UDP and TCP 53, TCP 853), saved and hashed with `pktmon filter list` straight after they are added, as the "test filters" record. This record is the exact list the cleanup compares against;
+- capture on all network-adapter components, with an explicit file `<evidence>\net\pktmon-<run>.etl`, a named size and the logging mode recorded, and `pktmon status` saved straight after the start as the "test capture" record.
 
 **Probe log.** For every probe, record:
 - the probe id, the API used, protocol, destination and port;
@@ -1001,22 +1015,41 @@ The AppContainer itself is shown only when a WFP net event (`netsh wfp show nete
   - the positive controls' matching packets and labels are present.
 - Loopback probes rely on the listener, the probe result and the WFP events, because loopback capture is not confirmed.
 
-**Cleanup and restoration** (after the capture, and also if the test stops early):
-1. `pktmon status`: if the running capture is not the test's own (by its file name), do not stop it; record it, and S-12 fails.
-2. Otherwise `pktmon stop`.
-3. `pktmon filter remove`. This is permitted only because the preflight proved that no filter existed before the test, so the filters removed are exactly the test filters recorded above.
-4. `pktmon unload`, only if the driver was not loaded before the test.
-5. `auditpol /restore /file:<evidence>\net\auditpol-before.csv`.
-6. The net-event option set back to its recorded value.
+**Cleanup and restoration** (after the capture, and also if the test stops early).
+
+*Ownership checks before cleanup.* Packet Monitor state may have been changed by someone else since the preflight, so before any Packet Monitor cleanup command:
+1. Read `pktmon status` (saved and hashed).
+2. Read the full active filter list with `pktmon filter list` (saved and hashed).
+3. Confirm the capture is either stopped, or is exactly the capture this test started: the same explicit file name and settings as the "test capture" record. If the status output does not show enough to identify the capture as this test's own, it is treated as **not** ours.
+4. Confirm the active filter list exactly matches the "test filters" record, entry for entry, with no missing and no unexpected entry.
+
+*If the capture is not ours, or the filter list differs in any way:*
+- no `pktmon stop` is issued against that capture;
+- no `pktmon filter remove` is issued;
+- no `pktmon unload` is issued;
+- the exact unexpected state is recorded (the status and filter-list outputs, and their differences from the test records);
+- S-12 is a **fail**, reported as "not restored";
+- the owner is told at once, and the Packet Monitor state is left untouched for the owner's manual recovery.
+The audit policy and the net-event option are still restored (steps 4 and 5 below), because those steps do not touch Packet Monitor.
+
+*If the ownership checks pass:*
+1. `pktmon stop`, only if the status shows this test's own capture running. No other capture is ever stopped.
+2. Read `pktmon filter list` again, immediately before removal, and confirm it still contains exactly the test-created filters and nothing else. Only then `pktmon filter remove`. If the list now differs, follow "not ours" above instead.
+3. `pktmon unload`, only if the driver was **not** loaded before the test, and only after `pktmon status` and `pktmon filter list` read immediately before it show no capture running and no filter present. If either shows anything, the driver is left loaded, the state is recorded, and the result is "not restored".
+4. `auditpol /restore /file:<evidence>\net\auditpol-before.csv`.
+5. The net-event option set back to its recorded value.
+
+These checks narrow, but cannot fully close, the window between a check and the command that follows it: another process could still change Packet Monitor state in that moment. The test does not claim otherwise. Any such change is caught by the restoration evidence below and reported as "not restored", never as restored.
 
 **Restoration evidence.** Afterwards, record:
 - `auditpol /backup /file:<evidence>\net\auditpol-after.csv` and `auditpol /get /category:*`;
 - the net-event option;
-- `pktmon status` and `pktmon filter list`.
-Restoration is claimed **only** when each "after" record is identical (after sorting lines) to its "before" record, and the filter list is empty both before and after while the "test filters" record shows the filters that were removed.
+- `pktmon status` and `pktmon filter list`;
+- the PktMon driver's loaded state ("driver state after"), read by the same method as in the preflight.
+Restoration is claimed **only** when each "after" record is identical (after sorting lines) to its "before" record, including the driver state after equal to the driver state before, the filter list is empty both before and after while the "test filters" record shows the filters that were removed, and the ownership checks passed.
 
 Detecting a difference is not a restoration. If any record differs:
-- the restore step for that setting may be repeated once;
+- the restore step for that setting may be repeated once. For Packet Monitor, a repeat is made only under the same ownership checks, and never for state that failed them; that state stays untouched for the owner;
 - if the difference remains, S-12 is a **fail** and the report states "not restored", with the exact difference;
 - the owner is told at once.
 
@@ -1035,9 +1068,9 @@ The Security log is exported for the test window (`wevtutil qe Security` filtere
 | S-07 | Handle inheritance through the suspended donor | Prove only the three pipe ends reach the worker, and the server never holds an inheritable worker handle | Run the four-attribute launch (parent process = donor, security capabilities, child-process policy, handle list) with a stand-in worker; enumerate the worker's handles; canary handles in the server | Worker holds exactly the three pipe ends plus its own system handles; no canary; the server holds no inheritable worker end at any pause point | Handle enumeration, canary results, handle counts (A18) | As expected at every pause point | Any extra handle, any canary, or an inheritable worker end in the server |
 | S-08 | `CompareObjectHandles` and harness-local enumeration | Prove the reverse-race test method works (plan revision 11) | From a test harness: enumerate an inspector's handles (`NtQueryInformationProcess` `ProcessHandleInformation`, type names via `NtQueryObject`), duplicate File handles and six endpoint references into the harness (non-inheritable), compare with `CompareObjectHandles`, close all temporaries; run the revision 8 negative control | The method detects a deliberately leaked endpoint (negative control) and finds none with the donor design; the harness handle count returns to its value | Comparison logs, negative-control result, handle counts before and after | The control finds the leak; the donor run finds none; no errors | The control misses the leak, or any enumeration, access, duplication, comparison or close error (inconclusive = fail) |
 | S-09 | `DuplicateHandle` ownership and exceptions | Prove the call boundary of plan revision 11 (A20) | With a fault-injection seam: exceptions before native entry, after native entry (success and failure), and at the call statement; a handle-tracking wrapper | Before entry: the source closed exactly once by cleanup. After entry: never closed again. Unknown side: never closed, generation marked unavailable | Wrapper logs, pipe probes, handle counts | All three behaviours as specified; no worker resumes | Any double close, any missed close before entry, or a worker resumes |
-| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker, with safe targets only (§5.3): a fresh `.invalid` label via the DNS API with the explicit server `192.0.2.53`; WinHTTP proxy auto-discovery; WinHTTP and WinINet requests to `http://192.0.2.1/`; a BITS job aimed at `192.0.2.1`; a COM/RPC call to a networking service. The owner-run system-resolver lookup of a fresh `.invalid` label follows plan §4.5 evidence item 3. Positive controls from outside the container, to the same reserved targets | All refused or failing; no worker label in any DNS packet and no packet to the probe destinations in the probe windows, whichever process sent it | Error codes; correlated WFP events (a broker's traffic appears under the service's process ID, so correlation is by label for DNS, and by destination and time for HTTP and BITS); Packet Monitor text searched for every label | No worker label or matching packet in the capture; positive-control packets and label present | Any worker label or matching packet found; a failed positive control or preflight makes it inconclusive (= fail) |
+| S-10 | DNS and brokered network paths | Prove no Windows broker carries traffic for the worker | From the worker, with safe targets only (§5.3): a fresh `.invalid` label via the DNS API with the explicit server `192.0.2.53`; WinHTTP proxy auto-discovery; WinHTTP and WinINet requests to `http://192.0.2.1/`; a BITS job aimed at `192.0.2.1`; a COM/RPC call to a networking service. The owner-run system-resolver lookup of a fresh `.invalid` label follows plan §4.5 evidence item 3 as a separate exception (§5.3): it may reach the machine's configured resolver, is not a positive control and is reported separately. Positive controls from outside the container, to the same reserved targets | All refused or failing; no worker label in any DNS packet and no packet to the probe destinations in the probe windows, whichever process sent it | Error codes; correlated WFP events (a broker's traffic appears under the service's process ID, so correlation is by label for DNS, and by destination and time for HTTP and BITS); Packet Monitor text searched for every label | No worker label or matching packet in the capture; positive-control packets and label present | Any worker label or matching packet found; a failed positive control or preflight makes it inconclusive (= fail) |
 | S-11 | Temporary files, caches and cleanup | Prove the worker writes only to its per-job folders, and they are removed | Worker tries to write in its job folder (allowed), in `%TEMP%`, the user profile, the Studio data folder, the model cache (read-only), and the Python and PyTorch cache locations; then the job ends | Writes allowed only in the per-job folders; caches redirected there; folders removed after the job | Access results; a file-system diff before and after; Process Monitor log | Only the planned locations written; nothing left after cleanup | Any write elsewhere, or leftovers |
-| S-12 | WFP and Packet Monitor evidence | Produce owner-readable, correlated proof for S-02 and S-10 without disturbing anyone else's capture or filters, and restore every setting | §5.3 in full: read-only preflight (refuse if a capture is running or any filter exists, or if the audit backup fails), then enable, capture, correlate, clean up and restore | Every worker probe correlated with its block evidence (or explicitly "not shown by the event"); filter origin resolved or "unknown"; the test filters removed; every setting identical to before | Preflight records; before and after audit-policy files and text; net-event option; Packet Monitor status and filter lists (before, test filters, after); captures; exported events; correlation table | Preflight passed; evidence complete and consistent with S-02 and S-10; positive controls visible; every after record identical to its before record | Preflight refused or unreadable (inconclusive = fail; nothing changed); missing or uncorrelated evidence; evidence of traffic; or any setting not restored ("not restored", never claimed as restored) |
+| S-12 | WFP and Packet Monitor evidence | Produce owner-readable, correlated proof for S-02 and S-10 without disturbing anyone else's capture or filters, and restore every setting | §5.3 in full: read-only preflight (refuse if a capture is running or any filter exists, if the driver state cannot be read, or if the audit backup fails), then enable, capture and correlate; ownership checks before every Packet Monitor cleanup command; clean up and restore | Every worker probe correlated with its block evidence (or explicitly "not shown by the event"); filter origin resolved or "unknown"; the test filters removed; every setting identical to before | Preflight records; before and after audit-policy files and text; net-event option; Packet Monitor status and filter lists (before, test capture, test filters, the ownership-check reads, after); PktMon driver state before and after; captures; exported events; correlation table | Preflight passed; evidence complete and consistent with S-02 and S-10; positive controls visible; every after record identical to its before record | Preflight refused or unreadable (inconclusive = fail; nothing changed); missing or uncorrelated evidence; evidence of traffic; an ownership check failed before cleanup (unexpected state left untouched for the owner); or any setting, including the driver state, not restored ("not restored", never claimed as restored) |
 | S-13 | Fail-safe behaviour of the throwaway launcher | Prove that when any isolation check fails, the G0 launcher refuses to start the worker and records the correct unavailable result | Make each check fail in turn in the throwaway launcher: no AppContainer support, a probe that succeeds, a missing child-process policy, a job-membership failure, a handle-list failure, a cleanup failure, and an unknown-side `DuplicateHandle` outcome (S-09) | For each case: the worker is never resumed and runs no code (a suspended process is terminated); the launcher writes a structured result `{check, reason, generation: "unavailable"}`; no unisolated or fallback run of any kind | The launcher's result records; the per-job Job Object's accounting (total processes started; any started process never resumed); a Process Monitor process-activity capture | Every case fails closed with the correct reason recorded | Any case runs worker code, runs anything without isolation, falls back, or records a wrong or missing reason |
 | S-14 | Server termination during a launch | Prove nothing survives a crash at any pause point (X38) | Test server killed at each pause point of plan §4.5 | Donor and worker exit; pipes report broken or end of file | Supervisor logs, exit codes, pipe probes | No survivor, no open endpoint | Any survivor or open endpoint |
 | S-15a | CPU execution path | Prove CPU inference (PyTorch CPU and the ONNX Runtime CPU provider) works inside the container | §5.2 (a), and (b) only if practical on CPU, run on CPU inside and outside | Valid, equivalent outputs; no added capability | As S-04, plus Windows build, runtime and version, provider name and version, model compatibility | Works with only narrow, recorded grants | Fails, differs beyond §5.2, or needs a capability or broad grant |
@@ -1080,7 +1113,7 @@ All of these returned the page on 2026-12-16 (the Microsoft pages were read for 
 
 ## 8. Confirmation
 
-- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revisions 2 and 3 change only those three files. `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
+- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revisions 2, 3 and 4 change only those files (revision 4 changes this document and `PHASE4_G0_REPORT_TEMPLATE.md`). `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
 - The test set TS-1 (§4.6), the acceptance rule (§4.8), the VRAM margin (§5.1) and the equivalence tolerances (§5.2) are **proposals**. The owner approves the final test-set version and the rule before G0; tolerances and margins go to independent review and may only be made stricter.
 - P4-Q15, P4-Q16, P4-Q17 and P4-Q18 remain **OPEN / OWNER DECISION**; D7 remains **proposed**.
-- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revisions 1, 2 or 3. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
+- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revisions 1, 2, 3 or 4. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
