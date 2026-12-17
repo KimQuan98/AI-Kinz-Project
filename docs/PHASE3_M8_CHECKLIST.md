@@ -211,7 +211,12 @@ On or after 2026-12-25, in this order (Q-S7-1 option A):
 1. **Re-lock** `filelock` under §12 step 3 (at least 4.4.2), with `tools/lock_asr.py`, as its own commit; `--check` passes.
 2. **Judged audits** with `tools/run_audits.py`, written to a new file (for example `docs/audits/m8-s7-audit-final.json`). The automated audits, then the manual GitHub check, including `tokenizers` by hand (note 3). Exit 0 with no manual errors (S7-F4). Each remaining advisory gets its own documented row.
 3. **The final §13.2 regression**, from a clean tree, at one recorded commit:
-   - pytest: `.venv/Scripts/python.exe -m pytest -rs tests -q -p no:cacheprovider -o faulthandler_timeout=600`, with `AIKINZ_TEST_ASR=whisper_base` (Q-S7-3). The expected skips are 12 Silero, 5 YuNet and 1 `AIKINZ_M8_EVIDENCE`, each with its reason;
+   - pytest, with `AIKINZ_TEST_ASR=whisper_base` (Q-S7-3), in three processes, each `.venv/Scripts/python.exe -m pytest -rs -q -p no:cacheprovider -o faulthandler_timeout=600` followed by:
+     1. `tests --ignore=tests/test_asr_multilingual.py --ignore=tests/test_transcribe_job.py`;
+     2. `tests/test_asr_multilingual.py`, in its own process;
+     3. `tests/test_transcribe_job.py`, in its own process.
+
+     The two files run in their own processes, as in every earlier full regression (PHASE3_REPORT.md, "The two separate processes"). With `AIKINZ_TEST_ASR` set, a fixture in `test_asr_multilingual.py` points the model folder at the real `~/.aikinz/models` for the rest of its process. The item B practice run on 2026-12-17, in one process, failed 23 tests and errored 1 because of this, and a test deleted the owner's real YuNet model. Over the three processes, the expected skips are 12 Silero, 5 YuNet and 1 `AIKINZ_M8_EVIDENCE`, each with its reason;
    - the named suites, reported one by one: captions (L3), uploads (L4), processors (I2), Image Studio (C1), historical projects (S8);
    - frontend: `tsc -b`, `oxlint --deny-warnings`, Vitest, `npm run build`;
    - every browser suite: the 25 existing ones (`tests/e2e/` at `96352a0`, apart from the `m5_timeline_perf.py` script), the four new M8 suites named in §13.2 (`phase3_m8_full_flow --runs 3`, `phase3_m8_recovery`, `phase3_m8_keyboard_a11y --part all`, `phase3_m8_parity`), the other M8 suites (`phase3_m8_historical`, `m8_s1_signout`, `m8_s2_scope_scan`, `m8_s3_quick_preview`, `m8_s5_signin_look`, `m8_s7_version_numbering`, `m8_s7_version_restore_keyboard`), and `phase3_m6_caption_nav` with `whisper_base`;
