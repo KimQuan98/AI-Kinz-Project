@@ -35,6 +35,10 @@ No owner decision changed.
 - the limitation stated plainly: the restoration evidence detects persistent differences, but cannot prove that no concurrent state was erased during a command window (§5.3).
 No owner decision changed.
 
+**Document revision 6** (`f243ec3`; correction after the independent review of revision 5, `f7a2eb0`). Change:
+- the S-12 Pass cell (§5.4) now explicitly requires exclusive use of Packet Monitor confirmed by the owner at the preflight and reconfirmed immediately before the destructive cleanup, keeps the existing evidence and before/after requirements, and uses the wording "restored, with exclusive use confirmed by the owner", subject to the command-window limitation of §5.3. Nothing else changed.
+No owner decision changed.
+
 Companion files:
 - [`PHASE4_LICENCE_RECORD_TEMPLATE.md`](PHASE4_LICENCE_RECORD_TEMPLATE.md): the licence record each model must complete before approval.
 - [`PHASE4_G0_REPORT_TEMPLATE.md`](PHASE4_G0_REPORT_TEMPLATE.md): the report to fill in after G0.
@@ -56,7 +60,7 @@ Companion files:
 | Item | State |
 |---|---|
 | `phase4/plan` HEAD | `f900ff1` "Phase 4 plan revision 11: harness-local handle comparison and native call boundary (planning only)", equal to `origin/phase4/plan`; working tree clean; `docs/PHASE4_PLAN.md` identical to the committed revision 11 |
-| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2: `fdd16f0`; revision 3: `d7974e0`; revision 4: `87fb322`; revision 5 is the next commit on this branch |
+| `phase4/pre-g0-prep` | did not exist; created from `f900ff1` in a separate worktree, so `phase4/plan` is untouched. Revision 1 of this document: `31619b8`; revision 2: `fdd16f0`; revision 3: `d7974e0`; revision 4: `87fb322`; revision 5: `f7a2eb0`; revision 6: `f243ec3` (S-12 Pass cell only). Revision 7 is the commit that adds this record (history and confirmation bookkeeping only) |
 | `m8/impl` | `1b09627` (local = origin), main checkout clean |
 | `m8/plan` | `d785352` (local = origin) |
 | `phase3/video-studio` | `96352a0` (local = origin) |
@@ -1130,7 +1134,7 @@ All of these returned the page on 2026-12-16 (the Microsoft pages were read for 
 
 ## 8. Confirmation
 
-- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revisions 2 to 5 change only those files (revisions 4 and 5 change this document and `PHASE4_G0_REPORT_TEMPLATE.md`). `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
+- Branch `phase4/pre-g0-prep` from `phase4/plan` `f900ff1`. Revision 1 (`31619b8`) added this document, `PHASE4_LICENCE_RECORD_TEMPLATE.md` and `PHASE4_G0_REPORT_TEMPLATE.md`; revisions 2 to 5 change only those files (revisions 4 and 5 change this document and `PHASE4_G0_REPORT_TEMPLATE.md`). Revision 6 (`f243ec3`) changed only this document's S-12 Pass cell. Revision 7 changes only this document's revision history and confirmation records. `PHASE4_PLAN.md` is unchanged (byte-identical to revision 11).
 - The test set TS-1 (§4.6), the acceptance rule (§4.8), the VRAM margin (§5.1) and the equivalence tolerances (§5.2) are **proposals**. The owner approves the final test-set version and the rule before G0; tolerances and margins go to independent review and may only be made stricter.
 - P4-Q15, P4-Q16, P4-Q17 and P4-Q18 remain **OPEN / OWNER DECISION**; D7 remains **proposed**.
-- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revisions 1 to 5. Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
+- No download of models or weights, no installation of packages or drivers, no inference or GPU benchmark, no AppContainer or Windows security change (including audit policy), no environment or runtime change, no paid call, no application code, and no G0 experiment occurred, in revisions 1 to 6 (nor in revision 7, which is bookkeeping only). Web pages were read for desk research only. G0 and Phase 4 implementation are not authorised.
