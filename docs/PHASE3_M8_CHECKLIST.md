@@ -216,7 +216,13 @@ On or after 2026-12-25, in this order (Q-S7-1 option A):
      2. `tests/test_asr_multilingual.py`, in its own process;
      3. `tests/test_transcribe_job.py`, in its own process.
 
-     The two files run in their own processes, as in every earlier full regression (PHASE3_REPORT.md, "The two separate processes"). With `AIKINZ_TEST_ASR` set, a fixture in `test_asr_multilingual.py` points the model folder at the real `~/.aikinz/models` for the rest of its process. The item B practice run on 2026-12-17, in one process, failed 23 tests and errored 1 because of this, and a test deleted the owner's real YuNet model. Over the three processes, the expected skips are 12 Silero, 5 YuNet and 1 `AIKINZ_M8_EVIDENCE`, each with its reason;
+     The two files run in their own processes, as in every earlier full regression (PHASE3_REPORT.md, "The two separate processes"). With `AIKINZ_TEST_ASR` set, a fixture in `test_asr_multilingual.py` points the model folder at the real `~/.aikinz/models` for the rest of its process. The item B practice run on 2026-12-17, in one process, failed 23 tests and errored 1 because of this, and a test deleted the owner's real YuNet model. Over the three processes, the expected skips are 12 Silero, 5 YuNet and 1 `AIKINZ_M8_EVIDENCE`, each with its reason.
+
+     **Known open failure, for the owner's decision at the closeout review:** `test_asr_multilingual.py::test_quiet_chinese_speech_with_and_without_include_quiet_speech[mixed_-25dB_noise]`.
+     - With Include quiet speech, base over pink noise loses more speech than the default: 165 against a limit of 133 + 2, at `c135106` (fixed-noise seed).
+     - It also failed with the earlier, unseeded cached noise (145 against 135 + 2), at both `1b09627` and `d6e655e`. Its pass on 2026-12-10 depended on which random noise was cached.
+     - Since `c135106` the result is the same on every run. It is reported as a failure, not skipped, and its limit is not changed.
+     - Fixing the behaviour is transcription work outside M8. How it counts towards M8 acceptance is the owner's decision at the closeout review;
    - the named suites, reported one by one: captions (L3), uploads (L4), processors (I2), Image Studio (C1), historical projects (S8);
    - frontend: `tsc -b`, `oxlint --deny-warnings`, Vitest, `npm run build`;
    - every browser suite: the 25 existing ones (`tests/e2e/` at `96352a0`, apart from the `m5_timeline_perf.py` script), the four new M8 suites named in §13.2 (`phase3_m8_full_flow --runs 3`, `phase3_m8_recovery`, `phase3_m8_keyboard_a11y --part all`, `phase3_m8_parity`), the other M8 suites (`phase3_m8_historical`, `m8_s1_signout`, `m8_s2_scope_scan`, `m8_s3_quick_preview`, `m8_s5_signin_look`, `m8_s7_version_numbering`, `m8_s7_version_restore_keyboard`), and `phase3_m6_caption_nav` with `whisper_base`;
