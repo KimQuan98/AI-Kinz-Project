@@ -1,0 +1,345 @@
+"""tools/m8_closeout.py (item C): every test builds its own temporary git
+repository with fake suites, a fake S5 baseline and a fake owner home. Nothing
+here touches the real repository, ~/.aikinz or the network."""
+import datetime as dt
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import m8_closeout as mc  # noqa: E402
+
+PY = sys.executable
+AFTER = dt.date(2026, 12, 25)
+BEFORE = dt.date(2026, 12, 24)
+
+
+def sh(repo, *a):
+    return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def env(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "docs/screenshots/phase3").mkdir(parents=True)
+    (repo / "docs/screenshots/phase1").mkdir(parents=True)
+    (repo / "src").mkdir()
+    sh(tmp_path, "init", "-q", str(repo))
+    for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("core.autocrlf", "false")):
+        sh(repo, "config", k, v)
+    files = {"docs/screenshots/phase3/s5-a.png": b"S5-A", "docs/screenshots/phase3/s5-b.json": b'{"s5": 1}',
+             "docs/screenshots/phase3/older.png": b"OLDER", "docs/screenshots/phase1/p1.png": b"P1",
+             "src/app.py": b"print('app')\n"}
+    for p, b in files.items():
+        (repo / p).write_bytes(b)
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-q", "-m", "baseline")
+    home = tmp_path / "home"
+    (home / "media").mkdir(parents=True)
+    (home / "models").mkdir()
+    (home / "studio.db").write_bytes(b"DB")
+    (home / "models" / "m.onnx").write_bytes(b"MODEL")
+    (home / "media" / "clip.mp4").write_bytes(b"CLIP")
+    return {"repo": repo, "home": home, "base": sh(repo, "rev-parse", "HEAD"), "tmp": tmp_path, "files": files}
+
+
+def step(name, code, kind="e2e", timeout=60, **kw):
+    return mc.Step(name, [PY, "-c", code], kind, timeout=timeout, **kw)
+
+
+def cfg(e, steps, practice=True, today=AFTER, out=None, **kw):
+    out = out or e["tmp"] / "out"
+    log = []
+    c = mc.Config(root=e["repo"], out=out, practice=practice, steps=steps,
+                  owner_files=[e["home"] / "studio.db"], owner_dirs=[e["home"] / "media"],
+                  models_dir=e["home"] / "models",
+                  s5_paths=["docs/screenshots/phase3/s5-a.png", "docs/screenshots/phase3/s5-b.json"],
+                  s5_commit=e["base"], today=today, log=log.append, **kw)
+    return c
+
+
+def manifest(c):
+    return json.loads((c.out / "manifest.json").read_text(encoding="utf-8"))
+
+
+WRITE = "from pathlib import Path; Path({p!r}).write_bytes({b!r})"
+
+
+# 1, 8 ── a dirty worktree is refused and nothing is changed ──────────────────
+
+@pytest.mark.parametrize("how", ["modified", "untracked", "staged"])
+def test_dirty_worktree_is_refused_and_left_alone(env, how):
+    r = env["repo"]
+    if how == "modified":
+        (r / "src/app.py").write_bytes(b"user edit\n")
+    elif how == "untracked":
+        (r / "notes.txt").write_bytes(b"user notes")
+    else:
+        (r / "src/new.py").write_bytes(b"x")
+        sh(r, "add", "src/new.py")
+    before = sh(r, "status", "--porcelain")
+    c = cfg(env, [step("s", WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW"))])
+    with pytest.raises(mc.Refused, match="not clean"):
+        mc.run(c)
+    assert sh(r, "status", "--porcelain") == before
+    assert (r / "docs/screenshots/phase3/older.png").read_bytes() == b"OLDER"     # the step never ran
+    assert not c.out.exists()
+
+
+# 2, 3 ── the evidence folder, the date and the practice folder ──────────────
+
+def test_existing_evidence_folder_is_refused(env):
+    out = env["repo"] / "docs/screenshots/phase3/m8-final"
+    out.mkdir()
+    (out / "old.png").write_bytes(b"earlier evidence")
+    c = cfg(env, [], practice=False, out=out)
+    with pytest.raises(mc.Refused, match="already exists"):
+        mc.run(c)
+    assert (out / "old.png").read_bytes() == b"earlier evidence"
+
+
+def test_real_mode_before_december_25_is_refused(env):
+    c = cfg(env, [], practice=False, today=BEFORE, out=env["repo"] / "docs/screenshots/phase3/m8-final")
+    with pytest.raises(mc.Refused, match="Q-S7-1"):
+        mc.run(c)
+
+
+def test_practice_output_inside_the_repository_is_refused(env):
+    c = cfg(env, [], practice=True, today=BEFORE, out=env["repo"] / "practice")
+    with pytest.raises(mc.Refused, match="outside the repository"):
+        mc.run(c)
+
+
+def test_practice_mode_runs_before_december_25_outside_the_repository(env):
+    c = cfg(env, [step("ok", "print('3/3  console errors: 0')")], today=BEFORE)
+    assert mc.run(c) == 0
+    assert manifest(c)["label"] == mc.LABEL_PRACTICE
+
+
+def test_real_mode_writes_into_the_evidence_folder_and_leaves_it_untracked(env):
+    out = env["repo"] / "docs/screenshots/phase3/m8-final"
+    c = cfg(env, [step("s", WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW") + "; print('1/1')")],
+            practice=False, out=out)
+    assert mc.run(c) == 0
+    m = manifest(c)
+    assert m["label"] == mc.LABEL_REAL and m["final_checks"]["clean_worktree"]
+    assert (out / "s/docs/screenshots/phase3/older.png").read_bytes() == b"NEW"
+    assert {l[3:] for l in sh(env["repo"], "status", "--porcelain", "-uall").splitlines()} == \
+        {f"docs/screenshots/phase3/m8-final/{p}" for p in ("manifest.json", "logs/s.log",
+                                                          "s/docs/screenshots/phase3/older.png")}
+
+
+# 4, 5 ── copy first, then restore by exact path ─────────────────────────────
+
+def test_overwritten_screenshot_is_copied_then_restored(env):
+    r = env["repo"]
+    code = (WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW OLDER") + "; "
+            + WRITE.format(p="docs/screenshots/phase1/p1.png", b=b"NEW P1") + "; print('2/2  console errors: 0')")
+    c = cfg(env, [step("suite-a", code)])
+    assert mc.run(c) == 0
+    assert (r / "docs/screenshots/phase3/older.png").read_bytes() == b"OLDER"
+    assert (r / "docs/screenshots/phase1/p1.png").read_bytes() == b"P1"
+    assert (c.out / "suite-a/docs/screenshots/phase3/older.png").read_bytes() == b"NEW OLDER"
+    assert (c.out / "suite-a/docs/screenshots/phase1/p1.png").read_bytes() == b"NEW P1"
+    rec = manifest(c)["steps"][0]
+    assert sorted(rec["restored"]) == ["docs/screenshots/phase1/p1.png", "docs/screenshots/phase3/older.png"]
+    assert sh(r, "status", "--porcelain", "-uall") == ""
+
+
+def test_new_result_file_is_captured_and_removed(env):
+    r = env["repo"]
+    c = cfg(env, [step("suite-b", WRITE.format(p="docs/screenshots/phase3/new-results.json", b=b'{"ok": true}'))])
+    assert mc.run(c) == 0
+    assert not (r / "docs/screenshots/phase3/new-results.json").exists()
+    assert (c.out / "suite-b/docs/screenshots/phase3/new-results.json").read_bytes() == b'{"ok": true}'
+    cap = manifest(c)["steps"][0]["captured"]
+    assert [x["kind"] for x in cap] == ["new"]
+    assert sh(r, "status", "--porcelain", "-uall") == ""
+
+
+def test_deleted_tracked_screenshot_is_restored(env):
+    c = cfg(env, [step("del", "from pathlib import Path; Path('docs/screenshots/phase3/older.png').unlink()")])
+    assert mc.run(c) == 0
+    assert (env["repo"] / "docs/screenshots/phase3/older.png").read_bytes() == b"OLDER"
+
+
+# 6 ── a change outside the allowlist stops the run and is left untouched ────
+
+def test_change_outside_the_allowlist_stops_and_touches_nothing(env):
+    r = env["repo"]
+    code = (WRITE.format(p="src/app.py", b=b"changed by a suite\n") + "; "
+            + WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW"))
+    c = cfg(env, [step("bad", code), step("never", WRITE.format(p="docs/screenshots/phase1/p1.png", b=b"X"))])
+    assert mc.run(c) == 3
+    assert (r / "src/app.py").read_bytes() == b"changed by a suite\n"           # not restored
+    assert (r / "docs/screenshots/phase3/older.png").read_bytes() == b"NEW"     # nothing restored
+    assert (r / "docs/screenshots/phase1/p1.png").read_bytes() == b"P1"         # the next step never ran
+    m = manifest(c)
+    assert "src/app.py" in m["stopped"] and [s["name"] for s in m["steps"]] == ["bad"]
+
+
+def test_staged_change_stops_the_run(env):
+    code = (WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW")
+            + "; import subprocess; subprocess.run(['git', 'add', 'docs/screenshots/phase3/older.png'])")
+    c = cfg(env, [step("stages", code)])
+    assert mc.run(c) == 3
+    assert "staged" in manifest(c)["stopped"]
+
+
+# 7 ── an S5 mismatch stops the run ──────────────────────────────────────────
+
+def test_s5_mismatch_stops_the_run(env):
+    code = (WRITE.format(p="docs/screenshots/phase3/s5-a.png", b=b"REBASELINED") + "; import subprocess; "
+            "subprocess.run(['git', 'commit', '-qam', 'sabotage'])")
+    c = cfg(env, [step("rebaseline", code), step("never", "print('never')")])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert "S5" in m["stopped"] and [s["name"] for s in m["steps"]] == ["rebaseline"]
+
+
+def test_s5_file_overwritten_by_a_suite_is_captured_and_restored(env):
+    c = cfg(env, [step("full-flow", WRITE.format(p="docs/screenshots/phase3/s5-a.png", b=b"RUN OUTPUT"))])
+    assert mc.run(c) == 0
+    assert (env["repo"] / "docs/screenshots/phase3/s5-a.png").read_bytes() == b"S5-A"
+    assert (c.out / "full-flow/docs/screenshots/phase3/s5-a.png").read_bytes() == b"RUN OUTPUT"
+    assert manifest(c)["final_checks"][f"s5_13_equal_{env['base']}"] is True
+
+
+# 9, 10 ── hangs and failures are recorded, never retried ─────────────────────
+
+def test_hung_step_is_stopped_recorded_and_not_retried(env):
+    c = cfg(env, [step("hangs", "import time; print('start', flush=True); time.sleep(60)", timeout=2),
+                  step("next", "print('1/1  console errors: 0')")])
+    assert mc.run(c) == 1
+    hang, nxt = manifest(c)["steps"]
+    assert hang["hung"] is True and hang["exit"] is None and hang["passed"] is False
+    assert nxt["passed"] is True
+    assert manifest(c)["failed_steps"] == ["hangs"]
+
+
+def test_failing_step_is_recorded_and_the_run_goes_on(env):
+    c = cfg(env, [step("fails", "print('15/18 FAIL'); raise SystemExit(1)"), step("after", "print('2/2')")])
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert m["failed_steps"] == ["fails"] and m["steps"][1]["passed"] is True
+    assert m["steps"][0]["result"]["checks"] == ["15/18"]
+
+
+def test_failed_perf_gate_counts_as_a_failure_even_with_exit_0(env):
+    out = json.dumps({"gates": {"P2_max_ms": {"value": 138.7, "threshold": 100, "pass": False},
+                                "P2_p95_ms": {"value": 22.3, "threshold": 50, "pass": True}, "_kind": "gate"}},
+                     indent=1)
+    c = cfg(env, [step("perf", f"print({out!r})", kind="perf")])
+    assert mc.run(c) == 1
+    rec = manifest(c)["steps"][0]
+    assert rec["exit"] == 0 and rec["result"]["failed_gates"] == ["P2_max_ms"] and rec["passed"] is False
+
+
+# 11 ── the manifest ─────────────────────────────────────────────────────────
+
+def test_manifest_records_every_captured_file_with_matching_hash(env):
+    code = (WRITE.format(p="docs/screenshots/phase3/older.png", b=b"A") + "; "
+            + WRITE.format(p="docs/screenshots/phase3/r.json", b=b"B"))
+    c = cfg(env, [step("suite", code)])
+    assert mc.run(c) == 0
+    m = manifest(c)
+    assert m["commit"] == env["base"] and m["tool_sha256"] == sha(Path(mc.__file__))
+    caps = m["steps"][0]["captured"]
+    assert {x["path"] for x in caps} == {"docs/screenshots/phase3/older.png", "docs/screenshots/phase3/r.json"}
+    for x in caps:
+        assert x["suite"] == "suite" and x["commit"] == env["base"]
+        dt.datetime.strptime(x["timestamp"], "%Y-%m-%dT%H:%M:%SZ")
+        assert sha(c.out / x["stored_at"]) == x["sha256"] and x["size"] == (c.out / x["stored_at"]).stat().st_size
+
+
+# 12 ── Chinese and symbols in a step's output ───────────────────────────────
+
+def test_chinese_and_symbol_output_is_logged_without_a_crash(env):
+    c = cfg(env, [step("zh", "print('字幕 ✓ 21/21  console errors: 0')")])
+    assert mc.run(c) == 0
+    assert "字幕 ✓" in (c.out / "logs/zh.log").read_text(encoding="utf-8")
+
+
+# 13 ── owner data ───────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("what", ["db", "media", "model"])
+def test_a_change_to_owner_data_is_a_failure(env, what):
+    target = {"db": env["home"] / "studio.db", "media": env["home"] / "media/new.mp4",
+              "model": env["home"] / "models/m.onnx"}[what]
+    c = cfg(env, [step("touches-home", WRITE.format(p=str(target), b=b"CHANGED"))])
+    assert mc.run(c) == 1
+    fin = manifest(c)["final_checks"]
+    assert fin["models_unchanged" if what == "model" else "owner_data_unchanged"] is False
+
+
+# 14 ── resume ───────────────────────────────────────────────────────────────
+
+def test_resume_reruns_only_the_steps_that_did_not_pass(env, tmp_path):
+    flag = tmp_path / "second-time"
+    counter = tmp_path / "count.txt"
+    count = f"from pathlib import Path; c = Path({str(counter)!r}); c.write_text(c.read_text() + 'x' if c.exists() else 'x'); "
+    flaky = f"from pathlib import Path; raise SystemExit(0 if Path({str(flag)!r}).exists() else 1)"
+    c = cfg(env, [step("passes", count + "print('1/1')"), step("fails-once", flaky)])
+    assert mc.run(c) == 1
+    flag.write_text("y")
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    assert mc.run(c2) == 0
+    m = manifest(c2)
+    assert counter.read_text() == "x"                                        # "passes" ran once
+    assert [s["name"] for s in m["steps"]] == ["passes", "fails-once"] and m["failed_steps"] == []
+    assert len(m["resumed"]) == 1
+
+
+# 15 ── plan mode ────────────────────────────────────────────────────────────
+
+def test_plan_mode_runs_nothing_and_writes_nothing(capsys):
+    out = mc.ROOT / mc.FINAL_DIR
+    existed = out.exists()
+    mc.main([])
+    printed = capsys.readouterr().out
+    assert "PLAN ONLY" in printed and "pytest-2-asr_multilingual" in printed and "capture_screens" in printed
+    assert out.exists() == existed
+
+
+# ── result parsing and the real step list ──────────────────────────────────
+
+def test_pytest_summary_skips_and_known_open_failure_are_parsed():
+    text = ("SKIPPED [12] tests\\test_video_analysis.py:40: AIKINZ_TEST_SILERO not set (Silero VAD)\n"
+            "SKIPPED [5] tests\\test_auto_edit_api.py:422: AIKINZ_TEST_YUNET not set (YuNet face model file)\n"
+            "SKIPPED [1] tests\\test_m8_perf_harness.py:9: AIKINZ_M8_EVIDENCE not set\n"
+            "FAILED " + mc.KNOWN_OPEN_FAILURES[0] + " - AssertionError\n"
+            "1 failed, 10 passed, 18 skipped in 481.50s (0:08:01)\n")
+    r = mc.parse_result("pytest", text)
+    assert (r["passed"], r["failed"], r["skipped"]) == (10, 1, 18)
+    assert r["known_open_failures"] == mc.KNOWN_OPEN_FAILURES
+    rec = {"name": "pytest-1-main", "kind": "pytest", "result": r}
+    assert mc.skip_buckets([rec]) == {"silero": 12, "yunet": 5, "evidence": 1, "other": 0}
+
+
+def test_the_real_step_list_follows_the_checklist():
+    steps = mc.closeout_steps(mc.ROOT)
+    names = [s.name for s in steps]
+    assert names[:3] == ["pytest-1-main", "pytest-2-asr_multilingual", "pytest-3-transcribe_job"]
+    main = steps[0].cmd
+    assert "--ignore=tests/test_asr_multilingual.py" in main and "--ignore=tests/test_transcribe_job.py" in main
+    assert all(s.env.get("AIKINZ_TEST_ASR") == "whisper_base" for s in steps if s.kind in ("pytest", "e2e", "perf"))
+    e2e = {n[4:] for n in names if n.startswith("e2e-")}
+    existing = {Path(p).stem for p in subprocess.run(
+        ["git", "-C", str(mc.ROOT), "ls-tree", "--name-only", "96352a0", "tests/e2e/"],
+        capture_output=True, text=True, check=True).stdout.split()} - {"m5_timeline_perf"}
+    assert len(existing) == 25 and existing <= e2e                           # each of the 25, once
+    assert len(names) == len(set(names))
+    assert {"phase3_m8_full_flow", "phase3_m8_recovery", "phase3_m8_keyboard_a11y", "phase3_m8_parity",
+            *mc.M8_OTHER} <= e2e
+    assert names[-1] == "e2e-capture_screens" and names[-2] == "perf-m8_perf-headed"
+    drag = next(s for s in steps if s.name == "e2e-phase3_m6_caption_drag_live")
+    assert drag.server and "{base}" in drag.cmd
+    assert "Testing123" not in json.dumps([s.cmd for s in steps])
