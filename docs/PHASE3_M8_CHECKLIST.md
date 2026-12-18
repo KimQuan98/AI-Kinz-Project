@@ -227,6 +227,13 @@ On or after 2026-12-25, in this order (Q-S7-1 option A):
    - frontend: `tsc -b`, `oxlint --deny-warnings`, Vitest, `npm run build`;
    - every browser suite: the 25 existing ones (`tests/e2e/` at `96352a0`, apart from the `m5_timeline_perf.py` script), the four new M8 suites named in §13.2 (`phase3_m8_full_flow --runs 3`, `phase3_m8_recovery`, `phase3_m8_keyboard_a11y --part all`, `phase3_m8_parity`), the other M8 suites (`phase3_m8_historical`, `m8_s1_signout`, `m8_s2_scope_scan`, `m8_s3_quick_preview`, `m8_s5_signin_look`, `m8_s7_version_numbering`, `m8_s7_version_restore_keyboard`), and `phase3_m6_caption_nav` with `whisper_base`;
    - the perf script once more, headed (`m8_perf.py`);
+
+     **Known open issue, for the owner's decision at the closeout review:** `P2_max_ms` (limit 100 ms, unchanged).
+     - The accepted 2026-12-11 evidence ran on Edge 158.0.4370.61 with no spike. Edge auto-updated to 159.0.4402.55 on 2026-12-12.
+     - Since then, practice runs at `9b48908` fail it in most runs: medians of 303.3 (in the full closeout practice), and 196.0, 45.4 and 265.0 when run alone on an idle PC. Every other gate passes, including `P2_p95_ms` (about 22 ms), `P4` and `P5`.
+     - The spike is one long frame (120–800 ms) on the first few wheel steps of a measured run, never in the warm-up. Its long-animation-frame entry has no script and 0 ms blocking. Studio's heap, DOM nodes and listeners match 2026-12-11.
+     - A browser trace on 2026-12-18 put both spikes in Edge's GPU process: 463 ms in `RasterDecoderImpl::DoFlushTileRasterGraphiteCommandsCHROMIUM` (tile raster) and 771 ms in `DXGISwapChainImageBacking::Present`. No renderer main-thread work was involved.
+     - The script and limit are not changed and no warm-up scroll is added. A failure is reported as a failure. How it counts towards M8 acceptance is the owner's decision at the closeout review;
    - `capture_screens.py`.
 4. **The S5 baseline is not overwritten.** `phase3_m8_full_flow.py` and `m8_s5_signin_look.py` write into the S5 baseline files. After each suite, the files it wrote are copied to a new folder, `docs/screenshots/phase3/m8-final/<suite>/`. Every tracked file is then restored with `git checkout`. Before the closeout commit, these 13 blobs must equal those of `a3d0064`, checked with `git diff --quiet a3d0064 -- <paths>`:
 
