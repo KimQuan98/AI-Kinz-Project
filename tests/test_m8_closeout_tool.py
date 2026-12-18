@@ -816,3 +816,175 @@ def test_a_new_attempt_never_reuses_an_existing_log_or_copy_folder(env, tmp_path
     assert mc.free_tag(c, "s", 1) == ("s.attempt2", 2)
     (c.out / "s.attempt2").mkdir()
     assert mc.free_tag(c, "s", 1) == ("s.attempt3", 3)
+
+
+# ── third-review fixes (3rd commit) ─────────────────────────────────────────
+
+def ignore_in_repo(r, patterns):
+    (r / ".gitignore").write_text(patterns, encoding="utf-8")
+    sh(r, "add", ".gitignore")
+    sh(r, "commit", "-qm", "ignore")
+    return sh(r, "rev-parse", "HEAD")
+
+
+def test_resume_after_an_owner_data_stop_is_never_all_passed(env, tmp_path):
+    flag = tmp_path / "write-it"
+    flag.write_text("y")
+    target = env["home"] / "media/new.mp4"
+    code = (f"from pathlib import Path; f = Path({str(flag)!r})\n"
+            f"if f.exists(): Path({str(target)!r}).write_bytes(b'NEW')\nprint('1/1')")
+    c = cfg(env, [step("touches-home", code), step("after", "print('1/1')")])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert m["steps"][0]["passed"] is False and "new.mp4" in " ".join(m["steps"][0]["owner_data_changed"])
+    assert m["checks_at_stop"]["owner_data_unchanged"] is False
+    target.unlink()                                                         # the owner cleans up and resumes
+    flag.unlink()
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    assert [s["name"] for s in m["steps"]] == ["touches-home", "after"] and m["failed_steps"] == []
+    assert m["final_checks"]["no_earlier_safety_problem"] is False
+    assert m["verdict"].startswith("NOT as expected") and "changed owner data" in m["verdict"]
+
+
+def test_resume_after_a_final_owner_data_failure_is_never_all_passed(env):
+    f = env["home"] / "cache/waveform.bin"
+    code = (f"import os; from pathlib import Path; p = Path({str(f)!r}); t = p.stat(); "
+            "p.write_bytes(b'EVIL'); os.utime(p, ns=(t.st_atime_ns, t.st_mtime_ns))")
+    c = cfg(env, [step("rewrites", code)])
+    assert mc.run(c) == 1
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")                  # nothing left to rerun
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    assert m["verdict"].startswith("NOT as expected") and "owner_data_unchanged was false" in m["verdict"]
+
+
+def test_a_stop_that_did_not_touch_owner_data_does_not_taint_the_resume(env, monkeypatch, tmp_path):
+    flag = tmp_path / "ok"
+    c = cfg(env, [step("s", f"from pathlib import Path; raise SystemExit(0 if Path({str(flag)!r}).exists() else 1)")])
+    real = mc.handle_changes
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(mc, "handle_changes", interrupted)
+    assert mc.run(c) == 3
+    assert manifest(c)["checks_at_stop"] == {"owner_data_unchanged": True, "models_unchanged": True,
+                                              "ignored_outside_screenshots_unchanged": True}
+    monkeypatch.setattr(mc, "handle_changes", real)
+    flag.write_text("y")
+    assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 0
+
+
+@pytest.mark.parametrize("how", ["new", "rewritten"])
+def test_an_ignored_file_outside_screenshots_that_changes_stops_the_run(env, tmp_path, how):
+    r = env["repo"]
+    env["base"] = ignore_in_repo(r, "*.log\n_asr_results.json\n")
+    (r / "src/_asr_results.json").write_bytes(b'{"old": 1}')                # the owner's existing file
+    marker = tmp_path / "next-ran"
+    target = "src/run.log" if how == "new" else "src/_asr_results.json"
+    c = cfg(env, [step("writes", WRITE.format(p=target, b=b'{"new": 2}')), step("next", WRITE.format(p=str(marker), b=b"x"))])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert "git-ignored files outside docs/screenshots/ changed" in m["stopped"] and target in m["stopped"]
+    assert m["steps"][0]["passed"] is False and m["steps"][0]["ignored_changed"] == [target]
+    assert (r / target).read_bytes() == b'{"new": 2}'                       # not touched by the tool
+    assert not marker.exists() and m["checks_at_stop"]["ignored_outside_screenshots_unchanged"] is False
+
+
+def test_pytest_steps_write_asr_results_into_the_logs_not_the_repository(env, tmp_path):
+    r = env["repo"]
+    env["base"] = ignore_in_repo(r, "__pycache__/\ntests/_asr_results.json\n")
+    (r / "tests").mkdir()
+    (r / "tests/_asr_results.json").write_bytes(b'{"owner": 1}')
+    t = tmp_path / "fake_asr"
+    t.mkdir()
+    (t / "test_asr.py").write_text(
+        "import os, json\nfrom pathlib import Path\n"
+        "RESULTS = Path(os.environ.get('AIKINZ_ASR_RESULTS') or 'tests/_asr_results.json')\n"
+        "def test_records():\n    RESULTS.write_text(json.dumps({'zh': 1}))\n", encoding="utf-8")
+    c = cfg(env, [pytest_step("pt", str(t / "test_asr.py"))])
+    assert mc.run(c) == 0
+    assert (r / "tests/_asr_results.json").read_bytes() == b'{"owner": 1}'
+    assert json.loads((c.out / "logs/pt.asr_results.json").read_text()) == {"zh": 1}
+    assert manifest(c)["steps"][0]["redirected"] == {"AIKINZ_ASR_RESULTS": "pt.asr_results.json"}
+
+
+def test_a_failed_studio_check_is_never_read_as_no_studio(env):
+    class R:
+        returncode, stdout, stderr = 1, "", "Get-CimInstance : Invalid class"
+    got = mc.studio_query(lambda *a, **k: R())
+    assert got and "could not check" in got[0] and "Invalid class" in got[0]
+
+    def missing(*a, **k):
+        raise FileNotFoundError("powershell")
+    assert "could not check" in mc.studio_query(missing)[0]
+    with pytest.raises(mc.Refused, match="Studio"):
+        mc.run(cfg(env, [], studio_running=lambda: mc.studio_query(lambda *a, **k: R())))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Studio check uses PowerShell")
+def test_the_real_studio_check_finds_a_running_web_server(tmp_path):
+    fake = tmp_path / "web_server.py"
+    fake.write_text("import time\ntime.sleep(120)\n", encoding="utf-8")
+    p = subprocess.Popen([PY, str(fake)])
+    try:
+        import time
+        time.sleep(1)
+        found = mc.studio_processes()
+        assert any(l.startswith(f"{p.pid} ") and "web_server.py" in l for l in found), found
+    finally:
+        p.kill()
+        p.wait()
+    assert not any(l.startswith(f"{p.pid} ") for l in mc.studio_processes())
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="job objects are Windows only")
+def test_a_process_that_cannot_be_resumed_is_ended_and_not_run(env, monkeypatch, tmp_path):
+    marker = tmp_path / "ran"
+
+    class FakeNtdll:
+        @staticmethod
+        def NtResumeProcess(h):
+            return -1073741823                                              # STATUS_UNSUCCESSFUL
+    monkeypatch.setattr(mc, "_ntdll", FakeNtdll)
+    c = cfg(env, [step("never-resumed", WRITE.format(p=str(marker), b=b"x"), timeout=600)])
+    import time
+    t = time.time()
+    assert mc.run(c) == 1
+    assert time.time() - t < 60                                             # not at the step's time limit
+    err = manifest(c)["steps"][0]["error"]
+    assert "could not resume the process (NTSTATUS 0xC0000001)" in err and not marker.exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="job objects are Windows only")
+def test_the_steps_processes_end_when_the_tool_itself_is_killed(tmp_path):
+    pidfile, ready = tmp_path / "child.pid", tmp_path / "ready"
+    tools = Path(mc.__file__).resolve().parent
+    driver = tmp_path / "driver.py"
+    child_code = f"import os, time; open({pidfile.as_posix()!r}, 'w').write(str(os.getpid())); time.sleep(120)"
+    driver.write_text(
+        f"import sys, time\nsys.path.insert(0, {tools.as_posix()!r})\nimport m8_closeout as mc\n"
+        f"g = mc.start_tracked([sys.executable, '-c', {child_code!r}])\n"
+        f"open({ready.as_posix()!r}, 'w').write('x')\ntime.sleep(120)\n", encoding="utf-8")
+    tool = subprocess.Popen([PY, str(driver)])
+    import time
+    try:
+        for _ in range(300):
+            if ready.exists() and pidfile.exists() and pidfile.read_text():
+                break
+            time.sleep(0.1)
+        child = int(pidfile.read_text())
+    except BaseException:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(tool.pid)], capture_output=True)
+        raise
+    alive = lambda pid: str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                                                   capture_output=True, text=True).stdout
+    assert alive(child)
+    subprocess.run(["taskkill", "/F", "/PID", str(tool.pid)], capture_output=True)   # the tool only, not its tree
+    tool.wait()
+    for _ in range(50):
+        if not alive(child):
+            break
+        time.sleep(0.2)
+    assert not alive(child)

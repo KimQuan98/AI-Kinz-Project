@@ -32,8 +32,16 @@ After every step:
 5. The worktree must be clean again, and the 13 S5 files must equal a3d0064.
    Otherwise the run STOPS.
 6. Owner data and models are checked quickly (size and modification time of
-   every file). Any change STOPS the run.
+   every file), and every git-ignored file outside docs/screenshots/ is
+   hashed (.venv, node_modules, __pycache__ and the build left out). Any
+   change STOPS the run, and the step is never counted as passed.
 7. The manifest is written.
+
+The ASR tests' results file (tests/_asr_results.json, git-ignored) is not
+written: each pytest step gets AIKINZ_ASR_RESULTS=<logs>/<step>.asr_results.json.
+A stop checks owner data and models in full and records it, and a resumed run
+can never end better than "NOT as expected" if an earlier part of it changed
+owner data, models or the repository.
 
 A failing step (including one that cannot be launched) does not stop the run.
 A safety problem or an unexpected error does: the manifest then records what
@@ -41,7 +49,9 @@ was already copied and restored, and what is left to restore by hand.
 Owner data (aikinz_users.db, every file in ~/.aikinz except tmp/, every model
 file) is hashed before and after; any change is reported as a failure. The
 built app (static/studio) is copied aside (outside the repository) before the
-build step, and put back if the build step fails.
+build step, and put back if the build step fails. The half-written build is
+then deleted, not kept as evidence (the build log is kept), and the copy
+aside stays in %TEMP% (aikinz_closeout_build_*) until removed by hand.
 
 Pass/fail is judged from the output, not only the exit code: pytest failures
 by exact node id (tools/m8_closeout_pytest_plugin.py, reporting only), the
@@ -144,6 +154,7 @@ class Config:
     kill_wait: float = 60
     build_backup_root: Optional[Path] = None           # None: a new temporary folder, outside the repository
     studio_running: Callable[[], List[str]] = lambda: []
+    ignored_skip: tuple = (".venv", "node_modules", "__pycache__")   # folder names left out of the ignored-file watch
     log: Callable[[str], None] = print
 
 
@@ -203,6 +214,32 @@ def ignored_entries(cfg: Config) -> List[tuple]:
     raw = git(cfg.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--",
               *cfg.allow).stdout.decode("utf-8", "surrogateescape")
     return [("!", "!", x) for x in raw.split("\0") if x]
+
+
+def rel_posix(cfg: Config, p: Optional[Path]) -> Optional[str]:
+    try:
+        return p.resolve().relative_to(cfg.root.resolve()).as_posix() if p else None
+    except ValueError:
+        return None
+
+
+def ignored_elsewhere(cfg: Config) -> dict:
+    """Size and SHA-256 of every git-ignored file OUTSIDE the allowlist (git status shows none of them), such
+    as tests/_asr_results.json. Left out: folders named in cfg.ignored_skip (.venv, node_modules,
+    __pycache__: they change whenever Python or npm runs), the build (judged on its own), the owner files
+    (judged on their own) and the evidence folder. Any change here stops the run: none of it is restored."""
+    excl = [":(exclude,glob)**/" + n + "/**" for n in cfg.ignored_skip] + [":(exclude)" + n for n in cfg.ignored_skip]
+    raw = git(cfg.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".",
+              *excl).stdout.decode("utf-8", "surrogateescape")
+    skip = [x for x in [out_prefix(cfg), rel_posix(cfg, cfg.build_dir)] if x]
+    owners = {rel_posix(cfg, f) for f in cfg.owner_files} - {None}
+    fp = {}
+    for x in raw.split("\0"):
+        if (not x or x in owners or any(under(x, a) for a in cfg.allow) or any(under(x, k) for k in skip)
+                or set(x.split("/")[:-1]) & set(cfg.ignored_skip)):
+            continue
+        fp[x] = file_print(cfg.root / x)
+    return fp
 
 
 def changes(cfg: Config) -> List[tuple]:
@@ -271,12 +308,24 @@ def studio_processes() -> List[str]:
     """Running web_server.py processes (the owner's Studio) other than this tool's own."""
     if os.name != "nt":
         return []
-    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*web_server.py*' } | "
-          "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }")
+    return studio_query(subprocess.run)
+
+
+STUDIO_PS = ("$ErrorActionPreference = 'Stop'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
+             "($_.CommandLine -like '*web_server.py*' -or ($_.Name -like 'python*' -and -not $_.CommandLine)) } | "
+             "ForEach-Object { if ($_.CommandLine) { \"$($_.ProcessId) $($_.CommandLine)\" } else { "
+             "\"$($_.ProcessId) $($_.Name) (command line not readable, e.g. run as administrator: it may be the Studio)\" } }")
+
+
+def studio_query(runner) -> List[str]:
+    """A failed check is reported as a problem, never as 'no Studio running'. A Python process whose command
+    line cannot be read (one run as administrator, when this tool is not) is reported too: it may be the Studio."""
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return ["(could not check for a running Studio)"]
+        r = runner(["powershell", "-NoProfile", "-Command", STUDIO_PS], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f"(could not check for a running Studio: {e.__class__.__name__})"]
+    if r.returncode != 0:
+        return [f"(could not check for a running Studio: PowerShell exit {r.returncode}: {(r.stderr or '').strip()[:200]})"]
     return [l.strip() for l in r.stdout.splitlines() if l.strip()]
 
 
@@ -326,6 +375,7 @@ if os.name == "nt":
     _k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     _ntdll = ctypes.WinDLL("ntdll")
     _ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+    _ntdll.NtResumeProcess.restype = ctypes.c_long
     CREATE_SUSPENDED = 0x4
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 
@@ -378,7 +428,15 @@ def start_tracked(cmd, **kw) -> "ProcGroup":
         if job:
             _k32.CloseHandle(job)
         raise TrackingFailed(f"could not put the process in a job object (Windows error {err}); it was not run")
-    _ntdll.NtResumeProcess(int(p._handle))
+    status = _ntdll.NtResumeProcess(int(p._handle))
+    if status != 0:                                  # still suspended: end it now, not at the step's time limit
+        _k32.TerminateJobObject(job, 1)
+        try:
+            p.wait(timeout=30)
+        finally:
+            _k32.CloseHandle(job)
+        raise TrackingFailed(f"could not resume the process (NTSTATUS 0x{status & 0xFFFFFFFF:08X}); it was ended "
+                             "before running anything")
     return ProcGroup(p, job)
 
 
@@ -653,6 +711,10 @@ def run_step(cfg: Config, step: Step, logs: Path, tag: str, rec: dict) -> dict:
         env["PYTHONPATH"] = os.pathsep.join([str(Path(__file__).resolve().parent)]
                                             + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
         env["M8_CLOSEOUT_FAILURES"] = str(failures)
+        # tests/_asr_results.json is a git-ignored file in the repository that the ASR tests merge into;
+        # the tests read this setting, so the step writes its own copy in the logs instead
+        env["AIKINZ_ASR_RESULTS"] = str(logs / f"{tag}.asr_results.json")
+        rec["redirected"] = {"AIKINZ_ASR_RESULTS": f"{tag}.asr_results.json"}
     rec.update({"cmd": cmd, "env_overrides": step.env, "log": log.name, "started": now_utc()})
     before_result = None
     if step.result_file:
@@ -769,13 +831,23 @@ def restore_build(cfg: Config, m: dict, rec: dict):
     rec["build_put_back"] = True
 
 
-def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Optional[dict]):
+def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Optional[dict],
+                refs: Optional[tuple] = None):
     m["stopped"] = why
     m["stopped_during"] = step
     m["partial_restore"] = partial
     for r in m["steps"]:
         if r.get("status") == "running":
             r["status"] = "interrupted"
+    if refs is not None:                         # a full check, so a later resume knows what happened here
+        m["checks_at_stop"] = {"could_not_check": "the check was interrupted"}
+        write_manifest(cfg, m)                   # hashing ~/.aikinz takes a while: the stop is on record first
+        try:
+            m["checks_at_stop"] = {"owner_data_unchanged": owner_fingerprint(cfg) == refs[0],
+                                   "models_unchanged": models_fingerprint(cfg) == refs[1],
+                                   "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == refs[2]}
+        except Exception as e:
+            m["checks_at_stop"] = {"could_not_check": repr(e)}
     try:
         left = [f"{e[0]}{e[1]} {e[2]}" for e in changes(cfg)]
     except Exception as e:                       # git itself failing is reported, not hidden
@@ -799,7 +871,32 @@ def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Op
 
 
 RESULT_KEYS = ("verdict", "final_checks", "failed_steps", "unexpected_failures", "expected_failures_seen", "finished")
-STOP_KEYS = ("stopped", "stopped_during", "partial_restore", "left_to_restore_by_hand", "how_to_restore", "finished")
+STOP_KEYS = ("stopped", "stopped_during", "partial_restore", "left_to_restore_by_hand", "how_to_restore",
+             "checks_at_stop", "finished")
+SAFETY_KEYS = ("clean_worktree", "head_unchanged", "owner_data_unchanged", "models_unchanged",
+               "ignored_outside_screenshots_unchanged", "build_dir_identical")
+
+
+def earlier_safety_problems(m: dict) -> List[str]:
+    """What earlier parts of this run (before a resume) did to the owner's data or the repository. A resume
+    can rerun a step, but it cannot undo such a change, so these keep the verdict at NOT as expected."""
+    out = []
+    for i, s in enumerate(m.get("earlier_stops", []), 1):
+        for k, v in (s.get("checks_at_stop") or {}).items():
+            if v is False:
+                out.append(f"stop {i}: {k} was false")
+            elif k == "could_not_check":
+                out.append(f"stop {i}: owner data could not be checked ({v})")
+    for i, r in enumerate(m.get("earlier_results", []), 1):
+        for k, v in (r.get("final_checks") or {}).items():
+            if v is False and (k in SAFETY_KEYS or k.startswith("s5_")):
+                out.append(f"earlier result {i}: {k} was false")
+    for r in m.get("earlier_attempts", []) + m["steps"]:
+        if r.get("owner_data_changed"):
+            out.append(f"{r.get('tag', r['name'])} changed owner data or models")
+        if r.get("ignored_changed"):
+            out.append(f"{r.get('tag', r['name'])} changed git-ignored files outside docs/screenshots/")
+    return out
 
 
 def free_tag(cfg: Config, name: str, attempt: int) -> tuple:
@@ -844,6 +941,8 @@ def run(cfg: Config) -> int:
              "build_dir_before": tree_hash(cfg.build_dir), "steps": []}
         owner_ref, models_ref = m["owner_data_before"], m["models_before"]
     quick_ref = quick_print(cfg)
+    ign_ref = ignored_elsewhere(cfg)
+    m.setdefault("ignored_outside_screenshots_watched", []).append({"at": now_utc(), "files": ign_ref})
     done = {r["name"] for r in m["steps"] if r.get("passed")}   # set only after its files were handled
     write_manifest(cfg, m)
     current, partial = None, None
@@ -881,8 +980,17 @@ def run(cfg: Config) -> int:
                 restore_build(cfg, m, rec)
             changed = quick_diff(quick_ref, quick_print(cfg))
             if changed:
+                rec["passed"] = False                  # never "passed", so a resume reruns it and keeps this
+                rec["owner_data_changed"] = changed[:50]
                 write_manifest(cfg, m)
                 raise SafetyStop(f"after {step.name}: owner data or models changed: " + ", ".join(changed[:20]))
+            ign = quick_diff(ign_ref, ignored_elsewhere(cfg))
+            if ign:
+                rec["passed"] = False
+                rec["ignored_changed"] = ign[:50]
+                write_manifest(cfg, m)
+                raise SafetyStop(f"after {step.name}: git-ignored files outside docs/screenshots/ changed (not "
+                                 "copied or restored; look at them first): " + ", ".join(ign[:20]))
             write_manifest(cfg, m)
             cfg.log(f"[{time.strftime('%H:%M:%S')}] END {tag}: exit={rec['exit']} hung={rec['hung']} "
                     f"passed={rec['passed']} captured={len(rec['captured'])}"
@@ -892,18 +1000,21 @@ def run(cfg: Config) -> int:
                "s5_13_equal_" + cfg.s5_commit: s5_ok(cfg),
                "owner_data_unchanged": owner_fingerprint(cfg) == owner_ref,
                "models_unchanged": models_fingerprint(cfg) == models_ref,
-               "build_dir_identical": tree_hash(cfg.build_dir) == m["build_dir_before"]}
+               "build_dir_identical": tree_hash(cfg.build_dir) == m["build_dir_before"],
+               "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == ign_ref}
     except SafetyStop as e:
-        stop_record(cfg, m, str(e), current, partial)
+        stop_record(cfg, m, str(e), current, partial, (owner_ref, models_ref, ign_ref))
         return 3
     except BaseException as e:                         # an unexpected error, or Ctrl+C: stop, and say where
-        stop_record(cfg, m, f"unexpected error: {e!r}", current, partial)
+        stop_record(cfg, m, f"unexpected error: {e!r}", current, partial, (owner_ref, models_ref, ign_ref))
         return 3
     buckets = skip_buckets(m["steps"])
     fin["skips"] = buckets
     if cfg.expected_skips is not None:
         fin["expected_skips_match"] = (all(buckets[k] == v for k, v in cfg.expected_skips.items())
                                        and not buckets["other"])
+    m["earlier_safety_problems"] = earlier_safety_problems(m)
+    fin["no_earlier_safety_problem"] = not m["earlier_safety_problems"]
     m["final_checks"] = fin
     failed = [r for r in m["steps"] if not step_passed(r)]
     m["failed_steps"] = [r["name"] for r in failed]
@@ -917,7 +1028,8 @@ def run(cfg: Config) -> int:
     else:
         m["verdict"] = ("NOT as expected: " + "; ".join(
             ([f"unexpected failures: {', '.join(m['unexpected_failures'])}"] if m["unexpected_failures"] else [])
-            + ([f"final checks failed: {', '.join(bad_checks)}"] if bad_checks else [])))
+            + ([f"final checks failed: {', '.join(bad_checks)}"] if bad_checks else [])
+            + ([f"before a resume: {'; '.join(m['earlier_safety_problems'])}"] if m["earlier_safety_problems"] else [])))
     m["finished"] = now_utc()
     write_manifest(cfg, m)
     cfg.log(json.dumps({"verdict": m["verdict"], "failed_steps": m["failed_steps"], **fin}, ensure_ascii=False))
