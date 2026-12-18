@@ -19,22 +19,31 @@ Refuses to start unless:
 - the date is 2026-12-25 or later (real mode).
 
 After every step:
-1. git status. Any change outside docs/screenshots/ (or a staged change) STOPS
-   the run, with nothing restored or moved.
-2. Every new or changed file is copied to <out>/<step>/<path>, with its
+1. Every process the step started is stopped (a Windows job object, so
+   grandchildren are included). If one cannot be stopped, the run STOPS.
+2. HEAD must not have moved, and git status may only show unstaged changes
+   under docs/screenshots/. Otherwise the run STOPS, with nothing restored.
+3. Every new or changed file is copied to <out>/<step>/<path>, with its
    SHA-256, BEFORE anything is restored.
-3. The changed tracked files are restored by exact path, and the new files
+4. The changed tracked files are restored by exact path, and the new files
    are removed (they are already copied).
-4. The worktree must be clean again, and the 13 S5 files must equal a3d0064.
+5. The worktree must be clean again, and the 13 S5 files must equal a3d0064.
    Otherwise the run STOPS.
-5. The manifest is written.
+6. The manifest is written.
 
-A failing step does not stop the run. A safety problem does.
-Owner data (aikinz_users.db, ~/.aikinz, every model file) is fingerprinted
-before and after; any change is reported as a failure.
+A failing step (including one that cannot be launched) does not stop the run.
+A safety problem or an unexpected error does: the manifest then records what
+was already copied and restored, and what is left to restore by hand.
+Owner data (aikinz_users.db, every file in ~/.aikinz except tmp/, every model
+file) is hashed before and after; any change is reported as a failure. The
+built app (static/studio) is copied aside before the build step.
+
+Pass/fail is judged from the output, not only the exit code: pytest failures
+by name from a JUnit XML report, the m8_perf gates from the JSON file it
+writes. The verdict says whether only the expected outcomes failed.
 
 Exit codes: 0 all passed; 1 a step or final check failed; 2 refused to start;
-3 stopped for safety.
+3 stopped (safety or unexpected error).
 """
 from __future__ import annotations
 
@@ -51,6 +60,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
@@ -74,6 +84,13 @@ EXPECTED_OUTCOMES = {                               # recorded as they come out,
     "e2e-m8_s5_signin_look": "15/18 expected under Q-S7-2 (E6: Login, Register, Forgot password pixel differences)",
     "pytest-2-asr_multilingual": "1 known open failure expected (12295d6)",
 }
+# exactly what "expected" means for the verdict; anything else in these steps is unexpected
+EXPECTED_FAILURES = {
+    "pytest-2-asr_multilingual": {"failed_tests": KNOWN_OPEN_FAILURES},
+    "e2e-m8_s5_signin_look": {"checks": "15/18", "failed_checks": ["login_pixel_identical", "register_pixel_identical",
+                                                                   "forgot-password_pixel_identical"]},
+}
+PERF_RESULT = "docs/screenshots/phase3/m8-perf-headed.json"
 LABEL_REAL = "M8 closeout evidence (§13.2 final regression)"
 LABEL_PRACTICE = "PRACTICE ONLY - not M8 acceptance evidence"
 
@@ -95,6 +112,7 @@ class Step:
     env: Dict[str, str] = field(default_factory=dict)
     timeout: float = 2400
     server: bool = False              # run against a throwaway server; "{base}" in cmd is replaced
+    result_file: Optional[str] = None  # perf: the gates JSON the step writes (repo-relative)
 
 
 @dataclass
@@ -112,9 +130,13 @@ class Config:
     earliest: dt.date = EARLIEST
     allow: tuple = ALLOW
     server_cmd: Optional[Callable[[Path, int], tuple]] = None   # (cmd, env) for a throwaway server
+    server_wait: float = 120
     build_dir: Optional[Path] = None
     resume: Optional[Path] = None
     expected_skips: Optional[dict] = None             # None: skips are recorded, not judged
+    expected_failures: dict = field(default_factory=lambda: EXPECTED_FAILURES)
+    owner_exclude: tuple = ()                          # top-level names in owner_dirs that are not hashed
+    kill_wait: float = 60
     log: Callable[[str], None] = print
 
 
@@ -181,14 +203,27 @@ def s5_ok(cfg: Config) -> bool:
     return git(cfg.root, "diff", "--quiet", cfg.s5_commit, "--", *cfg.s5_paths, check=False).returncode == 0
 
 
+def file_print(p: Path):
+    try:
+        return [p.stat().st_size, sha256(p)]
+    except OSError as e:
+        return f"unreadable: {e.__class__.__name__}"
+
+
 def owner_fingerprint(cfg: Config) -> dict:
+    """Size and SHA-256 of every owner file (models are hashed separately)."""
     fp = {}
     for p in cfg.owner_files:
-        fp[str(p)] = sha256(p) if p.is_file() else None
+        fp[str(p)] = file_print(p) if p.is_file() else None
     for d in cfg.owner_dirs:
-        files = [x for x in d.rglob("*") if x.is_file()] if d.is_dir() else []
-        fp[f"{d} (files, bytes, newest mtime)"] = [len(files), sum(x.stat().st_size for x in files),
-                                                  max((x.stat().st_mtime for x in files), default=0)]
+        if not d.is_dir():
+            fp[str(d)] = None
+            continue
+        for x in sorted(d.rglob("*")):
+            rel = x.relative_to(d)
+            if rel.parts[0] in cfg.owner_exclude or not x.is_file():
+                continue
+            fp[f"{d}/{rel.as_posix()}"] = file_print(x)
     return fp
 
 
@@ -196,7 +231,7 @@ def models_fingerprint(cfg: Config) -> Optional[dict]:
     d = cfg.models_dir
     if not d or not d.is_dir():
         return None
-    return {x.relative_to(d).as_posix(): [x.stat().st_size, sha256(x)] for x in sorted(d.rglob("*")) if x.is_file()}
+    return {x.relative_to(d).as_posix(): file_print(x) for x in sorted(d.rglob("*")) if x.is_file()}
 
 
 def tree_hash(d: Optional[Path]) -> Optional[dict]:
@@ -221,6 +256,75 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+# ── every process a step starts (Windows job object; process group elsewhere) ─
+
+if os.name == "nt":
+    import ctypes
+    from ctypes import wintypes
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.CreateJobObjectW.restype = wintypes.HANDLE
+    _k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    _k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    _k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _k32.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                               ctypes.c_void_p]
+
+    class _Accounting(ctypes.Structure):
+        _fields_ = [("TotalUserTime", ctypes.c_int64), ("TotalKernelTime", ctypes.c_int64),
+                    ("ThisPeriodTotalUserTime", ctypes.c_int64), ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+                    ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
+                    ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
+
+
+class ProcGroup:
+    """A started process and everything it starts. On Windows the process is put in a job object right after
+    it starts, so its children and grandchildren belong to the job even after their parent has exited."""
+
+    def __init__(self, p: subprocess.Popen):
+        self.p = p
+        self.job = None
+        if os.name == "nt":
+            job = _k32.CreateJobObjectW(None, None)
+            if job and _k32.AssignProcessToJobObject(job, int(p._handle)):
+                self.job = job
+            elif job:
+                _k32.CloseHandle(job)
+
+    def active(self) -> int:
+        if self.job:
+            a = _Accounting()
+            if _k32.QueryInformationJobObject(self.job, 1, ctypes.byref(a), ctypes.sizeof(a), None):
+                return int(a.ActiveProcesses)
+        return 0 if self.p.poll() is not None else 1
+
+    def stop(self, wait: float) -> int:
+        """Stops every process still running; returns how many there were. Raises SafetyStop if any survive."""
+        n = self.active()
+        if n:
+            if self.job:
+                _k32.TerminateJobObject(self.job, 1)
+            else:
+                kill_tree(self.p.pid)
+        t_end = time.time() + wait
+        while self.active() and time.time() < t_end:
+            time.sleep(0.2)
+        try:
+            self.p.wait(timeout=max(0.1, t_end - time.time()))
+        except subprocess.TimeoutExpired:
+            pass
+        if self.active():
+            raise SafetyStop(f"process {self.p.pid} (or one it started) is still running after being stopped; "
+                             "it could still write files, so nothing more is run or restored")
+        return n
+
+    def close(self):
+        if self.job:
+            _k32.CloseHandle(self.job)
+            self.job = None
+
+
 # ── result parsing (from the output, not only the exit code) ──────────────
 
 def last_json(text: str) -> Optional[dict]:
@@ -235,7 +339,38 @@ def last_json(text: str) -> Optional[dict]:
         return None
 
 
-def parse_result(kind: str, text: str) -> dict:
+def junit_failures(path: Path) -> Optional[List[str]]:
+    """Node ids of the failed and errored tests in a pytest JUnit XML report (junit_family=xunit1)."""
+    if not path.is_file():
+        return None
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError:
+        return None
+    out = []
+    for tc in root.iter("testcase"):
+        if tc.find("failure") is None and tc.find("error") is None:
+            continue
+        f = (tc.get("file") or "").replace("\\", "/")
+        cls = tc.get("classname") or ""
+        name = tc.get("name") or ""
+        if f.endswith(".py"):
+            mod = f[:-3].replace("/", ".")
+            rest = cls[len(mod) + 1:] if cls.startswith(mod + ".") else ""
+            out.append("::".join([f, *([p for p in rest.split(".") if p]), name]))
+        else:
+            out.append(".".join(p for p in (cls, name) if p))
+    return out
+
+
+def perf_gates(r: dict, j) -> None:
+    if isinstance(j, dict) and isinstance(j.get("gates"), dict):
+        g = j["gates"]
+        r["failed_gates"] = sorted(k for k, v in g.items() if isinstance(v, dict) and v.get("pass") is False)
+        r["gates_checked"] = sum(1 for v in g.values() if isinstance(v, dict) and "pass" in v)
+
+
+def parse_result(kind: str, text: str, junit: Optional[List[str]] = None, perf_json=None) -> dict:
     r: dict = {}
     if kind == "pytest":
         line = next((l for l in reversed(text.splitlines()) if re.search(r"\d+ (passed|failed|error)", l)), "")
@@ -244,36 +379,63 @@ def parse_result(kind: str, text: str) -> dict:
             if m:
                 r["errors" if k in ("error", "errors") else k] = int(m.group(1))
         r["summary"] = line.strip("= ").strip()
-        r["failed_tests"] = re.findall(r"^(?:FAILED|ERROR) (\S+)", text, re.M)
+        named = junit if junit is not None else re.findall(r"^(?:FAILED|ERROR) (\S+)", text, re.M)
+        r["failed_tests"] = [t.replace("\\", "/") for t in named]
+        r["failed_tests_from"] = "junit" if junit is not None else "output"
         skips = []
         for m in re.finditer(r"^SKIPPED \[(\d+)\] ([^:]+:\d+): (.*)$", text, re.M):
             skips.append({"count": int(m.group(1)), "where": m.group(2), "reason": m.group(3).strip()})
         r["skips"] = skips
-        r["known_open_failures"] = [t for t in r["failed_tests"] if t.replace("\\", "/") in KNOWN_OPEN_FAILURES]
+        r["known_open_failures"] = [t for t in r["failed_tests"] if t in KNOWN_OPEN_FAILURES]
+        r["unexpected_failures"] = [t for t in r["failed_tests"] if t not in KNOWN_OPEN_FAILURES]
+        if (r.get("failed", 0) + r.get("errors", 0)) and not r["failed_tests"]:
+            r["unexpected_failures"].append("(failures not named in the report)")
     elif kind in ("e2e", "perf"):
         counts = re.findall(r"(?:^|\s)(\d+)/(\d+)(?=\s|$)", text, re.M)
         if counts:
             r["checks"] = [f"{a}/{b}" for a, b in counts[-5:]]
+        fails = re.findall(r"^FAIL (\S+)", text, re.M)
+        if fails:
+            r["failed_checks"] = fails
         ce = re.findall(r"console errors: (\d+)", text)
         if ce:
             r["console_errors"] = sum(int(x) for x in ce)
         j = last_json(text)
         if isinstance(j, dict) and "ok" in j:
             r["ok"] = bool(j["ok"])
-        if kind == "perf" and isinstance(j, dict) and isinstance(j.get("gates"), dict):
-            g = j["gates"]
-            r["failed_gates"] = sorted(k for k, v in g.items() if isinstance(v, dict) and v.get("pass") is False)
-            r["gates_checked"] = sum(1 for v in g.values() if isinstance(v, dict) and "pass" in v)
+        if kind == "perf":
+            r["gates_checked"] = 0
+            perf_gates(r, perf_json)            # only the file the step wrote counts, never the printed copy
     return r
 
 
 def step_passed(rec: dict) -> bool:
-    if rec.get("hung") or rec.get("exit") != 0:
+    if rec.get("hung") or rec.get("error") or rec.get("exit") != 0:
         return False
     res = rec.get("result", {})
     if res.get("failed") or res.get("errors") or res.get("failed_gates"):
         return False
     if res.get("ok") is False or res.get("console_errors"):
+        return False
+    if rec.get("kind") == "perf" and not res.get("gates_checked"):
+        return False                            # no gates read means nothing was judged
+    return True
+
+
+def as_expected(rec: dict, expected: dict) -> bool:
+    """True when a failed step failed in exactly the expected way (and no other)."""
+    exp = expected.get(rec.get("name"))
+    if not exp or rec.get("hung") or rec.get("error"):
+        return False
+    r = rec.get("result", {})
+    if r.get("errors") or r.get("console_errors") or r.get("failed_gates"):
+        return False
+    if "failed_tests" in exp:
+        if sorted(r.get("failed_tests") or []) != sorted(exp["failed_tests"]) or r.get("failed") != len(exp["failed_tests"]):
+            return False
+    if "failed_checks" in exp and sorted(r.get("failed_checks") or []) != sorted(exp["failed_checks"]):
+        return False
+    if "checks" in exp and (r.get("checks") or [None])[-1] != exp["checks"]:
         return False
     return True
 
@@ -310,7 +472,12 @@ def preconditions(cfg: Config) -> List[str]:
     return p
 
 
-def handle_changes(cfg: Config, step: Step, commit: str) -> dict:
+def handle_changes(cfg: Config, step: Step, commit: str, tag: str, done: dict) -> dict:
+    """Copy, then restore. `done` is filled in as it goes, so a stop can say what was already done."""
+    now = head(cfg.root)
+    if now != commit:
+        raise SafetyStop(f"after {step.name}: HEAD moved from {commit} to {now} (a step made a commit); "
+                         "nothing restored")
     ch = changes(cfg)
     outside = [e for e in ch if e[0] not in " ?" or not any(under(e[2], a) for a in cfg.allow)]
     if outside:
@@ -319,78 +486,127 @@ def handle_changes(cfg: Config, step: Step, commit: str) -> dict:
     modified = [e[2] for e in ch if e[0] == " " and e[1] in "MDT"]
     new = [e[2] for e in ch if e[0] == "?"]
     deleted = [e[2] for e in ch if e[0] == " " and e[1] == "D"]
-    captured = []
+    done.update({"captured": [], "restored": [], "removed_after_copy": [], "deleted_then_restored": deleted})
     for p in modified + new:
         src = cfg.root / p
         if not src.is_file():
             continue
-        dst = cfg.out / step.name / p
+        dst = cfg.out / tag / p
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         h = sha256(dst)
         if h != sha256(src):
             raise SafetyStop(f"after {step.name}: the copy of {p} does not match; nothing restored")
-        captured.append({"path": p, "suite": step.name, "sha256": h, "size": dst.stat().st_size,
-                         "commit": commit, "timestamp": now_utc(),
-                         "kind": "new" if p in new else "overwrote a tracked file",
-                         "stored_at": dst.relative_to(cfg.out).as_posix()})
-    if modified:
-        git(cfg.root, "checkout", "--", *modified)
+        done["captured"].append({"path": p, "suite": step.name, "sha256": h, "size": dst.stat().st_size,
+                                 "commit": commit, "timestamp": now_utc(),
+                                 "kind": "new" if p in new else "overwrote a tracked file",
+                                 "stored_at": dst.relative_to(cfg.out).as_posix()})
+    for p in modified:
+        git(cfg.root, "checkout", "--", p)
+        done["restored"].append(p)
     for p in new:
         (cfg.root / p).unlink()
+        done["removed_after_copy"].append(p)
     left = changes(cfg)
     if left:
         raise SafetyStop(f"after {step.name}: not clean after restoring: " + ", ".join(e[2] for e in left))
     if not s5_ok(cfg):
         raise SafetyStop(f"after {step.name}: the 13 S5 files no longer equal {cfg.s5_commit}")
-    return {"captured": captured, "restored": modified, "removed_after_copy": new, "deleted_then_restored": deleted}
+    return done
 
 
-def run_step(cfg: Config, step: Step, logs: Path) -> dict:
+def start_server(cfg: Config, step: Step, logs: Path, env: dict, rec: dict):
+    if cfg.server_cmd is None:
+        raise RuntimeError("this step needs a throwaway server, but no server command is configured")
+    tmp = Path(tempfile.mkdtemp(prefix="aikinz_closeout_server_"))
+    rec["throwaway_server"] = {"data": str(tmp)}
+    port = free_port()
+    scmd, senv = cfg.server_cmd(tmp, port)
+    slog = open(logs / f"{rec['log'][:-4]}.server.log", "w", encoding="utf-8", errors="replace")
+    p = subprocess.Popen(scmd, cwd=str(cfg.root), env={**env, **senv}, stdout=slog, stderr=subprocess.STDOUT,
+                         start_new_session=(os.name != "nt"))
+    group = ProcGroup(p)
+    rec["throwaway_server"]["port"] = port
+    t_end = time.time() + cfg.server_wait
+    while True:
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return group, slog, tmp, port
+        if p.poll() is not None or time.time() > t_end:
+            why = f"exited with {p.returncode}" if p.poll() is not None else f"not listening after {cfg.server_wait} s"
+            group.stop(cfg.kill_wait)
+            group.close()
+            slog.close()
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise RuntimeError(f"the throwaway server {why}; the suite was not run")
+        time.sleep(0.25)
+
+
+def run_step(cfg: Config, step: Step, logs: Path, tag: str) -> dict:
     logs.mkdir(parents=True, exist_ok=True)
-    log = logs / f"{step.name}.log"
+    log = logs / f"{tag}.log"
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", **step.env}
     cmd = list(step.cmd)
-    server = None
+    junit = None
+    if step.kind == "pytest":
+        junit = logs / f"{tag}.junit.xml"
+        cmd += [f"--junitxml={junit}", "-o", "junit_family=xunit1"]   # reporting only: names the failures
     rec = {"name": step.name, "kind": step.kind, "cmd": cmd, "env_overrides": step.env,
            "started": now_utc(), "log": log.name}
-    tmp = None
+    server = slog = tmp = None
+    t_start = time.time()
     try:
         if step.server:
-            tmp = Path(tempfile.mkdtemp(prefix="aikinz_closeout_server_"))
-            port = free_port()
-            scmd, senv = cfg.server_cmd(tmp, port)
-            slog = open(logs / f"{step.name}.server.log", "w", encoding="utf-8", errors="replace")
-            server = subprocess.Popen(scmd, cwd=str(cfg.root), env={**env, **senv}, stdout=slog,
-                                      stderr=subprocess.STDOUT)
-            for _ in range(240):
-                with socket.socket() as s:
-                    if s.connect_ex(("127.0.0.1", port)) == 0:
-                        break
-                time.sleep(0.5)
+            server, slog, tmp, port = start_server(cfg, step, logs, env, rec)
             cmd = [c.replace("{base}", f"http://127.0.0.1:{port}") for c in cmd]
             rec["cmd"] = cmd
-            rec["throwaway_server"] = {"port": port, "data": str(tmp)}
-        t0 = time.time()
         with open(log, "w", encoding="utf-8", errors="replace") as f:
-            p = subprocess.Popen(cmd, cwd=str(step.cwd or cfg.root), env=env, stdout=f, stderr=subprocess.STDOUT,
-                                 start_new_session=(os.name != "nt"))
             try:
-                rec["exit"], rec["hung"] = p.wait(timeout=step.timeout), False
-            except subprocess.TimeoutExpired:
-                kill_tree(p.pid)
-                p.wait()
-                rec["exit"], rec["hung"] = None, True
-        rec["seconds"] = round(time.time() - t0, 1)
+                p = subprocess.Popen(cmd, cwd=str(step.cwd or cfg.root), env=env, stdout=f,
+                                     stderr=subprocess.STDOUT, start_new_session=(os.name != "nt"))
+            except OSError as e:
+                rec.update({"exit": None, "hung": False, "error": f"could not start: {e!r}"})
+                f.write(f"could not start: {e!r}\n")
+                p = None
+            if p:
+                group = ProcGroup(p)
+                rec["process_tracking"] = "job object" if group.job else ("taskkill /T" if os.name == "nt"
+                                                                          else "process group")
+                try:
+                    try:
+                        rec["exit"], rec["hung"] = p.wait(timeout=step.timeout), False
+                    except subprocess.TimeoutExpired:
+                        rec["exit"], rec["hung"] = None, True
+                    except BaseException:              # Ctrl+C or an error while waiting: stop it first
+                        group.stop(cfg.kill_wait)
+                        raise
+                    left = group.stop(cfg.kill_wait)
+                    if left and not rec["hung"]:
+                        rec["leftover_processes_stopped"] = left
+                finally:
+                    group.close()
+        rec["seconds"] = round(time.time() - t_start, 1)
     finally:
         if server:
-            kill_tree(server.pid)
-            server.wait()
-            slog.close()
+            try:
+                server.stop(cfg.kill_wait)
+            finally:
+                server.close()
+                slog.close()
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
     text = log.read_text(encoding="utf-8", errors="replace")
-    rec["result"] = parse_result(step.kind, text)
+    perf_json = None
+    if step.result_file:
+        rf = cfg.root / step.result_file
+        fresh = rf.is_file() and rf.stat().st_mtime >= t_start - 1
+        rec["result_file"] = {"path": step.result_file, "written_by_this_step": fresh}
+        if fresh:
+            try:
+                perf_json = json.loads(rf.read_text(encoding="utf-8"))
+            except ValueError:
+                rec["result_file"]["unreadable"] = True
+    rec["result"] = parse_result(step.kind, text, junit_failures(junit) if junit else None, perf_json)
     rec["tail"] = text.splitlines()[-5:]
     return rec
 
@@ -417,6 +633,40 @@ def environment() -> dict:
     return env
 
 
+def backup_build(cfg: Config, m: dict):
+    """The build overwrites static/studio, which git does not track: keep the previous build first."""
+    dst = cfg.out / "build-before"
+    if m.get("build_dir_backup") or not cfg.build_dir or not cfg.build_dir.is_dir():
+        return
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(cfg.build_dir, dst)
+    if tree_hash(dst) != tree_hash(cfg.build_dir):
+        raise SafetyStop("the copy of the existing build does not match; the build step was not run")
+    m["build_dir_backup"] = dst.relative_to(cfg.out).as_posix()
+
+
+def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Optional[dict]):
+    m["stopped"] = why
+    m["stopped_during"] = step
+    m["partial_restore"] = partial
+    try:
+        left = [f"{e[0]}{e[1]} {e[2]}" for e in changes(cfg)]
+    except Exception as e:                       # git itself failing is reported, not hidden
+        left = [f"(could not run git status: {e!r})"]
+    m["left_to_restore_by_hand"] = left
+    if left:
+        m["how_to_restore"] = ("Copies of every changed file this step made are under the output folder "
+                               "(partial_restore.captured). Check each one, then: tracked files, "
+                               "git checkout -- <path>; new files, delete them. Changes outside "
+                               "docs/screenshots/ were not made by this tool's restore: look at them first.")
+    m["finished"] = now_utc()
+    write_manifest(cfg, m)
+    cfg.log(f"STOPPED: {why}")
+    for x in left:
+        cfg.log(f"  left: {x}")
+
+
 def run(cfg: Config) -> int:
     problems = preconditions(cfg)
     if problems:
@@ -428,37 +678,58 @@ def run(cfg: Config) -> int:
         m = json.loads(cfg.resume.read_text(encoding="utf-8"))
         if m["commit"] != commit:
             raise Refused(f"the manifest is for {m['commit']}, HEAD is {commit}")
+        if m.get("stopped"):
+            m.setdefault("earlier_stops", []).append({k: m.pop(k) for k in (
+                "stopped", "stopped_during", "partial_restore", "left_to_restore_by_hand", "how_to_restore")
+                if k in m})
         m.setdefault("resumed", []).append(now_utc())
     else:
         m = {"label": LABEL_PRACTICE if cfg.practice else LABEL_REAL, "commit": commit,
              "started": now_utc(), "started_local": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
              "tool_sha256": sha256(Path(__file__)), "environment": environment(),
              "known_open_failures": KNOWN_OPEN_FAILURES, "expected_skips": cfg.expected_skips,
-             "expected_outcomes": EXPECTED_OUTCOMES,
+             "expected_outcomes": EXPECTED_OUTCOMES, "expected_failures": cfg.expected_failures,
              "owner_data_before": owner_fingerprint(cfg), "models_before": models_fingerprint(cfg),
              "build_dir_before": tree_hash(cfg.build_dir), "steps": []}
-    done = {r["name"] for r in m["steps"] if step_passed(r)}
+    done = {r["name"] for r in m["steps"] if r.get("passed")}   # set only after its files were handled
     write_manifest(cfg, m)
-    rc = 0
+    current, partial = None, None
     try:
         for step in cfg.steps:
+            current, partial = step.name, None
             if step.name in done:
                 cfg.log(f"skip {step.name} (passed in the manifest)")
                 continue
-            cfg.log(f"[{time.strftime('%H:%M:%S')}] START {step.name}")
-            rec = run_step(cfg, step, cfg.out / "logs")
-            m["steps"] = [r for r in m["steps"] if r["name"] != step.name] + [rec]
+            earlier = [r for r in m["steps"] if r["name"] == step.name]
+            m.setdefault("earlier_attempts", []).extend(earlier)    # kept, never replaced
+            attempt = 1 + sum(1 for r in m["earlier_attempts"] if r["name"] == step.name)
+            tag = step.name if attempt == 1 else f"{step.name}.attempt{attempt}"
+            m["steps"] = [r for r in m["steps"] if r["name"] != step.name]
+            if step.kind == "build":
+                backup_build(cfg, m)
+            cfg.log(f"[{time.strftime('%H:%M:%S')}] START {tag}")
+            try:
+                rec = run_step(cfg, step, cfg.out / "logs", tag)
+            except SafetyStop:
+                raise
+            except Exception as e:                  # recorded as a failed step; the run goes on
+                rec = {"name": step.name, "kind": step.kind, "cmd": step.cmd, "started": now_utc(),
+                       "exit": None, "hung": False, "error": repr(e), "result": {}}
+            rec["attempt"] = attempt
+            m["steps"].append(rec)
             write_manifest(cfg, m)                     # recorded before the restore, so a stop keeps it
-            rec.update(handle_changes(cfg, step, commit))
+            partial = {}
+            rec.update(handle_changes(cfg, step, commit, tag, partial))
             rec["passed"] = step_passed(rec)
             write_manifest(cfg, m)
-            cfg.log(f"[{time.strftime('%H:%M:%S')}] END {step.name}: exit={rec['exit']} hung={rec['hung']} "
-                    f"passed={rec['passed']} captured={len(rec['captured'])}")
+            cfg.log(f"[{time.strftime('%H:%M:%S')}] END {tag}: exit={rec['exit']} hung={rec['hung']} "
+                    f"passed={rec['passed']} captured={len(rec['captured'])}"
+                    + (f" error={rec['error']}" if rec.get("error") else ""))
     except SafetyStop as e:
-        m["stopped"] = str(e)
-        m["finished"] = now_utc()
-        write_manifest(cfg, m)
-        cfg.log(f"STOPPED: {e}")
+        stop_record(cfg, m, str(e), current, partial)
+        return 3
+    except BaseException as e:                         # an unexpected error, or Ctrl+C: stop, and say where
+        stop_record(cfg, m, f"unexpected error: {e!r}", current, partial)
         return 3
     fin = {"clean_worktree": not changes(cfg), "head_unchanged": head(cfg.root) == commit,
            "s5_13_equal_" + cfg.s5_commit: s5_ok(cfg),
@@ -471,14 +742,23 @@ def run(cfg: Config) -> int:
         fin["expected_skips_match"] = (all(buckets[k] == v for k, v in cfg.expected_skips.items())
                                        and not buckets["other"])
     m["final_checks"] = fin
-    m["failed_steps"] = [r["name"] for r in m["steps"] if not step_passed(r)]
+    failed = [r for r in m["steps"] if not step_passed(r)]
+    m["failed_steps"] = [r["name"] for r in failed]
+    m["expected_failures_seen"] = [r["name"] for r in failed if as_expected(r, cfg.expected_failures)]
+    m["unexpected_failures"] = [r["name"] for r in failed if not as_expected(r, cfg.expected_failures)]
+    bad_checks = [k for k, v in fin.items() if isinstance(v, bool) and not v]
+    if not failed and not bad_checks:
+        m["verdict"] = "all passed"
+    elif not m["unexpected_failures"] and not bad_checks:
+        m["verdict"] = "only the expected outcomes failed: " + ", ".join(m["expected_failures_seen"])
+    else:
+        m["verdict"] = ("NOT as expected: " + "; ".join(
+            ([f"unexpected failures: {', '.join(m['unexpected_failures'])}"] if m["unexpected_failures"] else [])
+            + ([f"final checks failed: {', '.join(bad_checks)}"] if bad_checks else [])))
     m["finished"] = now_utc()
     write_manifest(cfg, m)
-    ok = all(v for k, v in fin.items() if isinstance(v, bool))
-    if m["failed_steps"] or not ok:
-        rc = 1
-    cfg.log(json.dumps({"failed_steps": m["failed_steps"], **fin}, ensure_ascii=False))
-    return rc
+    cfg.log(json.dumps({"verdict": m["verdict"], "failed_steps": m["failed_steps"], **fin}, ensure_ascii=False))
+    return 0 if not failed and not bad_checks else 1
 
 
 # ── the §13.2 step list (checklist step 3, in its order) ──────────────────
@@ -533,7 +813,7 @@ def closeout_steps(root: Path) -> List[Step]:
           Step("e2e-phase3_m8_parity", [py, e("phase3_m8_parity")], "e2e", env=asr, timeout=3600)]
     s += [Step(f"e2e-{n}", [py, e(n)], "e2e", env=asr) for n in M8_OTHER]
     s += [Step("e2e-phase3_m6_caption_nav", [py, e("phase3_m6_caption_nav")], "e2e", env=asr),
-          Step("perf-m8_perf-headed", [py, e("m8_perf")], "perf", env=asr, timeout=3600),
+          Step("perf-m8_perf-headed", [py, e("m8_perf")], "perf", env=asr, timeout=3600, result_file=PERF_RESULT),
           Step("e2e-capture_screens", [py, e("capture_screens")], "e2e", env=asr)]
     return s
 
@@ -565,11 +845,11 @@ def main(argv=None) -> int:
     if a.resume:
         out = Path(a.resume).resolve().parent
     cfg = Config(root=ROOT, out=out, practice=bool(a.practice), steps=closeout_steps(ROOT),
-                 owner_files=[ROOT / "aikinz_users.db", home / "studio.db", home / "studio.db-wal",
-                              home / "studio.db-shm", home / "secret_key", home / "presets.json"],
-                 owner_dirs=[home / "media", home / "backups", home / "logs"], models_dir=home / "models",
+                 owner_files=[ROOT / "aikinz_users.db"], owner_dirs=[home], owner_exclude=("tmp", "models"),
+                 models_dir=home / "models",
                  s5_paths=[S5_DIR + f for f in S5_FILES], server_cmd=server_cmd(ROOT),
-                 build_dir=ROOT / "static" / "studio", expected_skips=EXPECTED_SKIPS, resume=Path(a.resume).resolve() if a.resume else None)
+                 build_dir=ROOT / "static" / "studio", expected_skips=EXPECTED_SKIPS,
+                 resume=Path(a.resume).resolve() if a.resume else None)
     if not a.run:
         print(f"PLAN ONLY (nothing runs). Output: {cfg.out}. Label: {LABEL_PRACTICE if cfg.practice else LABEL_REAL}")
         for i, s in enumerate(cfg.steps, 1):

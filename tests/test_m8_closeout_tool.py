@@ -48,6 +48,10 @@ def env(tmp_path):
     (home / "studio.db").write_bytes(b"DB")
     (home / "models" / "m.onnx").write_bytes(b"MODEL")
     (home / "media" / "clip.mp4").write_bytes(b"CLIP")
+    (home / "cache").mkdir()
+    (home / "cache" / "waveform.bin").write_bytes(b"WAVE")
+    (home / "tmp").mkdir()
+    (tmp_path / "users.db").write_bytes(b"USERS")
     return {"repo": repo, "home": home, "base": sh(repo, "rev-parse", "HEAD"), "tmp": tmp_path, "files": files}
 
 
@@ -59,8 +63,8 @@ def cfg(e, steps, practice=True, today=AFTER, out=None, **kw):
     out = out or e["tmp"] / "out"
     log = []
     c = mc.Config(root=e["repo"], out=out, practice=practice, steps=steps,
-                  owner_files=[e["home"] / "studio.db"], owner_dirs=[e["home"] / "media"],
-                  models_dir=e["home"] / "models",
+                  owner_files=[e["repo"].parent / "users.db"], owner_dirs=[e["home"]],
+                  owner_exclude=("tmp", "models"), models_dir=e["home"] / "models",
                   s5_paths=["docs/screenshots/phase3/s5-a.png", "docs/screenshots/phase3/s5-b.json"],
                   s5_commit=e["base"], today=today, log=log.append, **kw)
     return c
@@ -196,13 +200,23 @@ def test_staged_change_stops_the_run(env):
 
 # 7 ── an S5 mismatch stops the run ──────────────────────────────────────────
 
-def test_s5_mismatch_stops_the_run(env):
-    code = (WRITE.format(p="docs/screenshots/phase3/s5-a.png", b=b"REBASELINED") + "; import subprocess; "
+def test_a_step_that_makes_a_commit_stops_the_run_at_once(env):
+    code = (WRITE.format(p="docs/screenshots/phase3/older.png", b=b"REBASELINED") + "; import subprocess; "
             "subprocess.run(['git', 'commit', '-qam', 'sabotage'])")
     c = cfg(env, [step("rebaseline", code), step("never", "print('never')")])
     assert mc.run(c) == 3
     m = manifest(c)
-    assert "S5" in m["stopped"] and [s["name"] for s in m["steps"]] == ["rebaseline"]
+    assert "HEAD moved" in m["stopped"] and [s["name"] for s in m["steps"]] == ["rebaseline"]
+    assert m["stopped_during"] == "rebaseline"
+
+
+def test_s5_mismatch_after_a_step_stops_the_run(env):
+    r = env["repo"]
+    (r / "docs/screenshots/phase3/s5-a.png").write_bytes(b"REBASELINED")
+    sh(r, "commit", "-qam", "a later commit that changes an S5 file")
+    c = cfg(env, [])
+    with pytest.raises(mc.SafetyStop, match="S5"):
+        mc.handle_changes(c, step("x", "pass"), sh(r, "rev-parse", "HEAD"), "x", {})
 
 
 def test_s5_file_overwritten_by_a_suite_is_captured_and_restored(env):
@@ -233,14 +247,60 @@ def test_failing_step_is_recorded_and_the_run_goes_on(env):
     assert m["steps"][0]["result"]["checks"] == ["15/18"]
 
 
+PERF_FILE = "docs/screenshots/phase3/perf.json"
+
+
+def gates(p2max_pass):
+    return json.dumps({"gates": {"P2_max_ms": {"value": 138.7, "threshold": 100, "pass": p2max_pass},
+                                 "P2_p95_ms": {"value": 22.3, "threshold": 50, "pass": True}, "_kind": "gate"}},
+                      indent=1)
+
+
+def perf_step(code):
+    return step("perf", code, kind="perf", result_file=PERF_FILE)
+
+
 def test_failed_perf_gate_counts_as_a_failure_even_with_exit_0(env):
-    out = json.dumps({"gates": {"P2_max_ms": {"value": 138.7, "threshold": 100, "pass": False},
-                                "P2_p95_ms": {"value": 22.3, "threshold": 50, "pass": True}, "_kind": "gate"}},
-                     indent=1)
-    c = cfg(env, [step("perf", f"print({out!r})", kind="perf")])
+    g = gates(False)
+    c = cfg(env, [perf_step(WRITE.format(p=PERF_FILE, b=g.encode()) + f"; print({g!r})")])
     assert mc.run(c) == 1
     rec = manifest(c)["steps"][0]
     assert rec["exit"] == 0 and rec["result"]["failed_gates"] == ["P2_max_ms"] and rec["passed"] is False
+
+
+def test_failed_perf_gate_is_caught_when_output_follows_the_printed_json(env):
+    g = gates(False)
+    code = (WRITE.format(p=PERF_FILE, b=g.encode()) + f"; import sys; print({g!r}); "
+            "print('Traceback (most recent call last):', file=sys.stderr); print('ResourceWarning: x', file=sys.stderr)")
+    c = cfg(env, [perf_step(code)])
+    assert mc.run(c) == 1
+    assert manifest(c)["steps"][0]["result"]["failed_gates"] == ["P2_max_ms"]
+
+
+def test_perf_step_with_no_gates_file_is_a_failure(env):
+    c = cfg(env, [perf_step(f"print({gates(True)!r})")])        # printed, but no file written
+    assert mc.run(c) == 1
+    rec = manifest(c)["steps"][0]
+    assert rec["result"]["gates_checked"] == 0 and rec["passed"] is False
+
+
+def test_perf_gates_file_left_from_before_the_step_is_not_read(env):
+    r = env["repo"]
+    (r / PERF_FILE).write_text(gates(True), encoding="utf-8")
+    sh(r, "add", PERF_FILE)
+    sh(r, "commit", "-qm", "an older perf result")
+    import os
+    os.utime(r / PERF_FILE, (1_000_000_000, 1_000_000_000))
+    c = cfg(env, [perf_step("print('crashed before writing')")])
+    assert mc.run(c) == 1
+    rec = manifest(c)["steps"][0]
+    assert rec["result_file"]["written_by_this_step"] is False and rec["passed"] is False
+
+
+def test_passing_perf_gates_pass(env):
+    c = cfg(env, [perf_step(WRITE.format(p=PERF_FILE, b=gates(True).encode()))])
+    assert mc.run(c) == 0
+    assert manifest(c)["steps"][0]["result"]["gates_checked"] == 2
 
 
 # 11 ── the manifest ─────────────────────────────────────────────────────────
@@ -270,14 +330,28 @@ def test_chinese_and_symbol_output_is_logged_without_a_crash(env):
 
 # 13 ── owner data ───────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("what", ["db", "media", "model"])
+@pytest.mark.parametrize("what", ["db", "users", "media", "model", "cache"])
 def test_a_change_to_owner_data_is_a_failure(env, what):
-    target = {"db": env["home"] / "studio.db", "media": env["home"] / "media/new.mp4",
-              "model": env["home"] / "models/m.onnx"}[what]
+    target = {"db": env["home"] / "studio.db", "users": env["tmp"] / "users.db", "media": env["home"] / "media/new.mp4",
+              "model": env["home"] / "models/m.onnx", "cache": env["home"] / "cache/new.bin"}[what]
     c = cfg(env, [step("touches-home", WRITE.format(p=str(target), b=b"CHANGED"))])
     assert mc.run(c) == 1
     fin = manifest(c)["final_checks"]
     assert fin["models_unchanged" if what == "model" else "owner_data_unchanged"] is False
+
+
+def test_a_same_size_rewrite_keeping_the_old_time_is_caught(env):
+    f = env["home"] / "cache/waveform.bin"
+    code = (f"import os; from pathlib import Path; p = Path({str(f)!r}); t = p.stat(); "
+            "p.write_bytes(b'EVIL'); os.utime(p, ns=(t.st_atime_ns, t.st_mtime_ns))")
+    c = cfg(env, [step("rewrites", code)])
+    assert mc.run(c) == 1
+    assert manifest(c)["final_checks"]["owner_data_unchanged"] is False
+
+
+def test_owner_tmp_folder_is_not_judged(env):
+    c = cfg(env, [step("uses-tmp", WRITE.format(p=str(env["home"] / "tmp/x.part"), b=b"T"))])
+    assert mc.run(c) == 0
 
 
 # 14 ── resume ───────────────────────────────────────────────────────────────
@@ -296,6 +370,10 @@ def test_resume_reruns_only_the_steps_that_did_not_pass(env, tmp_path):
     assert counter.read_text() == "x"                                        # "passes" ran once
     assert [s["name"] for s in m["steps"]] == ["passes", "fails-once"] and m["failed_steps"] == []
     assert len(m["resumed"]) == 1
+    first = [r for r in m["earlier_attempts"] if r["name"] == "fails-once"]   # the first attempt is kept
+    assert len(first) == 1 and first[0]["exit"] == 1 and first[0]["attempt"] == 1
+    assert m["steps"][1]["attempt"] == 2 and m["steps"][1]["log"] == "fails-once.attempt2.log"
+    assert (c.out / "logs/fails-once.log").is_file() and (c.out / "logs/fails-once.attempt2.log").is_file()
 
 
 # 15 ── plan mode ────────────────────────────────────────────────────────────
@@ -343,3 +421,183 @@ def test_the_real_step_list_follows_the_checklist():
     drag = next(s for s in steps if s.name == "e2e-phase3_m6_caption_drag_live")
     assert drag.server and "{base}" in drag.cmd
     assert "Testing123" not in json.dumps([s.cmd for s in steps])
+
+
+# ── review fixes (2nd commit): real pytest, errors, server, processes, build, verdict ──
+
+FAKE_TESTS = """import pytest
+def test_ok():
+    pass
+@pytest.mark.parametrize("n", [1, 2])
+def test_param(n):
+    assert n == 1
+class TestGroup:
+    def test_in_class(self):
+        assert False
+"""
+
+
+def pytest_step(name, target):
+    return mc.Step(name, [PY, "-m", "pytest", "-rs", "-q", "-p", "no:cacheprovider", target], "pytest", timeout=300)
+
+
+def test_real_pytest_failures_are_named_from_the_junit_report(env, tmp_path):
+    t = tmp_path / "fake_tests"
+    t.mkdir()
+    (t / "test_fake.py").write_text(FAKE_TESTS, encoding="utf-8")
+    c = cfg(env, [pytest_step("pt", str(t / "test_fake.py"))])
+    assert mc.run(c) == 1
+    r = manifest(c)["steps"][0]["result"]
+    assert r["failed_tests_from"] == "junit" and (r["passed"], r["failed"]) == (2, 2)
+    assert sorted(x.split("::", 1)[1] for x in r["failed_tests"]) == ["TestGroup::test_in_class", "test_param[2]"]
+    assert all(x.endswith(".py") for x in (y.split("::")[0] for y in r["failed_tests"]))
+    assert len(r["unexpected_failures"]) == 2
+
+
+def test_verdict_says_only_the_expected_outcomes_failed(env):
+    known = "tests/test_k.py::test_known[x]"
+    look = step("look", "print('FAIL login_pixel_identical'); print('2/3 FAIL'); raise SystemExit(1)")
+    asr = step("asr", "print('1 failed, 3 passed in 1.0s'); raise SystemExit(1)", kind="pytest")
+    expected = {"look": {"checks": "2/3", "failed_checks": ["login_pixel_identical"]},
+                "asr": {"failed_tests": [known]}}
+    c = cfg(env, [look, asr], expected_failures=expected)
+    real_junit = mc.junit_failures
+    mc.junit_failures = lambda p: [known]
+    try:
+        assert mc.run(c) == 1
+    finally:
+        mc.junit_failures = real_junit
+    m = manifest(c)
+    assert m["verdict"].startswith("only the expected outcomes failed") and m["unexpected_failures"] == []
+
+
+def test_verdict_flags_a_different_failure_in_an_expected_step(env):
+    look = step("look", "print('FAIL other_check'); print('2/3 FAIL'); raise SystemExit(1)")
+    c = cfg(env, [look], expected_failures={"look": {"checks": "2/3", "failed_checks": ["login_pixel_identical"]}})
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert m["verdict"].startswith("NOT as expected") and m["unexpected_failures"] == ["look"]
+
+
+def test_a_step_that_cannot_be_launched_is_a_failed_step_and_the_run_goes_on(env):
+    c = cfg(env, [mc.Step("missing", ["no-such-program-m8-closeout"], "frontend"), step("after", "print('1/1')")])
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert "could not start" in m["steps"][0]["error"] and m["steps"][1]["passed"] is True
+    assert "stopped" not in m and m["failed_steps"] == ["missing"]
+
+
+def test_an_unexpected_error_while_restoring_stops_and_says_what_is_left(env, monkeypatch):
+    r = env["repo"]
+    code = WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW")
+    c = cfg(env, [step("s", code), step("never", WRITE.format(p="docs/screenshots/phase1/p1.png", b=b"X"))])
+
+    def broken(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(mc.shutil, "copy2", broken)
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert "unexpected error" in m["stopped"] and "disk full" in m["stopped"] and m["stopped_during"] == "s"
+    assert m["left_to_restore_by_hand"] == [" M docs/screenshots/phase3/older.png"] and "how_to_restore" in m
+    assert (r / "docs/screenshots/phase3/older.png").read_bytes() == b"NEW"     # not restored without a copy
+    assert (r / "docs/screenshots/phase1/p1.png").read_bytes() == b"P1"         # the next step never ran
+
+
+def test_ctrl_c_is_recorded_as_a_stop(env, monkeypatch):
+    c = cfg(env, [step("s", "print('1/1')")])
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(mc, "handle_changes", interrupted)
+    assert mc.run(c) == 3
+    assert "KeyboardInterrupt" in manifest(c)["stopped"]
+
+
+SERVER = ("import http.server, sys; http.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), "
+          "http.server.SimpleHTTPRequestHandler).serve_forever()")
+CLIENT = ("import sys, urllib.request; urllib.request.urlopen(sys.argv[1] + '/', timeout=10).read(); "
+          "print('1/1  console errors: 0')")
+
+
+def server_step():
+    return mc.Step("drag", [PY, "-c", CLIENT, "{base}"], "e2e", timeout=60, server=True)
+
+
+def test_throwaway_server_is_started_used_and_stopped(env):
+    seen = {}
+
+    def make(tmp, port):
+        seen["tmp"], seen["port"] = tmp, port
+        return [PY, "-c", SERVER, str(port)], {}
+    c = cfg(env, [server_step()], server_cmd=make)
+    assert mc.run(c) == 0
+    rec = manifest(c)["steps"][0]
+    assert rec["cmd"][-1] == f"http://127.0.0.1:{seen['port']}" and not seen["tmp"].exists()
+    import socket
+    with socket.socket() as s:
+        assert s.connect_ex(("127.0.0.1", seen["port"])) != 0                    # the server is gone
+
+
+def test_a_server_that_does_not_start_fails_the_step_without_running_the_suite(env, tmp_path):
+    marker = tmp_path / "suite-ran"
+    st = mc.Step("drag", [PY, "-c", WRITE.format(p=str(marker), b=b"x")], "e2e", timeout=60, server=True)
+    c = cfg(env, [st, step("after", "print('1/1')")], server_cmd=lambda tmp, port: ([PY, "-c", "raise SystemExit(4)"], {}),
+            server_wait=180)
+    import time
+    t0 = time.time()
+    assert mc.run(c) == 1
+    assert time.time() - t0 < 90                                             # noticed at once, not after the wait
+    m = manifest(c)
+    assert "throwaway server exited" in m["steps"][0]["error"] and not marker.exists()
+    assert m["steps"][1]["passed"] is True
+
+
+def test_a_server_step_without_a_server_command_fails_cleanly(env):
+    c = cfg(env, [server_step()])
+    assert mc.run(c) == 1
+    assert "no server command" in manifest(c)["steps"][0]["error"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="job objects are Windows only")
+def test_a_leftover_grandchild_is_stopped_before_the_files_are_handled(env):
+    late = "docs/screenshots/phase3/late.png"
+    grandchild = f"import time; from pathlib import Path; time.sleep(4); Path({late!r}).write_bytes(b'LATE')"
+    child = f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {grandchild!r}]); print('1/1')"
+    c = cfg(env, [step("spawns", child)])
+    assert mc.run(c) == 0
+    assert manifest(c)["steps"][0]["leftover_processes_stopped"] >= 1
+    assert manifest(c)["steps"][0]["process_tracking"] == "job object"
+    import time
+    time.sleep(6)
+    assert not (env["repo"] / late).exists()
+
+
+def test_the_existing_build_is_copied_aside_before_the_build_step(env, tmp_path):
+    build = tmp_path / "studio"
+    (build / "assets").mkdir(parents=True)
+    (build / "index.html").write_bytes(b"OLD BUILD")
+    (build / "assets/app.js").write_bytes(b"OLD JS")
+    c = cfg(env, [mc.Step("build", [PY, "-c", WRITE.format(p=str(build / "index.html"), b=b"NEW BUILD")], "build")],
+            build_dir=build)
+    assert mc.run(c) == 1                                                   # a different build is reported
+    m = manifest(c)
+    assert m["final_checks"]["build_dir_identical"] is False and m["build_dir_backup"] == "build-before"
+    assert (c.out / "build-before/index.html").read_bytes() == b"OLD BUILD"
+    assert (c.out / "build-before/assets/app.js").read_bytes() == b"OLD JS"
+
+
+def test_names_with_spaces_and_chinese_are_captured_and_restored(env):
+    r = env["repo"]
+    d = r / "docs/screenshots/phase3/字幕 [a]"
+    d.mkdir()
+    (d / "图 1.png").write_bytes(b"ORIG")
+    sh(r, "add", "-A")
+    sh(r, "commit", "-qm", "names")
+    env["base"] = sh(r, "rev-parse", "HEAD")
+    code = (WRITE.format(p="docs/screenshots/phase3/字幕 [a]/图 1.png", b=b"NEW") + "; "
+            + WRITE.format(p="docs/screenshots/phase3/字幕 [a]/新 2.json", b=b"{}"))
+    c = cfg(env, [step("zh", code)])
+    assert mc.run(c) == 0
+    assert (d / "图 1.png").read_bytes() == b"ORIG" and not (d / "新 2.json").exists()
+    assert (c.out / "zh/docs/screenshots/phase3/字幕 [a]/图 1.png").read_bytes() == b"NEW"
+    assert sh(r, "status", "--porcelain", "-uall") == ""
