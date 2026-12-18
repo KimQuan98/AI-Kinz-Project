@@ -1195,3 +1195,53 @@ def test_a_real_hard_kill_after_a_code_edit_taints_the_resume(env, tmp_path):
     assert mc.run(c2) == 1
     m = manifest(c2)
     assert m["verdict"].startswith("NOT as expected") and "repository_unchanged_outside_screenshots was false" in m["verdict"]
+
+
+# ── c2932ba: P2_max_ms as a known open issue of the perf step ──
+
+def two_gates_failed():
+    return json.dumps({"gates": {"P2_max_ms": {"value": 303.3, "threshold": 100, "pass": False},
+                                 "P2_p95_ms": {"value": 80.0, "threshold": 50, "pass": False}, "_kind": "gate"}})
+
+
+def test_the_real_list_expects_only_p2_max_from_the_perf_step():
+    assert mc.EXPECTED_FAILURES["perf-m8_perf-headed"] == {"failed_gates": ["P2_max_ms"]}
+    assert "perf-m8_perf-headed" in mc.EXPECTED_OUTCOMES
+
+
+def test_a_failed_p2_max_alone_is_an_expected_outcome_but_still_a_failure(env):
+    c = cfg(env, [perf_step(WRITE.format(p=PERF_FILE, b=gates(False).encode()))],
+            expected_failures={"perf": {"failed_gates": ["P2_max_ms"]}})
+    assert mc.run(c) == 1                                   # still a failure, never a pass
+    m = manifest(c)
+    assert m["failed_steps"] == ["perf"] and m["steps"][0]["passed"] is False
+    assert m["verdict"] == "only the expected outcomes failed: perf" and m["unexpected_failures"] == []
+
+
+def test_another_failed_gate_besides_p2_max_is_unexpected(env):
+    c = cfg(env, [perf_step(WRITE.format(p=PERF_FILE, b=two_gates_failed().encode()))],
+            expected_failures={"perf": {"failed_gates": ["P2_max_ms"]}})
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert m["unexpected_failures"] == ["perf"] and m["verdict"].startswith("NOT as expected")
+
+
+def test_a_perf_step_with_no_gates_read_is_never_expected(env):
+    c = cfg(env, [perf_step("print('no file')")], expected_failures={"perf": {"failed_gates": ["P2_max_ms"]}})
+    assert mc.run(c) == 1
+    assert manifest(c)["unexpected_failures"] == ["perf"]
+
+
+@pytest.mark.parametrize("code", [1, 3])
+def test_a_perf_step_that_crashed_is_never_expected(env, code):
+    code = WRITE.format(p=PERF_FILE, b=gates(False).encode()) + f"; raise SystemExit({code})"
+    c = cfg(env, [perf_step(code)], expected_failures={"perf": {"failed_gates": ["P2_max_ms"]}})
+    assert mc.run(c) == 1
+    assert manifest(c)["unexpected_failures"] == ["perf"]
+
+
+def test_a_failed_gate_in_a_step_that_does_not_expect_it_is_unexpected(env):
+    c = cfg(env, [perf_step(WRITE.format(p=PERF_FILE, b=gates(False).encode()))],
+            expected_failures={"perf": {"failed_gates": ["P2_p95_ms"]}})
+    assert mc.run(c) == 1
+    assert manifest(c)["unexpected_failures"] == ["perf"]

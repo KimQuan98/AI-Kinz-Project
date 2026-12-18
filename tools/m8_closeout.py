@@ -99,12 +99,15 @@ KNOWN_OPEN_FAILURES = [                              # 12295d6: reported as a fa
 EXPECTED_OUTCOMES = {                               # recorded as they come out, never suppressed
     "e2e-m8_s5_signin_look": "15/18 expected under Q-S7-2 (E6: Login, Register, Forgot password pixel differences)",
     "pytest-2-asr_multilingual": "1 known open failure expected (12295d6)",
+    "perf-m8_perf-headed": "P2_max_ms may fail: known open issue since Edge 159 (c2932ba); limit unchanged",
 }
 # exactly what "expected" means for the verdict; anything else in these steps is unexpected
 EXPECTED_FAILURES = {
     "pytest-2-asr_multilingual": {"failed_tests": KNOWN_OPEN_FAILURES},
     "e2e-m8_s5_signin_look": {"checks": "15/18", "failed_checks": ["login_pixel_identical", "register_pixel_identical",
                                                                    "forgot-password_pixel_identical"]},
+    # c2932ba: only P2_max_ms may fail; any other failed gate, or none checked, is unexpected
+    "perf-m8_perf-headed": {"failed_gates": ["P2_max_ms"]},
 }
 PERF_RESULT = "docs/screenshots/phase3/m8-perf-headed.json"
 PLUGIN = "m8_closeout_pytest_plugin"                 # tools/m8_closeout_pytest_plugin.py
@@ -574,7 +577,12 @@ def as_expected(rec: dict, expected: dict) -> bool:
     if not exp or rec.get("hung") or rec.get("error"):
         return False
     r = rec.get("result", {})
-    if r.get("errors") or r.get("console_errors") or r.get("failed_gates"):
+    if r.get("errors") or r.get("console_errors"):
+        return False
+    if r.get("failed_gates") and sorted(r["failed_gates"]) != sorted(exp.get("failed_gates") or []):
+        return False
+    if "failed_gates" in exp and (not r.get("gates_checked") or not r.get("failed_gates")
+                                  or r.get("ok") is False or rec.get("exit") != 0):   # m8_perf exits 0 on a failed gate; 1 = crash
         return False
     if "failed_tests" in exp:
         if sorted(r.get("failed_tests") or []) != sorted(exp["failed_tests"]) or r.get("failed") != len(exp["failed_tests"]):
