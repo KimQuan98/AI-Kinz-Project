@@ -137,7 +137,7 @@ def test_real_mode_writes_into_the_evidence_folder_and_leaves_it_untracked(env):
     assert m["label"] == mc.LABEL_REAL and m["final_checks"]["clean_worktree"]
     assert (out / "s/docs/screenshots/phase3/older.png").read_bytes() == b"NEW"
     assert {l[3:] for l in sh(env["repo"], "status", "--porcelain", "-uall").splitlines()} == \
-        {f"docs/screenshots/phase3/m8-final/{p}" for p in ("manifest.json", "logs/s.log",
+        {f"docs/screenshots/phase3/m8-final/{p}" for p in ("manifest.json", "logs/s.txt",
                                                           "s/docs/screenshots/phase3/older.png")}
 
 
@@ -289,9 +289,7 @@ def test_perf_gates_file_left_from_before_the_step_is_not_read(env):
     (r / PERF_FILE).write_text(gates(True), encoding="utf-8")
     sh(r, "add", PERF_FILE)
     sh(r, "commit", "-qm", "an older perf result")
-    import os
-    os.utime(r / PERF_FILE, (1_000_000_000, 1_000_000_000))
-    c = cfg(env, [perf_step("print('crashed before writing')")])
+    c = cfg(env, [perf_step("import os, time; os.utime(" + repr(PERF_FILE) + ", None); print('touched only')")])
     assert mc.run(c) == 1
     rec = manifest(c)["steps"][0]
     assert rec["result_file"]["written_by_this_step"] is False and rec["passed"] is False
@@ -325,7 +323,7 @@ def test_manifest_records_every_captured_file_with_matching_hash(env):
 def test_chinese_and_symbol_output_is_logged_without_a_crash(env):
     c = cfg(env, [step("zh", "print('字幕 ✓ 21/21  console errors: 0')")])
     assert mc.run(c) == 0
-    assert "字幕 ✓" in (c.out / "logs/zh.log").read_text(encoding="utf-8")
+    assert "字幕 ✓" in (c.out / "logs/zh.txt").read_text(encoding="utf-8")
 
 
 # 13 ── owner data ───────────────────────────────────────────────────────────
@@ -335,9 +333,9 @@ def test_a_change_to_owner_data_is_a_failure(env, what):
     target = {"db": env["home"] / "studio.db", "users": env["tmp"] / "users.db", "media": env["home"] / "media/new.mp4",
               "model": env["home"] / "models/m.onnx", "cache": env["home"] / "cache/new.bin"}[what]
     c = cfg(env, [step("touches-home", WRITE.format(p=str(target), b=b"CHANGED"))])
-    assert mc.run(c) == 1
-    fin = manifest(c)["final_checks"]
-    assert fin["models_unchanged" if what == "model" else "owner_data_unchanged"] is False
+    assert mc.run(c) == 3                                                   # stopped right after the step
+    m = manifest(c)
+    assert "owner data or models changed" in m["stopped"] and target.name in m["stopped"]
 
 
 def test_a_same_size_rewrite_keeping_the_old_time_is_caught(env):
@@ -372,8 +370,8 @@ def test_resume_reruns_only_the_steps_that_did_not_pass(env, tmp_path):
     assert len(m["resumed"]) == 1
     first = [r for r in m["earlier_attempts"] if r["name"] == "fails-once"]   # the first attempt is kept
     assert len(first) == 1 and first[0]["exit"] == 1 and first[0]["attempt"] == 1
-    assert m["steps"][1]["attempt"] == 2 and m["steps"][1]["log"] == "fails-once.attempt2.log"
-    assert (c.out / "logs/fails-once.log").is_file() and (c.out / "logs/fails-once.attempt2.log").is_file()
+    assert m["steps"][1]["attempt"] == 2 and m["steps"][1]["log"] == "fails-once.attempt2.txt"
+    assert (c.out / "logs/fails-once.txt").is_file() and (c.out / "logs/fails-once.attempt2.txt").is_file()
 
 
 # 15 ── plan mode ────────────────────────────────────────────────────────────
@@ -441,17 +439,23 @@ def pytest_step(name, target):
     return mc.Step(name, [PY, "-m", "pytest", "-rs", "-q", "-p", "no:cacheprovider", target], "pytest", timeout=300)
 
 
-def test_real_pytest_failures_are_named_from_the_junit_report(env, tmp_path):
+def test_real_pytest_failures_are_named_exactly(env, tmp_path):
     t = tmp_path / "fake_tests"
     t.mkdir()
-    (t / "test_fake.py").write_text(FAKE_TESTS, encoding="utf-8")
+    (t / "base_mod.py").write_text("class Base:\n    def test_inherited(self):\n        assert False\n",
+                                   encoding="utf-8")
+    (t / "test_fake.py").write_text("from base_mod import Base\n" + FAKE_TESTS
+                                    + "class TestChild(Base):\n    pass\n", encoding="utf-8")
+    (t / "conftest.py").write_text("import sys, os\nsys.path.insert(0, os.path.dirname(__file__))\n",
+                                   encoding="utf-8")
     c = cfg(env, [pytest_step("pt", str(t / "test_fake.py"))])
     assert mc.run(c) == 1
     r = manifest(c)["steps"][0]["result"]
-    assert r["failed_tests_from"] == "junit" and (r["passed"], r["failed"]) == (2, 2)
-    assert sorted(x.split("::", 1)[1] for x in r["failed_tests"]) == ["TestGroup::test_in_class", "test_param[2]"]
-    assert all(x.endswith(".py") for x in (y.split("::")[0] for y in r["failed_tests"]))
-    assert len(r["unexpected_failures"]) == 2
+    assert r["failed_tests_from"] == "plugin" and (r["passed"], r["failed"]) == (2, 3)
+    assert sorted(r["failed_tests"]) == ["fake_tests/test_fake.py::TestChild::test_inherited",
+                                         "fake_tests/test_fake.py::TestGroup::test_in_class",
+                                         "fake_tests/test_fake.py::test_param[2]"]          # pytest's own ids
+    assert len(r["unexpected_failures"]) == 3
 
 
 def test_verdict_says_only_the_expected_outcomes_failed(env):
@@ -461,12 +465,12 @@ def test_verdict_says_only_the_expected_outcomes_failed(env):
     expected = {"look": {"checks": "2/3", "failed_checks": ["login_pixel_identical"]},
                 "asr": {"failed_tests": [known]}}
     c = cfg(env, [look, asr], expected_failures=expected)
-    real_junit = mc.junit_failures
-    mc.junit_failures = lambda p: [known]
+    real = mc.plugin_failures
+    mc.plugin_failures = lambda p: [known]
     try:
         assert mc.run(c) == 1
     finally:
-        mc.junit_failures = real_junit
+        mc.plugin_failures = real
     m = manifest(c)
     assert m["verdict"].startswith("only the expected outcomes failed") and m["unexpected_failures"] == []
 
@@ -578,12 +582,26 @@ def test_the_existing_build_is_copied_aside_before_the_build_step(env, tmp_path)
     (build / "index.html").write_bytes(b"OLD BUILD")
     (build / "assets/app.js").write_bytes(b"OLD JS")
     c = cfg(env, [mc.Step("build", [PY, "-c", WRITE.format(p=str(build / "index.html"), b=b"NEW BUILD")], "build")],
-            build_dir=build)
+            build_dir=build, build_backup_root=tmp_path / "bk")
     assert mc.run(c) == 1                                                   # a different build is reported
     m = manifest(c)
-    assert m["final_checks"]["build_dir_identical"] is False and m["build_dir_backup"] == "build-before"
-    assert (c.out / "build-before/index.html").read_bytes() == b"OLD BUILD"
-    assert (c.out / "build-before/assets/app.js").read_bytes() == b"OLD JS"
+    assert m["final_checks"]["build_dir_identical"] is False
+    kept = Path(m["build_dir_backup"])
+    assert kept == tmp_path / "bk/studio-before-build"
+    assert (kept / "index.html").read_bytes() == b"OLD BUILD" and (kept / "assets/app.js").read_bytes() == b"OLD JS"
+    assert (build / "index.html").read_bytes() == b"NEW BUILD"               # a passing build is kept
+
+
+def test_a_failed_build_is_replaced_by_the_previous_build(env, tmp_path):
+    build = tmp_path / "studio"
+    build.mkdir()
+    (build / "index.html").write_bytes(b"OLD BUILD")
+    code = WRITE.format(p=str(build / "index.html"), b=b"HALF") + "; raise SystemExit(2)"
+    c = cfg(env, [mc.Step("build", [PY, "-c", code], "build")], build_dir=build, build_backup_root=tmp_path / "bk")
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert m["steps"][0]["build_put_back"] is True and (build / "index.html").read_bytes() == b"OLD BUILD"
+    assert m["final_checks"]["build_dir_identical"] is True
 
 
 def test_names_with_spaces_and_chinese_are_captured_and_restored(env):
@@ -601,3 +619,200 @@ def test_names_with_spaces_and_chinese_are_captured_and_restored(env):
     assert (d / "图 1.png").read_bytes() == b"ORIG" and not (d / "新 2.json").exists()
     assert (c.out / "zh/docs/screenshots/phase3/字幕 [a]/图 1.png").read_bytes() == b"NEW"
     assert sh(r, "status", "--porcelain", "-uall") == ""
+
+
+# ── review fixes (3rd commit) ──────────────────────────────────────────────
+
+def test_known_chinese_failure_is_recognised_end_to_end(env):
+    r = env["repo"]
+    (r / "tests").mkdir()
+    (r / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (r / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
+    (r / "tests/test_asr_multilingual.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.parametrize('case', ['clean', 'mixed_-25dB_noise'])\n"
+        "def test_quiet_chinese_speech_with_and_without_include_quiet_speech(case):\n"
+        "    assert case == 'clean'\n", encoding="utf-8")
+    sh(r, "add", "-A")
+    sh(r, "commit", "-qm", "fake asr test")
+    env["base"] = sh(r, "rev-parse", "HEAD")
+    st = mc.Step("pytest-2-asr_multilingual", [PY, "-m", "pytest", "-rs", "-q", "-p", "no:cacheprovider",
+                                               "tests/test_asr_multilingual.py"], "pytest", timeout=300)
+    c = cfg(env, [st])
+    assert mc.run(c) == 1
+    m = manifest(c)
+    assert m["steps"][0]["result"]["failed_tests"] == mc.KNOWN_OPEN_FAILURES
+    assert m["verdict"] == "only the expected outcomes failed: pytest-2-asr_multilingual"
+
+
+def test_git_ignored_output_under_screenshots_is_captured_and_removed(env):
+    r = env["repo"]
+    (r / ".gitignore").write_text("*.log\n", encoding="utf-8")
+    sh(r, "add", ".gitignore")
+    sh(r, "commit", "-qm", "ignore logs")
+    c = cfg(env, [step("writes-log", WRITE.format(p="docs/screenshots/phase3/run.log", b=b"RUN LOG"))])
+    assert mc.run(c) == 0
+    assert not (r / "docs/screenshots/phase3/run.log").exists()
+    assert (c.out / "writes-log/docs/screenshots/phase3/run.log").read_bytes() == b"RUN LOG"
+
+
+def test_an_ignored_file_already_under_screenshots_is_refused(env):
+    r = env["repo"]
+    (r / ".gitignore").write_text("*.log\n", encoding="utf-8")
+    sh(r, "add", ".gitignore")
+    sh(r, "commit", "-qm", "ignore logs")
+    (r / "docs/screenshots/phase3/old.log").write_bytes(b"owner's file")
+    with pytest.raises(mc.Refused, match="not clean"):
+        mc.run(cfg(env, []))
+    assert (r / "docs/screenshots/phase3/old.log").read_bytes() == b"owner's file"
+
+
+def test_a_running_studio_is_refused(env):
+    with pytest.raises(mc.Refused, match="Studio"):
+        mc.run(cfg(env, [], studio_running=lambda: ["1234 python web_server.py"]))
+
+
+def test_owner_data_changing_mid_run_stops_the_run(env, tmp_path):
+    marker = tmp_path / "next-ran"
+    gone = env["home"] / "models/m.onnx"
+    c = cfg(env, [step("deletes-model", f"from pathlib import Path; Path({str(gone)!r}).unlink()"),
+                  step("next", WRITE.format(p=str(marker), b=b"x"))])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert "owner data or models changed" in m["stopped"] and "m.onnx" in m["stopped"]
+    assert not marker.exists() and [s["name"] for s in m["steps"]] == ["deletes-model"]
+
+
+INTERRUPT_STEP = ("import time; from pathlib import Path; Path('docs/screenshots/phase3/older.png').write_bytes(b'MID'); "
+                  "time.sleep(4); Path('docs/screenshots/phase3/late.png').write_bytes(b'LATE')")
+
+
+def interrupt_first_wait(monkeypatch, repo):
+    """Ctrl+C arrives while the step runs (after it has overwritten a screenshot)."""
+    orig = mc.start_tracked
+    state = {"done": False}
+
+    def tracked(cmd, **kw):
+        g = orig(cmd, **kw)
+        real = g.p.wait
+
+        def wait(timeout=None):
+            if not state["done"]:
+                state["done"] = True
+                import time
+                t = time.time() + 20
+                while (repo / "docs/screenshots/phase3/older.png").read_bytes() != b"MID" and time.time() < t:
+                    time.sleep(0.05)
+                raise KeyboardInterrupt
+            return real(timeout)
+        g.p.wait = wait
+        return g
+    monkeypatch.setattr(mc, "start_tracked", tracked)
+
+
+def test_ctrl_c_during_a_step_is_recorded_and_the_step_is_stopped(env, monkeypatch):
+    r = env["repo"]
+    interrupt_first_wait(monkeypatch, r)
+    c = cfg(env, [step("s", INTERRUPT_STEP)])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert "KeyboardInterrupt" in m["stopped"] and m["stopped_during"] == "s"
+    assert m["steps"][0]["status"] == "interrupted" and m["steps"][0]["log"] == "s.txt"
+    assert m["left_to_restore_by_hand"] == [" M docs/screenshots/phase3/older.png"]
+    assert "NO copy was made of:  M docs/screenshots/phase3/older.png" in m["how_to_restore"]
+    assert "under the output folder" not in m["how_to_restore"]
+    import time
+    time.sleep(6)
+    assert not (r / "docs/screenshots/phase3/late.png").exists()          # the step's process was stopped
+
+
+def test_resuming_a_stopped_run_keeps_the_interrupted_attempt_and_its_log(env, monkeypatch):
+    r = env["repo"]
+    interrupt_first_wait(monkeypatch, r)
+    c = cfg(env, [step("s", INTERRUPT_STEP)])
+    assert mc.run(c) == 3
+    first_log = (c.out / "logs/s.txt").read_bytes()
+    sh(r, "checkout", "--", "docs/screenshots/phase3/older.png")            # the owner restores by hand
+    monkeypatch.undo()
+    c2 = cfg(env, [step("s", "print('1/1')")], resume=c.out / "manifest.json")
+    assert mc.run(c2) == 0
+    m = manifest(c2)
+    assert (c.out / "logs/s.txt").read_bytes() == first_log                 # not overwritten
+    assert m["steps"][0]["log"] == "s.attempt2.txt" and m["steps"][0]["passed"] is True
+    assert [a["status"] for a in m["earlier_attempts"]] == ["interrupted"]
+    assert "KeyboardInterrupt" in m["earlier_stops"][0]["stopped"] and "stopped" not in m
+    assert m["verdict"] == "all passed"
+
+
+def test_resuming_a_finished_run_moves_the_old_verdict_aside(env, tmp_path):
+    flag = tmp_path / "ok"
+    flaky = f"from pathlib import Path; raise SystemExit(0 if Path({str(flag)!r}).exists() else 1)"
+    c = cfg(env, [step("f", flaky)])
+    assert mc.run(c) == 1
+    old = manifest(c)["verdict"]
+    flag.write_text("y")
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    assert mc.run(c2) == 0
+    m = manifest(c2)
+    assert m["verdict"] == "all passed" and m["earlier_results"][0]["verdict"] == old
+
+
+def test_an_error_in_the_final_checks_is_a_recorded_stop(env, monkeypatch):
+    c = cfg(env, [step("s", "print('1/1')")])
+    real, calls = mc.models_fingerprint, []
+
+    def flaky(cfg_):
+        calls.append(1)
+        if len(calls) > 1:
+            raise RuntimeError("git broke")
+        return real(cfg_)
+    monkeypatch.setattr(mc, "models_fingerprint", flaky)
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert m["stopped_during"] == "final checks" and "git broke" in m["stopped"]
+
+
+def test_an_interrupted_server_wait_leaves_no_server_behind(env, monkeypatch, tmp_path):
+    seen = {}
+
+    def make(tmp, port):
+        seen["tmp"] = tmp
+        pidfile = tmp_path / "server.pid"
+        seen["pidfile"] = pidfile
+        return [PY, "-c", f"import os, time; open({str(pidfile)!r}, 'w').write(str(os.getpid())); time.sleep(60)"], {}
+    real_sleep, state = mc.time.sleep, {"n": 0}
+
+    def sleep(x):
+        state["n"] += 1
+        if state["n"] == 8:                                                 # during the wait for the server
+            raise KeyboardInterrupt
+        real_sleep(x)
+    monkeypatch.setattr(mc.time, "sleep", sleep)
+    c = cfg(env, [server_step()], server_cmd=make, server_wait=60)
+    assert mc.run(c) == 3
+    monkeypatch.undo()
+    assert not seen["tmp"].exists()
+    pid = int(seen["pidfile"].read_text())
+    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+    assert str(pid) not in out
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="job objects are Windows only")
+def test_a_process_that_cannot_be_tracked_is_not_run(env, monkeypatch, tmp_path):
+    marker = tmp_path / "ran"
+    monkeypatch.setattr(mc._k32, "AssignProcessToJobObject", lambda job, h: 0)
+    c = cfg(env, [step("untracked", WRITE.format(p=str(marker), b=b"x"))])
+    assert mc.run(c) == 1
+    import time
+    time.sleep(1)
+    assert "could not put the process in a job object" in manifest(c)["steps"][0]["error"] and not marker.exists()
+
+
+def test_a_new_attempt_never_reuses_an_existing_log_or_copy_folder(env, tmp_path):
+    c = cfg(env, [], out=tmp_path / "o")
+    (c.out / "logs").mkdir(parents=True)
+    assert mc.free_tag(c, "s", 1) == ("s", 1)
+    (c.out / "logs/s.txt").write_text("first attempt")
+    assert mc.free_tag(c, "s", 1) == ("s.attempt2", 2)
+    (c.out / "s.attempt2").mkdir()
+    assert mc.free_tag(c, "s", 1) == ("s.attempt3", 3)
