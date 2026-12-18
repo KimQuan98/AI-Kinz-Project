@@ -41,7 +41,9 @@ The ASR tests' results file (tests/_asr_results.json, git-ignored) is not
 written: each pytest step gets AIKINZ_ASR_RESULTS=<logs>/<step>.asr_results.json.
 A stop checks owner data and models in full and records it, and a resumed run
 can never end better than "NOT as expected" if an earlier part of it changed
-owner data, models or the repository.
+owner data, models or the repository: after any safety stop, after a part
+that was killed (no stop record) and found something different on resume, or
+after a second Ctrl+C during the stop's own check (which cannot finish).
 
 A failing step (including one that cannot be launched) does not stop the run.
 A safety problem or an unexpected error does: the manifest then records what
@@ -228,9 +230,8 @@ def ignored_elsewhere(cfg: Config) -> dict:
     as tests/_asr_results.json. Left out: folders named in cfg.ignored_skip (.venv, node_modules,
     __pycache__: they change whenever Python or npm runs), the build (judged on its own), the owner files
     (judged on their own) and the evidence folder. Any change here stops the run: none of it is restored."""
-    excl = [":(exclude,glob)**/" + n + "/**" for n in cfg.ignored_skip] + [":(exclude)" + n for n in cfg.ignored_skip]
-    raw = git(cfg.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".",
-              *excl).stdout.decode("utf-8", "surrogateescape")
+    raw = git(cfg.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--",
+              ".").stdout.decode("utf-8", "surrogateescape")
     skip = [x for x in [out_prefix(cfg), rel_posix(cfg, cfg.build_dir)] if x]
     owners = {rel_posix(cfg, f) for f in cfg.owner_files} - {None}
     fp = {}
@@ -433,6 +434,8 @@ def start_tracked(cmd, **kw) -> "ProcGroup":
         _k32.TerminateJobObject(job, 1)
         try:
             p.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            pass                                     # closing the job ends it
         finally:
             _k32.CloseHandle(job)
         raise TrackingFailed(f"could not resume the process (NTSTATUS 0x{status & 0xFFFFFFFF:08X}); it was ended "
@@ -871,8 +874,8 @@ def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Op
 
 
 RESULT_KEYS = ("verdict", "final_checks", "failed_steps", "unexpected_failures", "expected_failures_seen", "finished")
-STOP_KEYS = ("stopped", "stopped_during", "partial_restore", "left_to_restore_by_hand", "how_to_restore",
-             "checks_at_stop", "finished")
+STOP_KEYS = ("stopped", "stop_kind", "stopped_during", "partial_restore", "left_to_restore_by_hand",
+             "how_to_restore", "checks_at_stop", "finished")
 SAFETY_KEYS = ("clean_worktree", "head_unchanged", "owner_data_unchanged", "models_unchanged",
                "ignored_outside_screenshots_unchanged", "build_dir_identical")
 
@@ -882,6 +885,8 @@ def earlier_safety_problems(m: dict) -> List[str]:
     can rerun a step, but it cannot undo such a change, so these keep the verdict at NOT as expected."""
     out = []
     for i, s in enumerate(m.get("earlier_stops", []), 1):
+        if s.get("stop_kind") == "safety":           # a resume cannot undo what made the tool stop
+            out.append(f"stop {i} was a safety stop: {s.get('stopped')}")
         for k, v in (s.get("checks_at_stop") or {}).items():
             if v is False:
                 out.append(f"stop {i}: {k} was false")
@@ -919,6 +924,19 @@ def run(cfg: Config) -> int:
         m = json.loads(cfg.resume.read_text(encoding="utf-8"))
         if m["commit"] != commit:
             raise Refused(f"the manifest is for {m['commit']}, HEAD is {commit}")
+        if not m.get("stopped") and not (m.get("verdict") or m.get("final_checks")):
+            # the previous part was killed (window closed, restart): nothing checked what its last step did.
+            # Compare with the last reference; the tool cannot tell whether that step or the owner made a
+            # difference, so any difference counts as an earlier safety problem.
+            last = (m.get("owner_data_at_resume") or [None])[-1]
+            o_ref = last["owner_data"] if last else m.get("owner_data_before")
+            mo_ref = last["models"] if last else m.get("models_before")
+            i_ref = (m.get("ignored_outside_screenshots_watched") or [{}])[-1].get("files")
+            m["stopped"] = "the previous part ended without a stop record (killed or the PC restarted)"
+            m["stop_kind"] = "died"
+            m["checks_at_stop"] = {"owner_data_unchanged": owner_fingerprint(cfg) == o_ref,
+                                   "models_unchanged": models_fingerprint(cfg) == mo_ref,
+                                   "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == i_ref}
         if m.get("stopped"):
             m.setdefault("earlier_stops", []).append({k: m.pop(k) for k in STOP_KEYS if k in m})
         if m.get("verdict") or m.get("final_checks"):
@@ -975,8 +993,8 @@ def run(cfg: Config) -> int:
             write_manifest(cfg, m)                     # recorded before the restore, so a stop keeps it
             partial = {}
             rec.update(handle_changes(cfg, step, commit, tag, partial))
-            rec["passed"] = step_passed(rec)
-            if step.kind == "build" and not rec["passed"]:
+            ok = step_passed(rec)
+            if step.kind == "build" and not ok:
                 restore_build(cfg, m, rec)
             changed = quick_diff(quick_ref, quick_print(cfg))
             if changed:
@@ -991,6 +1009,7 @@ def run(cfg: Config) -> int:
                 write_manifest(cfg, m)
                 raise SafetyStop(f"after {step.name}: git-ignored files outside docs/screenshots/ changed (not "
                                  "copied or restored; look at them first): " + ", ".join(ign[:20]))
+            rec["passed"] = ok
             write_manifest(cfg, m)
             cfg.log(f"[{time.strftime('%H:%M:%S')}] END {tag}: exit={rec['exit']} hung={rec['hung']} "
                     f"passed={rec['passed']} captured={len(rec['captured'])}"
@@ -1003,9 +1022,11 @@ def run(cfg: Config) -> int:
                "build_dir_identical": tree_hash(cfg.build_dir) == m["build_dir_before"],
                "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == ign_ref}
     except SafetyStop as e:
+        m["stop_kind"] = "safety"
         stop_record(cfg, m, str(e), current, partial, (owner_ref, models_ref, ign_ref))
         return 3
     except BaseException as e:                         # an unexpected error, or Ctrl+C: stop, and say where
+        m["stop_kind"] = "interrupted" if isinstance(e, KeyboardInterrupt) else "error"
         stop_record(cfg, m, f"unexpected error: {e!r}", current, partial, (owner_ref, models_ref, ign_ref))
         return 3
     buckets = skip_buckets(m["steps"])

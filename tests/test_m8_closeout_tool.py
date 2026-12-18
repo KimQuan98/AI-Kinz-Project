@@ -988,3 +988,98 @@ def test_the_steps_processes_end_when_the_tool_itself_is_killed(tmp_path):
             break
         time.sleep(0.2)
     assert not alive(child)
+
+
+# ── fourth-review fixes: resume after a repository stop, and after a hard kill ──
+
+def test_resume_after_a_repository_safety_stop_is_never_all_passed(env, tmp_path):
+    flag = tmp_path / "do-it"
+    flag.write_text("y")
+    code = (f"from pathlib import Path\nif Path({str(flag)!r}).exists(): Path('src/app.py').write_bytes(b'edited')\n"
+            "print('1/1')")
+    c = cfg(env, [step("edits-code", code)])
+    assert mc.run(c) == 3
+    m = manifest(c)
+    assert m["stop_kind"] == "safety" and all(m["checks_at_stop"].values())       # owner data was fine
+    sh(env["repo"], "checkout", "--", "src/app.py")                                # the owner puts it back
+    flag.unlink()
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    assert m["failed_steps"] == [] and m["verdict"].startswith("NOT as expected") and "safety stop" in m["verdict"]
+
+
+def test_a_ctrl_c_stop_keeps_its_kind_and_does_not_taint(env, monkeypatch):
+    c = cfg(env, [step("s", "print('1/1')")])
+    real = mc.handle_changes
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(mc, "handle_changes", interrupted)
+    assert mc.run(c) == 3 and manifest(c)["stop_kind"] == "interrupted"
+    monkeypatch.setattr(mc, "handle_changes", real)
+    assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 0
+
+
+KILL_DRIVER = """import json, sys
+from pathlib import Path
+a = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+sys.path.insert(0, a["tests"])
+import test_m8_closeout_tool as t
+e = {k: Path(v) if k in ("repo", "home", "tmp") else v for k, v in a["env"].items()}
+mc = t.mc
+c = t.cfg(e, [t.step("slow", a["code"], timeout=300)], out=Path(a["out"]))
+mc.run(c)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="hard kill via taskkill")
+@pytest.mark.parametrize("what", ["ignored", "owner"])
+def test_resume_after_a_hard_kill_finds_what_the_killed_step_changed(env, tmp_path, what):
+    import time
+    r = env["repo"]
+    env["base"] = ignore_in_repo(r, "_asr_results.json\n")
+    (r / "src/_asr_results.json").write_bytes(b'{"old": 1}')
+    target = (r / "src/_asr_results.json") if what == "ignored" else (env["home"] / "media/extra.mp4")
+    flag, done = tmp_path / "do-it", tmp_path / "written"
+    flag.write_text("y")
+    code = (f"import time\nfrom pathlib import Path\nif Path({flag.as_posix()!r}).exists():\n"
+            f"    Path({target.as_posix()!r}).write_bytes(b'KILLED STEP')\n"
+            f"    Path({done.as_posix()!r}).write_text('x')\n    time.sleep(120)\nprint('1/1')")
+    out = tmp_path / "out"
+    args = tmp_path / "args.json"
+    args.write_text(json.dumps({"tests": str(Path(__file__).parent), "code": code, "out": str(out),
+                                "env": {k: str(v) for k, v in env.items() if k != "files"}}), encoding="utf-8")
+    drv = tmp_path / "drv.py"
+    drv.write_text(KILL_DRIVER, encoding="utf-8")
+    tool = subprocess.Popen([PY, str(drv), str(args)])
+    try:
+        for _ in range(600):
+            if done.exists():
+                break
+            time.sleep(0.1)
+        assert done.exists()
+    finally:
+        subprocess.run(["taskkill", "/F", "/PID", str(tool.pid)], capture_output=True)     # a hard kill
+        tool.wait()
+    m = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert "stopped" not in m and m["steps"][0]["status"] == "running"                   # no stop record
+    flag.unlink()
+    c2 = cfg(env, [step("slow", code, timeout=300)], out=out, resume=out / "manifest.json")
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    key = "ignored_outside_screenshots_unchanged" if what == "ignored" else "owner_data_unchanged"
+    assert m["earlier_stops"][0]["stop_kind"] == "died" and m["earlier_stops"][0]["checks_at_stop"][key] is False
+    assert m["failed_steps"] == [] and m["verdict"].startswith("NOT as expected") and f"{key} was false" in m["verdict"]
+
+
+def test_resume_after_a_hard_kill_that_changed_nothing_can_pass(env, tmp_path):
+    c = cfg(env, [step("s", "print('1/1')")])
+    assert mc.run(c) == 0
+    m = manifest(c)                                          # make it look like a part that died mid-step
+    for k in mc.RESULT_KEYS:
+        m.pop(k, None)
+    m["steps"][0]["status"], m["steps"][0]["passed"] = "running", None
+    (c.out / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 0
+    assert manifest(c)["earlier_stops"][0]["stop_kind"] == "died"
