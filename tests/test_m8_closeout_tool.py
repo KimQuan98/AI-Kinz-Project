@@ -869,7 +869,8 @@ def test_a_stop_that_did_not_touch_owner_data_does_not_taint_the_resume(env, mon
         raise KeyboardInterrupt
     monkeypatch.setattr(mc, "handle_changes", interrupted)
     assert mc.run(c) == 3
-    assert manifest(c)["checks_at_stop"] == {"owner_data_unchanged": True, "models_unchanged": True,
+    assert manifest(c)["checks_at_stop"] == {"head_unchanged": True, "repository_unchanged_outside_screenshots": True,
+                                              "owner_data_unchanged": True, "models_unchanged": True,
                                               "ignored_outside_screenshots_unchanged": True}
     monkeypatch.setattr(mc, "handle_changes", real)
     flag.write_text("y")
@@ -1000,7 +1001,9 @@ def test_resume_after_a_repository_safety_stop_is_never_all_passed(env, tmp_path
     c = cfg(env, [step("edits-code", code)])
     assert mc.run(c) == 3
     m = manifest(c)
-    assert m["stop_kind"] == "safety" and all(m["checks_at_stop"].values())       # owner data was fine
+    ch = m["checks_at_stop"]
+    assert m["stop_kind"] == "safety" and ch["owner_data_unchanged"] and ch["models_unchanged"]   # owner data fine
+    assert ch["repository_unchanged_outside_screenshots"] is False
     sh(env["repo"], "checkout", "--", "src/app.py")                                # the owner puts it back
     flag.unlink()
     c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
@@ -1083,3 +1086,112 @@ def test_resume_after_a_hard_kill_that_changed_nothing_can_pass(env, tmp_path):
     (c.out / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
     assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 0
     assert manifest(c)["earlier_stops"][0]["stop_kind"] == "died"
+
+
+# ── resume-review fixes: repository changes at a Ctrl+C or error stop, and at a hard kill ──
+
+def edit_code_step(flag, what):
+    act = ("Path('src/app.py').write_bytes(b'edited')" if what == "edit" else
+           "import subprocess; subprocess.run(['git', 'commit', '-qam', 'x', '--allow-empty'], check=True)")
+    return step("edits", f"from pathlib import Path\nif Path({flag.as_posix()!r}).exists():\n    {act}\nprint('1/1')")
+
+
+@pytest.mark.parametrize("what", ["edit", "commit"])
+@pytest.mark.parametrize("how", [KeyboardInterrupt, OSError])
+def test_a_repository_change_at_a_non_safety_stop_taints_the_resume(env, monkeypatch, tmp_path, what, how):
+    flag = tmp_path / "do-it"
+    flag.write_text("y")
+    c = cfg(env, [edit_code_step(flag, what)])
+
+    def stop(*a, **k):
+        raise how("stopped")
+    monkeypatch.setattr(mc, "handle_changes", stop)
+    assert mc.run(c) == 3
+    m = manifest(c)
+    key = "repository_unchanged_outside_screenshots" if what == "edit" else "head_unchanged"
+    assert m["stop_kind"] in ("interrupted", "error") and m["checks_at_stop"][key] is False
+    monkeypatch.undo()
+    if what == "edit":
+        sh(env["repo"], "checkout", "--", "src/app.py")                      # the owner puts it back
+    else:
+        sh(env["repo"], "reset", "-q", "--hard", env["base"])
+    flag.unlink()
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    assert m["failed_steps"] == [] and m["verdict"].startswith("NOT as expected") and f"{key} was false" in m["verdict"]
+
+
+def test_a_screenshot_only_change_at_a_ctrl_c_stop_does_not_taint(env, monkeypatch):
+    c = cfg(env, [step("s", WRITE.format(p="docs/screenshots/phase3/older.png", b=b"NEW") + "; print('1/1')")])
+
+    def stop(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(mc, "handle_changes", stop)
+    assert mc.run(c) == 3
+    assert manifest(c)["checks_at_stop"]["repository_unchanged_outside_screenshots"] is True
+    monkeypatch.undo()
+    sh(env["repo"], "checkout", "--", "docs/screenshots/phase3/older.png")
+    assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 0
+
+
+@pytest.mark.parametrize("what", ["edit", "commit"])
+def test_a_killed_part_that_changed_the_repository_is_recorded_before_the_refusal(env, tmp_path, what):
+    flag = tmp_path / "do-it"
+    flag.write_text("y")
+    c = cfg(env, [edit_code_step(flag, what)])
+    assert mc.run(c) == 3                                     # (a safety stop) - now make it look like a kill
+    m = manifest(c)
+    for k in mc.STOP_KEYS + ("stop_kind",):
+        m.pop(k, None)
+    m["steps"][0]["status"] = "running"
+    (c.out / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    c2 = cfg(env, c.steps, resume=c.out / "manifest.json")
+    with pytest.raises(mc.Refused):                          # the worktree or HEAD is not as it was
+        mc.run(c2)
+    m = manifest(c)
+    key = "repository_unchanged_outside_screenshots" if what == "edit" else "head_unchanged"
+    assert m["stop_kind"] == "died" and m["checks_at_stop"][key] is False
+    if what == "edit":
+        sh(env["repo"], "checkout", "--", "src/app.py")
+    else:
+        sh(env["repo"], "reset", "-q", "--hard", env["base"])
+    flag.unlink()
+    assert mc.run(cfg(env, c.steps, resume=c.out / "manifest.json")) == 1
+    m = manifest(c)
+    assert len(m["earlier_stops"]) == 1 and m["earlier_stops"][0]["stop_kind"] == "died"   # recorded once
+    assert m["verdict"].startswith("NOT as expected") and f"{key} was false" in m["verdict"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="hard kill via taskkill")
+def test_a_real_hard_kill_after_a_code_edit_taints_the_resume(env, tmp_path):
+    import time
+    flag, done = tmp_path / "do-it", tmp_path / "written"
+    flag.write_text("y")
+    code = (f"import time\nfrom pathlib import Path\nif Path({flag.as_posix()!r}).exists():\n"
+            f"    Path('src/app.py').write_bytes(b'edited')\n    Path({done.as_posix()!r}).write_text('x')\n"
+            "    time.sleep(120)\nprint('1/1')")
+    out = tmp_path / "out"
+    args = tmp_path / "args.json"
+    args.write_text(json.dumps({"tests": str(Path(__file__).parent), "code": code, "out": str(out),
+                                "env": {k: str(v) for k, v in env.items() if k != "files"}}), encoding="utf-8")
+    drv = tmp_path / "drv.py"
+    drv.write_text(KILL_DRIVER, encoding="utf-8")
+    tool = subprocess.Popen([PY, str(drv), str(args)])
+    try:
+        for _ in range(600):
+            if done.exists():
+                break
+            time.sleep(0.1)
+        assert done.exists()
+    finally:
+        subprocess.run(["taskkill", "/F", "/PID", str(tool.pid)], capture_output=True)
+        tool.wait()
+    c2 = cfg(env, [step("slow", code, timeout=300)], out=out, resume=out / "manifest.json")
+    with pytest.raises(mc.Refused, match="not clean"):
+        mc.run(c2)
+    sh(env["repo"], "checkout", "--", "src/app.py")
+    flag.unlink()
+    assert mc.run(c2) == 1
+    m = manifest(c2)
+    assert m["verdict"].startswith("NOT as expected") and "repository_unchanged_outside_screenshots was false" in m["verdict"]

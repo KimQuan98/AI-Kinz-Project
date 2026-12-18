@@ -622,6 +622,21 @@ def preconditions(cfg: Config) -> List[str]:
     return p
 
 
+def outside_allowlist(cfg: Config, ch: List[tuple]) -> List[tuple]:
+    """Staged changes, or any change outside the allowlist: never made by a normal step, never restored."""
+    return [e for e in ch if e[0] not in " ?!" or not any(under(e[2], a) for a in cfg.allow)]
+
+
+def repository_checks(cfg: Config, commit: str) -> dict:
+    """Recorded at every stop, so a later resume knows the repository was changed even after the owner
+    has put it back. Changes under docs/screenshots/ are the tool's own business and are allowed."""
+    try:
+        return {"head_unchanged": head(cfg.root) == commit,
+                "repository_unchanged_outside_screenshots": not outside_allowlist(cfg, changes(cfg))}
+    except Exception as e:
+        return {"could_not_check_repository": repr(e)}
+
+
 def handle_changes(cfg: Config, step: Step, commit: str, tag: str, done: dict) -> dict:
     """Copy, then restore. `done` is filled in as it goes, so a stop can say what was already done."""
     now = head(cfg.root)
@@ -629,7 +644,7 @@ def handle_changes(cfg: Config, step: Step, commit: str, tag: str, done: dict) -
         raise SafetyStop(f"after {step.name}: HEAD moved from {commit} to {now} (a step made a commit); "
                          "nothing restored")
     ch = changes(cfg)
-    outside = [e for e in ch if e[0] not in " ?!" or not any(under(e[2], a) for a in cfg.allow)]
+    outside = outside_allowlist(cfg, ch)
     if outside:
         raise SafetyStop(f"after {step.name}: changes outside {list(cfg.allow)} or staged; nothing restored: "
                          + ", ".join(f"{e[0]}{e[1]} {e[2]}" for e in outside))
@@ -782,11 +797,15 @@ def run_step(cfg: Config, step: Step, logs: Path, tag: str, rec: dict) -> dict:
     return rec
 
 
+def write_json_atomic(path: Path, m: dict):
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(m, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def write_manifest(cfg: Config, m: dict):
     cfg.out.mkdir(parents=True, exist_ok=True)
-    tmp = cfg.out / "manifest.json.tmp"
-    tmp.write_text(json.dumps(m, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, cfg.out / "manifest.json")
+    write_json_atomic(cfg.out / "manifest.json", m)
 
 
 def environment() -> dict:
@@ -843,14 +862,15 @@ def stop_record(cfg: Config, m: dict, why: str, step: Optional[str], partial: Op
         if r.get("status") == "running":
             r["status"] = "interrupted"
     if refs is not None:                         # a full check, so a later resume knows what happened here
-        m["checks_at_stop"] = {"could_not_check": "the check was interrupted"}
+        repo = repository_checks(cfg, m["commit"])
+        m["checks_at_stop"] = {**repo, "could_not_check": "the check was interrupted"}
         write_manifest(cfg, m)                   # hashing ~/.aikinz takes a while: the stop is on record first
         try:
-            m["checks_at_stop"] = {"owner_data_unchanged": owner_fingerprint(cfg) == refs[0],
+            m["checks_at_stop"] = {**repo, "owner_data_unchanged": owner_fingerprint(cfg) == refs[0],
                                    "models_unchanged": models_fingerprint(cfg) == refs[1],
                                    "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == refs[2]}
         except Exception as e:
-            m["checks_at_stop"] = {"could_not_check": repr(e)}
+            m["checks_at_stop"] = {**repo, "could_not_check": repr(e)}
     try:
         left = [f"{e[0]}{e[1]} {e[2]}" for e in changes(cfg)]
     except Exception as e:                       # git itself failing is reported, not hidden
@@ -890,7 +910,7 @@ def earlier_safety_problems(m: dict) -> List[str]:
         for k, v in (s.get("checks_at_stop") or {}).items():
             if v is False:
                 out.append(f"stop {i}: {k} was false")
-            elif k == "could_not_check":
+            elif k.startswith("could_not_check"):
                 out.append(f"stop {i}: owner data could not be checked ({v})")
     for i, r in enumerate(m.get("earlier_results", []), 1):
         for k, v in (r.get("final_checks") or {}).items():
@@ -913,7 +933,40 @@ def free_tag(cfg: Config, name: str, attempt: int) -> tuple:
         attempt += 1
 
 
+def record_died_part(cfg: Config):
+    """The previous part of a resumed run ended without a stop record (killed, or the PC restarted): nothing
+    checked what its last step did. Before anything can refuse this resume (and before the owner cleans up),
+    compare the repository, owner data, models and ignored files with the last reference and write that
+    down as its stop. The tool cannot tell whether that step or the owner made a difference, so any
+    difference counts as an earlier safety problem."""
+    m = json.loads(cfg.resume.read_text(encoding="utf-8"))
+    if m.get("stopped") or m.get("verdict") or m.get("final_checks"):
+        return
+    last = (m.get("owner_data_at_resume") or [None])[-1]
+    o_ref = last["owner_data"] if last else m.get("owner_data_before")
+    mo_ref = last["models"] if last else m.get("models_before")
+    i_ref = (m.get("ignored_outside_screenshots_watched") or [{}])[-1].get("files")
+    m["stopped"] = "the previous part ended without a stop record (killed or the PC restarted)"
+    m["stop_kind"] = "died"
+    m["checks_at_stop"] = {**repository_checks(cfg, m["commit"]), "could_not_check": "the check was interrupted"}
+    write_json_atomic(cfg.resume, m)
+    try:
+        m["checks_at_stop"].update({"owner_data_unchanged": owner_fingerprint(cfg) == o_ref,
+                                    "models_unchanged": models_fingerprint(cfg) == mo_ref,
+                                    "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == i_ref})
+        del m["checks_at_stop"]["could_not_check"]
+    except Exception as e:
+        m["checks_at_stop"]["could_not_check"] = repr(e)
+    for r in m["steps"]:
+        if r.get("status") == "running":
+            r["status"] = "interrupted"
+    m["finished"] = now_utc()
+    write_json_atomic(cfg.resume, m)
+
+
 def run(cfg: Config) -> int:
+    if cfg.resume and cfg.resume.is_file():
+        record_died_part(cfg)
     problems = preconditions(cfg)
     if problems:
         for p in problems:
@@ -924,19 +977,6 @@ def run(cfg: Config) -> int:
         m = json.loads(cfg.resume.read_text(encoding="utf-8"))
         if m["commit"] != commit:
             raise Refused(f"the manifest is for {m['commit']}, HEAD is {commit}")
-        if not m.get("stopped") and not (m.get("verdict") or m.get("final_checks")):
-            # the previous part was killed (window closed, restart): nothing checked what its last step did.
-            # Compare with the last reference; the tool cannot tell whether that step or the owner made a
-            # difference, so any difference counts as an earlier safety problem.
-            last = (m.get("owner_data_at_resume") or [None])[-1]
-            o_ref = last["owner_data"] if last else m.get("owner_data_before")
-            mo_ref = last["models"] if last else m.get("models_before")
-            i_ref = (m.get("ignored_outside_screenshots_watched") or [{}])[-1].get("files")
-            m["stopped"] = "the previous part ended without a stop record (killed or the PC restarted)"
-            m["stop_kind"] = "died"
-            m["checks_at_stop"] = {"owner_data_unchanged": owner_fingerprint(cfg) == o_ref,
-                                   "models_unchanged": models_fingerprint(cfg) == mo_ref,
-                                   "ignored_outside_screenshots_unchanged": ignored_elsewhere(cfg) == i_ref}
         if m.get("stopped"):
             m.setdefault("earlier_stops", []).append({k: m.pop(k) for k in STOP_KEYS if k in m})
         if m.get("verdict") or m.get("final_checks"):
