@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | PROPOSED, planning only. Revision 2. No implementation, installs, model downloads or app changes are authorised by this document. |
+| Status | PROPOSED, planning only. Revision 3. No implementation, installs, model downloads or app changes are authorised by this document. |
 | Branch | `future/ave-plan`, made from `1b09627`. Separate from M8 (`m8/impl`), Phase 4 and `post-m8/plans`. |
-| Authors | The owner's independent reviewer (ChatGPT) wrote the first draft. Claude reviewed it against the code and wrote revision 1 (`2c87f32`, 2026-12-18). The reviewer reviewed revision 1 against the code ("direction approved conceptually; one more documentation-only revision before it is treated as agreed"). This is revision 2, answering every finding (§13). |
+| Authors | The owner's independent reviewer (ChatGPT) wrote the first draft. Claude reviewed it against the code and wrote revision 1 (`2c87f32`, 2026-12-18). The reviewer reviewed revision 1 against the code ("direction approved conceptually; one more documentation-only revision before it is treated as agreed"). Revision 2 (`251bb3c`) answered every finding (§13). The reviewer reviewed revision 2 ("architecture, stage order and technical direction approved conceptually; four final documentation corrections"). This is revision 3, making those four corrections (§14), for the owner's sign-off. |
 | Earlier record | Appendix B of `docs/PHASE4_PLAN.md` (rev 5, `9167e97`) records the four capabilities as a deferred direction. This plan does not change Phase 4 or that appendix. |
 | When work may start | Only after: M8 formally accepted; Phase 4 implemented and formally accepted; this plan independently reviewed and approved by the owner; each stage separately authorised. |
 
@@ -57,7 +57,7 @@ Changed or added:
 | R3 | Search as one stage | Split: dialogue and metadata search (no models) and visual search (models) | Dialogue search reuses existing transcripts and FTS5; visual search needs models and licences |
 | R4 | "Preview and rendering consistency" as a goal | A measured parity procedure and gates (§7), numbers set in AVE-0 | "Looks the same" must be testable |
 | R5 | "No DB schema change assumed" | Editing features need none (they live in the timeline document). Search needs stored indexes. No production migration of `studio.db` happens until the backup-before-migration mechanism (post-M8 plan D) is implemented, tested and formally accepted. AVE-0 also evaluates a separate, fully rebuildable index store (§4.5), which would need no `studio.db` migration at all. | Data safety |
-| R6 | "People appearing in footage" | Person detection kept; recognising a specific person (biometric) deferred, owner decision | Privacy |
+| R6 | "People appearing in footage" | Search for shots with a visible face (existing YuNet) in the first scope; broader person detection is a separate model-dependent capability with its own approval; recognising a specific person (biometric) deferred, owner decision | Accuracy and privacy |
 | R7 | Not mentioned | Accessibility for every new control | Same bar as M6-M8 |
 | R8 | Not mentioned | Speed ramps, motion tracking, masks, HDR grading, AI effects explicitly out of first scope (§10) | Visibly deferred, not dropped |
 | R9 | "GPU-accelerated processing" | Proposed direction: preview on the browser GPU (WebGL2); export on FFmpeg CPU filters first, NVENC and CUDA filters as a measured option. This direction is conditional on AVE-0 results, not a fixed technology decision; if AVE-0 fails its gates, the alternatives (WebGPU, server-side preview frames, or a reduced live preview with the Rendered preview as reference) are compared and decided there. | Evidence first |
@@ -65,7 +65,17 @@ Changed or added:
 
 ## 3. Principles
 
-The draft's §3 principles apply unchanged. In addition:
+### 3.1 Project constraints (apply to every AVE stage, AVE-0 to AVE-7)
+
+1. **Local processing, free only.** No paid AI APIs, subscriptions, credits, or cloud generation or editing services. Everything runs on the user's own PC.
+2. **Licences checked first.** Every library, model, weight file and asset is checked for commercial use and redistribution before it is adopted (§8). Freely downloadable does not mean it may be bundled. Nothing is installed or downloaded without separate owner approval.
+3. **Non-destructive editing.** Original source media are never modified. Effects, keyframes, colour and search results live in the project or a derived index, and can be removed.
+4. **Never force users to split or shrink their media.** Large and long files are handled inside Studio, with tiling, proxies, caching or background processing where needed, and with limits and resource use shown honestly.
+5. **Existing Studio stays intact.** Current Video Studio features and workflows (timeline, editing, audio, captions, export, history) keep working. Existing projects stay compatible. No accepted test, gate or criterion is weakened.
+6. **Sequencing.** No implementation, including AVE-0, before M8 and Phase 4 are formally accepted and the owner separately authorises AVE. Each stage is then authorised and accepted on its own.
+
+### 3.2 Design rules
+
 
 1. **One source of truth.** The validated timeline document. Compiler and preview both read it; neither invents values.
 2. **One definition per effect.** Each effect is a registry entry (§4.2). Python owns the registry; the browser reads its metadata from the API.
@@ -97,7 +107,11 @@ Migration and history:
 - Rendering or restoring a historical v1 revision gives the same output as today. AVE-1A decides whether that is done by the unchanged v1 path or by the in-memory migration, and must prove it with decoded-frame hashes identical to today's for every v1 fixture.
 - The existing `look` and `color` effects migrate with exact order and values preserved; tested per fixture.
 
-New properties: free rotation angle (in addition to 90-degree steps), anchor point, animatable crop, clip gain (volume automation). Limits (keys per property, effects per clip, document size; today 2 MB and 8 effects) are set in AVE-0 from measured sizes.
+New properties: free rotation angle (in addition to 90-degree steps), anchor point, animatable crop, clip gain (volume automation).
+
+Fixed output geometry: the sequence output size is fixed for the whole export. Animated scale, position, rotation, anchor and crop move and resize the content inside that fixed canvas; the width and height of the output stream never change from frame to frame, in preview or export. Content outside the canvas is cut off, and uncovered areas show the layers below or the background. Export builds every animated transform on a fixed-size canvas (for example a fixed-size pad or overlay), and this is checked by a test that reads every frame's size.
+
+Limits (keys per property, effects per clip, document size; today 2 MB and 8 effects) are set in AVE-0 from measured sizes.
 
 ### 4.2 Effect registry
 
@@ -155,9 +169,9 @@ Not every filter option can change while a filter runs. FFmpeg runtime commands 
 | lut3d | file, interpolation | no | LUT choice is static; intensity via a blend |
 | selectivecolor | none | no | static only, or piecewise segments |
 | overlay | x, y | yes | position animatable |
-| scale | w, h | yes | scale animatable (cost: re-init per change) |
+| scale | w, h | yes | the layer's size is animatable, then placed on the fixed output canvas, so the stream size never changes (cost: re-init per change) |
 | rotate | angle | expression in angle | free rotation animatable |
-| crop | w, h, x, y | expressions in x, y | x/y fine; changing w/h changes the frame size mid-stream, so animated crop is built as fixed-size crop + scale or as a mask, decided in AVE-0 |
+| crop | w, h, x, y | expressions in x, y | x/y fine; changing w/h would change the frame size mid-stream, so animated crop is built as fixed-size crop + scale or as a mask on the fixed canvas, decided in AVE-0 |
 | gblur | sigma, steps | no | via commands |
 | vignette | none | yes (`eval=frame`) | via expressions |
 | chromashift | shifts | no | via commands |
@@ -178,7 +192,9 @@ None is assumed to be the general answer. AVE-0 benchmarks, on 1080p and 4K, 10-
 - Dialogue: the existing transcripts in an SQLite FTS5 index with word timestamps, rebuilt when a transcript changes.
 - Visual: frames sampled per scene plus a fixed rate, turned into embeddings by one local image-text model for "find a car" and "find similar shots"; plain NumPy search, no vector database.
 - Text in video: OCR on the same frames (the PaddleOCR ONNX path designed for the image studio).
-- People: "a person is in the shot" from detection (YuNet faces, already present). Specific-person recognition is deferred (§5.2).
+- Faces: "shots with a visible face", from the existing YuNet face detector. This does not establish that a person is present: people seen from behind, far away, small or with the face hidden are not found, so results are labelled "visible face", not "person".
+- People (separate capability): detecting a person in the shot regardless of face visibility needs a separate person-detection model. It requires its own licence review, an accuracy evaluation on a labelled set, and the owner's approval before it is downloaded or used.
+- Specific-person recognition is deferred (§5.2).
 
 Storage, rebuildability and invalidation:
 
@@ -202,7 +218,7 @@ Acceptance: every effect passes its processing and end-to-end parity gates (§7)
 
 Stage A (no models): search by name, type, duration, date, resolution, tags; dialogue search with jump-to-moment, preview, add range to timeline, markers.
 
-Stage B (models, after licence checks and owner approval of each model): text-to-image, similar shots, on-screen text, shots with people. Results show media, time range, thumbnail and an honest confidence; nothing is applied automatically.
+Stage B (models, after licence checks and owner approval of each model): text-to-image, similar shots, on-screen text, shots with a visible face (YuNet). Broader person detection only as a separate capability, with its own licence review, accuracy evaluation and owner approval. Results show media, time range, thumbnail and an honest confidence; nothing is applied automatically.
 
 Specific-person recognition: not in the first scope (reviewer recommendation, owner decision AVE-D3). If ever added: opt-in per project, local only, deletable.
 
@@ -216,7 +232,7 @@ Editing: add/delete/move keys on the clip in the timeline, multi-select, copy/pa
 
 Accessibility: every key reachable and movable by keyboard (frame and value steps), values in number fields, announcements through the existing live region.
 
-Acceptance: interpolation passes independent golden values in both languages; the value applied at every frame is identical in preview and export; keys survive save, reload and revision restore; undo/redo covers every key operation.
+Acceptance: interpolation passes independent golden values in both languages; integer frame selection and discrete state (which key, segment, effect and order applies at frame f) are exactly equal in preview and export; continuous values applied at every frame agree within numeric tolerances set in AVE-0 per property (for example an absolute limit in the property's own units), never loosened afterwards without the owner's approval; keys survive save, reload and revision restore; undo/redo covers every key operation.
 
 ### 5.4 Colour wheels and auto adjust
 
@@ -250,7 +266,12 @@ Acceptance: each control passes its parity gates; auto adjust is deterministic a
 
 Two levels, both required:
 
-1. **Processing parity**: identical decoded input frames. Source frames are decoded once by FFmpeg to lossless RGB (16-bit), uploaded as textures to the compositor in a test harness, and fed to the FFmpeg graph as image input. This isolates the effect, colour and composition maths.
+1. **Processing parity**: identical decoded input frames. This isolates the effect, colour and composition maths, and must not measure browser image or video decoding or any implicit colour conversion.
+   - Input: each source frame is decoded once by FFmpeg to `rgb48le` (16-bit per channel, R, G, B order, little-endian), with the input matrix and range set explicitly, and saved as raw bytes with its SHA-256.
+   - FFmpeg side: the same raw file is read back with `-f rawvideo -pixel_format rgb48le` and an explicit size and rate, so FFmpeg decodes nothing a second time.
+   - Browser side: the raw bytes are fetched as an `ArrayBuffer`, viewed as a `Uint16Array`, and uploaded with `texImage2D` as `RGBA16UI`/`RGB16UI` (or as `RGBA32F` after an explicit division by 65535 in JavaScript, whichever AVE-0 proves exact), with `UNPACK_COLORSPACE_CONVERSION_WEBGL` set to `NONE`, premultiply and flip off, and `UNPACK_ALIGNMENT` set to match. No `<img>`, `<video>`, `ImageBitmap` or PNG decode is on this path. Normalisation (value / 65535) is defined once and tested.
+   - Round-trip test: before any parity comparison, each uploaded texture is read straight back (`readPixels` from a framebuffer holding it) and must equal the source array exactly, value for value. If it doesn't, processing parity is not run.
+   - Browser video-texture colour conversion is tested only in end-to-end parity (level 2) and in its own AVE-0 measurement (§4.3), never inside processing parity.
 2. **End-to-end parity**: the browser decodes the video itself and FFmpeg decodes it for export, so decoder and colour-conversion differences are included.
 
 Procedure:
@@ -292,7 +313,8 @@ Expected values are derived independently of both implementations (by hand from 
 | WebGL2 shaders | Preview | Our own code | |
 | CLIP-family image-text model | Visual search | Varies by weights | Each weight file checked individually. |
 | PaddleOCR det/rec ONNX | Text in video | Apache-2.0 | Already designed for the image studio. |
-| YuNet | Person presence | Already in Model Center | |
+| YuNet | Shots with a visible face | Already in Model Center | Face detection only; not person detection. |
+| Person-detection model | Person in shot, face visible or not | To verify | Separate capability: own licence review, accuracy evaluation and owner approval. |
 | Face recognition model | Specific person | To verify | Deferred (AVE-D3). |
 | Ultralytics YOLO | Object detection | AGPL-3.0 | Excluded under our current licence-risk policy: AGPL obligations for a distributed desktop app are not ones we want to take on. Whether they would extend to the whole app depends on how it is combined, which we are not relying on either way. |
 | LUT files | Colour | User's own files | No bundled third-party LUTs unless CC0. |
@@ -302,16 +324,31 @@ No download or install happens without a separate approval.
 
 ## 9. Risks
 
-The draft's ten risks stand. Added:
+Each risk needs a mitigation recorded before implementation is approved.
 
-1. Browser GPU changes outside our control (Edge 158 to 159 already slowed M8 scrolling). Own budgets on the current Edge; Rendered preview as exact reference.
-2. Colour matrix and range differences between Edge's video textures and FFmpeg, including untagged files.
-3. Decoder limits at overlaps and transitions (several simultaneous videos).
-4. Filter options that can't be changed at runtime (§4.4).
-5. Document size with dense keys: values stored only at keys.
-6. History integrity: stored v1 revisions never rewritten.
-7. Search index growth and staleness: rebuildable store, explicit invalidation.
-8. Scope growth: 24 first, growth by approved batches.
+General risks (from the first draft):
+
+1. GPU memory limits when several effects are stacked.
+2. Differences between preview and final export.
+3. Performance on long timelines.
+4. Compatibility with existing timeline and project structures.
+5. Keyframe precision and interpolation accuracy.
+6. Search accuracy and false detections.
+7. Large model dependencies for local content analysis.
+8. Third-party licence restrictions.
+9. Cache and index storage growth.
+10. Windows GPU and driver compatibility.
+
+Specific risks found in review:
+
+11. Browser GPU changes outside our control (Edge 158 to 159 already slowed M8 scrolling). Own budgets on the current Edge; Rendered preview as exact reference.
+12. Colour matrix and range differences between Edge's video textures and FFmpeg, including untagged files.
+13. Decoder limits at overlaps and transitions (several simultaneous videos).
+14. Filter options that can't be changed at runtime (§4.4).
+15. Document size with dense keys: values stored only at keys.
+16. History integrity: stored v1 revisions never rewritten.
+17. Search index growth and staleness: rebuildable store, explicit invalidation.
+18. Scope growth: 24 first, growth by approved batches.
 
 ## 10. Out of the first scope (recorded so they are not lost)
 
@@ -323,7 +360,7 @@ Speed curves and time remapping; motion tracking; masks and rotoscoping; HDR gra
 |---|---|---|
 | AVE-D1 | Stage order of §6 (foundation with keyframe engine, then colour, keyframe UI, effects, search) | Yes, with AVE-1 split into 1A/1B/1C (done in this revision) |
 | AVE-D2 | AVE-5A may be scheduled independently and earlier | Yes, once AVE is authorised and its storage dependency is met |
-| AVE-D3 | Specific-person face recognition in first scope | No: keep person detection, defer recognition |
+| AVE-D3 | Specific-person face recognition in first scope | No: defer recognition (visible-face search with YuNet stays; broader person detection is a separate, separately approved capability) |
 | AVE-D4 | First effects catalogue size | 24 fully tested; about 40 as the longer-term target |
 | AVE-D5 | Independent review of this revision before it is treated as agreed | Required |
 
@@ -344,7 +381,7 @@ Planning only. The immediate order is unchanged: finish and accept M8 (closeout 
 | 2. Preserve v1 revisions | §4.1, §7.5 | Stored revisions never rewritten; in-memory migration; new saves v2; identical decoded-frame hashes |
 | 2. Exact look/colour order and values | §4.1 | Required and tested per fixture |
 | 2. Continuous vs discrete policy | §4.1 | Continuous only animatable; discrete list static; stepped animation out of scope |
-| 3. Registry security | §3.4, §4.2 | API returns shader identifiers only; static reviewed shaders; typed builders |
+| 3. Registry security | §3.2 rule 4, §4.2 | API returns shader identifiers only; static reviewed shaders; typed builders |
 | 3. Filters not in `ALLOWED_FILTERS` | §1, §4.2 | Stated; each filter added individually in a reviewed change |
 | 4. Multi-source compositor | §1, §4.3, §6 AVE-1B | Quick preview's single-picture model described; compositor requirements listed; explicit AVE-1B deliverable |
 | 4. Source colour handling | §4.3 | Matrix, primaries, transfer, range, untagged default, Edge texture conversion measured |
@@ -365,3 +402,15 @@ Planning only. The immediate order is unchanged: finish and accept M8 (closeout 
 | 9. 24 first, 40 longer term | §5.1, §11 | Changed |
 | 9. AGPL wording | §8 | Reworded: excluded under our licence-risk policy, no claim about automatic effect |
 | 10. Documentation only | whole document | No code, tests, dependencies or other files changed |
+
+## 14. Revision 3: final review corrections
+
+| Reviewer finding | Where | Change |
+|---|---|---|
+| 1. Make the constraints self-contained | §3.1 | Local and free only; licence checks; non-destructive, originals preserved; never force splitting or shrinking; tiling, proxies, caching; existing Studio intact; no implementation before M8 and Phase 4 acceptance and separate AVE authorisation. Stated to apply to every stage. The reference to the earlier draft is removed. |
+| 2. YuNet terminology | §2 R6, §4.5, §5.2, §8, §11 D3 | YuNet described as "shots with a visible face", not person presence. Broader person detection listed as a separate model-dependent capability needing its own licence review, accuracy evaluation and owner approval. D3's recommendation unchanged. |
+| 3. Lossless processing-parity input | §7.1 | `rgb48le` raw frames with explicit format, channel order and normalisation; raw typed-array upload with colour conversion off; exact upload round-trip test before any comparison; browser video-texture conversion tested only in end-to-end parity. |
+| 4. Fixed geometry | §4.1, §4.4 | Output size fixed for the whole export; animated transforms move content inside the canvas; per-frame size test. |
+| 4. Numeric tolerances | §5.3 | Exact equality only for integer frame selection and discrete state; continuous values within tolerances set in AVE-0 per property. |
+| 1. (same reason) Risks self-contained | §9 | The first draft's ten risks are now listed in the plan itself, instead of "the draft's ten risks stand". No risk added or removed. |
+| Documentation only | whole document | Only this file changed. No code, tests, dependencies, M8, Phase 4 or other branches. |
