@@ -1,0 +1,122 @@
+AI GENERATOR UI/UX DESIGN SPECIFICATION - REVISION 6 CHANGE LOG
+Date: 2026-12-19
+Status: proposed design, for independent review. Not approved and not ready for implementation.
+
+Revision 6 is a focused correction of Revision 5 after its independent page-by-page review.
+Page numbers are PDF pages of Revision 6 (49 pages) unless marked Rev 5 (40 pages).
+
+
+1. HOW EACH REVIEW FINDING WAS ADDRESSED
+
+FINDING 1 (HIGH)  Ambiguous "Open" action for video results
+  Reported at: Rev 5 p15 Figure 6; section 4.5; p35 section 5.4; p36 Figure 20.
+  Rule now: no button says only "Open". A picture uses "Open in Image Studio". A video uses "Add to timeline". A video has no Open button, and there is no "Open in Video Studio". Play plays the clip on its card and opens no page.
+  Where:
+    p15  Figure 6      Picture cards say "Open in Image Studio". Video cards say "Add to timeline". Caption updated.
+    p15  Section 4.5   New table of actions for pictures and videos, and the rule above.
+    p36  Section 5.4   "Completed" is split into "Completed picture" and "Completed video".
+    p37  Figure 20     The same two states are drawn: Open in Image Studio and Add to timeline; Add to timeline and Close.
+    p4   Section A.1   Says that a picture opens in Image Studio, and that pictures and videos go to the timeline.
+    p5   Section A.2   "Open in Image Studio (pictures only)".
+    p7   Section 2.1   Step 5 names the action for a picture and for a video.
+    p39  Section 7.1   "Use" row says "Open a picture in Image Studio".
+    p48  Section 9     New checklist row "Result actions".
+
+FINDING 2 (MEDIUM)  Loading and empty screens were only in words
+  Reported at: Rev 5 p38 section 8.3.
+  Both states are now drawn for each of the seven main pages, at 1440 x 900, in the owner's view.
+  Where:
+    p41  Figure 21, 21A   Generator: loading, empty
+    p42  Figure 22, 22A   Processing Queue: loading, empty
+    p43  Figure 23, 23A   History: loading, empty
+    p44  Figure 24, 24A   Image Studio: loading, empty
+    p45  Figure 25, 25A   Motion Effects: loading, empty
+    p46  Figure 26, 26A   AI Model Center: loading, no generation model installed
+    p47  Figure 27, 27A   Users & Permissions: loading, only the owner
+    p40  Section 8.3      Table of both states for each page, rules for placeholders, and the list below.
+    p48  Section 9        New checklist row "Loading and empty states".
+  Still only in words. These have NOT been drawn and have NOT been visually reviewed:
+    - Image to image, Text to video and Image to video while loading or empty.
+    - A filter, or the Finished tab, with nothing to show.
+    - A page that fails to load.
+    - Loading and empty screens for roles other than the owner.
+    - Loading and empty screens at 1280 x 900.
+    - Every layout below 1100 px.
+
+FINDING 3 (MEDIUM)  Unclear consequences of removing a model
+  Reported at: Rev 5 p26 Figure 13; p31 section 5.2.
+  Behaviour now:
+    - A running job uses the model: Remove is refused. The job continues and nothing is deleted.
+    - A waiting job needs the model: it stays in the queue and can be cancelled. The model is checked when its turn comes. If the model is not installed then, the job fails with the reason "model not installed" and saves nothing.
+    - The model is installed again first: the waiting job runs normally.
+    - A waiting job uses another model: no change.
+    - A new request for the model: refused before a job is created, and not counted.
+    - Finished results: kept, with their label and History entry.
+    - No automatic retry and no other model used instead.
+  Where:
+    p26  Figure 13     The dialog says "2 waiting jobs need this model. They will fail unless you install it again first." "May be affected" is gone.
+    p26  Section 4.12  What the Remove dialog must show.
+    p31  Section 5.2   Exact message rows, the table "What happens to jobs when a model is removed", and the basis for it.
+    p32  Figure 18     New panel "Remove refused: model in use". The Removed panel names the waiting jobs.
+    p36  Section 5.4   New row "Model not installed at its turn".
+    p37  Figure 20     The same state is drawn.
+    p22  Section 4.9   "Actions" row says when removal is refused.
+    p48  Section 9     New checklist row "Model removal".
+  PLEASE REVIEW: plan revision 12 does not describe this case directly. The behaviour combines rules it already has: the model check before each job (4.4), no automatic retry or switch (4.5), and every accepted request counts (5.4). The refusal while a model is in use follows what the app already does when it replaces a model. No queue feature is added. G1 should confirm this reading (p31 and section 9.2, p49).
+
+FINDING 4 (LOW)  Wording of request limits
+  Reported at: Rev 5 p8 section 2.4; p23 Figure 11; p33 Figure 19.
+  Where:
+    p8   Section 2.4   "4 requests per minute and 100 per day", "10 requests per minute and 500 per day", "6 Motion Effects requests per minute, for every role".
+    p23  Figure 11     "10 requests per minute - 500 per day", "4 requests per minute - 100 per day", "6 requests per minute, every role" beside Motion Effects. A dot is used as the separator in the figure.
+    p34  Figure 19     "You have reached your limit of 4 requests per minute" and "... of 6 Motion Effects requests per minute".
+  The limits themselves are unchanged and still provisional.
+
+
+2. OTHER CHANGES, NOT ASKED FOR IN THE REVIEW
+
+  - Revision number on the cover (p1), document control (p2), section 1.3 (p6), final status (p49), every page header and the DOCX title.
+  - Document map (p2) and list of figures (p3) updated for 49 pages and the new figures.
+  - p32 Figure 18: a "Checking files" panel was added beside "Download running", so that the figure has ten panels in five full rows. It shows the file check already required in section 5.2.
+  - p15 Figure 6 is printed slightly smaller, so that its tables stay on the same page.
+  - p49 Section 9.1: figure numbers added to the "Plan 4.5" row.
+  - p49 Section 9.2: the model-removal reading is listed as not settled.
+  - p49 Section 9.3: "verify the ZIP" removed, because no ZIP is delivered.
+
+
+3. FIGURES
+
+  Changed:    6 (p15), 11 (p23), 13 (p26), 18 (p32), 19 (p34), 20 (p37).
+  New:        21 to 27A, fourteen figures (p41 to p47).
+  Unchanged:  the cover picture and the other 26 figures. Their image data is identical to Revision 5.
+  Total:      46 figures and the cover picture.
+  Figures 1 to 17A are on the same page numbers as in Revision 5. Later figures moved.
+
+
+4. NOT CHANGED
+
+  - Revision 5, which stays as the historical review baseline.
+  - Phase 4 plan revision 12.
+  - Owner decisions P4-Q15 to P4-Q19, the local and free direction, licensing rules, roles, content filter, security boundaries, queue limits and request limits.
+  - Application code, tests and screenshot baselines. Nothing was installed, downloaded or run for Phase 4.
+
+
+5. CHECKS MADE ON THE FINAL FILES
+
+  - The PDF opens and has 49 pages. Page footers run from 1 to 49 in order.
+  - The DOCX opens in LibreOffice, and its package test passed.
+  - All pages were looked at for clipping, missing characters, alignment, spacing and consistency. Changed and new figures were also looked at one by one.
+  - Automatic layout checks on all 47 pictures found no text outside its box and no uncentred button label. The smallest interface text is 12 px.
+  - Contrast was calculated for 3,173 pieces of interface text. All text on working controls is at least 4.5 to 1. 37 labels on switched-off controls are lower, down to 2.13 to 1. Accessibility rules exempt switched-off controls. Most of them are in the new loading and empty screens. Text placed directly over a picture was judged by eye.
+  - All 1,173 text paragraphs of the DOCX are in the PDF, and all 47 pictures are pixel-identical in both.
+  - Every figure and section reference points to an existing figure or section.
+
+
+6. NOT RESOLVED OR NOT CHECKED
+
+  - The DOCX was not opened in Microsoft Word, which is not installed on the computer used. Page breaks may differ slightly there. The PDF is the reference for layout.
+  - The undrawn states listed under finding 2.
+  - The model-removal reading under finding 3 needs confirmation in G1.
+  - "Source outside accepted limits" (Figure 19) still shows a placeholder, because no model limit has been measured or approved.
+  - Some pages have free space below the text. The largest areas are p29 (about 37%), p33 (about 35%) and p34 (about 33%).
+  - Still open, and not decided here: D7 network isolation, G0 measurements, final request limits and the detailed content-policy categories.
