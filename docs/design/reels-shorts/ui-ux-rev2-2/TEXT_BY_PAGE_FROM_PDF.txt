@@ -1,0 +1,1760 @@
+REELS & SHORTS EDITOR UI/UX DESIGN SPECIFICATION, REVISION 2.2
+Status: Proposed, not approved. Text copy: text of every page, taken automatically from the PDF.
+
+===== PAGE 1 OF 79 (pages/page-01.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                                  UI/UX REVISION 2.2
+
+AI KINZ STUDIO
+
+Reels & Shorts Editor
+
+UI/UX Design Specification · Revision 2.2
+
+How the Reels & Shorts Editor looks and behaves, from its first stage to its last. Every screen is drawn in the visual style of the approved
+AI Generator design. Revision 2.2 includes the corrections from the independent review of Revision 2.1.
+
+Illustration. Nothing in this document is a screenshot of a finished feature.
+
+   STATUS: PROPOSED, NOT APPROVED This is a design document only. It does not authorise code, R1.0a, R1.0b, R1, detailed R1 planning, installs,
+   downloads, or changes to any accepted decision.
+
+Item                             Value
+Revision and date                2.2, 19 December 2026
+Architecture baseline            Reels R0 assessment, revision 5, commit 45e96fe. R0 is authoritative if this document differs.
+Application reference            Branch m8/impl. The M8 milestone is not yet accepted as a whole.
+Visual reference                 AI Generator UI/UX Design Specification, Revision 6
+Next step                        Independent review, then the owner’s decision
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                             Page 1 of 79
+
+===== PAGE 2 OF 79 (pages/page-02.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                         UI/UX REVISION 2.2
+
+Document map                          Content                                                                           Page
+                                      What this document is, and what it does not allow.                                3
+ Part                                 Seven principles and five flows.                                                  4
+ 1. Status and scope                  Colours, type, sizes and controls.                                                6
+ 2. Principles and user flows         Figures 1 to 59, from R1 to R8.                                                   8
+ 3. Design system                     Where each state is drawn, and the rules for messages.                            68
+ 4. Screens by stage                  Figures 60 to 64, keyboard and contrast.                                          69
+ 5. States                            Every figure with its stage, R0 section and page.                                 75
+ 6. Small windows and accessibility   Q1 to Q7, as agreed by the owner, and Q8, as asked by the owner.                  77
+ 7. Traceability                      Cases that are described only, or left for later.                                 78
+ 8. Owner decisions                   Changes from Revision 1, checks made and known limits.                            79
+ 9. What is not drawn
+ 10. Revision history and checks
+
+Reading guide
+
+• Each screen has one page: a figure, then its stage, purpose, visible controls, selected item, properties and result.
+• The label after a figure title, such as R4, is the first stage in which that screen may exist.
+• Stage names such as R4 are for planning. They never appear in the interface.
+• Interface sizes are in CSS pixels (px).
+
+Stage  Name                             Figures   Starts on page
+
+R1     Social canvas                    1 to 26   8
+
+R2     Caption designer                 27 to 32  35
+
+R3     Multitrack timeline              33 to 34  41
+
+R4     Graphics and templates           35 to 44  43
+
+R5     Audio                            45 to 49  53
+
+R6     Effects and transitions          50 to 53  58
+
+R7     Export and polish                54 to 56  62
+
+R8     Video Studio integration         57 to 59  65
+
+All    Small windows and accessibility  60 to 64  69
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                    Page 2 of 79
+
+===== PAGE 3 OF 79 (pages/page-03.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                               UI/UX REVISION 2.2
+
+1. Status and scope
+
+This document proposes the interface of the Reels & Shorts Editor. The accepted R0 assessment decides the architecture, the stages
+and their limits. This design fills in how those decisions look to the user.
+
+1.1 What is in scope
+
+ • The start page, the New Reel dialog, the workspace, and every tool from R1 to R8.
+ • Loading, empty, working, finished, failed, recovery and conflict states.
+ • Layouts for 1440, 1280 and 1024 px wide windows, and keyboard use.
+
+1.2 What this document does not authorise
+
+ • Code, implementation, installs or downloads.
+ • R1.0a, R1.0b, R1 or detailed R1 planning.
+ • Changes to R0, to other plans, branches, tests or accepted milestones.
+ • Commits, pushes or merges on GitHub.
+
+1.3 Fixed rules from R0
+
+Rule                                  Effect on the design                                                    R0
+One shared engine and sequence        A reel is a normal sequence. There is no separate reel file and no      §4.1 (E2, E10), §5.1
+                                      conversion.
+Two separate editors until R8         No editor switch is drawn before Figure 57.                             §6.3
+Fixed animation list                  Only named presets with length, movement and amount. No keyframes or    §5.6
+                                      curves.
+Honest preview                        Preview differences names everything that is approximate or not shown.  §5.2.1
+Honest word times                     Estimated times are always labelled.                                    §4.1 (E6)
+Safe zones are guides                 They carry a source, a date and a status, and are never exported.       §5.8
+Stickers without Twemoji              Only built-in stickers and pictures that the user imports.              §4.2 (P4), §5.7
+Credit is never burned in by itself   A credit line and credits.txt are given. A credits card is optional.    §4.2 (E14), §5.7
+Music from the user                   No music or sound library is offered.                                   §4.1 (E8)
+
+1.4 Examples used in the pictures
+
+People, projects, file names, sizes and times are invented. Platform A and Platform B in the safe zones, their margins and their sources
+are placeholders, not real platform values. The names in Made for (Figures 5, 5A and 41) are real services. They only describe where the
+user plans to post. AI Kinz Studio is not connected to these services, and no logo is used. The presenter was made with an AI image tool
+and is not a real person. The other scenes and the stickers were drawn for AI Kinz Studio.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                          Page 3 of 79
+
+===== PAGE 4 OF 79 (pages/page-04.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                          UI/UX REVISION 2.2
+
+2. Principles and user flows
+
+2.1 Principles                        What it means on the screen
+                                      A tool that is not delivered is hidden. It is not shown as “coming soon”.
+ Principle                            The upright preview has the most room. Tools are on the left, and properties are on the right.
+ Show only what works                 Files and wide sequences are never changed. “Duplicate as” always makes a copy.
+ The picture comes first              Approximate preview, estimated timing and example values are labelled in words.
+ The original is safe                 Every empty or failed state has an action that works, or an instruction.
+ Be honest                            Import, transcription and export run while editing continues.
+ Say what to do next                  The editor never asks users to split, trim or shrink their own media so that it can be used.
+ Do not make the user wait
+ Fit the files as they are
+
+2.2 Flow A: make a new reel
+
+Step  User                                                                                               Figure
+1     Opens Reels & Shorts and selects New Reel.                                                         1, 2
+                                                                                                         5, 5A
+2     Chooses where the video will be posted, and the shape is chosen too. Or chooses a shape directly.  7, 8
+                                                                                                         6, 16
+3     Imports videos, pictures or music.                                                                 9 to 12
+                                                                                                         14, 17
+4     Places, trims and splits clips on the timeline.                                                    18 to 20
+
+5     Reframes by hand or with Auto reframe.
+
+6     Checks safe zones and Preview differences.
+
+7     Exports and downloads the video.
+
+2.3 Flow B: use a wide sequence
+
+Step  User                                                                                               Figure
+1     Opens a 16:9 sequence from the start page.                                                         1
+                                                                                                         21
+2     Chooses Continue in 16:9, or Duplicate as 9:16.                                                    9 to 12
+                                                                                                         18 to 20
+3     Reframes the clips in the new copy.
+
+4     Exports the copy. The wide original is unchanged.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                     Page 4 of 79
+
+===== PAGE 5 OF 79 (pages/page-05.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                          UI/UX REVISION 2.2
+
+2.4 Flow C: make captions                                            Figure
+                                                                     30
+Step  User                                                           27, 29
+1     Transcribes the speech, or writes captions by hand.            28
+2     Chooses a style and an animation.                              32
+3     Checks every caption marked Estimated timing.
+4     Exports with captions burned in or as a subtitle file.         Figure
+                                                                     39, 41
+2.5 Flow D: start from a template                                    39
+                                                                     35 to 37, 40
+Step  User                                                           42
+1     Chooses a template in New Reel, or opens Templates in a reel.
+                                                                     Figure
+2     Looks at the preview, then applies it.                         57
+                                                                     57
+3     Changes the text, stickers and clips.                          58
+                                                                     58
+4     Adds the brand kit.
+
+2.6 Flow E: continue in the other editor (R8)
+
+Step  User
+1     Selects Video Studio in the top bar.
+
+2     Waits until the last change is saved.
+
+3     Continues with the same sequence at the same time.
+
+4     Selects Reels & Shorts to return.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                 Page 5 of 79
+
+===== PAGE 6 OF 79 (pages/page-06.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                            UI/UX REVISION 2.2
+
+3. Design system
+
+3.1 Colours                      Colour  Value    Use
+                                         #151A28  Page background
+ Name                                    #1D2435  Panels, cards and dialogs
+ Page                                    #252D42  Fields and normal buttons
+ Panel                                   #313A52  Borders and dividers
+ Raised                                  #E8EBF4  Main text. 13.0:1 on Panel
+ Line                                    #9DA8BB  Help text. 6.5:1 on Panel, 5.7:1 on Raised
+ Text                                    #927CFF  Main button, selection and sliders. Dark text on it
+ Quiet text                              #42C8A9  Saved, done, switched on
+ Main action                             #62B8F4  Work in progress
+ Good                                    #E9B75D  Estimated, approximate, waiting
+ Information                             #E67785  Failed, delete
+ Attention                               #F6D795  Ring around the focused control
+ Problem
+ Keyboard focus
+
+3.2 Type
+
+Inter is used everywhere in the interface, for headings and for body text. Nothing is smaller than 12 px.
+
+Use                                               Size                                                     Weight
+Page title                                        23 px                                                    700
+Panel and dialog title                            15.5 to 18 px                                            650
+Body, buttons and fields                          13 to 14 px                                              400 to 600
+Help text, lane names and clip names              12 to 12.5 px                                            400 to 600
+Text inside the video                             Set by the user, in video pixels                         Set by the user
+
+3.3 Sizes of the workspace
+
+Part                             At 1440 px                                  At 1280 px                    At 1024 px
+Main menu                        64 px, icons with names on hover            64 px                         64 px
+Top bar                          54 px high                                  54 px                         54 px
+Tool rail                        72 px                                       72 px                         72 px
+Tool panel                       296 px                                      280 px                        Drawer, 296 px
+Properties                       336 px                                      320 px                        320 px
+Preview                          672 px                                      544 px                        568 px
+Timeline                         238 px in R1 and R2, 274 to 280 px from R3  238 px                        238 px
+
+The limits for later work are: tool panel 280 to 320 px, properties 320 to 360 px, timeline 220 to 280 px. If there are more lanes than fit,
+the lanes scroll and the ruler stays in place.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 6 of 79
+
+===== PAGE 7 OF 79 (pages/page-07.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                               UI/UX REVISION 2.2
+
+3.4 Controls                     Size                                       Rule
+                                 36 px high, 44 px on an empty page         One per view. It names the action, such as Start export.
+ Control                         31 px high                                 Inside panels.
+ Main button                     34 to 40 px high                           The label is above the field. The unit is inside it.
+ Small button                    65 × 56 px                                 Icon and name. The open tool has a purple edge.
+ Text field and list             38 × 22 px                                 For settings that work at once.
+ Tool                            16 px handle                               Always has its value beside it.
+ Switch                          23 px high                                 Always an icon and words, except on short technical labels
+ Slider                                                                     such as Approximate.
+ Status label                    8 px controls, 12 px cards, 14 px dialogs  Same as the AI Generator design.
+                                 4, 8, 12, 16 and 24 px                     Panels have 14 px inside.
+ Corner radius
+ Space
+
+3.5 Timeline colours                  Colour                                Shows
+                                      Picture strip                         Small pictures from the clip, with the file name
+ Lane                                 Amber                                 The words of the caption
+ Video                                Purple                                The words of the text
+ Captions                             Green                                 The name of the sticker, shape or logo
+ Text                                 Rose                                  Sound wave and file name
+ Graphics                             Blue                                  Sound wave and file name
+ Voiceover
+ Clip sound, Sounds and Music
+
+3.6 Words
+
+ • Use short, everyday words. Use the same word for the same thing on every screen.
+ • Do not show stage names, version codes or internal names. The preset that is stored as tiktok_bold is shown as Bold.
+ • A message says what happened, what is safe, and what to do.
+ • A delete button names what it deletes or asks first.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                          Page 7 of 79
+
+===== PAGE 8 OF 79 (pages/page-08.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+4. Screens by stage
+
+A stage may show only the screens, tools and lanes that it delivers. Figures 22, 23, 25 and 26 start in R1 and stay the same in later
+stages.
+
+4.1 R1: Social canvas
+
+A vertical reel can be created, reframed, saved and exported. Media is the only tool.
+
+Screen 1. Start page
+
+Figure 1. Start page | R1             Specification
+                                      R1. R0 §10.2, §12 items 1 and 2
+ Item                                 Find a reel, start a new one, or open a sequence that was made in Video Studio.
+ Stage and R0 source                  New Reel; project filter; sort order; a More menu on every reel; Open on each Video Studio sequence.
+ Purpose                              Nothing is selected. Reels have upright 9:16 thumbnails with their length.
+ Visible controls                     Opening a reel goes to the workspace. This page has no Save, Undo or Export, because no reel is open.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 8 of 79
+
+===== PAGE 9 OF 79 (pages/page-09.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                  UI/UX REVISION 2.2
+
+Screen 2. Start page: first use
+
+Figure 2. Start page: first use | R1  Specification
+                                      R1. R0 §10.2, §12 item 1
+ Item                                 Explain the first step when there are no reels.
+ Stage and R0 source                  New Reel, once.
+ Purpose                              Nothing to select.
+ Visible controls                     New Reel opens the dialog in Figure 5. No second button competes with it.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                             Page 9 of 79
+
+===== PAGE 10 OF 79 (pages/page-10.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                 UI/UX REVISION 2.2
+
+Screen 3. Start page: loading
+
+Figure 3. Start page: loading | R1    Specification
+                                      R1. R0 §10.2
+ Item                                 Show that reels are on their way.
+ Stage and R0 source                  New Reel stays available.
+ Purpose                              Grey shapes hold the places of the reels.
+ Visible controls                     The shapes are replaced by the reels, and nothing jumps.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                            Page 10 of 79
+
+===== PAGE 11 OF 79 (pages/page-11.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                         UI/UX REVISION 2.2
+
+Screen 4. Start page: could not load
+
+Figure 4. Start page: could not load | R1
+
+Item                                       Specification
+Stage and R0 source                        R1. R0 §10.2
+Purpose                                    Say what happened and what to do.
+Visible controls                           Try again.
+Selected item and properties               New Reel is hidden, because it cannot work without the local server.
+Behaviour and result                       Try again loads the page again. The message says the reels are still saved.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                    Page 11 of 79
+
+===== PAGE 12 OF 79 (pages/page-12.png) =====
+AI KINZ STUDIO / REELS & SHORTS          UI/UX REVISION 2.2
+
+Screen 5. New Reel, with More open
+
+Figure 5. New Reel, with More open | R1
+
+Item                                     Specification
+Stage and R0 source
+Purpose                                  R1. R0 §5.4, §10.2, §12 item 1
+Visible controls
+Selected item and properties             Create a reel in the right shape, without knowing the sizes.
+
+Behaviour and result                     Name; Project; Made for; four shapes; More; Cancel; Create reel.
+
+                                         The user has chosen TikTok video, so 9:16 Vertical, 1080 × 1920, is selected. The dialog first opens with
+                                         My own choice, 9:16 and 30 frames per second. 24, 25 and 29.97 are inside More.
+
+                                         Made for chooses the shape (Figure 5A). Create reel opens an empty workspace (Figure 7). The frame
+                                         rate cannot be changed later, and the dialog says so.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY     Page 12 of 79
+
+===== PAGE 13 OF 79 (pages/page-13.png) =====
+AI KINZ STUDIO / REELS & SHORTS              UI/UX REVISION 2.2
+
+Screen 5A. New Reel: the Made for list
+
+Figure 5A. New Reel: the Made for list | R1
+
+Item                                         Specification
+Stage and R0 source
+Purpose                                      R1. R0 §10.2, §12 item 1
+Visible controls
+Selected item and properties                 Let the user choose where the video will be posted, instead of a size.
+
+Behaviour and result                         Made for list with eight kinds of post and My own choice; four shapes; Cancel; Create reel.
+
+                                             1: the list is open. 2: Instagram post has chosen 4:5 Portrait. 3: the user chose 1:1, so Made for changed
+                                             to My own choice.
+
+                                             A choice in the list selects one of the same four shapes at once. It does not change the frame rate or the
+                                             safe zones, and it does not post anything. Only the shape is saved with the reel. The platform shapes
+                                             are provisional suggestions and have not been checked against official platform guidance (section 8.1).
+                                             Project and More are left out of this picture to save space.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY         Page 13 of 79
+
+===== PAGE 14 OF 79 (pages/page-14.png) =====
+AI KINZ STUDIO / REELS & SHORTS              UI/UX REVISION 2.2
+
+Screen 6. Main workspace at 1440 × 900
+
+Figure 6. Main workspace at 1440 × 900 | R1
+
+Item                                  Specification
+Stage and R0 source
+Purpose                               R1. R0 §10.2, §12 items 4, 5 and 8
+Visible controls
+Selected item and properties          Edit a reel: place, trim, split and reframe clips.
+
+Behaviour and result                  Media tool with Import; shape picker; safe zones; playback; timeline tools; Save and Export.
+
+                                      intro-talk.mp4 is selected in the timeline, in Media and in the properties: Fit or Fill, Scale, Position, Auto
+                                      reframe, Crop, Speed and Volume.
+
+                                      Media is the only tool in R1. Lanes are Video, Captions, Clip sound and Music. Preview differences
+                                      appears beside Safe zones only when there is something to report (Figure 17).
+
+PROPOSED, NOT APPROVED · DESIGN ONLY         Page 14 of 79
+
+===== PAGE 15 OF 79 (pages/page-15.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                  UI/UX REVISION 2.2
+
+Screen 7. New, empty reel
+
+Figure 7. New, empty reel | R1        Specification
+                                      R1. R0 §10.2, §12 item 4
+ Item                                 Lead the user to the first import.
+ Stage and R0 source                  Choose files, or drop files on the panel.
+ Purpose                              Nothing is selected. Properties says what to do next.
+ Visible controls                     Export, Split, Delete and Duplicate are turned off until there is a clip.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                             Page 15 of 79
+
+===== PAGE 16 OF 79 (pages/page-16.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+Screen 8. Import, with every file state
+
+Figure 8. Import, with every file state | R1
+
+Item                                          Specification
+Stage and R0 source                           R1. R0 §3.1, §12 item 4
+Purpose                                       Show the progress of each file, and fix one file without starting again.
+Visible controls                              Cancel all; Choose another, Retry and Remove on a failed file.
+Selected item and properties                  States shown: ready, could not be read, upload stopped, uploading 62%, waiting.
+Behaviour and result                          Files upload one after another. A failed file does not stop the others. Retry sends only that file again.
+                                              Editing continues during an import.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 16 of 79
+
+===== PAGE 17 OF 79 (pages/page-17.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 9. Reframe by hand
+
+Figure 9. Reframe by hand | R1        Specification
+                                      R1. R0 §12 item 6
+ Item                                 Move and scale the picture inside the frame.
+ Stage and R0 source                  Drag the picture; drag a corner to scale; Scale and Position fields; Auto reframe; Crop; Reset framing.
+ Purpose                              Scale is 120%. Position X is 0.0% because the picture has snapped to the centre line. Position Y is 3.0%.
+ Visible controls                     Arrow keys move the picture 1%, and Shift with an arrow moves it 10%. Parts outside the frame are
+ Selected item and properties         dimmed. Each change is one Undo step.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 17 of 79
+
+===== PAGE 18 OF 79 (pages/page-18.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                                 UI/UX REVISION 2.2
+
+Screen 10. Crop
+
+Figure 10. Crop | R1                  Specification
+                                      R1. R0 §12 item 4
+ Item                                 Cut the edges off a clip before it is framed.
+ Stage and R0 source                  Edge and corner handles; Left, Right, Top and Bottom; Reset crop; Cancel; Apply crop.
+ Purpose                              studio-wide.mp4: left 38%, right 12%, top 8%, bottom 0%.
+ Visible controls                     Apply crop is one Undo step. Cancel changes nothing. The original file is never changed.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                            Page 18 of 79
+
+===== PAGE 19 OF 79 (pages/page-19.png) =====
+AI KINZ STUDIO / REELS & SHORTS           UI/UX REVISION 2.2
+
+Screen 11. Auto reframe: face found
+
+Figure 11. Auto reframe: face found | R1
+
+Item                                      Specification
+Stage and R0 source                       R1. R0 §3.1, §12 item 4
+Purpose                                   Place a person in the middle of the upright frame in one step.
+Visible controls                          Undo; Crop; the normal framing fields.
+Selected item and properties              studio-wide.mp4. Position X changed from 0 to −50.6%.
+Behaviour and result                      The green box shows the face that was found. It is a guide and is not exported. Framing can still be
+                                          changed by hand. Illustration only: the face box was placed by hand, and no face detector was run.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY      Page 19 of 79
+
+===== PAGE 20 OF 79 (pages/page-20.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                   UI/UX REVISION 2.2
+
+Screen 12. Auto reframe: no face found
+
+Figure 12. Auto reframe: no face found | R1
+
+Item                                  Specification
+Stage and R0 source                   R1. R0 §3.1, §12 item 4
+Purpose                               Say honestly that nothing was found.
+Visible controls                      Use Fit; Crop; the normal framing fields.
+Selected item and properties          coast-wide.mp4. Scale and Position have not changed.
+Behaviour and result                  The framing stays as it was. The user frames the clip by hand or uses Fit.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                              Page 20 of 79
+
+===== PAGE 21 OF 79 (pages/page-21.png) =====
+AI KINZ STUDIO / REELS & SHORTS                 UI/UX REVISION 2.2
+
+Screen 13. Auto reframe: before and after
+
+Figure 13. Auto reframe: before and after | R1
+
+Item                                  Specification
+Stage and R0 source                   R1. R0 §3.1, §12 item 4
+Purpose                               Explain the effect of Auto reframe to the reader of this document.
+Visible controls                      None. This comparison is not an app screen.
+Selected item and properties          Dashed frame: the centre of the clip. Solid frame: the part that is shown after Auto reframe.
+Behaviour and result                  The same source file is used in both. Only the position has changed.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                                 Page 21 of 79
+
+===== PAGE 22 OF 79 (pages/page-22.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 14. Safe zones on
+
+Figure 14. Safe zones on | R1         Specification
+                                      R1. R0 §5.8, §12 item 7
+ Item                                 See which parts of the picture an app may cover.
+ Stage and R0 source                  Switch; None; Platform A; Platform B; My custom zone; Adjust margins in Settings.
+ Purpose                              Platform A is on. Each area has its own colour, edge and name: top, right and bottom.
+ Visible controls                     The zones are labelled “approximate interface areas”. They are guides only and are never exported.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 22 of 79
+
+===== PAGE 23 OF 79 (pages/page-23.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 15. Settings: safe zones
+
+Figure 15. Settings: safe zones | R1  Specification
+ Item
+ Stage and R0 source                  R1. R0 §5.8, §12 item 7
+ Purpose
+ Visible controls                     Check where each zone comes from, and adjust it.
+ Selected item and properties
+                                      New custom zone; four margins; Reset; two switches; Cancel; Save.
+ Behaviour and result
+                                      Platform A (example), with top 11%, right 15%, bottom 19% and left 0%. Both platforms are example data.
+                                      No platform guidance has been checked.
+
+                                      A real zone shows its source, the date it was checked, and Published or Estimated. The key below the
+                                      list explains both words. Settings belong to the user, not to the reel.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 23 of 79
+
+===== PAGE 24 OF 79 (pages/page-24.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 16. Timeline in detail
+
+Figure 16. Timeline in detail | R1    Specification
+                                      R1. R0 §10.2, §12 item 8
+ Item                                 Show trimming, snapping, locking and the four lanes at full size.
+ Stage and R0 source                  Split; Delete; Duplicate; Snap; Zoom; Fit; Shortcuts; show, mute and lock on each lane.
+ Purpose                              teapot.mp4 is selected. Its right edge snaps to the next clip at the yellow line. The Music lane is locked.
+ Visible controls                     S splits. Delete leaves a gap, and Shift with Delete closes it. Comma and full stop move one frame.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 24 of 79
+
+===== PAGE 25 OF 79 (pages/page-25.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 17. Preview differences
+
+Figure 17. Preview differences | R1   Specification
+                                      R1. R0 §5.2.1, §12 item 5
+ Item                                 Be honest when the preview is not the same as the exported video.
+ Stage and R0 source                  Preview differences; Close.
+ Purpose                              A sequence from Video Studio with a transition, a colour look and a second video layer at the playhead.
+ Visible controls                     Lists only what is active at the playhead, as Approximate or Not shown. The button is hidden when there
+ Selected item and properties         are no differences.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 25 of 79
+
+===== PAGE 26 OF 79 (pages/page-26.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 18. Export
+
+Figure 18. Export | R1                Specification
+                                      R1. R0 §11 (R1), §12 item 9
+ Item                                 Choose how the reel is exported.
+ Stage and R0 source                  Duplicate as 1:1, 4:5 or 16:9; three caption choices; File name; Quality; Cancel; Start export.
+ Purpose                              9:16 matches this reel. Captions are burned into the picture.
+ Visible controls                     The export always uses the shape of the reel. “Duplicate as” makes a new reel, and this one does not
+ Selected item and properties         change. A basic subtitle file (SRT) is included in R1.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 26 of 79
+
+===== PAGE 27 OF 79 (pages/page-27.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 19. Exporting
+
+Figure 19. Exporting | R1             Specification
+                                      R1. R0 §12 item 9
+ Item                                 Show progress without blocking the user.
+ Stage and R0 source                  Cancel export; Close and keep editing.
+ Purpose                              Version 14 of the reel, at 46%.
+ Visible controls                     The window can be closed, and the export carries on. Later changes are not in this file. Progress is also
+ Selected item and properties         in Processing Queue.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 27 of 79
+
+===== PAGE 28 OF 79 (pages/page-28.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 20. Export results
+
+Figure 20. Export results | R1        Specification
+                                      R1. R0 §12 item 9
+ Item                                 Give a clear end to every export.
+ Stage and R0 source                  Download; Retry; Cancel export; Close.
+ Purpose                              Waiting, finished, finished with a subtitle file, failed, cancelled, and interrupted.
+ Visible controls                     Retry exports the same version again. Every message says if a file was made and that the reel is safe.
+ Selected item and properties         Export history arrives in R7.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 28 of 79
+
+===== PAGE 29 OF 79 (pages/page-29.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                    UI/UX REVISION 2.2
+
+Screen 21. Open a wide sequence
+
+Figure 21. Open a wide sequence | R1  Specification
+                                      R1. R0 §6.3
+ Item                                 Let the user choose what happens to a 16:9 sequence.
+ Stage and R0 source                  Continue in 16:9; Duplicate as 9:16; Cancel.
+ Purpose                              “Studio tour”, 16:9, made in Video Studio.
+ Visible controls                     Duplicate as 9:16 makes a new sequence. The wide original is never changed.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                               Page 29 of 79
+
+===== PAGE 30 OF 79 (pages/page-30.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 22. Save states
+
+Figure 22. Save states | R1 onward    Specification
+                                      R1 onward. R0 §5.3.2, §10.2
+ Item                                 Show at any time if the work is saved.
+ Stage and R0 source                  Save; Save now; Load the newer version.
+ Purpose                              Saved, unsaved changes, saving, not saved, and changed in another tab.
+ Visible controls                     If the server does not answer, changes stay in the tab and are saved when it answers again.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                               Page 30 of 79
+
+===== PAGE 31 OF 79 (pages/page-31.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                          UI/UX REVISION 2.2
+
+Screen 23. Changed in two tabs
+
+Figure 23. Changed in two tabs | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §5.3.2, §5.3.5
+Purpose                               Let the user decide which version to keep.
+Visible controls                      Load the other version; Save mine as a copy; Keep mine.
+Selected item and properties          Version 15 was saved in another tab. This tab also has changes.
+Behaviour and result                  Nothing is merged by itself. The version that is not chosen stays in the history.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                     Page 31 of 79
+
+===== PAGE 32 OF 79 (pages/page-32.png) =====
+AI KINZ STUDIO / REELS & SHORTS                  UI/UX REVISION 2.2
+
+Screen 24. Made with a newer editor
+
+Figure 24. Made with a newer editor | R2 onward
+
+Item                                  Specification
+Stage and R0 source                   R2 onward. R0 §5.3.4, §5.3.6
+Purpose                               Protect a sequence when the open page is out of date.
+Visible controls                      Reload page; Back to Reels & Shorts.
+Selected item and properties          The sequence is not shown.
+Behaviour and result                  Reload page fetches the current editor. Nothing can be saved from the old page, so nothing is lost.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY             Page 32 of 79
+
+===== PAGE 33 OF 79 (pages/page-33.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 25. Delete a reel
+
+Figure 25. Delete a reel | R1 onward  Specification
+                                      R1 onward. R0 §10.2
+ Item                                 Prevent a reel from being deleted by mistake.
+ Stage and R0 source                  Cancel; Delete.
+ Purpose                              “Balloon morning”.
+ Visible controls                     The reel is removed from the project, and the media files stay. The existing app has no Undo for this, so
+ Selected item and properties         it asks first.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 33 of 79
+
+===== PAGE 34 OF 79 (pages/page-34.png) =====
+AI KINZ STUDIO / REELS & SHORTS                      UI/UX REVISION 2.2
+
+Screen 26. Delete a file that is in use
+
+Figure 26. Delete a file that is in use | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §3.1
+Purpose                               Explain the two ways to delete, and protect a reel that uses the file.
+Visible controls                      Remove; Delete permanently; Cancel.
+Selected item and properties          teapot.mp4, used in one sequence.
+Behaviour and result                  Remove hides the file, and it can be restored. Delete permanently is turned off while a sequence uses
+                                      the file.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                 Page 34 of 79
+
+===== PAGE 35 OF 79 (pages/page-35.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                              UI/UX REVISION 2.2
+
+4.2 R2: Caption designer
+
+Captions get word times, styles and fixed animations. Video Studio shows them as read-only.
+
+Screen 27. Caption designer: style
+
+Figure 27. Caption designer: style | R2  Specification
+                                         R2. R0 §6.2, §11 (R2)
+ Item                                    Give captions a style, for all of them or for one.
+ Stage and R0 source                     Seven presets; Font; Size; Text colour; Highlight; two switches; Use this style for.
+ Purpose                                 The Karaoke preset. The second caption is selected, and “morning” is highlighted.
+ Visible controls                        The preview changes at once. Changing a preset by hand makes it Custom. One caption is marked
+ Selected item and properties            Estimated timing.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                         Page 35 of 79
+
+===== PAGE 36 OF 79 (pages/page-36.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+Screen 28. Caption designer: word times
+
+Figure 28. Caption designer: word times | R2
+
+Item                                  Specification
+Stage and R0 source                   R2. R0 §4.1 (E6), §6.2
+Purpose                               Show and correct when each word is highlighted.
+Visible controls                      Speech recognition; Set by hand; Estimated; start and end of every word.
+Selected item and properties          “Pour slowly, then wait”. The times are estimated, and “Pour” is highlighted.
+Behaviour and result                  Estimated times are always labelled and never shown as checked. Changing a time by hand sets the
+                                      source to Set by hand.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 36 of 79
+
+===== PAGE 37 OF 79 (pages/page-37.png) =====
+AI KINZ STUDIO / REELS & SHORTS              UI/UX REVISION 2.2
+
+Screen 29. Caption designer: animation
+
+Figure 29. Caption designer: animation | R2
+
+Item                                  Specification
+Stage and R0 source                   R2. R0 §5.6, §6.2
+Purpose                               Choose one of the fixed caption animations.
+Visible controls                      Word by word; Karaoke fill; Pop word; Typewriter; None; Length; Movement; Play preview; Reset.
+Selected item and properties          Word by word, 0.30 s, slows down at the end.
+Behaviour and result                  The list is fixed. There are no keyframes, curves or timing graphs.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY         Page 37 of 79
+
+===== PAGE 38 OF 79 (pages/page-38.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 30. Caption states
+
+Figure 30. Caption states | R2        Specification
+                                      R2. R0 §4.1 (E6), §11 (R2)
+ Item                                 Cover the other states of the Captions panel.
+ Stage and R0 source                  Transcribe speech; Write a caption; Cancel; Try again; Unlock the lane; Save.
+ Purpose                              Empty, working, no speech found, failed, loading, estimated timing, lane locked, and input mistake.
+ Visible controls                     A failed transcription never changes the captions. An input mistake names the problem beside the field.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 38 of 79
+
+===== PAGE 39 OF 79 (pages/page-39.png) =====
+AI KINZ STUDIO / REELS & SHORTS                 UI/UX REVISION 2.2
+
+Screen 31. Captions in Video Studio
+
+Figure 31. Captions in Video Studio | R2 to R7
+
+Item                                  Specification
+Stage and R0 source                   R2 to R7. R0 §6.3
+Purpose                               Show new caption features safely in Video Studio.
+Visible controls                      The normal Video Studio controls. Caption fields have no controls.
+Selected item and properties          The second caption, marked Read-only.
+Behaviour and result                  “Edit in Reels & Shorts” is a label with an instruction. It is not a button or a switch. Direct switching
+                                      arrives in R8.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY            Page 39 of 79
+
+===== PAGE 40 OF 79 (pages/page-40.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+Screen 32. Export with estimated timing
+
+Figure 32. Export with estimated timing | R2
+
+Item                                  Specification
+Stage and R0 source                   R2. R0 §4.1 (E6), §11 (R2)
+Purpose                               Tell the user before export which captions may not match the voice.
+Visible controls                      The controls of Figure 18, and Check the words.
+Selected item and properties          1 of 5 captions has estimated timing.
+Behaviour and result                  Check the words goes to that caption (Figure 28). Export is still allowed. This part does not exist in R1.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 40 of 79
+
+===== PAGE 41 OF 79 (pages/page-41.png) =====
+AI KINZ STUDIO / REELS & SHORTS          UI/UX REVISION 2.2
+
+4.3 R3: Multitrack timeline
+
+Text and graphics get their own lanes.
+
+Screen 33. Text and Graphics lanes
+
+Figure 33. Text and Graphics lanes | R3
+
+Item                                     Specification
+Stage and R0 source
+Purpose                                  R3. R0 §11 (R3)
+Visible controls
+Selected item and properties             Arrange several elements on their own lanes.
+Behaviour and result
+                                         Starts and Ends; move a lane up or down; show and lock on each lane.
+
+                                         The text “Morning tea ritual”, 0:00.4 to 0:05.4.
+
+                                         A lane that is higher in the list is drawn on top. Captions are always on top. The text and graphics are
+                                         ready-made examples that show timeline editing. The tools to create them arrive in R4, so they are not
+                                         shown.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY     Page 41 of 79
+
+===== PAGE 42 OF 79 (pages/page-42.png) =====
+AI KINZ STUDIO / REELS & SHORTS          UI/UX REVISION 2.2
+
+Screen 34. Timeline with all lanes
+
+Figure 34. Timeline with all lanes | R3  Specification
+                                         R3. R0 §11 (R3)
+ Item                                    Show ordering, snapping, locking and keyboard use across lanes.
+ Stage and R0 source                     The same timeline tools as R1.
+ Purpose                                 cup.png is selected with the keyboard and snaps to the start of a caption.
+ Visible controls                        Captions is locked, and Clip sound is muted. Trim, split, snap, lock and hide work the same way on every
+ Selected item and properties            lane. The text and graphics are ready-made examples, as in Figure 33.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY     Page 42 of 79
+
+===== PAGE 43 OF 79 (pages/page-43.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                      UI/UX REVISION 2.2
+
+4.4 R4: Graphics and templates
+
+Text, graphics, stickers, templates and brand kits arrive as tools.
+
+Screen 35. Text
+
+Figure 35. Text | R4                  Specification
+                                      R4. R0 §6.2, §11 (R4)
+ Item                                 Add and style words on the picture.
+ Stage and R0 source                  Six styles; Add text; Font; Weight; Size; Colour; Opacity; Position; Shadow.
+ Purpose                              “Morning tea ritual”, 132 px, white, at X 50% and Y 62%.
+ Visible controls                     The text can be dragged in the preview or typed as numbers. A new text starts at the playhead.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                 Page 43 of 79
+
+===== PAGE 44 OF 79 (pages/page-44.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                                         UI/UX REVISION 2.2
+
+Screen 36. Graphics, button and logo
+
+Figure 36. Graphics, button and logo | R4
+
+Item                                       Specification
+Stage and R0 source                        R4. R0 §6.2, §11 (R4)
+Purpose                                    Add shapes, a call to action and a logo.
+Visible controls                           Four shapes; two button styles; Import a logo; Words; two colours; Size; Opacity; Position.
+Selected item and properties               The button “Save this recipe”, at X 50% and Y 93%.
+Behaviour and result                       The panel says that viewers cannot press the button in an exported video.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                                    Page 44 of 79
+
+===== PAGE 45 OF 79 (pages/page-45.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 37. Stickers
+
+Figure 37. Stickers | R4              Specification
+                                      R4. R0 §4.1 (E7), §5.7
+ Item                                 Add a small picture from a safe set.
+ Stage and R0 source                  Built in; My stickers; Import; Size; Turn; Opacity; Position; Replace; Flip.
+ Purpose                              The cup sticker, size 25%, at X 83% and Y 41%.
+ Visible controls                     Built-in stickers are made for AI Kinz Studio. “No credit is needed” is shown for the selected sticker.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 45 of 79
+
+===== PAGE 46 OF 79 (pages/page-46.png) =====
+AI KINZ STUDIO / REELS & SHORTS           UI/UX REVISION 2.2
+
+Screen 38. Import a sticker or logo
+
+Figure 38. Import a sticker or logo | R4  Specification
+ Item
+ Stage and R0 source                      R4. R0 §5.7
+ Purpose
+ Visible controls                         Make the user’s responsibility clear before import.
+ Selected item and properties
+                                          Sticker or Logo; confirmation; Cancel; Import.
+ Behaviour and result
+                                          my-leaf-sticker.png, 800 × 800, with a clear background. The window has just opened, so the
+                                          confirmation is not ticked.
+
+                                          Import stays turned off until the user ticks the confirmation. It is never ticked in advance. Only PNG
+                                          pictures are accepted.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY      Page 46 of 79
+
+===== PAGE 47 OF 79 (pages/page-47.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 39. Template preview
+
+Figure 39. Template preview | R4      Specification
+                                      R4. R0 §11 (R4)
+ Item                                 Try a template before it changes anything.
+ Stage and R0 source                  Template gallery; Apply template; Close preview.
+ Purpose                              “Morning routine”. Its list of needed clips is complete.
+ Visible controls                     The preview says Not applied yet, and the timeline is unchanged. Close preview returns to the reel.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 47 of 79
+
+===== PAGE 48 OF 79 (pages/page-48.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 40. Template applied
+
+Figure 40. Template applied | R4      Specification
+                                      R4. R0 §11 (R4)
+ Item                                 Show what the template added, and let the user change it.
+ Stage and R0 source                  Undo; Change; Replace on every clip; a link to every added item.
+ Purpose                              Five added items: text, two stickers, a button and a caption style.
+ Visible controls                     Undo removes the whole template in one step. Everything on the new lanes is a normal, editable item.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 48 of 79
+
+===== PAGE 49 OF 79 (pages/page-49.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                      UI/UX REVISION 2.2
+
+Screen 41. New Reel with a template
+
+Figure 41. New Reel with a template | R4
+
+Item                                      Specification
+Stage and R0 source                       R4. R0 §10.2, §11 (R4)
+Purpose                                   Start from a template instead of an empty reel.
+Visible controls                          The controls of Figure 5, with Made for, and Start with.
+Selected item and properties              “Morning routine”. Empty reel is always the first choice.
+Behaviour and result                      Start with appears in this dialog only from R4.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                 Page 49 of 79
+
+===== PAGE 50 OF 79 (pages/page-50.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                          UI/UX REVISION 2.2
+
+Screen 42. Brand kit
+
+Figure 42. Brand kit | R4             Specification
+                                      R4. R0 §11 (R4)
+ Item                                 Use the same logo, colours and fonts in every reel.
+ Stage and R0 source                  New; choose a kit; four “Apply it to” boxes; Apply brand kit.
+ Purpose                              “Morning Tea”, applied to one text and five captions.
+ Visible controls                     The user chooses what the kit may change. One Undo takes it back.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                     Page 50 of 79
+
+===== PAGE 51 OF 79 (pages/page-51.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                                UI/UX REVISION 2.2
+
+Screen 43. Template, brand kit and sticker states
+
+Figure 43. Template, brand kit and sticker states | R4
+
+Item                                  Specification
+Stage and R0 source                   R4. R0 §5.7, §11 (R4)
+Purpose                               Cover the other states of the R4 panels.
+Visible controls                      Try again; Create a brand kit; Import; Restore the file; Replace; Delete from the reel.
+Selected item and properties          Eight states, from loading to a missing sticker file.
+Behaviour and result                  An export does not start while a used file is missing. The message says how to fix it.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                           Page 51 of 79
+
+===== PAGE 52 OF 79 (pages/page-52.png) =====
+AI KINZ STUDIO / REELS & SHORTS                       UI/UX REVISION 2.2
+
+Screen 44. Export with a credit
+
+Figure 44. Export with a credit | R4, only if needed
+
+Item                                  Specification
+Stage and R0 source                   R4, only if needed. R0 §4.2 (E14), §5.7
+Purpose                               Help the user give credit when an item requires it.
+Visible controls                      Copy; credits card switch; Cancel; Start export.
+Selected item and properties          One example item with an example licence. The credits card is off.
+Behaviour and result                  credits.txt is always included when a credit is needed. Nothing is added to the video unless the user
+                                      turns it on. This part is hidden when no item needs a credit.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                  Page 52 of 79
+
+===== PAGE 53 OF 79 (pages/page-53.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+4.5 R5: Audio
+
+A simple mix, voiceover and imported sounds.
+
+Screen 45. Audio mix
+
+Figure 45. Audio mix | R5             Specification
+                                      R5. R0 §4.1 (E8), §11 (R5)
+ Item                                 Balance the voice, the clips and the music.
+ Stage and R0 source                  Three volumes with mute; Lower the music when someone speaks; Fade in; Fade out; Replace.
+ Purpose                              soft-guitar.mp3, −14 dB, with fades of 0.5 s and 1.5 s.
+ Visible controls                     Music comes only from files that the user imports. The same mixer is used by Video Studio.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                              Page 53 of 79
+
+===== PAGE 54 OF 79 (pages/page-54.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                           UI/UX REVISION 2.2
+
+Screen 46. Voiceover: recording
+
+Figure 46. Voiceover: recording | R5  Specification
+                                      R5. R0 §11 (R5)
+ Item                                 Record a voice while the reel plays.
+ Stage and R0 source                  Stop; microphone list.
+ Purpose                              A recording that started at 0:06.4 and is now at 0:10.4.
+ Visible controls                     The reel plays during the recording, and the new clip grows on the Voiceover lane.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                      Page 54 of 79
+
+===== PAGE 55 OF 79 (pages/page-55.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 47. Voiceover states
+
+Figure 47. Voiceover states | R5      Specification
+                                      R5. R0 §11 (R5)
+ Item                                 Cover permission, problems and the finished recording.
+ Stage and R0 source                  Record; Start recording; Play; Record again; Discard; Use recording; Try again; Import a recording.
+ Purpose                              Before the first recording, waiting for permission, ready, stopped, blocked, and no microphone.
+ Visible controls                     A recording is kept as normal project media. Nothing leaves the computer.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 55 of 79
+
+===== PAGE 56 OF 79 (pages/page-56.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                       UI/UX REVISION 2.2
+
+Screen 48. Sounds
+
+Figure 48. Sounds | R5                Specification
+                                      R5. R0 §11 (R5)
+ Item                                 Add short sounds that the user has imported.
+ Stage and R0 source                  Search; Import; play a sound; Volume; Fade in; Fade out; Starts; Ends.
+ Purpose                              pour-water.wav on the Sounds lane, 0:10.9 to 0:13.9.
+ Visible controls                     Sounds can be heard before they are added. No online sound library is offered.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                  Page 56 of 79
+
+===== PAGE 57 OF 79 (pages/page-57.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                             UI/UX REVISION 2.2
+
+Screen 49. Sounds: other states
+
+Figure 49. Sounds: other states | R5  Specification
+                                      R5. R0 §11 (R5)
+ Item                                 Cover loading, empty and error states.
+ Stage and R0 source                  Import sounds; Try again.
+ Purpose                              Loading, empty, could not load, and import failed.
+ Visible controls                     A failed file does not affect the others, and the message names a format that works.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 57 of 79
+
+===== PAGE 58 OF 79 (pages/page-58.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                           UI/UX REVISION 2.2
+
+4.6 R6: Effects and transitions
+
+A fixed list of movements, transitions and a constant blur. There is no keyframe editor.
+
+Screen 50. Text motion, in and out
+
+Figure 50. Text motion, in and out | R6  Specification
+                                         R6. R0 §5.6, §6.2
+ Item                                    Make an element arrive and leave with a fixed movement.
+ Stage and R0 source                     Eight choices; In, While shown and Out; Animation; Length; Movement; Play preview.
+ Purpose                                 Text “Morning tea ritual”, Slide up, 0.40 s, slows down at the end.
+ Visible controls                        Length is from 0.1 to 2 s. Out plays the same movement in reverse. The faint copy and the arrow are
+ Selected item and properties            guides.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                      Page 58 of 79
+
+===== PAGE 59 OF 79 (pages/page-59.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                       UI/UX REVISION 2.2
+
+Screen 51. Slow zoom
+
+Figure 51. Slow zoom | R6             Specification
+                                      R6. R0 §5.6, §6.2
+ Item                                 Add a gentle movement to a clip.
+ Stage and R0 source                  Slow zoom; Pan left; Pan right; Amount; Play preview.
+ Purpose                              cup-closeup.mp4, amount 1.12. The allowed amount is 1.0 to 1.3.
+ Visible controls                     The yellow frame shows the start size. Only these three named movements exist.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                  Page 59 of 79
+
+===== PAGE 60 OF 79 (pages/page-60.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 52. Transition
+
+Figure 52. Transition | R6            Specification
+                                      R6. R0 §5.2.1, §11 (R6)
+ Item                                 Join two clips with a transition.
+ Stage and R0 source                  None; Fade; two wipes; Slide up; Circle; Length; Remove transition.
+ Purpose                              Fade, 0.50 s, between teapot.mp4 and cup-closeup.mp4.
+ Visible controls                     Preview differences opens with “Transition: Approximate”. The exported video is the correct version.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY  Page 60 of 79
+
+===== PAGE 61 OF 79 (pages/page-61.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 53. Blur
+
+Figure 53. Blur | R6                  Specification
+                                      R6. R0 §5.2.1, §11 (R6)
+ Item                                 Blur a clip, for example behind a title.
+ Stage and R0 source                  On and off; Amount; Reset.
+ Purpose                              tea-table.png, on, 35%.
+ Visible controls                     The amount is the same from start to end. Blur is never animated. The preview is approximate.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                                 Page 61 of 79
+
+===== PAGE 62 OF 79 (pages/page-62.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+4.7 R7: Export and polish
+
+Social presets, export history and recovery.
+
+Screen 54. Export with social presets
+
+Figure 54. Export with social presets | R7
+
+Item                                        Specification
+Stage and R0 source
+Purpose                                     R7. R0 §11 (R7)
+Visible controls
+Selected item and properties                Use a ready preset for a social post.
+
+Behaviour and result                        Four presets; Duplicate as; three caption choices; Quality; Loudness; Export history; Start export.
+
+                                            Vertical reel matches this reel. Captions are burned into the picture. 1 of 5 captions has estimated
+                                            timing.
+
+                                            Presets never change the shape of the reel. The separate subtitle file (SRT) is the same choice as in R1.
+                                            When it is selected, the small preview shows no captions, and the message says: “Estimated timing
+                                            affects word highlighting in burned-in captions only. The SRT file contains caption text and cue start/end
+                                            times, without word highlighting.” Platform names are not used here, because no export limits of any
+                                            platform have been checked.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 62 of 79
+
+===== PAGE 63 OF 79 (pages/page-63.png) =====
+AI KINZ STUDIO / REELS & SHORTS       UI/UX REVISION 2.2
+
+Screen 55. Export history
+
+Figure 55. Export history | R7        Specification
+                                      R7. R0 §11 (R7)
+ Item                                 Find, retry, cancel and download exports of this reel.
+ Stage and R0 source                  Cancel; Download; Retry; select; Clear selection; Delete selected; New export; Close.
+ Purpose                              Two old entries are selected. Exports that are still running cannot be selected.
+ Visible controls                     Cancelling one export does not affect another. Newest is first. Every entry names its version.
+ Selected item and properties
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                                  Page 63 of 79
+
+===== PAGE 64 OF 79 (pages/page-64.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+Screen 56. Export history: other states
+
+Figure 56. Export history: other states | R7
+
+Item                                          Specification
+Stage and R0 source                           R7. R0 §11 (R7)
+Purpose                                       Cover the states of the list and of one entry.
+Visible controls                              Export this reel; Try again; Retry; Go to the clip; Download; Export again.
+Selected item and properties                  Loading, empty, could not load, failed, done, and file removed later.
+Behaviour and result                          A failed export names the cause and the next step. The number of estimated captions is kept with the
+                                              result.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 64 of 79
+
+===== PAGE 65 OF 79 (pages/page-65.png) =====
+AI KINZ STUDIO / REELS & SHORTS               UI/UX REVISION 2.2
+
+4.8 R8: Video Studio integration
+
+The user can switch between the two editors.
+
+Screen 57. Switch to Video Studio
+
+Figure 57. Switch to Video Studio | R8  Specification
+                                        R8. R0 §6.3, §11 (R8)
+ Item                                   Move the open reel to the other editor.
+ Stage and R0 source                    Editor switch; Stay here.
+ Purpose                                The last change is being saved.
+ Visible controls                       The change is saved first. If it cannot be saved, the user stays here and nothing is lost. The switch does
+ Selected item and properties           not exist before R8.
+ Behaviour and result
+
+PROPOSED, NOT APPROVED · DESIGN ONLY          Page 65 of 79
+
+===== PAGE 66 OF 79 (pages/page-66.png) =====
+AI KINZ STUDIO / REELS & SHORTS                UI/UX REVISION 2.2
+
+Screen 58. The same reel in Video Studio
+
+Figure 58. The same reel in Video Studio | R8
+
+Item                                  Specification
+Stage and R0 source                   R8. R0 §6.3, §11 (R8)
+Purpose                               Continue with the same sequence in Video Studio.
+Visible controls                      Editor switch; the normal Video Studio controls.
+Selected item and properties          The same text is still selected, at 0:03.12.
+Behaviour and result                  Nothing is converted or copied, because both editors use one sequence. The switch leads back in the
+                                      same way.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY           Page 66 of 79
+
+===== PAGE 67 OF 79 (pages/page-67.png) =====
+AI KINZ STUDIO / REELS & SHORTS                   UI/UX REVISION 2.2
+
+Screen 59. Complete workspace at 1440 × 900
+
+Figure 59. Complete workspace at 1440 × 900 | R8
+
+Item                                  Specification
+Stage and R0 source                   R8. R0 §10.2, §11 (R8)
+Purpose                               Show the finished editor with every stage delivered.
+Visible controls                      Nine tools; editor switch; seven of the eight kinds of lane.
+Selected item and properties          The cup sticker, with Pop, 0.30 s.
+Behaviour and result                  This picture is the end state. The eighth lane, Sounds, appears when the reel has sounds (Figure 48). No
+                                      earlier stage may show tools that are not yet delivered.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY              Page 67 of 79
+
+===== PAGE 68 OF 79 (pages/page-68.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                  UI/UX REVISION 2.2
+
+5. States
+
+Each state below is drawn in the figure named beside it. A state that is only described is listed in section 9.
+
+State                                 Figures                 Rule
+Loading                               3, 30, 43, 49, 56       Grey shapes in the final layout. Other parts of the page stay usable.
+Empty                                 2, 7, 30, 43, 49, 56    One sentence and one action that works.
+Working                               8, 19, 30, 46, 55       Progress in words and numbers. Editing continues.
+Could not load                        4, 43, 49, 56           Try again, and say that the work is safe.
+Failed                                8, 20, 30, 49, 55, 56   Name the file and the cause. Give the next step.
+Cancelled and interrupted             20, 55                  Say that no file was made. Offer Retry.
+Saved, unsaved, saving, not saved     22                      Always in the same place in the top bar.
+Changed in another tab                22, 23                  A quiet bar if nothing can be lost. A question if both tabs have
+                                                              changes.
+Page is out of date                   24                      Show only Reload page and the way back.
+Delete                                25, 26                  Say what is deleted and what is kept. Block it when it would break a
+                                                              reel.
+Turned off                            7, 8, 30, 64            Keep the control in place and give the reason in words.
+Input mistake                         30, 64                  Red edge, icon and one sentence beside the field.
+Estimated timing                      27, 28, 30, 32, 54, 56  Label it in the list, in the properties and at export.
+Missing file                          26, 43                  Offer Restore or Replace. Do not start an export.
+Long names and long text              64                      Keep the start and the end of a file name. Show the full name on
+                                                              hover and focus.
+Keyboard focus                        34, 64                  A 3 px yellow ring with a 2 px gap.
+
+5.1 Undo
+
+Every change to a reel is one Undo step, including Auto reframe, a template and a brand kit. Deleting a whole reel, and deleting a file
+permanently, cannot be undone. Both ask first.
+
+5.2 Reload and recovery
+
+After a reload, the last saved version opens. If a change could not be saved, the app says so before the page is closed. Exports carry on
+when the page is closed, and are marked Interrupted if the app itself stops.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                             Page 68 of 79
+
+===== PAGE 69 OF 79 (pages/page-69.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                             UI/UX REVISION 2.2
+
+6. Small windows and accessibility                                                                                          Figure
+                                                                                                                            6
+Window width                     Layout                                                                                     60
+1440 px and wider                All panels are open. Extra space goes to the preview and the timeline.                     61, 62
+1280 to 1439 px                  All panels are open, with the smaller panel widths.                                        63
+1024 to 1279 px                  The tool panel is a drawer over the preview. Properties stay open.
+Below 1024 px                    A message asks for a wider window. The reel stays saved.
+
+Screen 60. Workspace at 1280 × 900
+
+Figure 60. Workspace at 1280 × 900 | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §10.2
+Purpose                               Keep all panels visible on a smaller screen.
+Visible controls                      The same controls as Figure 6.
+Selected item and properties          Tool panel 280 px, properties 320 px, preview 544 px wide.
+Behaviour and result                  The panels become narrower. No control is removed and no text is smaller than 12 px.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 69 of 79
+
+===== PAGE 70 OF 79 (pages/page-70.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                             UI/UX REVISION 2.2
+
+Screen 61. Workspace at 1024 × 900, tool panel closed
+
+Figure 61. Workspace at 1024 × 900, tool panel closed | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §10.2
+Purpose                               Give the preview the most room.
+Visible controls                      Media opens the tool panel.
+Selected item and properties          intro-talk.mp4. No tool is open, so none is highlighted.
+Behaviour and result                  Below 1280 px the tool panel is a drawer. Properties and the timeline stay in place.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 70 of 79
+
+===== PAGE 71 OF 79 (pages/page-71.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                              UI/UX REVISION 2.2
+
+Screen 62. Workspace at 1024 × 900, tool panel open
+
+Figure 62. Workspace at 1024 × 900, tool panel open | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §10.2
+Purpose                               Reach the media without leaving the workspace.
+Visible controls                      Close the panel; Import; filters.
+Selected item and properties          Media is open over the left part of the preview. The picture moves to the free space.
+Behaviour and result                  Selecting Media again, or Escape, closes the drawer. Keyboard focus returns to Media.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                         Page 71 of 79
+
+===== PAGE 72 OF 79 (pages/page-72.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                        UI/UX REVISION 2.2
+
+Screen 63. Window narrower than 1024
+
+Figure 63. Window narrower than 1024 | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §10.2
+Purpose                               Explain why the editor is not shown.
+Visible controls                      Back to Reels & Shorts.
+Selected item and properties          The window in this example is 900 px wide.
+Behaviour and result                  The editor returns by itself when the window is wide enough. The reel is saved.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                   Page 72 of 79
+
+===== PAGE 73 OF 79 (pages/page-73.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                     UI/UX REVISION 2.2
+
+Screen 64. Keyboard, long text and turned-off controls
+
+Figure 64. Keyboard, long text and turned-off controls | R1 onward
+
+Item                                  Specification
+Stage and R0 source                   R1 onward. R0 §10.2, §12 (Keyboard/axe test)
+Purpose                               Set one rule for each of these cases.
+Visible controls                      Focus ring on a button, a text box and a timeline item; shortcuts.
+Selected item and properties          Keyboard focus, long file name, long text, turned-off controls, input mistakes, and status messages.
+Behaviour and result                  Every turned-off control has a reason. Every status has an icon and words, not colour alone. The
+                                      message about a long caption is advice, not a limit.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                Page 73 of 79
+
+===== PAGE 74 OF 79 (pages/page-74.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                      UI/UX REVISION 2.2
+
+6.1 Keyboard                          Action
+                                      Move through the top bar, tools, tool panel, preview, properties and timeline, in that order
+ Key                                  Move between items and lanes on the timeline
+ Tab and Shift + Tab                  Play or pause
+ Ctrl + arrow keys                    Split at the playhead
+ Space                                Delete and leave a gap, delete and close the gap
+ S                                    Move the selected item one frame
+ Delete, Shift + Delete               Move the picture 1% or 10%, when the preview has focus
+ Comma and full stop                  Undo, redo
+ Arrow keys, Shift + arrow keys       Save
+ Ctrl + Z, Ctrl + Shift + Z           Close a dialog, a list or the drawer. Focus returns to the control that opened it
+ Ctrl + S                             Show all shortcuts
+ Escape
+ ?
+
+6.2 Other rules
+
+ • Text has a contrast of at least 4.5:1, except text on turned-off controls. Every turned-off control also has a reason in normal text.
+ • Every drag has another way: number fields, arrow keys or buttons.
+ • Icon buttons have a name for screen readers and a hint on hover and on focus.
+ • A dialog keeps keyboard focus inside it, and starts on the safest useful control.
+ • Progress, saved states and errors are announced without moving focus.
+ • If the user asks for less motion, animations in the interface stop. The video itself does not change.
+
+6.3 Contrast of the main colours
+
+Text                                  Background           Contrast
+Main text #E8EBF4                     Panel #1D2435        13.0:1
+Quiet text #9DA8BB                    Panel #1D2435        6.5:1
+Quiet text #9DA8BB                    Raised #252D42       5.7:1
+Tool name #B9C1D2                     Tool rail #131826    9.8:1
+Button text #151A28                   Main action #927CFF  5.4:1
+Problem text #F39AA6                  Panel #1D2435        7.4:1
+
+These values were calculated from the colour values in the design. Text over video depends on the video, so captions and titles have an outline or a shadow.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                 Page 74 of 79
+
+===== PAGE 75 OF 79 (pages/page-75.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                               UI/UX REVISION 2.2
+
+7. Traceability                                                                                                                      Page
+                                                                                                                                     8
+Every figure with its stage, its exact section in R0 revision 5, and its page in this document.                                      9
+                                                                                                                                     10
+Figure  Screen                          Stage                                                    R0 revision 5                       11
+1       Start page                      R1                                                       §10.2, §12 items 1 and 2            12
+2       Start page: first use           R1                                                       §10.2, §12 item 1                   13
+3       Start page: loading             R1                                                       §10.2                               14
+4       Start page: could not load      R1                                                       §10.2                               15
+5       New Reel, with More open        R1                                                       §5.4, §10.2, §12 item 1             16
+5A      New Reel: the Made for list     R1                                                       §10.2, §12 item 1                   17
+6       Main workspace at 1440 × 900    R1                                                       §10.2, §12 items 4, 5 and 8         18
+7       New, empty reel                 R1                                                       §10.2, §12 item 4                   19
+8       Import, with every file state   R1                                                       §3.1, §12 item 4                    20
+9       Reframe by hand                 R1                                                       §12 item 6                          21
+10      Crop                            R1                                                       §12 item 4                          22
+11      Auto reframe: face found        R1                                                       §3.1, §12 item 4                    23
+12      Auto reframe: no face found     R1                                                       §3.1, §12 item 4                    24
+13      Auto reframe: before and after  R1                                                       §3.1, §12 item 4                    25
+14      Safe zones on                   R1                                                       §5.8, §12 item 7                    26
+15      Settings: safe zones            R1                                                       §5.8, §12 item 7                    27
+16      Timeline in detail              R1                                                       §10.2, §12 item 8                   28
+17      Preview differences             R1                                                       §5.2.1, §12 item 5                  29
+18      Export                          R1                                                       §11 (R1), §12 item 9                30
+19      Exporting                       R1                                                       §12 item 9                          31
+20      Export results                  R1                                                       §12 item 9                          32
+21      Open a wide sequence            R1                                                       §6.3                                33
+22      Save states                     R1 onward                                                §5.3.2, §10.2                       34
+23      Changed in two tabs             R1 onward                                                §5.3.2, §5.3.5                      35
+24      Made with a newer editor        R2 onward                                                §5.3.4, §5.3.6                      36
+25      Delete a reel                   R1 onward                                                §10.2                               37
+26      Delete a file that is in use    R1 onward                                                §3.1                                38
+27      Caption designer: style         R2                                                       §6.2, §11 (R2)                      39
+28      Caption designer: word times    R2                                                       §4.1 (E6), §6.2                     40
+29      Caption designer: animation     R2                                                       §5.6, §6.2
+30      Caption states                  R2                                                       §4.1 (E6), §11 (R2)                  Page 75 of 79
+31      Captions in Video Studio        R2 to R7                                                 §6.3
+32      Export with estimated timing    R2                                                       §4.1 (E6), §11 (R2)
+
+PROPOSED, NOT APPROVED · DESIGN ONLY
+
+===== PAGE 76 OF 79 (pages/page-76.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                          UI/UX REVISION 2.2
+
+Figure  Screen                                       Stage               R0 revision 5                   Page
+33      Text and Graphics lanes                      R3                  §11 (R3)                        41
+34      Timeline with all lanes                      R3                  §11 (R3)                        42
+35      Text                                         R4                  §6.2, §11 (R4)                  43
+36      Graphics, button and logo                    R4                  §6.2, §11 (R4)                  44
+37      Stickers                                     R4                  §4.1 (E7), §5.7                 45
+38      Import a sticker or logo                     R4                  §5.7                            46
+39      Template preview                             R4                  §11 (R4)                        47
+40      Template applied                             R4                  §11 (R4)                        48
+41      New Reel with a template                     R4                  §10.2, §11 (R4)                 49
+42      Brand kit                                    R4                  §11 (R4)                        50
+43      Template, brand kit and sticker states       R4                  §5.7, §11 (R4)                  51
+44      Export with a credit                         R4, only if needed  §4.2 (E14), §5.7                52
+45      Audio mix                                    R5                  §4.1 (E8), §11 (R5)             53
+46      Voiceover: recording                         R5                  §11 (R5)                        54
+47      Voiceover states                             R5                  §11 (R5)                        55
+48      Sounds                                       R5                  §11 (R5)                        56
+49      Sounds: other states                         R5                  §11 (R5)                        57
+50      Text motion, in and out                      R6                  §5.6, §6.2                      58
+51      Slow zoom                                    R6                  §5.6, §6.2                      59
+52      Transition                                   R6                  §5.2.1, §11 (R6)                60
+53      Blur                                         R6                  §5.2.1, §11 (R6)                61
+54      Export with social presets                   R7                  §11 (R7)                        62
+55      Export history                               R7                  §11 (R7)                        63
+56      Export history: other states                 R7                  §11 (R7)                        64
+57      Switch to Video Studio                       R8                  §6.3, §11 (R8)                  65
+58      The same reel in Video Studio                R8                  §6.3, §11 (R8)                  66
+59      Complete workspace at 1440 × 900             R8                  §10.2, §11 (R8)                 67
+60      Workspace at 1280 × 900                      R1 onward           §10.2                           69
+61      Workspace at 1024 × 900, tool panel closed   R1 onward           §10.2                           70
+62      Workspace at 1024 × 900, tool panel open     R1 onward           §10.2                           71
+63      Window narrower than 1024                    R1 onward           §10.2                           72
+64      Keyboard, long text and turned-off controls  R1 onward           §10.2, §12 (Keyboard/axe test)  73
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                     Page 76 of 79
+
+===== PAGE 77 OF 79 (pages/page-77.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                         UI/UX REVISION 2.2
+
+8. Owner decisions
+
+The owner agreed to the answers Q1 to Q7, and asked for Q8, on 19 December 2026. Approval of this document is a separate decision
+and has not been given.
+
+No.  Question                               Decision                                                                    Figures
+
+Q1   Is “Edit in Reels & Shorts” a button before No. R0 §6.3 answers this. It is a read-only label with an instruction  31
+
+     R8?                                    from R2 to R7.
+
+Q2   What happens when an export needs      An export keeps the shape of the reel. “Duplicate as” makes a new           18, 54
+
+     another shape?                         reel. The original is never changed.
+
+Q3   When does the subtitle file arrive?    A basic SRT file is in R1 (R0 §12 item 9). Export history and polish are    18, 20, 32, 54,
+                                            in R7. Section 8.2 has the details.                                         55
+
+Q4   How does blur work?                    On or off, with a separate amount. The amount is constant and never 53
+                                            animated.
+
+Q5   What is the name of the bold caption   The user sees Bold. The internal name tiktok_bold does not change.          27
+
+     preset?
+
+Q6   What is the smallest supported width?  1024 CSS px. Below that, a clear message asks for a wider window.           61 to 63
+
+Q7   Which pictures may the design use?     Scenes and products are drawn for this project. Pictures of people are All
+                                            synthetic and were supplied by the owner.
+
+Q8   Must the user know the right size for  No. The owner asked for a list in New Reel where the user chooses           5, 5A, 41
+                                            TikTok, Instagram and so on. The list then chooses the shape.
+     each platform?
+
+8.1 The Made for list (Q8)
+
+Choice                                                Shape it selects                 Size
+TikTok video                                          9:16 Vertical                    1080 × 1920
+Instagram Reel, Instagram Story                       9:16 Vertical                    1080 × 1920
+Instagram post                                        4:5 Portrait                     1080 × 1350
+YouTube Shorts                                        9:16 Vertical                    1080 × 1920
+YouTube video                                         16:9 Wide                        1920 × 1080
+Facebook Reel                                         9:16 Vertical                    1080 × 1920
+Facebook post                                         4:5 Portrait                     1080 × 1350
+My own choice                                         The shape that the user selects  Any of the four
+
+• These are provisional suggested shapes, not a list of every shape that a service accepts. They have not been checked against
+   official platform guidance. Before it is built, the list is checked against the guidance of each service, with its source and date, during
+   R1 planning. This is the same rule that R0 §5.8 has for safe zones.
+
+• R0 §10.2 has the four shapes but no list of services, so this field is an addition. It needs no new size, export setting or saved data.
+
+• The social export presets of R7 (Figure 54) are separate and stay in R7.
+
+• If the user selects a shape by hand, Made for changes to My own choice. A message says so.
+
+• The list works with the keyboard: arrow keys move, Enter chooses, and Escape closes it without a change.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 77 of 79
+
+===== PAGE 78 OF 79 (pages/page-78.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                 UI/UX REVISION 2.2
+
+8.2 The subtitle file in each stage (Q3)
+
+Stage  What the user can do                                                                                     Figures
+R1                                                                                                              18, 20
+       Choose captions burned into the picture, a separate subtitle file (SRT), or no captions. The SRT choice
+R2     gives the video and one basic file with the caption text and the start and end time of each caption.     32
+
+R7     The same three choices. New: the export window shows how many captions have estimated word               54, 55, 56
+       timing.
+
+       The same three choices. New: social presets, export history, and better recovery after an error. SRT is
+       not new in R7.
+
+R0 §11 also names an SRT option in R7. Decision Q3 settles this: the basic file is in R1 and stays the same in R7. Estimated timing affects
+word highlighting in burned-in captions only. An SRT file has no word highlighting.
+
+8.3 Decisions that stay open in R0
+
+ • Safe-zone values: during R1 planning (R0 §4.3).
+ • A larger sticker set and its licence: during R4 planning (R0 §4.3).
+ • The tolerance for text position: with the M7 measurements (R0 §4.3).
+
+9. What is not drawn
+
+These cases are part of the design but have no figure of their own. They are not claimed as complete.
+
+Case                                         Stage     Rule until it is drawn
+The More menu on a reel                      R1        Open, Rename, Duplicate and Delete. Delete opens Figure 25.
+List of shapes in the workspace              R1        Offers “Duplicate as” for the other shapes, like Figure 18.
+The window of all shortcuts                  R1        The existing window of Video Studio, with the keys in section 6.1.
+Workspaces in 1:1, 4:5 and 16:9              R1        The same layout. The picture fits the preview area. Figure 21 shows 16:9
+                                                       behind its dialog.
+Preset, Files and caption list tabs in full  R2        The existing caption file import and export stay available under Files.
+Creating and editing a brand kit             R4        Name, logo, colours and two fonts in one dialog. Delete asks first.
+Properties of shapes                         R4        Colour, edge, Size, Opacity and Position.
+Credits end card in the video                R4        The small preview in Figure 44 shows its content. It is drawn in full if a set
+                                                       that needs credit is approved.
+Out tab, pans and every transition           R6        The same panel as Figures 50 to 52 with other values.
+Later tools at 1280 and 1024 px              R2 to R8  The same rules as Figures 60 to 62. The tool rail scrolls if it is too short.
+Switch that cannot save                      R8        The user stays in the editor, with the Not saved bar from Figure 22.
+Phone and tablet layouts                     None      Not planned. Below 1024 px, Figure 63 is shown.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                                        Page 78 of 79
+
+===== PAGE 79 OF 79 (pages/page-79.png) =====
+AI KINZ STUDIO / REELS & SHORTS                                                                                   UI/UX REVISION 2.2
+
+10. Revision history and checks
+
+Revision         Date                 Change
+1                December 2026
+2                19 December 2026     First proposal, with 24 figures.
+2.1              19 December 2026
+                                      Every screen drawn again. 64 figures and a cover. Owner decisions Q1 to Q7 included.
+2.2              19 December 2026
+                                      The owner asked for Made for in New Reel (Q8). Figures 5 and 41 changed, Figure 5A added,
+                                      section 8.1 added. The other figures and all figure numbers are the same.
+
+                                      Corrections from the independent review. Figures 5A, 15, 38, 54 and 64 drawn again. Text of
+                                      Figures 5A, 6, 11, 15, 33, 34, 38, 54, 59 and 64 updated. Section 8.2 added. The other 60
+                                      figures and all figure numbers are the same.
+
+10.1 Main corrections to Revision 1
+
+Point                                 Now                                                                         Where
+Simple drawings                       Complete screens with pictures, real controls and one continuous example.   All figures
+                                                                                                                  Figures 6, 27, 35, 45,
+Tools shown too early                 Media is the only tool in R1. Each later stage adds its own tools.          50
+                                                                                                                  Section 3
+Text, font and sizes                  Inter in the interface and in this document. Interface sizes in px, and no
+                                      interface text below 12 px.                                                 Figures 18 and 32
+Estimated timing at export            The count starts in R2. It is not shown in R1.                              Figure 28
+Caption timing source                 Refers to R0 §4.1 (E6) and §6.2.                                            Section 2.3
+Flow B numbering                      Starts again at 1.                                                          Section 7
+Traceability                          Real page numbers and exact R0 sections.                                    Figures 6, 60 to 63
+Windows of different sizes            Composed separately for 1440, 1280 and 1024 px.                             Sections 5 and 9
+States                                Drawn, or listed openly as not drawn.                                       Page 1
+Application reference                 The branch m8/impl is named.
+
+10.2 Checks made
+
+ • Every figure was checked by a script for cut-off text, overlaps inside panels, button text that is off centre, missing pictures and text
+     below 12 px. No problem remained.
+
+ • Every figure and every page of the PDF was looked at.
+ • Page numbers in the tables were read from the finished PDF.
+ • The PDF was made from the DOCX, so both have the same content.
+
+10.3 Known limits
+
+ • The DOCX was made and laid out with LibreOffice. Microsoft Word was not available, so page breaks may differ there. The PDF is
+     the reference for layout.
+
+ • These are pictures, not a working product. No user test, screen reader test or automatic accessibility test was made.
+ • The face box in Figure 11 and the positions in Figures 11 and 13 were drawn by hand. No face detector was run.
+ • The platform shapes in Made for are provisional suggestions, and were not checked against official platform guidance.
+ • Sizes, times, margins, sound levels and licences in the figures are examples, not measurements.
+
+PROPOSED, NOT APPROVED · DESIGN ONLY                                                                              Page 79 of 79
+
