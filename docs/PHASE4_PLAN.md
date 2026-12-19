@@ -1,6 +1,20 @@
 # Phase 4: AI Generator, preparation plan
 
-Revision 11, 2026-12-16. Branch `phase4/plan`. Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`; revision 4 is `4ff7ba8`; revision 5 is `9167e97`; revision 6 is `c18271f`; revision 7 is `adc40af`; revision 8 is `6d383c0`; revision 9 is `0cf14e0`; revision 10 is `1c46b5c`. This is a planning document only.
+Revision 12, 2026-12-19. Branch `phase4/pre-g0-prep` (revisions 1 to 11 were made on `phase4/plan`). Revision 1 is `282ede6`, created from `m8/impl` `1b09627`; revision 2 is `a8c2641`; revision 3 is `41fe03b`; revision 4 is `4ff7ba8`; revision 5 is `9167e97`; revision 6 is `c18271f`; revision 7 is `adc40af`; revision 8 is `6d383c0`; revision 9 is `0cf14e0`; revision 10 is `1c46b5c`; revision 11 is `f900ff1`. This is a planning document only.
+
+## Changes in revision 12
+
+Records the owner's decisions of 2026-12-19. The architecture, stages, tests and gates are unchanged.
+
+1. **P4-Q15 to Q18 are decided** (§9, §10). Each follows the recommendation given in revision 11 and in the preparation document §2:
+   - P4-Q15: option B, permissive licences by default; OpenRAIL-family weights only with owner sign-off for the exact model and licence version;
+   - P4-Q16: option A, correct the visible Studio and API wording in G1 and keep the `dalle3` and `kling` ids as `disabled`; the sign-in pages are not touched;
+   - P4-Q17: option A, NVIDIA CUDA first; CPU, DirectML and Windows ML paths evaluated in G0 for the light, ONNX-capable models only;
+   - P4-Q18: option A, gated models are excluded in Phase 4. FLUX.1 [schnell] is therefore excluded while its official download is gated.
+2. **New owner decision P4-Q19: the content filter applies to every role, including the owner** (§5.7). Revision 11 only said that standard and trusted users cannot switch it off.
+3. **Earlier text.** Where an older "Changes in revision" section, the §12 map or the preparation document still calls P4-Q15 to Q18 open, that was correct when written; this revision supersedes it.
+4. **Carried forward, not decided here.** The review of the AI Generator proposal (2026-12-19) raised points to settle in a reviewed update of the preparation document, or of this plan, before the owner is asked to authorise G0: a larger test set, a stricter acceptance rule with stated sample counts, a separate safety test set, checkpoints inside G0, and how the Model Center describes model licences apart from rights in outputs. The §5.4 rate limits stay provisional until G0 has measured job times. The content policy categories are reviewed in G1.
+5. **Preserved:** local, free generation only; all earlier decisions; D7 remains proposed. Neither G0 nor implementation is authorised.
 
 ## Changes in revision 11
 
@@ -304,7 +318,7 @@ Engines: local models in the isolated generation runtime (§4.4), and FFmpeg. Ev
 
 | Id | Feature | Nature | Local approach (candidates) |
 |---|---|---|---|
-| F1 | Text to image | Generative | FLUX.1 [schnell] or FLUX.2 [klein] 4B; SDXL as an alternative (P4-Q15) |
+| F1 | Text to image | Generative | FLUX.2 [klein] 4B; SDXL as an alternative, only with owner sign-off (P4-Q15). FLUX.1 [schnell] is excluded while gated (P4-Q18) |
 | F2 | Image to image | Generative | The same family, image-to-image mode; optional structure guidance (edges or depth) where a licence-clean control model exists |
 | F3a | **Basic enhancement** | Traditional processing only: brightness, contrast, levels, sharpening, and resizing by resampling. Nothing is invented. Labelled "Enhanced" | Existing Image Studio operations, e.g. `upscale` (Lanczos, already labelled "not AI") |
 | F3d | **AI upscaling** | A neural network enlarges the picture and may reconstruct plausible detail that was not in the original. Labelled **"AI-enhanced"**, with the disclosure "AI upscaling can add detail that was not in the original" | Real-ESRGAN ×4 in tiles, or another model that passes G0 and §3.3 |
@@ -346,7 +360,7 @@ F5a and F5b are separate items in the UI, the capability report, the metadata an
 ### 3.1 Criteria (scored in G0)
 
 1. **Licences** (§3.3): code, weights, component models and runtime libraries, and commercial-use rights for outputs.
-2. **Hardware compatibility:** a pinned PyTorch + CUDA build that supports the RTX 5070 Ti (Blackwell, sm_120) on Windows; or ONNX Runtime with CUDA or DirectML; any custom CUDA kernels the model needs.
+2. **Hardware compatibility:** a pinned PyTorch + CUDA build that supports the RTX 5070 Ti (Blackwell, sm_120) on Windows; or ONNX Runtime with CUDA, DirectML or Windows ML, for the light models only (P4-Q17); any custom CUDA kernels the model needs.
 3. **Memory:** peak VRAM and RAM per resolution, length and setting tier, including low-memory modes (offload, quantised weights, tiling).
 4. **Speed:** time per image, per second of video, and per upscale, on the reference machine.
 5. **Quality:** a fixed prompt and input set, judged by the owner against written acceptance criteria. No paid tool is used for comparison.
@@ -359,9 +373,9 @@ F5a and F5b are separate items in the UI, the capability report, the metadata an
 ### 3.2 Candidates from the 2026-12-16 desk research (all *to verify*)
 
 **Images.**
-- FLUX.1 [schnell]: reported Apache-2.0.
+- FLUX.1 [schnell]: reported Apache-2.0. Excluded in Phase 4 while its official download is gated (P4-Q18, decided in revision 12).
 - FLUX.2 [klein] 4B: reported Apache-2.0. Its 9B variant and FLUX.1/FLUX.2 [dev] (including FLUX.1 Fill [dev]) are reported non-commercial, so they are excluded.
-- SDXL 1.0 and SDXL inpainting: CreativeML Open RAIL++-M; commercial use with use restrictions (P4-Q15).
+- SDXL 1.0 and SDXL inpainting: CreativeML Open RAIL++-M; commercial use with use restrictions; needs owner sign-off (P4-Q15).
 - SD 3.5: Community Licence, reported free only below US$1M revenue, so it is not a default.
 - Text encoders and VAEs that these pipelines load (for example T5 or CLIP variants) are checked separately (§3.3).
 
@@ -616,7 +630,7 @@ The `remote` lane of revisions 2–4 is removed with the cloud providers (Append
 
 **Downloads:**
 - generation bundles join the model manager (pinned revision, SHA-256 per file);
-- weights come only from allow-listed public hosts (for example Hugging Face and the model's official GitHub releases), **free of charge and without an account token**. Models that are gated behind an account or token are recorded in G0, and are not used unless a separate decision allows them (P4-Q18);
+- weights come only from allow-listed public hosts (for example Hugging Face and the model's official GitHub releases), **free of charge and without an account token**. Models that are gated behind an account or token are recorded in G0, and are not used in Phase 4 (P4-Q18);
 - they are **owner-only** (§5.3);
 - they run in the separate download helper, never in a generation worker (revision 6, §4.5);
 - each bundle records its own size cap, under a global evaluation ceiling of 40 GB (P4-Q8);
@@ -1074,7 +1088,7 @@ The first owner is set **outside the web app**, with a command-line tool run by 
   - the categories refused, such as sexual content involving minors, sexual content involving real people, and other categories that the review sets;
   - a prompt check before any job;
   - an output check on local results with a safety classifier (its licence goes through §3.3);
-  - not switchable by standard or trusted users.
+  - applied to every role, including the owner (P4-Q19, revision 12): no role and no setting switches it off.
   - Tests: a fixed prompt set that must be refused, one that must be allowed, and classifier checks on fixture images.
 - **Labels:**
   - every output gets metadata (a PNG text chunk, or an MP4 tag) and a UI badge for its label: `AI-generated` (F1, F2, F3c, F4, F5b), `AI-restored` (F3b), `AI-enhanced` (F3d, with the disclosure that detail may have been added), `Enhanced` (F3a, traditional processing only) or `Motion effect` (F5a, no AI label);
@@ -1105,9 +1119,9 @@ The first owner is set **outside the web app**, with a command-line tool run by 
 | X22 | Rate limits bypassed by requests that never produce a `generations` row, or by concurrent requests | Reduced (revision 4): the durable `generation_admissions` table and atomic admission (§5.4) |
 | X24 | The gate serialises role changes against generation admissions and commits, which could add latency | Accepted: it is held only for small transactions and a rename, never for copies, downloads or worker runs; measured in G1 |
 | **X25** | Local quality is below the best commercial tools | **Accepted by the owner** (revision 5): honest wording (§3.5); owner-judged quality gates in G0 |
-| **X26** | Users without a suitable NVIDIA GPU cannot use GPU features | Reduced: hardware fit and clear "unavailable" reasons (§4.5); CPU-capable features stay; DirectML evaluation (P4-Q17) |
+| **X26** | Users without a suitable NVIDIA GPU cannot use GPU features | Reduced: hardware fit and clear "unavailable" reasons (§4.5); CPU-capable features stay; DirectML and Windows ML evaluation for the light models (P4-Q17) |
 | **X27** | A component model (text encoder, VAE, helper) carries a stricter licence than the main model | Reduced: component records (§3.3 item 3); open until G0 |
-| **X28** | Some good models are gated or need an account token | Reduced: ungated models preferred; separate decision (P4-Q18) |
+| **X28** | Some good models are gated or need an account token | Reduced: gated models are excluded in Phase 4 (P4-Q18) |
 | **X29** | Chained long videos drift or lose consistency | Accepted: G0 sets the maximum length that meets the quality bar; the UI states it (§3.5) |
 | **X30** | Large first-time downloads (tens of GB) | Reduced: owner-only installs, sizes shown before install, disk reserve (§5.4) |
 | **X31** (revisions 6–7) | CUDA or a required library does not work inside an AppContainer, or a library must start helper programs | Open until G0. Helper programs are avoided, or started by the parent itself in the same container, policy and Job Object, each reviewed (§4.5 point 3). If CUDA cannot work safely in the container, generation is unavailable until a separately reviewed design is approved; the firewall mode is not adopted automatically |
@@ -1192,7 +1206,7 @@ The cloud stage of revisions 1–4 (former G2, keys and adapters) is removed.
 | D6 | Owner-only cloud keys in Credential Manager | **Withdrawn from scope** (revision 5): no keys are stored. The approved design is kept in Appendix A.2 |
 | D7 | The generation worker is network-isolated by the operating system: an AppContainer with no capabilities; process creation refused by the child-process policy, with the per-job Job Object for tracking, a count limit and termination; GPU access without added capabilities, only narrow reviewed grants; per-job writable folders; only the three pipe handles inherited, through an explicit handle list from a suspended handle-donor process, so the server never holds an inheritable worker handle; the donor and the worker in the process-wide `KILL_ON_JOB_CLOSE` job from creation, the worker also in its nested per-job job; checked before every job, failing safe with no unisolated mode; downloads only in a separate owner-started helper. Firewall mode is a weaker, different mode, not proposed, and would need a separate owner decision and review | **Proposed (revisions 6–11)**; awaiting review |
 
-P4-Q15 to Q18 are open owner decisions. They are not part of this record, and their recommendations in §10 are not approved.
+P4-Q15 to Q19 were decided by the owner on 2026-12-19 (revision 12). The answers are in §10.
 
 Approval of a design decision does not authorise implementation or G0 (§0).
 
@@ -1214,16 +1228,17 @@ Approval of a design decision does not authorise implementation or G0 (§0).
 | P4-Q12 | Implementation branch | `phase4/impl` from the formally accepted M8 implementation head | §0 |
 | P4-Q13 | Existing model downloads owner-only? | **No (final).** Existing Phase 3 permissions are preserved. Only new Phase 4 generation model installations are owner-only | §5.3, §7 |
 | P4-Q14 | Starting limits | **Approved provisionally (final)** for the GPU: one global running worker; per user at most 1 running and 5 waiting. The remote parts no longer apply (revision 5). The rate-limit defaults proposed in §5.4 still need review | §4.3, §5.4 |
-| **P4-Q15** (new) | May weights under OpenRAIL-family licences (e.g. SDXL), which allow commercial use with use restrictions, be used with owner sign-off, or only permissive (Apache, MIT, BSD) weights? | **Open, owner decision.** Recommendation (not approved): permissive by default; OpenRAIL only with sign-off, and its use restrictions shown to users | §3.2, §3.3 |
-| **P4-Q16** (new) | May G1 change the visible texts: the `dalle3`/`kling` detail, the Generator page provider lists, and the Settings API-key notice? | **Open, owner decision.** Recommendation (not approved): yes, as one flagged change with the assertions it touches listed | §4.7, §5.6 |
-| **P4-Q17** (new) | Hardware floor: NVIDIA CUDA only at first, or should G0 also evaluate DirectML/ONNX for AMD and Intel GPUs? | **Open, owner decision.** Recommendation (not approved): CUDA first; DirectML evaluated in G0 for the CPU and ONNX-capable models (LaMa, Real-ESRGAN) | §3.1, §4.5 |
-| **P4-Q18** (new) | Models gated behind a free account or token: exclude, or allow later? | **Open, owner decision.** Recommendation (not approved): exclude in Phase 4; a later separate decision could allow an owner-only free token | §3.3, §4.4, §5.1 |
+| **P4-Q15** (new) | May weights under OpenRAIL-family licences (e.g. SDXL), which allow commercial use with use restrictions, be used with owner sign-off, or only permissive (Apache, MIT, BSD) weights? | **Decided by the owner, 2026-12-19.** Option B: permissive by default; OpenRAIL only with owner sign-off for the exact model and licence version, after its licence record is complete, and with its use restrictions shown to users | §3.2, §3.3 |
+| **P4-Q16** (new) | May G1 change the visible texts: the `dalle3`/`kling` detail, the Generator page provider lists, and the Settings API-key notice? | **Decided by the owner, 2026-12-19.** Option A: yes, as one flagged G1 change with the assertions it touches listed. The ids stay `disabled`, and the sign-in pages are not changed | §4.7, §5.6 |
+| **P4-Q17** (new) | Hardware floor: NVIDIA CUDA only at first, or should G0 also evaluate DirectML/ONNX for AMD and Intel GPUs? | **Decided by the owner, 2026-12-19.** Option A: CUDA first; CPU, DirectML and Windows ML paths evaluated in G0 for the light, ONNX-capable models (LaMa, Real-ESRGAN, possibly SAM 2.1 and RIFE). How Windows ML providers are obtained and pinned stays open until G0 (preparation document §2.3) | §3.1, §4.5 |
+| **P4-Q18** (new) | Models gated behind a free account or token: exclude, or allow later? | **Decided by the owner, 2026-12-19.** Option A: excluded in Phase 4. Files the owner supplies by hand could be reconsidered later, as a separate decision based on G0 evidence | §3.3, §4.4, §5.1 |
+| **P4-Q19** (revision 12) | Does the content filter also apply to the owner? | **Decided by the owner, 2026-12-19.** Yes: it applies to every role | §5.7 |
 
-P4-Q1 to Q14 have review responses. P4-Q15 to Q18 stay open until the owner explicitly approves them; the plan does not treat any recommendation as decided.
+P4-Q1 to Q14 have review responses. P4-Q15 to Q19 are owner decisions. None of them authorises G0, downloads, installs or implementation.
 
 ## 11. Confirmation
 
-Revision 11 changes only this document on `phase4/plan`. No application code was changed. No package was installed, no model was downloaded, no G0 experiment was run and no paid API call was made. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
+Revision 12 changes only this document, on `phase4/pre-g0-prep`. No application code was changed. No package was installed, no model was downloaded, no G0 experiment was run and no paid API call was made. No Phase 3 or M8 branch was modified, merged or rebased. Neither implementation nor G0 is authorised.
 
 ## 12. Review item → section map
 
