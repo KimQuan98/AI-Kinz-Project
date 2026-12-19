@@ -1,0 +1,288 @@
+AI GENERATOR UI/UX DESIGN SPECIFICATION - REVISION 5 CHANGE LOG
+Date: 2026-12-19
+Status: proposed design, for independent review. Not approved.
+
+This log was written after the final PDF was rendered and checked page by page.
+An item is marked corrected only when the correction is visible in the final file.
+Page numbers refer to the final 40-page PDF.
+
+Classes used:
+  Corrected in Revision 5 / Partially corrected / Not corrected / Not applicable
+
+
+1. SUMMARY
+
+- The cover and all figures are redrawn: the cover plus 32 figures (20 numbered figures and their lettered variants).
+- The Revision 4 appendix (pages 33 to 35) is merged into sections 1 to 9. Each rule has one home.
+- PDF and DOCX come from one source. Text and figures were compared.
+- 43 of 43 register items: corrected. R5-41 has a note about remaining white space.
+- Phase 4 plan revision 12 is unchanged and stays authoritative.
+
+
+2. REVISION 5 REGISTER (R5-01 TO R5-43)
+
+CRITICAL
+
+R5-01  Redraw all figures
+  Corrected in Revision 5. Cover, page 1, and every figure from Figure 1 (p10) to Figure 20 (p36).
+  New screens, one icon family, new original artwork.
+
+R5-02  AI Model Center is not "owner only"
+  Corrected in Revision 5. Figure 10 (p21), Figure 10A (p21), Section 4.9 (p20).
+  Small helper models have their own group with "Any signed-in user can download these." A view for other users is added.
+
+R5-03  Users & Permissions
+  Corrected in Revision 5. Figure 11 (p23), Section 4.10 (p22).
+  The owner row is protected and read-only. A "Jobs now" column is added. The Edit control is gone.
+
+R5-04  Full Generator for each role
+  Corrected in Revision 5. Figure 12A (p24), Figure 12B (p24), Figure 12C (p25), Figure 12D (p25).
+  Four complete screens in the same Studio shell.
+
+R5-05  Object removal shown correctly
+  Corrected in Revision 5. Figure 7 (p17), Figure 16 (p28).
+  Original, marked area and result show the same garden. The sign and its shadow are gone in the result.
+
+R5-06  Availability messages: exact wording and reasons
+  Corrected in Revision 5. Figure 17 (p30), Figure 17A (p30), Section 5.1 (p29).
+  The two isolation states are separate and each gives its reason. There is no "Run anyway".
+
+HIGH
+
+R5-07  No "Ask the owner" or "Contact owner" buttons
+  Corrected in Revision 5. Figure 12C (p25), Figure 12D (p25), Figure 17 (p30), Figure 19 (p33).
+  Plain text only. A standard user reads the two steps in order.
+
+R5-08  Clip plan above Generate
+  Corrected in Revision 5. Figure 3 (p12), Figure 4 (p12), Figure 5A (p14).
+  "16 seconds = 4 clips of 4 seconds", above the button.
+
+R5-09  More menu and History
+  Corrected in Revision 5. Figure 6 (p15), Figure 6A (p16).
+  Each menu is attached to its card. The Motion Effects menu has no Variations or Regenerate. A full History entry is drawn.
+
+R5-10  Full Install dialog, dialogs over the Studio
+  Corrected in Revision 5. Figure 13 (p26), Figure 13A (p26).
+
+R5-11  Withdrawal says "will be", not "may be"
+  Corrected in Revision 5. Figure 13A (p26), Section 2.3 (p7), Section 4.10 (p22).
+  "2 queued jobs will be cancelled and 1 running job will be stopped. Nothing from those jobs will be saved."
+
+R5-12  Strength only in Image to image
+  Corrected in Revision 5. Figure 14 (p27), Section 4.13 (p27). There is space below the last row.
+
+R5-13  Generator at 1280
+  Corrected in Revision 5. Figure 15 (p28).
+  All four tabs are visible. The counter matches the prompt (92 characters).
+
+R5-14  Install messages
+  Corrected in Revision 5. Figure 18 (p31), Section 5.2 (p31).
+  A real progress bar, the 20 GB reserve, a concrete failure reason, separate licence and file-check blocks, and the model name and size, inside AI Model Center.
+
+R5-15  Messages before a job
+  Corrected in Revision 5. Figure 19 (p33), Section 5.3 (p32).
+  "1 job running and 5 waiting", request limit with the next allowed time from the server, [content category], and separate missing, unsupported and unreadable messages with the file types that work.
+
+R5-16  Worker stopped and app restarted are separate
+  Corrected in Revision 5. Figure 20 (p36), Section 5.4 (p35). Out of graphics memory offers Try again.
+
+R5-17  Correct role in the account area
+  Corrected in Revision 5. Every full screen; compare Figure 12A (p24) to Figure 12D (p25). Message panels also show the role.
+
+R5-18  Restore and AI upscale figures
+  Corrected in Revision 5. Figure 7A (p17) (AI-restored), Figure 7B (p18) (AI-enhanced). Both show their disclosure.
+
+R5-19  Two storage refusals
+  Corrected in Revision 5. Figure 19A (p34) (computer's disk too full), Figure 19B (p34) (personal storage full), Section 5.3 (p32).
+
+R5-20  Designer notes removed from the interface
+  Corrected in Revision 5. Figure 1 (p10) to Figure 16 (p28).
+  Screens say "Estimate unavailable until model evaluation". Example notes are in captions only.
+
+R5-21  Appendix merged, one decision table
+  Corrected in Revision 5. Section A.3 (p5) is the only decision table. Limits are in Section 2.4 (p8).
+
+MEDIUM
+
+R5-22  Labels centred in buttons
+  Corrected in Revision 5. All figures. Also checked by measurement when the screens were drawn.
+
+R5-23  Complete icons
+  Corrected in Revision 5. All figures. No missing-character boxes.
+
+R5-24  Detailed artwork
+  Corrected in Revision 5. Figure 1 (p10) to Figure 9 (p20).
+  Original 3D scenes drawn for this document. They are illustrations, not photographs and not AI output.
+
+R5-25  Source, prompt and result agree
+  Corrected in Revision 5. Figure 1 (p10), Figure 2 (p11), Figure 3 (p12), Figure 4 (p12), Figure 12A (p24), Figure 12B (p24).
+
+R5-26  Picture controls
+  Corrected in Revision 5. Change and Import in Figure 2 (p11) and Figure 4 (p12); Add pictures in Figure 9 (p20); Choose picture in Figure 19 (p33).
+
+R5-27  Queue steps and progress
+  Corrected in Revision 5. Figure 5 (p13), Figure 5A (p14).
+  Done, running and not-started steps have different icons and words. The bar matches "Step 14 of 28" in clip 2 of 4.
+
+R5-28  Basic Enhancement controls
+  Corrected in Revision 5. Figure 8 (p19).
+  Slider handles and values, width and height, Before and After, and "Normal resizing adds no new detail."
+
+R5-29  Model Center numbers agree
+  Corrected in Revision 5. Figure 10 (p21), Figure 13 (p26).
+  62 GB free, 20 GB reserve and 21.32 GB needed agree on both screens. Sizes belong to fictional models. Remove and disk use are shown.
+
+R5-30  Note heading contrast
+  Corrected in Revision 5. Pages 1, 2, 5, 6, 7, 9 and every later note box.
+  Measured: 8.4 to 1 on purple notes and 6.8 to 1 on amber notes.
+
+R5-31  Generate stays in place
+  Corrected in Revision 5. Figure 1 (p10) to Figure 4 (p12), Figure 14 (p27), Figure 15 (p28). Fixed footer.
+
+R5-32  Revision 5 identity
+  Corrected in Revision 5. Cover, document control and every page header.
+
+R5-33  Page numbers
+  Corrected in Revision 5. Every page footer, the document map (page 2) and the list of figures (page 3), in PDF and DOCX.
+
+R5-34  Acceptance checklist
+  Corrected in Revision 5. Section 9 (p39). A "Where to check" column names the figure or section for each item.
+
+R5-35  Request limits
+  Corrected in Revision 5. Section 2.4 (p8), Section 5.3 (p32), Section 5.4 (p35), Section 5.5 (p35), Figure 19 (p33).
+  Motion Effects has its own limit, 6 a minute. Limits are marked provisional. There is one "result rejected" state.
+
+R5-36  Invented 1,000-character limit removed
+  Corrected in Revision 5. Figure 1 (p10) to Figure 4 (p12), Section 4.1 (p10). The counter shows only the real length.
+
+LOW
+
+R5-37  One secondary button style
+  Corrected in Revision 5. Figure 13 (p26), Figure 13A (p26), Figure 17 (p30) to Figure 20 (p36), Section 3.2 (p9).
+
+R5-38  Model Center table
+  Corrected in Revision 5. Section 4.9 (p20), table on page 22. Adds commercial use and component models.
+
+R5-39  FLUX.2 also for Image to image
+  Corrected in Revision 5. Figure 10 (p21), Figure 10A (p21), Section 4.9 (p20). It stays a blocked candidate.
+
+R5-40  Card edges, switches and padding
+  Corrected in Revision 5. All figures; switches in Figure 7A (p17) and Figure 11 (p23).
+
+R5-41  Half-empty pages
+  Corrected in Revision 5, with a note. 40 pages, and none is half empty.
+  The largest free areas are page 3 (list of figures, about 47%) and page 29 (about 37%).
+
+R5-42  Cover caption
+  Corrected in Revision 5. Cover, page 1. "Illustrative artwork."
+
+R5-43  No "Open in Video Studio"
+  Corrected in Revision 5. Figure 3 (p12), Figure 4 (p12), Figure 6 (p15), Figure 6A (p16), Section 4.5 (p15). Videos use Add to timeline.
+
+
+3. EXTRA POINTS IN THE APPROVAL MESSAGE
+
+A  Personal queue limit separate from the one shared graphics card
+   Corrected in Revision 5. Figure 5 (p13), Figure 11 (p23), Section 2.4 (p8).
+
+B  Two separate storage refusals
+   Corrected in Revision 5. Figure 19A (p34), Figure 19B (p34).
+
+C  Request limits
+   Corrected in Revision 5. Section 2.4 (p8), Figure 11 (p23), Figure 19 (p33).
+   Trusted 4 a minute and 100 a day. Owner 10 a minute and 500 a day. Motion Effects 6 a minute. Marked provisional and configurable. The next allowed time comes from the server.
+
+D  Supported action wording only
+   Corrected in Revision 5. Figure 6 (p15), Figure 6A (p16), Section 4.5 (p15).
+
+E  Honest classification of earlier findings
+   Done in sections 4 and 5 below.
+
+
+4. EARLIER FINDINGS FROM THE REVISION 2 REVIEW (27)
+
+ 1 Text placed too high ................. Corrected in Revision 5. All figures.
+ 2 Broken icons ......................... Corrected in Revision 5. All figures.
+ 3 Stretched artwork .................... Corrected in Revision 5. All figures.
+ 4 Note heading contrast ................ Corrected in Revision 5. All note boxes.
+ 5 Model Center shown as owner only ..... Corrected in Revision 5. Figure 10 (p21), Figure 10A (p21).
+ 6 Owner row editable ................... Corrected in Revision 5. Figure 11 (p23).
+ 7 Role views without the Studio ........ Corrected in Revision 5. Figure 12A (p24) to Figure 12D (p25).
+ 8 "Ask the owner" buttons .............. Corrected in Revision 5. Figure 12C (p25), Figure 12D (p25), Figure 17 (p30).
+ 9 Clip plan ............................ Corrected in Revision 5. Figure 3 (p12), Figure 4 (p12).
+10 More menu and History ................ Corrected in Revision 5. Figure 6 (p15), Figure 6A (p16).
+11 Object removal ....................... Corrected in Revision 5. Figure 7 (p17), Figure 16 (p28).
+12 Install dialog ....................... Corrected in Revision 5. Figure 13 (p26).
+13 Strength in the wrong mode ........... Corrected in Revision 5. Figure 14 (p27).
+14 Tabs and counter at 1280 ............. Corrected in Revision 5. Figure 15 (p28).
+15 Install messages ..................... Corrected in Revision 5. Figure 18 (p31).
+16 Refusal messages ..................... Corrected in Revision 5. Figure 19 (p33).
+17 Crash and restart mixed .............. Corrected in Revision 5. Figure 20 (p36).
+18 Isolation wording .................... Corrected in Revision 5. Figure 17 (p30), Figure 17A (p30).
+19 Designer notes in the interface ...... Corrected in Revision 5. Figure 1 (p10) to Figure 16 (p28).
+20 Wrong revision name .................. Corrected in Revision 5. Cover, headers and footers.
+21 Step states .......................... Corrected in Revision 5. Figure 5 (p13), Figure 5A (p14).
+22 Sliders .............................. Corrected in Revision 5. Figure 8 (p19), Figure 14 (p27).
+23 Restore and AI upscale missing ....... Corrected in Revision 5. Figure 7A (p17), Figure 7B (p18).
+24 Disk numbers disagree ................ Corrected in Revision 5. Figure 10 (p21), Figure 13 (p26).
+25 Cancel style ......................... Corrected in Revision 5. Figure 13 (p26), Figure 13A (p26).
+26 Empty pages .......................... Corrected in Revision 5. See the note at R5-41.
+27 Artwork quality ...................... Corrected in Revision 5. Figure 1 (p10) to Figure 9 (p20).
+
+
+5. EARLIER FINDINGS FROM THE REVISION 3 REVIEW (25)
+
+ 1 Rules lost ........................... Corrected in Revision 5. Merged into sections 1 to 9.
+ 2 Screens lost ......................... Corrected in Revision 5. List of figures, page 3.
+ 3 Messages lost ........................ Corrected in Revision 5. Figure 17 (p30) to Figure 20 (p36).
+ 4 Result actions ....................... Corrected in Revision 5. Figure 6 (p15), Section 4.5 (p15).
+ 5 Generate hidden ...................... Corrected in Revision 5. Figure 1 (p10) to Figure 4 (p12), Figure 14 (p27).
+ 6 Panel covering the tabs .............. Corrected in Revision 5. Figure 15 (p28).
+ 7 Missing-character boxes .............. Corrected in Revision 5. All figures.
+ 8 Artwork outside its frame ............ Corrected in Revision 5. All figures.
+ 9 Duplicate screens .................... Corrected in Revision 5. Each figure shows a different screen or state.
+10 False progress bars .................. Corrected in Revision 5. Figure 18 (p31), Figure 20 (p36).
+11 Object removal ....................... Corrected in Revision 5. Figure 7 (p17).
+12 Restore and AI upscale ............... Corrected in Revision 5. Figure 7A (p17), Figure 7B (p18).
+13 Basic Enhancement .................... Corrected in Revision 5. Figure 8 (p19).
+14 Layout at 1280 ....................... Corrected in Revision 5. Figure 15 (p28), Figure 16 (p28).
+15 Patched buttons ...................... Corrected in Revision 5. Every screen is drawn again, not patched.
+16 FLUX offered for video ............... Corrected in Revision 5. Figure 10 (p21), Section 4.3 (p12), Section 4.9 (p20).
+17 SDXL shown as installed .............. Corrected in Revision 5. Figure 10 (p21), Section 4.9 (p20). SDXL is not shown in a screen.
+18 FLUX shown as installable ............ Corrected in Revision 5. Figure 10 (p21), Figure 10A (p21). Blocked.
+19 Size, obligations, Remove, helpers ... Corrected in Revision 5. Figure 10 (p21), Figure 10A (p21).
+20 Limit values and file reasons ........ Corrected in Revision 5. Figure 19 (p33).
+21 Restart message ...................... Corrected in Revision 5. Figure 20 (p36).
+22 Page titles .......................... Corrected in Revision 5. All screens.
+23 White text on #927CFF ................ Corrected in Revision 5. Dark text, 5.4 to 1.
+24 Page 2 card and empty pages .......... Corrected in Revision 5. Page 2; see the note at R5-41.
+25 Visual quality ....................... Corrected in Revision 5. All figures. The final judgement is for the independent review.
+
+No finding is classed as Partially corrected, Not corrected or Not applicable.
+
+
+6. OTHER CHANGES MADE IN REVISION 5
+
+- Added Section 2.4 (p8), Limits at a glance.
+- Added a list of figures with page numbers (page 3).
+- Candidate model names appear only as blocked. Installed and installable examples use fictional models.
+- The colour table states dark text on primary buttons, as drawn.
+
+
+7. CHECKS MADE ON THE FINAL FILES
+
+- All 40 PDF pages were rendered and looked at.
+- All figures were inspected at 200% or larger, from the same pictures that are in the PDF.
+- Automatic checks of all 33 pictures found no text outside its box and no uncentred button label. The smallest interface text is 12 px.
+- All 1,025 text paragraphs in the DOCX are in the PDF. The only extra words in the PDF are table headings repeated on a following page.
+- All 33 pictures are pixel-identical in the PDF and the DOCX.
+- The content of Revision 4 was compared with Revision 5 sentence by sentence. Rules are kept. Some sentences are reworded or merged.
+
+
+8. NOT RESOLVED OR NOT CHECKED
+
+- The DOCX was not opened in Microsoft Word, because Word is not installed on the computer used. It was laid out with LibreOffice. Word may break lines and pages slightly differently. If so, update the page-number fields: select all, then press F9.
+- Loading and empty screens are specified in words (Section 8.3 (p38)) but not drawn. Layouts below 1100 px are also in words only (Section 8.1 (p38)).
+- "Source outside accepted limits" shows a placeholder, because no model limit has been measured or approved.
+- Still open, and not decided by this design: D7 network isolation, G0 measurements, final request limits, and the detailed content-policy categories.
+- Nothing was uploaded to GitHub. No code, model, package or plan was changed.
